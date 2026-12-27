@@ -6,6 +6,7 @@ local Look = {}
 
 function Look.key(id: string): string
 	local d = C.turret(id)
+	if d.wild then return "B_" .. d.wild end
 	local special = d.mix and C.bloom(id)
 	if special and RS.Assets:FindFirstChild(special[1]) then return special[1] end
 	local rare = "TR_" .. d.crop:upper()
@@ -45,6 +46,7 @@ function Look.make(id: string): (Model, Vector3)
 	end
 	local rim = ring("TierRing", wide * 0.62, -0.05, d.tier.color, 0.1)
 	local core = ring("PowerRing", wide * 0.5, 0.08, d.glow, 0.25)
+	if d.wild then rim.Transparency, core.Transparency = 0.85, 0.94 end
 	if d.tier.rainbow then
 		core:SetAttribute("Hue", 0.4)
 		rim:AddTag("Rainbow")
@@ -55,12 +57,12 @@ function Look.make(id: string): (Model, Vector3)
 	at.CFrame = CFrame.Angles(0, 0, math.rad(-90))
 	at.Parent = rim
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness, light.Parent = d.tier.color, 8 + d.tierIndex, 0.2 + d.tierIndex * 0.12, at
+	light.Color, light.Range, light.Brightness, light.Parent = d.tier.color, 8 + d.tierIndex, d.wild and 0.35 or 0.2 + d.tierIndex * 0.12, at
 	local e = Instance.new("ParticleEmitter")
 	e.Texture, e.LightEmission = "rbxasset://textures/particles/sparkles_main.dds", 0.8
 	e.Color = ColorSequence.new(d.glow, d.tier.color)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35 + d.tierIndex * 0.08), NumberSequenceKeypoint.new(1, 0) })
-	e.Rate, e.Lifetime, e.Speed = 3 + d.tierIndex * 3, NumberRange.new(1, 1.8), NumberRange.new(2, 4)
+	e.Rate, e.Lifetime, e.Speed = d.wild and 3 or 3 + d.tierIndex * 3, NumberRange.new(1, 1.8), NumberRange.new(2, 4)
 	e.EmissionDirection, e.SpreadAngle, e.Parent = Enum.NormalId.Right, Vector2.new(35, 35), rim
 	return m, size
 end
@@ -70,6 +72,7 @@ end
 local M = Enum.Material
 local IRON, RUST, OLIVE, YELLOW, BLACK = Color3.fromRGB(84, 86, 90), Color3.fromRGB(134, 80, 52), Color3.fromRGB(96, 100, 68), Color3.fromRGB(226, 176, 52), Color3.fromRGB(38, 38, 42)
 function Look.gear(m: Model, id: string, level: number)
+	if C.Wild[id] then return end
 	local done = m:GetAttribute("Gear") or 1
 	local head, base = m:FindFirstChild("head"), m:FindFirstChild("base")
 	if level <= done or not head or not base then return end

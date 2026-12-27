@@ -75,6 +75,7 @@ end
 function Day.stop()
 	if ghost then ghost.model:Destroy() ghost = nil end
 	placing = nil
+	Kit.gui:SetAttribute("Placing",false)
 end
 function Day.placing(): boolean return placing ~= nil end
 function Day.place(kind: string, id: string)
@@ -102,6 +103,7 @@ function Day.place(kind: string, id: string)
 	model.Parent = workspace
 	ghost = { model = model, size = size, glow = glow, range = range }
 	placing = { kind = kind, id = id }
+	Kit.gui:SetAttribute("Placing",true)
 	Hud.toast(UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap the ground to place it" or "Click to place, R to turn, X to stop")
 end
 -- Where the held item would go: position, turn, and whether it fits there.

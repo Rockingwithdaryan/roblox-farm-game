@@ -200,11 +200,25 @@ function W.start()
 		end
 		local max = d.melee and (d.cleave or 3) or (d.pellets or 1) * (d.pierce or 1)
 		local struck = {}
+		local axis = tip - origin
+		if axis.Magnitude < 0.01 then return end
+		local forward = axis.Unit
 		for i = 1, math.min(#hits, max) do
 			local h = hits[i]
 			if type(h) == "table" then
 				local z = Z.alive[tostring(h[1])]
 				if z and (z.pos - origin).Magnitude <= d.range + z.def.height + 8 then
+					-- A penetrating round may hit distinct bodies, never the same body twice.
+					if struck[z] and not d.pellets then continue end
+					local delta = z.pos + Vector3.yAxis * (z.def.height * 0.5) - origin
+					local along = delta:Dot(forward)
+					if d.melee then
+						if delta.Magnitude > 4 and along < 0 then continue end
+					else
+						local spread = d.pellets and math.tan(math.rad(d.spread * 1.5)) or 0
+						local tolerance = z.def.height * 0.6 + 2 + math.min(5,z.speed*0.18)
+						if along < -2 or (delta - forward * along).Magnitude > tolerance + spread * math.max(0,along) then continue end
+					end
 					local head = h[2] == true and d.head
 					struck[z] = true
 					Z.damage(z, dmg * (head or 1), plr, { head = head, shot = not d.melee })

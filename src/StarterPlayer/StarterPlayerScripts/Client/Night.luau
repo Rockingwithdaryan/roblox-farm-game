@@ -431,6 +431,7 @@ local function shoot()
 		Hud.spread = math.min(26, Hud.spread + 5 + d.recoil * 3)
 		Kit.sound("shot", nil, d.recoil > 3 and 0.55 or d.recoil > 1 and 0.75 or 1.1)
 		local from = muzzle()
+		if Night.held == "popper" or Night.held == "husker" or Night.held == "sunlance" then Glow.case(cam) end
 		Glow.shot(from, cam.LookVector, d.color, math.min(1, 0.2 + d.recoil * 0.16))
 		for _ = 1, d.pellets or 1 do
 			local s = d.spread * (1 - aim * (d.pellets and 0.3 or 0.65))
@@ -452,7 +453,12 @@ local function shoot()
 				local head = r.Instance:GetAttribute("Limb") == "head"
 				headshot = headshot or head
 				table.insert(hits, { id, head })
-				Fx.burst(r.Position, Color3.fromRGB(126, 160, 96), 3, 14, 0.35)
+				Glow.impact(r.Position, dir, head)
+				local puppet = Puppets.live[workspace.Zombies:FindFirstChild(tostring(id))]
+				if puppet then
+					puppet.hitSide = math.clamp(puppet.cf.RightVector:Dot(dir) * 14, -12, 12)
+					puppet.flinch = 1
+				end
 				Glow.hit(r.Position, head and Color3.fromRGB(255, 220, 110) or d.color, head and 0.9 or 0.25)
 				left -= 1
 				if left == 0 or d.splash then stop = r.Position break end

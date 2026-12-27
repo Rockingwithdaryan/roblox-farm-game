@@ -102,6 +102,7 @@ end
 
 -- TURRETS: heads turn, recoil and settle ------------------------------------------
 local heads = {}
+local bloomTracks = require(RS.Shared.WildTracks)
 local function headOf(model)
 	local h = heads[model]
 	if h then return h end
@@ -124,6 +125,29 @@ local function headOf(model)
 		table.insert(h.offsets, h.base:ToObjectSpace(d.CFrame))
 		h.rest = nil
 	end)
+	h.wild = C.Wild[model.Name]
+	h.spin = 0
+	if h.wild then
+		local prefix="B_"..h.wild.wild
+		h.idle,h.attack=bloomTracks[prefix.."_Idle"],bloomTracks[prefix.."_Attack"]
+		h.basePiece,h.pivots={},{}
+		for _,d in model.base:GetDescendants() do
+			if d:IsA("MeshPart") and d.Parent.Name~="Rootstock" then
+				table.insert(parts,d)
+				table.insert(offsets,h.base:ToObjectSpace(d.CFrame))
+				h.basePiece[#parts]=true
+			end
+		end
+		local height=RS.Assets[prefix]:GetExtentsSize().Y/2
+		for i,p in parts do
+			local key=p.Parent.Name
+			local center=offsets[i].Position
+			if key=="Upper" or key=="Lower" then center=Vector3.new(0,3.03-height,0.263)
+			elseif key=="Jaw" then center=Vector3.new(0,2.616-height,0)
+			elseif key=="Wisps" then center=Vector3.zero end
+			h.pivots[i]=CFrame.new(center)
+		end
+	end
 	heads[model] = h
 	return h
 end
@@ -145,6 +169,106 @@ function shots.beam(from, to, color, def) local far = from + (to - from).Unit * 
 function shots.slam(from) Fx.ring(from - Vector3.new(0, 4, 0), 20, rgb(255, 160, 60), 0.5) Kit.sound("boom", from, 0.8) end
 
 local on = {}
+local function snare(pos)
+	local src=RS.Assets.WildRoots
+	local tween=game:GetService("TweenService")
+	for _,root in src:GetChildren() do
+		if not root:IsA("MeshPart") then continue end
+		local p=root:Clone()
+		p:ClearAllChildren()
+		p.Anchored,p.CanCollide,p.CanTouch,p.CanQuery=true,false,false,false
+		local foot=pos+(root.Position-src.RootPart.Position)*Vector3.new(1.45,0,1.45)
+		local up=CFrame.new(foot+Vector3.yAxis*1.7)*root.CFrame.Rotation
+		p.CFrame=CFrame.new(foot)*up.Rotation
+		p.Parent=bin
+		tween:Create(p,TweenInfo.new(0.23),{Size=Vector3.new(1.35,3.5,1.35),CFrame=up}):Play()
+		tween:Create(p,TweenInfo.new(0.24,Enum.EasingStyle.Quad,Enum.EasingDirection.In,0,false,1.16),{Transparency=1,Position=foot}):Play()
+		game:GetService("Debris"):AddItem(p,1.45)
+	end
+end
+function on.Wild(model,id,at,points,roots,right)
+	if not model or not model.Parent then return end
+	local d=C.Wild[id]
+	local h=headOf(model)
+	if not h or not d then return end
+	local from=h.base.Position+Vector3.yAxis*0.8
+	local delta=at-from
+	if os.clock()-(h.attackAt or -20)>0.4 then h.started=os.clock() end
+	h.attackAt=os.clock()
+	h.goal,h.kick,h.right=math.atan2(-delta.X,-delta.Z),1,right
+	local color,name=d.glow,d.wild
+	if name=="Brassbloom" then shots.dart(from,points[1],color)
+	elseif name=="Tempest" then
+		for _,p in points do
+			local mid=(from+p)/2+Vector3.new(0.45,1,0)
+			Fx.beam(from,mid,color,0.22,0.18)
+			Fx.beam(mid,p,Color3.new(0.8,0.95,1),0.14,0.19)
+			G.hit(p,color,0.32)
+			from=p
+		end
+	elseif name=="Pyrodrake" then
+		G.emit(from,14,{tex="flame",color=color,to=rgb(255,205,52),speed={28,42},dir=delta.Unit,spread=16,size={1.2,4},life={0.38,0.65},drag=0})
+	elseif name=="Haymaker" or name=="Snapjaw" then
+		if name=="Snapjaw" and (model:GetAttribute("DigestUntil") or 0)>workspace:GetServerTimeNow() then
+			task.delay(0.44,function()
+				if model.Parent then
+					G.emit(from,8,{tex="spark",color=color,size={0.45,0},life={0.3,0.5},speed={3,6}})
+					Kit.sound("pop",from,0.7)
+				end
+			end)
+		else G.hit(points[1],color,0.64) end
+		Kit.sound("thud",at,name=="Snapjaw" and 0.7 or 1.25)
+	else
+		local center=at+Vector3.yAxis*0.45
+		if name=="Eclipse" then
+			G.emit(center+Vector3.yAxis*2,1,{tex="collapse",color=color,size={11,1},speed={0,0},life={0.62,0.65}})
+			G.shock(center,12,0.5,color,0.55)
+		else
+			G.shock(center,1,12,color,0.5)
+			G.emit(center,18,{tex="shard",color=color,size={1,0},speed={12,22},life={0.34,0.56}})
+		end
+		for i,p in roots do if i<=(G.lowParticles and 2 or 6) then snare(p) end end
+	end
+end
+
+local function sample(track,channel,t) -- 24 fps
+	local frame=math.clamp(t*24,0,23.9999)
+	local i=math.floor(frame)+1
+	local a=track[i][channel] or CFrame.identity
+	return a:Lerp(track[i+1][channel] or a,frame%1)
+end
+local function bloomFrame(h,i,o,now)
+	local key=h.parts[i].Parent.Name
+	local base=h.basePiece[i]
+	local name=h.wild.wild
+	local idle,attack=h.idle,h.attack
+	local age=now-(h.attackAt or -20)
+	local phase=(now*0.7+h.base.X*0.03)%1
+	local time=age
+	if name=="Haymaker" then time=age*0.7+(h.right and 0 or 0.43)
+	elseif name=="Pyrodrake" or name=="Brassbloom" then
+		time=now-(h.started or now)
+		if age<0.35 then time=time%1 end
+	end
+	local blend=math.clamp(math.min(age*15,(1-time)*7),0,1)
+	local function delta(channel)
+		local rest=idle[1][channel] or CFrame.identity
+		local a=sample(idle,channel,phase)
+		if blend>0 then a=a:Lerp(sample(attack,channel,time),blend) end
+		return a*rest:Inverse()
+	end
+	local pose=delta(key)
+	if key=="Rotor" or key=="Coils" or key=="Orbit" then
+		pose=key=="Rotor" and CFrame.Angles(0,0,h.spin) or CFrame.Angles(0,h.spin,0)
+	elseif key=="Wisps" then
+		pose=CFrame.new(0,pose.Y,0)*CFrame.Angles(0,now*1.2,0)
+	end
+	local pivot=h.pivots[i]
+	local part=pivot*pose*pivot:Inverse()*o
+	if base then return part end
+	return delta("head")*part
+end
+
 function on.Turret(model, id, at)
 	if not model or not model.Parent then return end
 	local h = headOf(model)
@@ -417,9 +541,19 @@ function Fx.start()
 		local hub = Kit.hub() -- the depot has its own light and a roof
 		Lighting.ClockTime = hub and 17.6 or hour % 24
 		local wet = not hub and not night and Kit.State:GetAttribute("Weather") == "Rain"
+		if Fx.lastParticleSetting ~= G.lowParticles then
+			Fx.lastParticleSetting = G.lowParticles
+			rain.Rate = G.lowParticles and 100 or 500
+			ash.Rate = G.lowParticles and 12 or 60
+		end
 		rain.Enabled = wet
 		ash.Enabled = not hub and not night and not wet
 		if not night then drops.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, wet and 34 or 22, 0)) end
+		local garden=workspace:FindFirstChild("Turrets")
+		if garden and (not Fx.nextBloom or os.clock()>Fx.nextBloom) then
+			Fx.nextBloom=os.clock()+1
+			for _,m in garden:GetChildren() do if C.Wild[m.Name] and not heads[m] then headOf(m) end end
+		end
 		for model, h in heads do
 			if not model.Parent then
 				heads[model] = nil
@@ -427,11 +561,17 @@ function Fx.start()
 				local diff = (h.goal - h.yaw + math.pi) % (math.pi * 2) - math.pi
 				h.yaw += diff * math.min(1, dt * 12)
 				h.kick = math.max(0, h.kick - dt * 5)
-				if math.abs(diff) > 0.002 or h.kick > 0 or not h.rest then
+				local active=h.wild and (workspace.CurrentCamera.CFrame.Position-h.base.Position).Magnitude<150
+				if active then h.spin += dt*(1+h.kick*22) end
+				local animate=active and os.clock()>=(h.nextIdle or 0)
+				if animate or math.abs(diff) > 0.002 or h.kick > 0 or not h.rest then
+					h.nextIdle=os.clock()+(G.lowParticles and 1/15 or 1/30)
 					h.rest = h.kick <= 0 and math.abs(diff) <= 0.002
 					local cf = CFrame.new(h.base.Position) * CFrame.Angles(0, h.yaw, 0) * CFrame.new(0, 0, h.kick * 0.5) * CFrame.Angles(math.rad(h.kick * 9), 0, 0)
-					local frames = table.create(#h.parts)
-					for i, o in h.offsets do frames[i] = cf * o end
+					h.frames=h.frames or table.create(#h.parts)
+					local frames=h.frames
+					local now=os.clock()
+					for i, o in h.offsets do frames[i] = (h.basePiece and h.basePiece[i] and h.base or cf) * (active and bloomFrame(h,i,o,now) or o) end
 					workspace:BulkMoveTo(h.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 				end
 			end

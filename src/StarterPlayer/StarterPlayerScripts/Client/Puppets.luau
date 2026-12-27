@@ -5,6 +5,7 @@ local C = require(RS.Shared.Config)
 local N = require(RS.Shared.Npcs)
 local Kit = require(script.Parent.Kit)
 
+local Glow = require(script.Parent.Glow)
 local P = { live = {} }
 local folder = Instance.new("Folder")
 folder.Name = "Puppets"
@@ -61,10 +62,11 @@ local function pose(rig, base: CFrame, angles, parts, frames)
 	end
 end
 
-local function tag(rig, text, color)
-	local b = Kit.make("BillboardGui", { Size = UDim2.fromOffset(200, 44), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y / 2 + 1, 0), MaxDistance = 70, Parent = rig.model, Adornee = rig.parts[1] })
-	local name = Kit.make("TextLabel", { Size = UDim2.new(1, 0, 0, 22), Font = Kit.head, TextSize = 18, Text = text, TextColor3 = color, Outline = 2, Parent = b })
-	local sub = Kit.make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 21), TextSize = 14, Outline = 1.5, Parent = b })
+local function tag(rig, text, color, root)
+	local b = Kit.make("BillboardGui", { Size = UDim2.fromOffset(200, 44), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y + 1.25, 0), MaxDistance = 70, Parent = rig.model, Adornee = root })
+	local plate = Kit.make("Frame", { AnchorPoint = Vector2.new(0.5,0), Position = UDim2.fromScale(0.5,0), Size = UDim2.fromOffset(178,43), BackgroundColor3 = Color3.fromRGB(35,26,22), BackgroundTransparency = 0.2, Round = 9, Parent = b })
+	local name = Kit.make("TextLabel", { Size = UDim2.new(1, 0, 0, 22), Font = Kit.head, TextSize = 18, Text = text, TextColor3 = color, Outline = 2, Parent = plate })
+	local sub = Kit.make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 21), TextSize = 14, Outline = 1.5, Parent = plate })
 	return b, name, sub
 end
 
@@ -73,6 +75,7 @@ local function addZombie(root)
 	local def = C.Zombies[kind]
 	local look = def.look or kind
 	local rig = build("Z_" .. look:upper())
+	if look == "shadow" then Glow.shadow(rig.model) end
 	if def.tint and not def.plain then
 		local glow = Instance.new("Highlight")
 		glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency = def.tint, def.tint, def.rare and 0.35 or 0.62, def.rare and 0 or 0.7
@@ -103,7 +106,7 @@ local function addZombie(root)
 	local z = { root = root, rig = rig, kind = look, def = def, cf = root.CFrame, phase = math.random() * 6, born = os.clock(), swing = -9, flinch = 0, speed = 0, zombie = true }
 	rig.model:SetAttribute("Id", tonumber(root.Name))
 	rig.model.Name = root.Name
-	local bar = Kit.make("BillboardGui", { Size = UDim2.fromScale(z.def.boss and 9 or 3.4, z.def.boss and 0.7 or 0.36), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y / 2 + 1.4, 0), MaxDistance = 240, Enabled = false, Parent = rig.model, Adornee = rig.parts[1] })
+	local bar = Kit.make("BillboardGui", { Size = UDim2.fromScale(z.def.boss and 9 or 3.4, z.def.boss and 0.7 or 0.36), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y + 0.9, 0), MaxDistance = 240, Enabled = false, Parent = rig.model, Adornee = root })
 	local back = Kit.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Kit.color.bg, Parent = bar })
 	local fill = Kit.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Kit.color.bad, Parent = back })
 	root:GetAttributeChangedSignal("HP"):Connect(function()
@@ -114,6 +117,16 @@ local function addZombie(root)
 	end)
 	root:GetAttributeChangedSignal("Swing"):Connect(function()
 		z.swing = os.clock()
+		if look == "giant" then
+			task.delay(0.3, function()
+				if z.died or not root.Parent then return end
+				local pos = root.Position + z.cf.LookVector * 5
+				Glow.shake(0.36, pos, 58)
+				Glow.shock(pos + Vector3.yAxis * 0.3, 1, 9, Color3.fromRGB(235,179,110), 0.42, Vector3.yAxis)
+				Glow.emit(pos, 12, { tex="smoke", color=Color3.fromRGB(162,137,112), solid=true, size={1,4}, speed={4,10}, life={0.28,0.58} })
+				Kit.sound("thud", pos, 0.55)
+			end)
+		end
 		if math.random() < 0.3 then Kit.sound("groan", root.Position, z.def.boss and 0.6 or 1) end
 	end)
 	root:GetAttributeChangedSignal("Fuse"):Connect(function()
@@ -126,6 +139,7 @@ local function addZombie(root)
 	end)
 	root:GetAttributeChangedSignal("Dead"):Connect(function()
 		z.died = os.clock()
+		z.swallowed = root:GetAttribute("SwallowedAt")
 		bar.Enabled = false
 		for _, p in rig.parts do p.CanQuery = false end
 		Kit.sound("thud", root.Position, z.def.boss and 0.5 or 1.2)
@@ -139,7 +153,7 @@ local function addNpc(root)
 	local d = N.List[id]
 	local rig = build(d.asset)
 	rig.model.Name = id
-	local b, _, sub = tag(rig, d.name, Kit.color.gold)
+	local b, _, sub = tag(rig, d.name, Kit.color.gold, root)
 	local function hearts()
 		local h = C.hearts(Kit.profile and Kit.profile.friends[id] or 0)
 		sub.Text = d.role .. (h > 0 and "  \u{2665}" .. h or "")
@@ -245,11 +259,15 @@ local function npcAngles(n, now, camPos)
 	n.look += (yaw - n.look) * 0.12
 	if close and not n.greeted then n.greeted, n.wave = true, now elseif to.Magnitude > 40 then n.greeted = false end
 	local wt = now - n.wave
+	local idle = (1-walk) * (wt > 2 and 1 or 0)
+	local gesture = idle * math.max(0, math.sin(now * 0.93 + n.phase))^4
+	local nod = ({marla=5,bram=-3,juniper=8,osric=12,pell=-6,sorrel=6})[n.npc] or 0
+	local tilt = ({marla=6,bram=-4,juniper=-8,osric=3,pell=9,sorrel=-5})[n.npc] or 0
 	local wave = wt < 1.8 and CFrame.Angles(0, 0, rad(-150 + math.sin(wt * 14) * 18) * math.min(1, wt * 5, (1.8 - wt) * 5)) or nil
 	return {
-		head = CFrame.Angles(rad(breathe * 2), n.look, 0),
+		head = CFrame.Angles(rad(breathe * 2 + nod * gesture), n.look, rad(tilt * gesture)),
 		torso = CFrame.Angles(0, 0, rad(breathe * 0.8)),
-		armL = CFrame.Angles(rad(s * 30 * walk), 0, rad(-3 - breathe * 2)),
+		armL = CFrame.Angles(rad(s * 30 * walk + gesture * (n.npc == "bram" and 32 or 8)), 0, rad(-3 - breathe * 2 - gesture * 5)),
 		armR = wave and wave:Inverse() or CFrame.Angles(rad(-s * 30 * walk), 0, rad(3 + breathe * 2)),
 		legL = CFrame.Angles(rad(-s * 30 * walk), 0, 0), legR = CFrame.Angles(rad(s * 30 * walk), 0, 0),
 	}, 0, math.abs(s) * 0.12 * walk
@@ -278,6 +296,22 @@ function P.start()
 			if not jump then p.speed += (v - p.speed) * 0.15 end
 			p.phase += dt * (1.5 + p.speed * (p.zombie and 7 / p.rig.size.Y or 1) * 0.9)
 			if p.zombie then p.flinch = math.max(0, p.flinch - dt * 6) end
+			if p.zombie and not p.died and not jump and far < 90 then
+				if p.kind == "giant" and p.speed > 3 then
+					local step=math.floor(p.phase/math.pi)
+					if p.step and step~=p.step and now>(p.nextStep or 0) then
+						p.nextStep=now+0.32
+						local foot=p.cf:PointToWorldSpace(Vector3.new(step%2==0 and 1.4 or -1.4,0.24,-1))
+						Kit.sound("thud",foot,0.62)
+						Glow.shake(0.13,foot,42)
+						Glow.emit(foot,3,{tex="smoke",color=Color3.fromRGB(143,129,107),solid=true,speed={0.6,2.5},size={0.7,2.4},life={0.23,0.45}})
+					end
+					p.step=step
+				elseif p.kind=="shadow" and p.speed>13 and not Glow.lowParticles and now>(p.nextTrace or 0) then
+					p.nextTrace=now+0.14
+					Glow.emit(p.cf.Position+Vector3.yAxis*2.8,2,{tex="streak",color=Color3.fromRGB(197,25,56),dir=-p.cf.LookVector,speed={6,10},long=true,spread=12,size={0.42,0},life={0.12,0.22}})
+				end
+			end
 			local hidden = p.npc and night
 			if p.npc and p.hidden ~= hidden then
 				p.hidden = hidden
@@ -296,7 +330,7 @@ function P.start()
 					lean += math.sin(now * 50) * 3 * k
 				end
 				local rise = p.zombie and math.min(0, (now - p.born) / 0.9 - 1) * p.rig.size.Y or 0
-				local base = p.cf * CFrame.new(0, bob + rise, 0) * CFrame.Angles(rad(lean), 0, 0)
+				local base = p.cf * CFrame.new(0, bob + rise, 0) * CFrame.Angles(rad(lean), 0, rad(-(p.hitSide or 0) * (p.flinch or 0)))
 				if p.zombie then
 					-- lifted by a dark star or a blast. floatTo has to be set again every frame
 					local to = p.floatTo or 0
@@ -307,7 +341,13 @@ function P.start()
 						base = p.cf * CFrame.new(0, p.float + half, 0) * CFrame.Angles(math.sin(now * 4 + p.born) * 0.7 * k, math.sin(now * 2.3 + p.born) * 1.2 * k, math.cos(now * 3.1 + p.born) * 0.7 * k) * CFrame.new(0, -half, 0)
 					end
 				end
-				if p.died and p.fling and p.died - p.fling.at < 0.5 then
+				if p.died and p.swallowed then
+					local fraction=math.clamp((now-p.died)/0.44,0,1)
+					local from=p.cf.Position+Vector3.yAxis*half
+					local center=from:Lerp(p.swallowed,fraction)+Vector3.yAxis*math.sin(fraction*math.pi)
+					base=CFrame.new(center)*p.cf.Rotation*CFrame.Angles(rad(-85*fraction),0,0)*CFrame.new(0,-half,0)
+					for _,piece in p.rig.parts do piece.LocalTransparencyModifier=math.clamp((fraction-0.48)*2,0,1) end
+				elseif p.died and p.fling and p.died - p.fling.at < 0.5 then
 					-- blown off its feet
 					local t, f = now - p.died, p.fling
 					local y = math.max(0, f.v.Y * t - 34 * t * t)

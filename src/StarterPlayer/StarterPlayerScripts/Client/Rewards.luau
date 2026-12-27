@@ -464,6 +464,8 @@ local entries = {
 		if Menus.guide and not Kit.hub() then table.insert(out, { icon = "icon_info", name = "How to play", about = "The tutorial again", text = "Juniper walks you through farming, exploring, turrets and nights again.", button = { "Show me", true, function() Menus.close() Menus.guide() end } }) end
 		if not Kit.hub() then table.insert(out, { icon = "icon_bus", name = "Back to the depot", about = "The stores and new groups", text = "Take the bus to the stores, or to join another group. You leave this farm, and everything you have is saved first.", button = { "Take the bus", true, function() Menus.depot() end } }) end
 		table.insert(out, { icon = "icon_gear", name = "Calm effects", about = p.calm and "On" or "Off", text = "Turns off camera shake and bright flashes.", button = { p.calm and "Turn off" or "Turn on", true, function() Kit.call("calm", not p.calm) end } })
+		table.insert(out, { icon = "icon_gear", name = "Fewer particles", about = p.lowParticles and "On" or "Off", text = "Reduces combat particles and hides spent casings.", button = { p.lowParticles and "Turn off" or "Turn on", true, function() Kit.call("calm", not p.lowParticles, "particles") end } })
+		table.insert(out, { icon = "icon_gear", name = "Zombie blood", about = p.bloodOff and "Off" or "On", text = "Show stylized mist and short-lived impact marks.", button = { p.bloodOff and "Turn on" or "Turn off", true, function() Kit.call("calm", not p.bloodOff, "blood") end } })
 		return out
 	end,
 }

@@ -280,7 +280,7 @@ local function lesson(at: number)
 		say("You made it! I'm Juniper, and this is our farm. See the pink tree over the hedge? That is the Heart Tree, the last one alive. By night the dead come for it, and we fight them in the arena around it.", "Next")
 		press()
 		if over() then return end
-		say("Days are for farming. Our field is right behind you. Follow the glowing trail, and hold Left Shift to run.")
+		say("The field is behind you. Follow the glowing trail. " .. (UIS.PreferredInput == Enum.PreferredInput.Touch and "Hold the running figure to sprint." or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "Sprint to get there faster." or "Hold Left Shift to run."))
 		lead(FIELD, "Field")
 		if not untilDone(function() return { "Getting started", { "Meet Juniper", true }, { "Walk to the field", near(FIELD, 24) } } end, function() return near(FIELD, 24) or count("till", {}) > 0 end) then return end
 		reach(1)
@@ -290,7 +290,7 @@ local function lesson(at: number)
 		part(2)
 		local base = table.clone(Hud.steps)
 		Hud.pick("carrot")
-		say("Click the soil to dig it. Click it again to plant a carrot, and once more to water it. Hold the button to do a whole row. Try four!")
+		say(UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap the soil to dig. Tap again to plant a carrot, then once more to water it. Try four spots!" or "Click the soil to dig it. Click it again to plant a carrot, and once more to water it. Hold the button to do a whole row. Try four!")
 		if not untilDone(function()
 			lead(not near(FIELD, 50) and FIELD or nil, "Field")
 			local a, b, c = count("till", base), count("plant", base), count("water", base)
@@ -316,7 +316,7 @@ local function lesson(at: number)
 			beside = near(WRECK, 16) and beside + 0.15 or beside
 			return Kit.count("scrap") > scrap or beside > 12 or near(FUEL, 70)
 		end) then return end
-		say("Good haul! Now follow the trail to Last Stop Fuel and open the stash there. The dead hide in the ruins even by day, so press G to draw your weapon.")
+		say("Follow the trail to Last Stop Fuel and open the stash. Zombies roam the ruins even by day. " .. (UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Weapon to draw your gun." or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "Draw your weapon before you enter." or "Press G to draw your weapon."))
 		if not trip("SiteFuel", "Last Stop Fuel", FUEL, STASH) then return end
 		say("That's exploring! There are ten places like this, and farther ones hold better loot. And you can't get caught out here: at eight everyone is taken to the arena, wherever they are. Now back to our carrots!")
 		if not untilDone(function()
@@ -329,7 +329,7 @@ local function lesson(at: number)
 	if at < 4 then
 		part(4)
 		local base = table.clone(Hud.steps)
-		say("See how much they grew while you were out? Crops drink once each time they grow, so water any that turn dry. A gold outline means ripe: click to harvest!")
+		say("See how much they grew while you were out? Crops drink once each time they grow, so water any that turn dry. A gold outline means ripe. Select the crop to harvest!")
 		if not untilDone(function()
 			lead(not near(FIELD, 50) and FIELD or nil, "Field")
 			local b, dry = count("harvest", base), thirsty()
@@ -369,7 +369,7 @@ local function lesson(at: number)
 			lead(MARKET, "Market")
 			ok = untilDone(function() return { "Sell in town", { "Follow the road to Mossbrook", near(MARKET, 60) or count("sell", base) > 0 }, { "Sell crops at the market stall", count("sell", base) > 0 } } end, function() return count("sell", base) > 0 end)
 		elseif way == "build" then
-			say("Pick the Carrot Turret at the workbench. Then carry it to the arena, just down the road, and click the ground between a gate and the tree. R turns it.")
+			say(UIS.PreferredInput == Enum.PreferredInput.Touch and "Pick the Carrot Turret at the workbench. Head to the arena, use the arrow to rotate, then tap between a gate and the tree." or "Pick the Carrot Turret at the workbench. Then carry it to the arena, just down the road, and click the ground between a gate and the tree. R turns it.")
 			ok = untilDone(function()
 				local have = Kit.count("carrot") >= C.Turrets.carrot.need or count("place_turret", base) > 0
 				local carrying, there = Day.placing(), root() ~= nil and C.inArena(root().Position)
@@ -396,7 +396,7 @@ local function lesson(at: number)
 	say("One last thing. At eight everyone is taken to the arena and the barrier shuts. They come through the four gates. Aim for the head, nail planks back on, and spin the mystery box if you have the coins.", "Next")
 	press()
 	if over() then return end
-	say(saves and "Until then, explore! Ready early? A bed skips to nightfall and pays you for it. Here is a crate and 100 coins to start you off. Press K to open it. Good luck!" or "Until then, explore! Ready early? A bed skips to nightfall and pays you for it. Good luck out there!", "Let's go!")
+	say(saves and "Until then, explore! Ready early? A bed skips to nightfall and pays you for it. Here is a crate and 100 coins to start you off. Open Crates to see what you got. Good luck!" or "Until then, explore! Ready early? A bed skips to nightfall and pays you for it. Good luck out there!", "Let's go!")
 	press()
 end
 
@@ -424,7 +424,7 @@ function I.dawn()
 		local p = Kit.profile
 		if not p or p.nights ~= 1 or I.told then return end
 		I.told = true
-		say("You did it! You are back on the farm until dark. Nights earn crates: press K to open them, and J for quests. Elder Sorrel, in the cottage right here on the farm, has a story for you.")
+		say("You did it! You are back on the farm until dark. Nights earn crates: open Crates for rewards and Quests for your next job. Elder Sorrel, in the cottage right here on the farm, has a story for you.")
 		pressed.Event:Wait()
 		hush()
 	end)

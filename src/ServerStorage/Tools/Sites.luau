@@ -612,6 +612,84 @@ function S.twin(p, c)
 end
 
 -- PLACING -------------------------------------------------------------------------
+-- Only this block is replaced by S.west. Keep the original walkable shops.
+function S.west(parent)
+	local f=Instance.new("Folder")
+	f.Name="WestApproach"
+	local rp=RaycastParams.new()
+	rp.FilterType=Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances={workspace.Terrain}
+	local function ground(x,z)
+		local h=workspace:Raycast(V(x,230,z),V(0,-400,0),rp)
+		return h and h.Position.Y or 8
+	end
+	for _,q in {{"FuelStop",924,-40,0},{"BlueHouse",924,42,180},{"Clinic",1050,-42,0},{"RedHouse",1050,42,180},{"Highrise",904,-85,6}} do
+		local key,x,z,yaw=table.unpack(q)
+		local shell=game.ServerStorage.Imports[key]:FindFirstChildWhichIsA("MeshPart",true):Clone()
+		local y=ground(x,z)
+		shell.Anchored,shell.CanTouch,shell.CanCollide=true,false,true
+		shell.CFrame=CF(x,y+shell.Size.Y/2-0.12,z)*A(0,rad(yaw),0)*shell.CFrame.Rotation
+		shell.Parent=f
+		if key~="Highrise" then
+			for j=-1,1 do
+				local tx,tz=x+12*j,math.sign(z)*20
+				R.asset(f,"RD_Sidewalk",CF(tx,ground(tx,tz)+0.10,tz)*A(0,rad(90),0))
+			end
+		end
+	end
+	for _,q in {{"PR_BareOak",948,38,26},{"PR_BareOak",1027,-52,-43},{"PR_BusStop",1077,22,0},{"PR_Salvage",900,-28,14},{"PR_Barrier",1037,-23,-12},{"WR_Van",1076,-36,-15},{"PR_Barrier",1090,-28,23},{"PR_BareOak",899,-50,9}} do
+		local key,x,z,yaw=table.unpack(q)
+		R.asset(f,key,CF(x,ground(x,z),z)*A(0,rad(yaw),0))
+	end
+	-- Evacuation route. Keep props behind the sidewalk and leave shop paths clear.
+	local rand=Random.new(714)
+	local function prop(key,x,z,size,yaw,tilt)
+		local m=RS.Assets[key]:Clone()
+		local box,extent=m:GetBoundingBox()
+		m.WorldPivot=box
+		m:ScaleTo(m:GetScale()*size)
+		m:PivotTo(CF(x,ground(x,z)+extent.Y*size*0.42,z)*A(0,rad(yaw),rad(tilt or 0)))
+		for _,v in m:GetDescendants() do
+			if v:IsA("BasePart") then
+				v.Anchored,v.CanCollide,v.CanTouch,v.CanQuery=true,false,false,false
+				if v.Material==M.Neon then v.Material=M.Glass v.Color=rgb(113,94,66) end
+			elseif v:IsA("Light") then v.Enabled=false end
+		end
+		m.Parent=f
+	end
+	for _,q in {{1030,-32},{1033,-30},{1030,-40},{1042,-26},{1066,-25},{1071,-44},{1031,30},{1068,34},{910,27},{940,33},{941,-26},{905,-32},{893,-57}} do
+		prop("N_BUSH",q[1],q[2],rand:NextNumber(0.43,0.94),rand:NextNumber(0,360))
+	end
+	for _,q in {{1021,-29},{1030,-26},{1064,-26},{1082,-29},{940,27},{911,-25},{906,26}} do
+		for j=1,3 do prop("N_ROCK",q[1]+rand:NextNumber(-2,2),q[2]+rand:NextNumber(-2,2),rand:NextNumber(0.07,0.21),rand:NextNumber(0,360)) end
+	end
+	local function fence(x,z,angle)
+		local base=CF(x,ground(x,z),z)*A(0,rad(angle),0)
+		for i=0,3 do
+			local post=base*CF(i*4,1.7,0)*A(0,0,rad(i==2 and -17 or 3))
+			part(f,V(.46,4,.5),post,WOOD,M.Wood,nil,PASS)
+			part(f,V(.5,.24,.54),post*CF(0,1.6,0),RUST,M.CorrodedMetal,nil,PASS)
+			if i<3 then
+				for k=1,2 do
+					if i==1 and k==2 then continue end
+					local broken=i==1 or i==2 and k==2
+					local rail=base*CF(2+i*4,broken and 0.77 or 1.25*k,.27)*A(0,0,rad(broken and 19 or 2))
+					part(f,V(4.25,.42,.19),rail,WHITE,M.WoodPlanks,nil,PASS)
+				end
+			end
+		end
+	end
+	fence(1019,-28,6)
+	fence(1031,26,-4)
+	fence(932,25,-9)
+	prop("D_LANTERN",1086,-36,1.18,25,-19)
+	R.sign(f,CF(1026,ground(1026,-36),-36)*A(0,rad(-145),0),"CLINIC CLOSED\n →  MOSSBROOK",rgb(86,42,38),12)
+	local old=parent:FindFirstChild(f.Name)
+	if old then old:Destroy() end
+	f.Parent=parent
+	return #f:GetDescendants()
+end
+
 function S.build()
 	rng = Random.new(209)
 	local map = workspace.Map
@@ -693,6 +771,7 @@ function S.build()
 		local at = q[1] * (C.WallRadius + 92) + face.RightVector * 29
 		R.sign(out, CF(at.X, (c.ground(at.X, at.Z)), at.Z) * face.Rotation * A(0, math.pi, 0), q[2], rgb(62, 92, 74), 16)
 	end
+	S.west(out)
 	out.Parent = map
 	return "parts " .. #out:GetDescendants() .. ", trees moved " .. gone
 end

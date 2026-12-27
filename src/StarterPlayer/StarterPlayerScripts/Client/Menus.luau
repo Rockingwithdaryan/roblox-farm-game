@@ -273,6 +273,16 @@ local PEGS, SPIN = 24, 5.2
 local wheelIn, hub, prize, about, wheelButtons, ringBox
 wheel, wheelIn = Kit.board({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 640), Round = 24, Visible = false, Active = true, ZIndex = 30, Parent = Kit.gui }, col.paper, 12)
 wheel:SetAttribute("Solid", true)
+local wheelScale=make("UIScale",{Parent=wheel})
+local function fitWheel()
+	local v=workspace.CurrentCamera.ViewportSize
+	local ui=Kit.gui:FindFirstChildOfClass("UIScale")
+	wheelScale.Scale=math.min(1,v.Y/700,v.X/600) / (ui and ui.Scale or 1)
+	wheelScale.Scale=math.min(1,wheelScale.Scale)
+end
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitWheel)
+wheel:GetPropertyChangedSignal("Visible"):Connect(fitWheel)
+fitWheel()
 wheel:GetPropertyChangedSignal("Visible"):Connect(cover)
 ringBox = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), Size = UDim2.fromOffset(404, 404), BackgroundColor3 = col.bark, Round = 202, Parent = wheelIn })
 Kit.picture("wheel_rim", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(484, 484), ZIndex = 2, Parent = ringBox })
@@ -286,21 +296,12 @@ wheelButtons = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDi
 local function spinWheel(body: string, power: string, tier: number)
 	local id = C.mixId(body, power, tier)
 	local d = C.turret(id)
-	-- share out the pegs, at least one each, and spread each tier around the ring
-	local counts, total, bag = {}, 0, {}
-	for i, share in C.mixOdds(body, power) do counts[i] = math.max(1, math.floor(share * PEGS + 0.5)) total += counts[i] end
-	counts[1] += PEGS - total
-	for i, n in counts do for k = 1, n do table.insert(bag, { i, (k - 0.5) / n + i * 0.013 }) end end
-	table.sort(bag, function(a, b) return a[2] < b[2] end)
+	-- This rim is decorative. Exact chances are printed on the selection screen.
 	rim:ClearAllChildren()
-	local options = {}
-	for i, b in bag do
-		local a = (i - 1) / PEGS * 360
-		local t = C.Tiers[b[1]]
-		local peg = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(math.rad(a)) * 162, 0.5, -math.cos(math.rad(a)) * 162), Size = UDim2.fromOffset(38, 76), Rotation = a, BackgroundColor3 = t.color, Round = 9, Line = col.bark, Parent = rim })
-		Kit.shade(peg, 0.3)
-		make("TextLabel", { Size = UDim2.fromScale(1, 1), Font = Kit.head, TextSize = 24, Outline = 1.5, Text = ({ "I", "II", "III", "IV", "V" })[b[1]], Parent = peg })
-		if b[1] == tier then table.insert(options, a) end
+	for i=1,PEGS do
+		local a=(i-1)/PEGS*360
+		local chip=make("Frame",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0.5,math.sin(math.rad(a))*162,0.5,-math.cos(math.rad(a))*162),Size=UDim2.fromOffset(30,i%3==1 and 74 or 52),Rotation=a,BackgroundColor3=i%3==1 and col.honey or col.leaf,Round=12,Line=col.bark,Parent=rim})
+		Kit.shade(chip,0.25)
 	end
 	hub:ClearAllChildren()
 	make("UICorner", { CornerRadius = UDim.new(0, 112), Parent = hub })
@@ -308,11 +309,11 @@ local function spinWheel(body: string, power: string, tier: number)
 	Kit.icon(Look.key(id), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.84), Parent = hub })
 	for _, c in wheelButtons:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
 	prize.Text, prize.TextColor3 = C.RareSeeds[body].name .. " + " .. C.RareSeeds[power].name, col.ink
-	about.Text = "The cauldron is choosing..."
+	about.Text = "Revealing your mixed plant…"
 	rim.Rotation = 0
 	wheel.Visible = true
-	local goal = 360 * 6 - options[math.random(#options)] + (math.random() - 0.5) * 9
-	local spin = Kit.tween(rim, SPIN, { Rotation = goal }, Enum.EasingStyle.Quint)
+	local goal = 360 * (require(script.Parent.Glow).calm and 1 or 5)
+	local spin = Kit.tween(rim, require(script.Parent.Glow).calm and 1.2 or SPIN, { Rotation = goal }, Enum.EasingStyle.Quint)
 	local last = 0
 	local ticking = rim:GetPropertyChangedSignal("Rotation"):Connect(function()
 		local step = math.floor(rim.Rotation / (360 / PEGS) + 0.5)
@@ -369,7 +370,7 @@ function Menus.mix()
 			make("TextLabel", { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 30), Font = Kit.head, TextSize = 21, Outline = 1.5, Text = ready and string.format("%.1f%%", odds[i] * 100) or "–", Parent = chip })
 			make("TextLabel", { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 22), TextSize = 14, Outline = 1, Text = t.name, Parent = chip })
 		end
-		make("TextLabel", { Position = UDim2.fromOffset(252, 96), Size = UDim2.fromOffset(240, 68), TextSize = 16, TextWrapped = true, TextColor3 = col.paper, TextXAlignment = Enum.TextXAlignment.Left, Text = ready and "Mythic and Worldroot turrets inherit both powers." or "Choose two seeds to see your odds. Find rare seeds by harvesting crops.", Parent = top })
+		make("TextLabel", { Position = UDim2.fromOffset(252, 96), Size = UDim2.fromOffset(240, 68), TextSize = 16, TextWrapped = true, TextColor3 = col.paper, TextXAlignment = Enum.TextXAlignment.Left, Text = ready and C.wildLabel() or "Choose two seeds to see your odds. Find rare seeds by harvesting crops.", Parent = top })
 		local go, label = Kit.button({ Position = UDim2.fromOffset(506, 102), Size = UDim2.fromOffset(150, 56), Active = ready ~= nil, Parent = top }, ready and col.leaf or col.wood, "Mix seeds", 21)
 		label.TextColor3 = ready and col.text or col.dim
 		local sent = false

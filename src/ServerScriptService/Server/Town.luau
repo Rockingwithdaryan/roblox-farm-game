@@ -38,7 +38,7 @@ end
 
 local function near(plr, id)
 	local root, char = Town.roots[id], plr.Character
-	return root and char and (char:GetPivot().Position - root.Position).Magnitude < 24
+	return State:GetAttribute("Phase") == "Day" and root and char and (char:GetPivot().Position - root.Position).Magnitude < 24
 end
 
 function Town.onTalk(_plr, _id: string): string? return nil end -- set by Rewards: the story comes first
@@ -224,14 +224,19 @@ function calls.mix(plr, body, power)
 	if Data.count(plr, a) < 1 or Data.count(plr, b) < (a == b and 2 or 1) then return false, "You need both rare seeds" end
 	Data.take(plr, a, 1)
 	Data.take(plr, b, 1)
-	local roll, tier = math.random(), 1
+	local roll, tier = math.random(1,1000), 1
 	for i, share in C.mixOdds(body, power) do
 		tier = i
-		roll -= share
+		roll -= math.round(share * 1000)
 		if roll <= 0 then break end
 	end
 	local id = C.mixId(body, power, tier)
 	Data.give(plr, id, 1)
+	local bonus = C.wildBonus(math.random(1,10000))
+	if bonus then
+		Data.give(plr, bonus, 1)
+		task.delay(6.6,function() if plr.Parent then Data.toast(plr,"Bonus plant: "..C.Wild[bonus].name.."!","gold") end end)
+	end
 	Data.note(plr, "mix")
 	Net.Fx:FireAllClients("Mix", spots.Mixer.Position, tier)
 	if tier >= 4 then

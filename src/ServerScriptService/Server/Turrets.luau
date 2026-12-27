@@ -189,9 +189,84 @@ local function burst(t, at, radius, dmg, each)
 	end
 end
 
+local function wildAttack(t,target,dmg)
+	local name,now=t.def.wild,os.clock()
+	local points,roots={},{}
+	local aim=target.pos
+	local function hit(z,n)
+		table.insert(points,z.pos+Vector3.yAxis*z.def.height*0.5)
+		Z.damage(z,n,nil,{})
+	end
+	local function ordinary(z) return not z.def.treeOnly and not z.def.boss end
+	local function control(z)
+		if not ordinary(z) or now < (z.controlReady or 0) then return false end
+		z.controlReady=now+4
+		return true
+	end
+	if name=="Brassbloom" then
+		table.insert(points,aim+Vector3.yAxis*target.def.height*0.5)
+		task.delay((aim-t.pos).Magnitude/160,function() if not target.dead then Z.damage(target,dmg,nil,{}) end end)
+	elseif name=="Haymaker" then
+		t.right=not t.right
+		local v=aim-t.pos
+		if not t.right and v.Magnitude>0.1 and control(target) then Z.shove(target,v.Unit*5) end
+		hit(target,dmg)
+	elseif name=="Snapjaw" then
+		local swallow=target.kind=="shambler" and target.hp<=target.max*0.45
+		if swallow then
+			t.next=now+4
+			target.root:SetAttribute("SwallowedAt",t.pos+Vector3.yAxis*3)
+			t.model:SetAttribute("DigestUntil",workspace:GetServerTimeNow()+4)
+		end
+		hit(target,swallow and target.hp or dmg)
+	elseif name=="Tempest" then
+		local seen={}
+		local z=target
+		for i=1,3+t.level do
+			if not z then break end
+			seen[z]=true
+			local last=z.pos
+			hit(z,dmg*0.83^(i-1))
+			z=nil
+			local best=17
+			for _,o in Z.alive do
+				local distance=(o.pos-last).Magnitude
+				if distance<best and not seen[o] then best,z=distance,o end
+			end
+		end
+	else
+		local v=aim-t.pos
+		local dir=v.Magnitude>0.01 and v.Unit or Vector3.zAxis
+		for _,z in table.clone(Z.alive) do
+			local dist=(z.pos-aim).Magnitude
+			local delta=z.pos-t.pos
+			if name=="Pyrodrake" then
+				if delta.Magnitude<=t.def.range+1 and delta:Dot(dir)>=delta.Magnitude*0.88 then
+					if z.burnUntil<now or z.burn<=dmg then z.burn,z.burnUntil=dmg,now+2 end
+					Z.damage(z,dmg,nil,{})
+				end
+			elseif dist<=10+t.level then
+				if name=="Briarlock" and control(z) then
+					z.rootUntil=now+1.4
+					table.insert(roots,z.pos)
+				elseif name=="Rimebell" then
+					if dist<6 and control(z) then z.rootUntil=now+0.7 end
+					z.slow,z.slowUntil=0.48,now+2.1
+				elseif name=="Eclipse" and dist>0.2 and control(z) then
+					local pull=(aim-z.pos).Unit*math.min(7,dist*0.78)/5
+					for j=1,5 do task.delay(j*0.08,function() Z.shove(z,pull) end) end
+				end
+				hit(z,dmg)
+			end
+		end
+	end
+	Net.Fx:FireAllClients("Wild",t.model,t.id,aim,points,roots,t.right)
+end
+
 local function fire(t, target, dist, share)
 	local def = t.def
 	local dmg = def.damage * C.TurretLevelScale[t.level] * (share or 1)
+	if def.wild then return wildAttack(t,target,dmg) end
 	local at = target.pos
 	Net.Fx:FireAllClients("Turret", t.model, t.id, at + Vector3.new(0, target.def.height * 0.55, 0))
 	if def.mode == "dart" then

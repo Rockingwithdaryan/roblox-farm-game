@@ -27,7 +27,10 @@ local push = {}
 function push.Profile(p)
 	local gained = Kit.profile and p.coins - Kit.profile.coins or 0
 	Kit.profile = p
-	require(Client.Glow).calm = p.calm == true
+	local glow = require(Client.Glow)
+	glow.calm = p.calm == true
+	glow.lowParticles = p.lowParticles == true
+	glow.bloodOff = p.bloodOff == true
 	if gained > 0 and not Kit.night() then Kit.sound("coin") end
 	Hud.refresh()
 	Menus.refresh()
@@ -185,8 +188,11 @@ pad("icon_run", 0, 100, 60, "Common", "Sprint")
 local function pads()
 	touch.Visible = UIS.PreferredInput == Enum.PreferredInput.Touch and not Kit.hub()
 	for _, b in nightPads do b.Visible = Kit.armed() end
-	for _, b in dayPads do b.Visible = not Kit.armed() end
+	local placing = Kit.gui:GetAttribute("Placing") == true
+	for _, b in dayPads do b.Visible = placing and not Kit.armed() end
+	touch.Position = UDim2.new(1, placing and -124 or -24, 1, -170)
 end
+Kit.gui:GetAttributeChangedSignal("Placing"):Connect(pads)
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(pads)
 State:GetAttributeChangedSignal("Phase"):Connect(pads)
 State:GetAttributeChangedSignal("Role"):Connect(pads)

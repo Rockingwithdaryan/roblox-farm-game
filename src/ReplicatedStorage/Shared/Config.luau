@@ -96,7 +96,12 @@ function C.mixOdds(a: string, b: string): { number }
 	local luck = (table.find(C.CropOrder, a) + table.find(C.CropOrder, b)) / (2 * #C.CropOrder)
 	local out, total = {}, 0
 	for i, t in C.Tiers do out[i] = t.weight * (1 + t.luck * luck) total += out[i] end
-	for i in out do out[i] /= total end
+	local remaining = 1000
+	for i in out do
+		local tickets = i == #out and remaining or math.round(out[i] * 1000 / total)
+		out[i] = tickets / 1000
+		remaining -= tickets
+	end
 	return out
 end
 function C.mixId(body: string, power: string, tier: number): string return "mix_" .. body .. "_" .. power .. "_" .. tier end
@@ -111,9 +116,42 @@ function C.bloom(id: string): any
 	local a, b, n = id:match("^mix_(%a+)_(%a+)_(%d)$")
 	return (tonumber(n) or 0) >= #C.Tiers and C.Blooms[a < b and a .. "_" .. b or b .. "_" .. a] or nil
 end
+-- Bonus roll is independent of the regular tier, in units of 1/10000.
+C.Wild = {}
+C.WildOrder = {}
+for i,row in {
+	{"Brassbloom", "Legendary", Color3.fromHex("#ffb222"), 20, 0.2, 52, "Rapid seed bursts", 40},
+	{"Haymaker", "Legendary", Color3.fromHex("#ff332c"), 88, 0.7, 10, "Alternating punches and knockback", 40},
+	{"Snapjaw", "Legendary", Color3.fromHex("#ff369e"), 155, 1.4, 11, "Devours weakened walkers", 40},
+	{"Briarlock", "Legendary", Color3.fromHex("#26f488"), 55, 3.8, 42, "Snaring roots", 40},
+	{"Pyrodrake", "Mythic", Color3.fromHex("#ff5514"), 26, 0.25, 24, "Burning breath", 10},
+	{"Tempest", "Mythic", Color3.fromHex("#588bff"), 88, 1.5, 52, "Chain lightning", 10},
+	{"Rimebell", "Mythic", Color3.fromHex("#3aeaff"), 105, 3.2, 42, "Freezing pulse", 10},
+	{"Eclipse", "Mythic", Color3.fromHex("#b234ff"), 140, 3.8, 42, "Gravity well", 10},
+} do
+	local id = "mix_wild_" .. row[1]:lower() .. "_1"
+	local d = table.clone(C.Turrets[C.CropOrder[i]])
+	d.crop, d.mix, d.wild, d.mode = C.CropOrder[i], true, row[1], "wild"
+	d.damage,d.rate,d.range,d.hp,d.coins,d.need = row[4],row[5],row[6],i<=4 and 360 or 440,175,4
+	d.name,d.desc,d.powerText,d.glow = row[2].." "..row[1],row[7],row[7],row[3]
+	d.tierIndex,d.tier,d.weight = i<=4 and 7 or 8,{name=row[2],color=row[3],size=1,range=1,power=1},row[8]
+	d.powers = {}
+	C.Wild[id] = d
+	table.insert(C.WildOrder,id)
+end
+function C.wildBonus(ticket)
+	for _,id in C.WildOrder do
+		ticket -= C.Wild[id].weight
+		if ticket <= 0 then return id end
+	end
+end
+function C.wildLabel()
+	return string.format("Bonus plant per mix: 4 Legendary at %.1f%% each, 4 Mythic at %.1f%% each.",C.Wild[C.WildOrder[1]].weight/100,C.Wild[C.WildOrder[5]].weight/100)
+end
 local mixed = {}
 function C.turret(id: string): any
 	if C.Turrets[id] then return C.Turrets[id] end
+	if C.Wild[id] then return C.Wild[id] end
 	if mixed[id] then return mixed[id] end
 	local body, power, n = id:match("^mix_(%a+)_(%a+)_(%d)$")
 	local tier = C.Tiers[tonumber(n)] or tonumber(n) == 6 and C.Prismatic

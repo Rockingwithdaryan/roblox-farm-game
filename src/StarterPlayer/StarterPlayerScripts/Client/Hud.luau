@@ -300,9 +300,9 @@ local function goals()
 	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 	if hour > C.WarnHour and root and not C.inArena(root.Position) then text = "Night is close. At eight you are taken to the arena, wherever you are"
 	elseif State:GetAttribute("Day") <= 2 then
-		if not s.till then text = "Click the soil in the field to till it"
-		elseif not s.plant then text = "Click tilled soil to plant a seed. Keys 1 to 8 pick the seed"
-		elseif not s.water then text = "Click a dry crop to water it. Crops get thirsty at every growth stage"
+		if not s.till then text = touch() and "Tap soil in the field to till it" or "Click the soil in the field to till it"
+		elseif not s.plant then text = touch() and "Pick a seed below, then tap tilled soil" or "Click tilled soil to plant a seed. Keys 1 to 8 pick the seed"
+		elseif not s.water then text = touch() and "Tap dry crops to water them at each stage" or "Click a dry crop to water it. Crops get thirsty at every growth stage"
 		elseif State:GetAttribute("Turrets") == 0 then text = "Build a Carrot Turret at the workbench, then walk to the arena and place it near a gate"
 		elseif not s.harvest then text = "Harvest ripe crops, then sell them at the bin by the field or keep them for turrets"
 		elseif hour < 17 then text = "There is daylight left. Explore the ruins for treasure and scrap, or visit the shops in Mossbrook"
@@ -392,6 +392,8 @@ end
 local function fit()
 	local t = touch()
 	for scale, big in groups do scale.Scale = t and big or 1 end
+	away.Position = t and U(1,14,0.5,-45) or U(1,12,0.5,0)
+	away.Size = t and px(110,42) or px(110,26)
 	health.AnchorPoint, health.Position = V2(0, t and 0 or 1), t and px(14, 152) or U(0, 14, 1, -10)
 	goalBox.Position = t and px(12, 202) or px(12, 134)
 	arms.AnchorPoint, arms.Position = V2(t and 0.5 or 0, 1), t and U(0.5, -60, 1, -12) or U(0, 14, 1, -52)

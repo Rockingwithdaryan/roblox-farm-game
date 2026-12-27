@@ -28,8 +28,13 @@ local function listed(items): string
 end
 
 -- Less shaking and flashing, for players who want it.
-function calls.calm(plr, on)
-	Data.get(plr).calm = on == true
+function calls.calm(plr, on, setting)
+	local profile = Data.get(plr)
+	if not profile or type(on) ~= "boolean" then return false end
+	if setting == nil then profile.calm = on
+	elseif setting == "particles" then profile.lowParticles = on
+	elseif setting == "blood" then profile.bloodOff = on
+	else return false end
 	Data.touch(plr)
 	return true
 end

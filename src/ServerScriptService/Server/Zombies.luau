@@ -327,6 +327,10 @@ local function think(z, dt, now, people)
 	if not z.gate then return end -- not one of the night's own
 	local def = z.def
 	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
+	if now < (z.rootUntil or 0) and not def.treeOnly and not def.boss then
+		Z.fuse(z, now, people)
+		return
+	end
 	local factor = z.slowUntil > now and z.slow or 1
 	local speed = z.speed * (def.treeOnly and math.max(0.65, factor) or factor)
 	local goal, reach, strike, tree

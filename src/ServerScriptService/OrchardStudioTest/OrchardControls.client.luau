@@ -29,6 +29,8 @@ end
 local p=game.Players.LocalPlayer
 local event=RS:WaitForChild("OrchardStudioToggle")
 local gui=script.Parent
+-- Keep the Studio shortcuts off the phone layout.
+gui.Enabled=not game:GetService("UserInputService").TouchEnabled
 local function button(y,label)
  local b=Instance.new("TextButton")
  b.Size=UDim2.fromOffset(150,36)

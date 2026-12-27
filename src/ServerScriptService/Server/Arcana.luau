@@ -141,7 +141,7 @@ function act.blade(plr, d, origin, tip, hits, _, dmg, gun, push)
 			if i > 1 or not first then hop(mid(z)) end
 			hit[z] = true
 			fx("Sparks", at)
-			Z.damage(z, dmg, plr, {})
+			Z.damage(z, dmg, plr, {shot=true})
 			z = near(at, 34, hit, 1)[1]
 		end
 		local home = where(plr)

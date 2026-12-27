@@ -59,7 +59,7 @@ end
 -- q: tex, color, to (last color), size { first, last }, life { least, most }, speed { least, most }, spread, drag, fall, dir, long, solid, still (no turning)
 function G.emit(pos: Vector3, n: number, q)
 	if not seen(pos) then return end
-	n = math.ceil(n * G.detail)
+	n = math.ceil(n * G.detail * (G.lowParticles and 0.32 or 1))
 	local life = q.life or { 0.3, 0.6 }
 	local e = emitter(life[2] + 0.1)
 	if not e then return end
@@ -256,7 +256,7 @@ end
 function G.wear(part: BasePart, color: Color3, rate: number, size: number)
 	local p = Instance.new("ParticleEmitter")
 	p.Texture, p.Color, p.Size = G.tex.spark, ColorSequence.new(color:Lerp(WHITE, 0.4), color), NumberSequence.new(size, 0)
-	p.Lifetime, p.Speed, p.SpreadAngle, p.Rate = NumberRange.new(0.4, 0.9), NumberRange.new(0.1, 0.5), Vector2.new(180, 180), rate * G.detail
+	p.Lifetime, p.Speed, p.SpreadAngle, p.Rate = NumberRange.new(0.4, 0.9), NumberRange.new(0.1, 0.5), Vector2.new(180, 180), rate * G.detail * (G.lowParticles and 0.32 or 1)
 	p.LightEmission, p.LightInfluence, p.Brightness, p.Transparency, p.LockedToPart = 1, 0, 2, FADE, true
 	p.Parent = part
 	return p
@@ -315,6 +315,78 @@ function G.start()
 		grade.TintColor = WHITE:Lerp(moodColor, mood * 0.6)
 		grade.Brightness = grade.Brightness > 0.004 and grade.Brightness * math.exp(-dt * 9) or 0
 	end)
+end
+
+local debris = game:GetService("Debris")
+local tween = game:GetService("TweenService")
+local nextMark, nextCase, nextMist = 0, 0, 0
+local function chip(name, size, color, cf, lifetime)
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Color, p.CFrame = name, size, color, cf
+	p.Anchored, p.CanQuery, p.CanCollide, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Parent = workspace.CurrentCamera
+	debris:AddItem(p, lifetime)
+	return p
+end
+
+function G.impact(pos, dir, head)
+	if G.bloodOff or not seen(pos) then return end
+	local now = os.clock()
+	if now < nextMist and not head then return end
+	nextMist = now + 0.055
+	local red = rgb(175, 46, 64)
+	G.emit(pos, head and 7 or 4, {tex="soft", color=red, solid=true, dir=-dir, speed={5,13}, spread=56, fall=30, size={0.24,0.04}, life={0.16,0.32}})
+	if G.lowParticles then return end
+	G.emit(pos, 1, {tex="smoke", color=red, solid=true, dir=-dir, speed={2,4}, spread=30, size={0.55,1.65}, life={0.18,0.29}})
+	if now < nextMark or (eye()-pos).Magnitude > 90 then return end
+	nextMark = now + 0.24
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = {workspace.Terrain, workspace:FindFirstChild("Map")}
+	local r = workspace:Raycast(pos, dir*4 - V(0,8,0), params)
+	if not r or r.Material == Enum.Material.Water then return end
+	local cf = CFrame.lookAt(r.Position + r.Normal*0.025, r.Position+r.Normal)
+	for i=1,3 do
+		local w = i==1 and 0.42 or 0.14
+		local p = chip("Ink", V(w,w*0.7,0.04), rgb(118,30,48), cf*CFrame.new((i-1)*0.22, i==2 and 0.2 or 0,0), 2)
+		p.Shape, p.Transparency = Enum.PartType.Ball, 0.26
+		tween:Create(p,TweenInfo.new(0.8,Enum.EasingStyle.Linear,Enum.EasingDirection.Out,0,false,0.9),{Transparency=1}):Play()
+	end
+end
+
+function G.case(cam)
+	local now = os.clock()
+	if G.lowParticles or now < nextCase then return end
+	nextCase = now + 0.08
+	local cf = cam*CFrame.new(0.54,-0.36,-1.42)
+	local p = chip("Brass", V(0.085,0.032,0.032), rgb(234,177,81), cf, 0.42)
+	p.Shape, p.Material = Enum.PartType.Cylinder, Enum.Material.Metal
+	local up = cf*CFrame.new(0.42,0.3,0.06)*CFrame.Angles(0.7,0.4,1.8)
+	tween:Create(p,TweenInfo.new(0.1),{CFrame=up}):Play()
+	task.delay(0.1,function()
+		if p.Parent then tween:Create(p,TweenInfo.new(0.28,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{CFrame=cf*CFrame.new(1.5,-1.7,0.3)*CFrame.Angles(2,1,4),Transparency=1}):Play() end
+	end)
+end
+
+function G.shadow(model)
+	local rim=Instance.new("Highlight")
+	rim.DepthMode=Enum.HighlightDepthMode.Occluded
+	rim.FillTransparency, rim.OutlineTransparency, rim.OutlineColor=1,0.48,rgb(217,48,63)
+	rim.Parent=model
+	local head=model.head:FindFirstChildWhichIsA("BasePart",true)
+	if not head then return end
+	for _,x in {-0.22,0.22} do
+		local a=Instance.new("Attachment")
+		a.Position=V(x,-0.02,0.754)
+		a.Parent=head
+		local gui=Instance.new("BillboardGui")
+		gui.Size,gui.MaxDistance,gui.LightInfluence=UDim2.fromScale(0.22,0.18),125,0
+		gui.Parent=a
+		local eyeDot=Instance.new("Frame")
+		eyeDot.BackgroundColor3,eyeDot.BorderSizePixel,eyeDot.Size=rgb(255,45,43),0,UDim2.fromScale(1,1)
+		Instance.new("UICorner",eyeDot).CornerRadius=UDim.new(1,0)
+		eyeDot.Parent=gui
+	end
 end
 
 return G
