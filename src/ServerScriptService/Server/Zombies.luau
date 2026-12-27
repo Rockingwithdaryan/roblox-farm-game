@@ -182,7 +182,7 @@ local function blast(z, plr)
 	Net.Fx:FireAllClients("Boom", z.pos + Vector3.new(0, 4, 0), z.def.blast, z.def.tint)
 	for _, p in Z.people() do
 		if (p.pos - z.pos).Magnitude < z.def.blast * 0.8 then
-			p.hum:TakeDamage(z.def.damage)
+			p.hum:TakeDamage(z.def.burst or z.def.damage)
 			p.plr:SetAttribute("HitAt", os.clock())
 			Net.Fx:FireClient(p.plr, "Hurt", z.pos)
 		end
@@ -194,6 +194,8 @@ function Z.damage(z, amount: number, plr, opt)
 	if z.dead then return end
 	if os.clock() < Z.insta and not z.def.boss and not opt.dot then amount = 1e6 end
 	if z.def.armor and not opt.head then amount *= 0.6 end -- helmets off: headshots do full damage
+	-- Direct shots rupture a Bloater. The dead guard owns the single blast.
+	if z.def.fuse and opt.shot and amount > 0 then amount = math.max(amount, z.hp) end
 	z.hp -= amount
 	if plr then z.madUntil = os.clock() + 5 end -- being shot pulls a zombie off the tree
 	z.root:SetAttribute("HP", math.max(0, z.hp / z.max))
@@ -248,8 +250,8 @@ end
 
 -- Moves a zombie by force. Bosses hardly budge, and nothing is dragged through a gate that still stands.
 function Z.shove(z, by: Vector3)
-	if z.dead then return end
-	by = flat(by) * (z.def.boss and 0.12 or z.look == "brute" and 0.5 or 1)
+	if z.dead or z.def.treeOnly then return end
+	by = flat(by) * (z.def.boss and 0.12 or 1)
 	local to = z.pos + by
 	if z.gate and z.stage == "walk" then
 		local dir = C.Gates[z.gate].dir
@@ -275,13 +277,14 @@ local function hurtTree(z)
 end
 
 -- Zombies spread around the stone ring instead of piling up: each one claims its own place.
--- Weedrunners vault the wall and claw at the roots, spitters hang back, the rest pound the stones.
+-- Weedrunners and Shadows vault the wall and claw at the roots, spitters hang back, the rest pound the stones.
 local places = {
-	shambler = { row = "wall", r = 0, w = 4.2 }, brute = { row = "wall", r = 1.5, w = 9 }, king = { row = "wall", r = 4, w = 16 },
+	walker = { row = "wall", r = 0, w = 4.2 }, giant = { row = "wall", r = 1.5, w = 9 }, bloater = { row = "wall", r = 0.6, w = 5.4 },
+	crawler = { row = "wall", r = 0.6, w = 4.6 }, shadow = { row = "roots", r = -8.5, w = 4.2 }, king = { row = "wall", r = 4, w = 16 },
 	runner = { row = "roots", r = -8.5, w = 4.2 }, spitter = { row = "back", r = 17, w = 7 },
 }
 local function claim(z)
-	local p = places[z.look]
+	local p = places[z.look] or places.walker
 	local r = C.TreeRadius + p.r
 	local start = math.atan2(z.pos.Z, z.pos.X) + (math.random() - 0.5) * 0.7
 	for i = 0, 60 do
@@ -301,11 +304,31 @@ local function claim(z)
 	end
 end
 
+-- A bloater with a player beside it stops, swells for a moment, then goes off. Returns true while it does.
+function Z.fuse(z, now: number, people): boolean
+	local def = z.def
+	if not def.fuse then return false end
+	if not z.fuseAt then
+		for _, p in people do
+			if (p.pos - z.pos).Magnitude < def.fuse then
+				z.fuseAt = now + def.fuseTime
+				z.root:SetAttribute("Fuse", def.fuseTime)
+				Net.Fx:FireAllClients("Fuse", z.pos, def.blast * 0.8, def.fuseTime)
+				break
+			end
+		end
+	elseif now >= z.fuseAt then
+		Z.damage(z, 1e6, nil, { dot = true })
+	end
+	return z.fuseAt ~= nil
+end
+
 local function think(z, dt, now, people)
 	if not z.gate then return end -- not one of the night's own
 	local def = z.def
 	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
-	local speed = z.speed * (z.slowUntil > now and z.slow or 1)
+	local factor = z.slowUntil > now and z.slow or 1
+	local speed = z.speed * (def.treeOnly and math.max(0.65, factor) or factor)
 	local goal, reach, strike, tree
 	local dir = C.Gates[z.gate].dir
 	local side = Vector3.new(-dir.Z, 0, dir.X)
@@ -314,15 +337,16 @@ local function think(z, dt, now, people)
 		local gate = Z.gates[z.gate]
 		goal = dir * (C.WallRadius + 1) + side * z.lane
 		if gate.planks > 0 then
-			reach, strike = 4, function() hitGate(gate, def.damage * (z.look == "brute" and 2 or 1)) end
+			reach, strike = 4, function() hitGate(gate, def.damage * (z.look == "giant" and 2 or 1)) end
 		elseif here:Dot(dir) < C.WallRadius + 3 then
 			z.stage = "in"
 		end
 	end
+	if Z.fuse(z, now, people) then return end
 	if z.stage == "in" then
-		local best = 40
+		local best = def.treeOnly and 0 or 40
 		-- at the tree they ignore players unless one is close or shooting them
-		if here.Magnitude < C.TreeRadius + 8 then best = (z.madUntil or 0) > now and 34 or 12 end
+		if here.Magnitude < C.TreeRadius + 8 and not def.treeOnly then best = (z.madUntil or 0) > now and 34 or 12 end
 		for _, p in people do
 			local d = flat(p.pos - z.pos).Magnitude
 			if d < best and math.abs(p.pos.Y - z.pos.Y) < 11 then
@@ -335,7 +359,7 @@ local function think(z, dt, now, people)
 				end
 			end
 		end
-		if not goal and Z.turrets then
+		if not goal and Z.turrets and not def.treeOnly then
 			local t = Z.turrets.nearest(z.pos, def.ranged and 34 or 13)
 			if t then
 				goal, reach = flat(t.pos), def.reach + 2
@@ -445,7 +469,7 @@ local function pick(day, wave)
 	local pool = {}
 	for kind, d in C.Zombies do
 		if not d.boss and not d.rare and day >= (d.from or 1) then
-			local w = ({ shambler = 10, runner = 3 + day * 0.3, spitter = 2 + day * 0.15, brute = 0.6 + day * 0.12, husk = 1 + day * 0.2, screamer = 0.8 + day * 0.05, bloater = 0.5 + day * 0.08 })[kind]
+			local w = ({ shambler = 10, crawler = 3 + day * 0.2, shadow = 1.6 + day * 0.25, brute = 0.6 + day * 0.12, bloater = 1 + day * 0.12, runner = 1.5 + day * 0.1, spitter = 2 + day * 0.1, husk = 1 + day * 0.15, screamer = 0.8 + day * 0.05 })[kind]
 			for _ = 1, math.ceil(w) do table.insert(pool, kind) end
 		end
 	end

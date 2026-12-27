@@ -100,7 +100,7 @@ function act.charge(plr, d, origin, tip, hits, x, dmg)
 			fx("Shatter", mid(z), 10)
 			Z.splash(z.pos, 10, dmg * 0.5, plr, {})
 		end
-		Z.damage(z, dmg * (0.25 + 0.75 * x) * (h.head and d.head or 1), plr, { head = h.head })
+		Z.damage(z, dmg * (0.25 + 0.75 * x) * (h.head and d.head or 1), plr, { head = h.head, shot = true })
 		if not z.dead then
 			local time = 0.8 + 2.2 * x
 			if z.def.boss then slow(z, 0.6, time)
@@ -157,7 +157,7 @@ function act.hook(plr, d, origin, tip, hits, _, dmg)
 	local mine = own(plr)
 	local caught, ids = {}, {}
 	for _, h in along(hits, origin, tip, d.range, 4, 5) do
-		Z.damage(h.z, dmg * (h.head and d.head or 1), plr, { head = h.head })
+		Z.damage(h.z, dmg * (h.head and d.head or 1), plr, { head = h.head, shot = true })
 		if not h.z.dead then
 			slow(h.z, 0.12, 3)
 			table.insert(caught, h.z)

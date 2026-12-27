@@ -193,7 +193,7 @@ function W.start()
 		local dmg = d.damage * mult
 		if d.splash then
 			if (tip - origin).Magnitude <= d.range + 10 then
-				Z.splash(tip, d.splash, dmg, plr, {})
+				Z.splash(tip, d.splash, dmg, plr, { shot = true })
 				Net.Fx:FireAllClients("Boom", tip, d.splash, d.color)
 			end
 			return
@@ -207,7 +207,7 @@ function W.start()
 				if z and (z.pos - origin).Magnitude <= d.range + z.def.height + 8 then
 					local head = h[2] == true and d.head
 					struck[z] = true
-					Z.damage(z, dmg * (head or 1), plr, { head = head })
+					Z.damage(z, dmg * (head or 1), plr, { head = head, shot = not d.melee })
 				end
 			end
 		end

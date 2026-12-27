@@ -64,6 +64,7 @@ end
 local function step(z, dt, now, people)
 	local def = z.def
 	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
+	if Z.fuse(z, now, people) then return end
 	local best, prey = (z.madUntil or 0) > now and 110 or 52, nil
 	local roof = z.pos.Y
 	for _, q in people do

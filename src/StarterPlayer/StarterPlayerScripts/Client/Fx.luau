@@ -169,10 +169,10 @@ end
 local PETAL, BARK = rgb(255, 170, 214), rgb(120, 62, 50)
 function on.TreeHit(at, kind)
 	local near = (at - workspace.CurrentCamera.CFrame.Position).Magnitude < 190
-	local big = kind == "brute" or kind == "king"
+	local big = kind == "giant" or kind == "king"
 	if near then
 		if kind == "spitter" then Fx.burst(at, rgb(150, 230, 80), 6, 18, 0.7)
-		else Fx.burst(at, kind == "runner" and BARK or rgb(150, 144, 150), big and 9 or 4, big and 30 or 18, big and 1.1 or 0.55) end
+		else Fx.burst(at, (kind == "runner" or kind == "shadow") and BARK or rgb(150, 144, 150), big and 9 or 4, big and 30 or 18, big and 1.1 or 0.55) end
 		Fx.burst(at + Vector3.new(0, 4, 0), PETAL, big and 6 or 2, 14, 0.5)
 		if big then Fx.ring(at * Vector3.new(1, 0, 1) + Vector3.new(0, C.Ground + 0.6, 0), kind == "king" and 16 or 9, rgb(255, 120, 100), 0.5) end
 	end
@@ -252,6 +252,12 @@ end
 function on.Scream(pos)
 	for i = 1, 3 do task.delay(i * 0.14, function() Fx.ring(pos + Vector3.new(0, 4, 0), 10 + i * 8, rgb(190, 120, 255), 0.5) end) end
 	Kit.sound("groan", pos, 3)
+end
+-- a bloater is about to burst: the ring on the ground is as far as it hurts
+function on.Fuse(pos, r, life)
+	Fx.ring(pos + Vector3.new(0, 0.6, 0), r, rgb(255, 90, 50), life)
+	task.delay(life * 0.5, function() Fx.ring(pos + Vector3.new(0, 0.6, 0), r, rgb(255, 200, 60), life * 0.5) end)
+	Kit.sound("groan", pos, 2.2)
 end
 function on.Slam(pos, r) Fx.ring(pos + Vector3.new(0, 1, 0), r, rgb(255, 120, 40), 0.7) Kit.sound("boom", pos, 0.6) end
 function on.LevelUp(pos)

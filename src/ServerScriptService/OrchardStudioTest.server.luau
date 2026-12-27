@@ -53,7 +53,7 @@ local function horde(plr)
  if not char then return end
  local at,look=char:GetPivot().Position,char:GetPivot().LookVector*Vector3.new(1,0,1)
  local side=Vector3.new(-look.Z,0,look.X)
- local kinds={"shambler","shambler","runner","shambler","brute","shambler"}
+ local kinds={"shambler","crawler","shadow","shambler","brute","bloater"}
  for i=0,11 do
   local pos=at+look*(24+i//6*9)+side*((i%6-2.5)*6)-Vector3.new(0,3,0)
   local z=Z.make(kinds[i%6+1],3,pos,-look)

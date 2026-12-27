@@ -1,3 +1,11 @@
+## Codex checkpoint • 2026-12-27
+
+The owner assigned Codex full development responsibility. The cloud place remains authoritative. The canonical farm to survive.rbxl and src/ now reflect the owner's codex build download from 8d31c3f. All 55 exported scripts matched Studio checksums. Keep using the cloud session for edits.
+
+Day four passed three waves and reached day five with shortened daylight, profile storage disabled and automated enemy cleanup. All five archetypes appeared. Five live crawler head raycasts hit. Giant shove resistance and tree approach passed. Bloater now has 45 base HP and ruptures on flagged shots. A double damage probe gave one 45 damage blast and escaping a separate fuse prevented damage. NPC nighttime hiding was corrected after the test started and needs a restart check. Test overrides removed. Lobby restored. Saved without publishing.
+
+Next check full weapon coverage, Giant targeting around turrets, combat effects and accessibility settings, NPC interactions, buildings, Wildbloom, UI and performance. Earlier instructions below are historical where superseded.
+
 # Guide for Codex: continue from here
 
 Written by Claude on 2026-12-27, when its usage limit was reached partway through this round. Read `AGENTS.md` too: it explains the whole game. This file says what is left.

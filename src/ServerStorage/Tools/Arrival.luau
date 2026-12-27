@@ -113,7 +113,7 @@ function S.build()
 		table.insert(list, { text = q[2], at = UDim2.fromScale(x + 0.012, 0.69), size = UDim2.fromScale(0.21, 0.24) })
 	end
 	words(sheet, Enum.NormalId.Front, list, 34)
-	for i, key in { "C_CARROT", "T_CARROT", "Z_SHAMBLER", "TR_THUNDERORCHID" } do show(p, key, how * CF(10 - (i - 1) * 6.6, 9.4, -1.7), 3.5) end
+	for i, key in { "C_CARROT", "T_CARROT", "Z_WALKER", "TR_THUNDERORCHID" } do show(p, key, how * CF(10 - (i - 1) * 6.6, 9.4, -1.7), 3.5) end
 	for _, x in { -8, 8 } do light(part(p, V(1.6, 0.4, 0.8), how * CF(x, 13.6, -1.6), CREAM, M.Neon, nil, flat), CREAM, 18, 1.3) end
 
 	-- things worth playing for, turning on their stands

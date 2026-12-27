@@ -27,6 +27,8 @@ local function build(key: string)
 			-- meshes disagree about which side is left, so go by position
 			kind = (kind:find("arm") and "arm" or "leg") .. (c.X < 0 and "L" or "R")
 			joint = c + Vector3.new(0, s.Y * 0.4, 0)
+			-- a crawler lies flat: arms join at their back end, legs at their front end
+			if key == "Z_CRAWLER" then joint = c + Vector3.new(0, 0, s.Z * (kind:find("arm") and 0.4 or -0.4)) end
 		elseif kind == "head" then
 			joint = c - Vector3.new(0, s.Y * 0.4, 0)
 		else
@@ -38,6 +40,7 @@ local function build(key: string)
 				d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, true
 				d:SetAttribute("Limb", kind)
 				table.insert(rig.parts, d)
+				if kind == "torso" then rig.belly, rig.bellySize = d, d.Size end
 				table.insert(rig.offsets, inv * d.CFrame)
 				table.insert(rig.limbOf, kind)
 			end
@@ -70,7 +73,7 @@ local function addZombie(root)
 	local def = C.Zombies[kind]
 	local look = def.look or kind
 	local rig = build("Z_" .. look:upper())
-	if def.tint then
+	if def.tint and not def.plain then
 		local glow = Instance.new("Highlight")
 		glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency = def.tint, def.tint, def.rare and 0.35 or 0.62, def.rare and 0 or 0.7
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -112,6 +115,14 @@ local function addZombie(root)
 	root:GetAttributeChangedSignal("Swing"):Connect(function()
 		z.swing = os.clock()
 		if math.random() < 0.3 then Kit.sound("groan", root.Position, z.def.boss and 0.6 or 1) end
+	end)
+	root:GetAttributeChangedSignal("Fuse"):Connect(function()
+		z.fuse, z.fuseTime = os.clock(), root:GetAttribute("Fuse")
+		local hot = Instance.new("Highlight")
+		hot.FillColor, hot.OutlineColor, hot.FillTransparency = Color3.fromRGB(255, 80, 40), Color3.fromRGB(255, 220, 90), 1
+		hot.DepthMode = Enum.HighlightDepthMode.Occluded
+		hot.Parent = rig.model
+		z.hot = hot
 	end)
 	root:GetAttributeChangedSignal("Dead"):Connect(function()
 		z.died = os.clock()
@@ -163,18 +174,35 @@ function P.blast(pos: Vector3, r: number, power: number)
 	end
 end
 
+-- Flat on its belly: the arms take turns reaching and pulling, the legs drag behind.
+local function crawlAngles(z, now)
+	local s = math.sin(z.phase * 1.3)
+	local walk = math.clamp(z.speed / 7, 0, 1.3)
+	local t = (now - z.swing) / 0.6
+	local hit = t < 0.45 and t / 0.45 or t < 1 and 1 - (t - 0.45) / 0.55 or 0
+	local drop = t >= 0.45 and t < 1
+	return {
+		torso = CFrame.Angles(0, rad(s * 7 * walk), rad(s * 5 * walk)),
+		head = CFrame.Angles(rad(8 + math.sin(z.phase * 0.6) * 6 + z.flinch * 16 + hit * 14), rad(-s * 8 * walk), rad(math.sin(z.phase * 0.7) * 8)),
+		armL = CFrame.Angles(rad(math.max(0, s) * 26 * walk + hit * 62), rad(s * 12 * walk), 0) * CFrame.new(0, 0, s * 0.45 * walk),
+		armR = CFrame.Angles(rad(math.max(0, -s) * 26 * walk + hit * 62), rad(s * 12 * walk), 0) * CFrame.new(0, 0, -s * 0.45 * walk),
+		legL = CFrame.Angles(0, rad(-s * 15 * walk), 0), legR = CFrame.Angles(0, rad(-s * 15 * walk + 4), 0),
+	}, hit * (drop and -4 or 14) + z.flinch * 8, 0
+end
+
 local function zombieAngles(z, now)
+	if z.kind == "crawler" then return crawlAngles(z, now) end
 	local def, s = z.def, math.sin(z.phase)
 	local walk = math.clamp(z.speed / 7, 0, 1.3)
 	local t = (now - z.swing) / 0.6
-	local arm = z.kind == "runner" and 35 or z.kind == "brute" and 12 or z.kind == "king" and 15 or 78
+	local arm = z.kind == "runner" and 35 or z.kind == "shadow" and -38 or z.kind == "bloater" and 40 or z.kind == "giant" and 14 or z.kind == "king" and 15 or 78
 	local L, R = arm + s * 14 * walk, arm - s * 14 * walk
-	local lean = z.kind == "runner" and -24 or -8
+	local lean = z.kind == "shadow" and -14 - 14 * walk or z.kind == "runner" and -24 or -8
 	if t < 1 then
 		-- wind up over the head, then slam down
 		local lift = t < 0.45 and t / 0.45 or 1 - (t - 0.45) / 0.55
 		local up = t < 0.45 and arm + (150 - arm) * lift or 30 + 120 * lift
-		L, R = up, z.kind == "shambler" and arm or up
+		L, R = up, z.kind == "walker" and arm or up
 		lean -= (t > 0.45 and 16 or -8) * lift
 	end
 	local twist, nod = 0, 0
@@ -183,13 +211,13 @@ local function zombieAngles(z, now)
 		local n = (z.root:GetAttribute("Swing") or 0) % 2 == 0 and 1 or -1
 		local hit = t < 0.45 and t / 0.45 or t < 1 and 1 - (t - 0.45) / 0.55 or 0 -- up, then down hard
 		local drop = t >= 0.45 and t < 1
-		if z.kind == "runner" then
+		if z.kind == "runner" or z.kind == "shadow" then
 			L, R = 95 + math.sin(now * 17 + z.born) * 42, 95 - math.sin(now * 17 + z.born) * 42
 			lean, twist, nod = -20, math.sin(now * 8.5) * 9, math.sin(now * 11) * 12
 		elseif z.kind == "spitter" then
 			L, R = 30 - hit * 60, 30 - hit * 60
 			lean, nod = hit * (drop and -22 or 20), hit * (drop and -20 or 34)
-		elseif z.kind == "shambler" then
+		elseif z.kind == "walker" then
 			local high, low = 72 + hit * 92, 72 - hit * 20
 			L, R = n == 1 and high or low, n == 1 and low or high
 			lean, twist = -6 - (drop and hit * 16 or 0), n * hit * 16
@@ -253,13 +281,20 @@ function P.start()
 			local hidden = p.npc and night
 			if p.npc and p.hidden ~= hidden then
 				p.hidden = hidden
-				p.rig.model.Parent = hidden and nil or folder
+				p.rig.model.Parent = if hidden then nil else folder
 			end
 			if (far < 420 or not p.placed) and not hidden then
 				p.placed = true -- pose everyone once, even far away, so nobody is left at the model's origin
 				local angles, lean, bob
 				if p.zombie then angles, lean, bob = zombieAngles(p, now) else angles, lean, bob = npcAngles(p, now, cam) end
 				local half = p.rig.size.Y / 2
+				if p.fuse then
+					-- a bloater about to burst swells, shakes and glows faster and faster
+					local k = math.min(1, (now - p.fuse) / p.fuseTime)
+					p.rig.belly.Size = p.rig.bellySize * (1 + 0.35 * k + 0.05 * math.sin(now * 45) * k)
+					p.hot.FillTransparency = 0.75 - 0.55 * k * (0.5 + 0.5 * math.sin((now - p.fuse) * (14 + 26 * k)))
+					lean += math.sin(now * 50) * 3 * k
+				end
 				local rise = p.zombie and math.min(0, (now - p.born) / 0.9 - 1) * p.rig.size.Y or 0
 				local base = p.cf * CFrame.new(0, bob + rise, 0) * CFrame.Angles(rad(lean), 0, 0)
 				if p.zombie then

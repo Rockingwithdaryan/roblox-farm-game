@@ -242,15 +242,21 @@ C.Tree = {
 
 -- ZOMBIES ------------------------------------------------------------------
 C.Zombies = {
-	shambler = { name = "Shambler", hp = 70, speed = 10, damage = 12, rate = 1.2, coins = 10, scale = 1, reach = 5, height = 6 },
+	-- THE FIVE ARCHETYPES (models: Z_WALKER, Z_GIANT, Z_SHADOW, Z_CRAWLER, Z_BLOATER). look: which body it wears, if not its own id
+	shambler = { name = "Walker", look = "walker", hp = 70, speed = 10, damage = 12, rate = 1.2, coins = 10, scale = 1, reach = 5, height = 6 },
 	runner = { name = "Weedrunner", hp = 50, speed = 19, damage = 9, rate = 0.8, coins = 14, scale = 0.9, reach = 5, height = 5.4, from = 2 },
 	spitter = { name = "Rot Spitter", hp = 90, speed = 10, damage = 14, rate = 2.4, coins = 20, scale = 1, reach = 42, ranged = true, height = 6, from = 4 },
-	brute = { name = "Stump Brute", hp = 480, speed = 8, damage = 40, rate = 1.9, coins = 60, scale = 1, reach = 8, height = 10, from = 3 },
+	-- treeOnly: walks past players and turrets, straight to the Heart Tree
+	brute = { name = "Giant", look = "giant", treeOnly = true, hp = 480, speed = 8, damage = 40, rate = 1.9, coins = 60, scale = 1, reach = 8, height = 12, from = 3 },
+	shadow = { name = "Shadow", hp = 30, speed = 24, damage = 24, rate = 1, coins = 18, scale = 1, reach = 5, height = 5.6, from = 3 },
+	crawler = { name = "Crawler", hp = 50, speed = 13, damage = 9, rate = 1, coins = 11, scale = 1, reach = 5, height = 2.4, from = 2 },
+	-- fuse: a player this close sets it off. It stops, swells for fuseTime seconds, then blows up (blast is the radius)
+	bloater = { name = "Bloater", tint = rgb(150, 220, 90), plain = true, hp = 45, speed = 9, damage = 14, burst = 45, rate = 1.8, coins = 30, scale = 1, reach = 5, height = 6.4, from = 4, blast = 16, fuse = 9, fuseTime = 1.1 },
+	-- THE SPECIAL ONES
 	-- look: borrows another zombie's body and habits. tint: washes it in a color
-	husk = { name = "Halden Husk", look = "shambler", tint = rgb(108, 124, 92), hp = 230, speed = 9, damage = 16, rate = 1.3, coins = 32, scale = 1, reach = 5, height = 6, from = 5, armor = true },
+	husk = { name = "Halden Husk", look = "walker", tint = rgb(108, 124, 92), hp = 230, speed = 9, damage = 16, rate = 1.3, coins = 32, scale = 1, reach = 5, height = 6, from = 5, armor = true },
 	screamer = { name = "Screamer", look = "runner", tint = rgb(190, 120, 255), hp = 80, speed = 13, damage = 8, rate = 1, coins = 34, scale = 1, reach = 5, height = 5.4, from = 6 },
-	bloater = { name = "Bloater", look = "brute", tint = rgb(150, 220, 90), hp = 300, speed = 9, damage = 24, rate = 1.8, coins = 48, scale = 1, reach = 7, height = 10, from = 7, blast = 16 },
-	gilded = { name = "Gilded Shambler", look = "shambler", tint = rgb(255, 200, 50), hp = 160, speed = 15, damage = 6, rate = 1.4, coins = 120, scale = 1, reach = 5, height = 6, rare = true },
+	gilded = { name = "Gilded Walker", look = "walker", tint = rgb(255, 200, 50), hp = 160, speed = 15, damage = 6, rate = 1.4, coins = 120, scale = 1, reach = 5, height = 6, rare = true },
 	king = { name = "The Harvest King", hp = 3200, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true },
 	warden = { name = "The Rootbound Warden", look = "king", tint = rgb(120, 200, 255), hp = 3000, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "runner" },
 }
@@ -268,9 +274,9 @@ C.Events = {
 }
 -- RUINS BY DAY: zombies wait in the ruined places. danger is set for each place in Places.Points.
 C.Ruins = {
-	{ count = 4, kinds = { "shambler", "shambler", "shambler", "runner" }, hp = 1, crates = { "rusty" } },
-	{ count = 9, kinds = { "shambler", "shambler", "runner", "husk", "spitter" }, hp = 1.2, crates = { "army" } },
-	{ count = 13, kinds = { "shambler", "runner", "husk", "spitter", "screamer", "bloater" }, hp = 1.4, crates = { "army", "rusty" } },
+	{ count = 4, kinds = { "shambler", "shambler", "crawler", "runner" }, hp = 1, crates = { "rusty" } },
+	{ count = 9, kinds = { "shambler", "shambler", "crawler", "shadow", "husk", "spitter" }, hp = 1.2, crates = { "army" } },
+	{ count = 13, kinds = { "shambler", "shadow", "crawler", "husk", "spitter", "screamer", "bloater" }, hp = 1.4, crates = { "army", "rusty" } },
 }
 -- THE FIRST DAYS: smaller waves on nights 1 and 2, quick crops on day 1, and the sun waits for anyone still in the tutorial.
 C.FirstNights = { 0.6, 0.8 }
