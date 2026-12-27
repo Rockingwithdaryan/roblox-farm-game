@@ -1,0 +1,94 @@
+local Run=game:GetService("RunService")
+if not Run:IsStudio() then return end
+local RS=game:GetService("ReplicatedStorage")
+local C=require(RS.Shared.Config)
+local Look=require(RS.Shared.TurretLook)
+local previews={
+ mix_chili_tomato_5={"TR_DRAGONFRUIT","Dragonfruit"},
+ mix_lettuce_cabbage_5={"TR_FROSTLOTUS","Frost Lotus"},
+ mix_corn_chili_5={"TR_THUNDERORCHID","Thunder Orchid"},
+ mix_sunflower_corn_5={"TR_SOLARBLOOM","Solar Bloom"},
+ mix_pumpkin_sunflower_5={"TR_VOIDROSE","Void Rose"},
+}
+local original=Look.key
+local names={}
+local function skins(on)
+ for id,pair in previews do
+  local d=C.turret(id)
+  if d then
+   names[id]=names[id] or d.name
+   d.name=on and (pair[2].." • Test") or names[id]
+  end
+ end
+ Look.key=on and function(id)
+  local entry=previews[id]
+  if entry and RS.Assets:FindFirstChild(entry[1]) then return entry[1] end
+  return original(id)
+ end or original
+end
+local H=game.ServerScriptService.Server
+local Data=require(H.Data)
+local W=require(H.Combat)
+local T=require(H.Turrets)
+local Players=game:GetService("Players")
+local backup={}
+local originalCap=T.cap
+local function clone(t)
+ if type(t)~="table" then return t end
+ local c={} for k,v in t do c[k]=clone(v) end return c
+end
+local function protect(plr)
+ if Data.get(plr) then plr:SetAttribute("NoSave",true) end
+end
+local function refresh()
+ local any=next(backup)~=nil
+ skins(any)
+ T.cap=any and function() return math.max(100,originalCap()) end or originalCap
+ RS.State:SetAttribute("TurretCap",T.cap())
+end
+local event=Instance.new("RemoteEvent")
+event.Name="OrchardStudioToggle"
+event.OnServerEvent:Connect(function(plr,on)
+ if not Run:IsStudio() or typeof(on)~="boolean" or (backup[plr]~=nil)==on then return end
+ local p=Data.get(plr)
+ if not p or not W.ammo[plr] then return end
+ if on then
+  for _,other in Players:GetPlayers() do protect(other) end
+  local temp=clone(p)
+  backup[plr]={profile=p,ammo=W.ammo[plr]}
+  Data.profiles[plr]=temp
+  temp.coins=999999
+  for id in C.Weapons do temp.weapons[id]=temp.weapons[id] or 0 end
+  for i,id in C.CropOrder do
+   temp.items[id]=999
+   temp.items["seed_"..id]=999
+   temp.items["rare_"..id]=99
+   for tier=1,#C.Tiers do temp.items[C.mixId(id,C.CropOrder[i%#C.CropOrder+1],tier)]=10 end
+  end
+  for id in previews do temp.items[id]=10 end
+  W.setup(plr)
+  for _,g in W.ammo[plr].guns do g.reserve=9999 end
+ else
+  local b=backup[plr]
+  Data.profiles[plr]=b.profile
+  W.ammo[plr]=b.ammo
+  backup[plr]=nil
+ end
+ refresh()
+ local a=W.ammo[plr]
+ a.drawn=false
+ a.held="popper"
+ W.hold(plr,W.armed(plr) and "popper" or nil)
+ plr:SetAttribute("OrchardTesting",on)
+ Data.push(plr)
+ W.push(plr)
+ event:FireClient(plr,on)
+end)
+Players.PlayerRemoving:Connect(function(plr) backup[plr]=nil refresh() end)
+event.Parent=RS
+local function attach(plr)
+ local gui=plr:WaitForChild("PlayerGui")
+ if not gui:FindFirstChild("OrchardControls") then local screen=Instance.new("ScreenGui") screen.Name="OrchardControls" screen.ResetOnSpawn=false screen.DisplayOrder=25 script.OrchardControls:Clone().Parent=screen screen.Parent=gui end
+end
+Players.PlayerAdded:Connect(attach)
+for _,plr in Players:GetPlayers() do task.spawn(attach,plr) end

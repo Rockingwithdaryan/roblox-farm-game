@@ -15,6 +15,18 @@ function Look.make(id: string): (Model, Vector3)
 	local d = C.turret(id)
 	local m = RS.Assets[Look.key(id)]:Clone()
 	if d.mix then m:ScaleTo(m:GetScale() * d.tier.size) end
+	if d.mix then
+		for _, petal in m:GetDescendants() do
+			if petal.Name == "CrownLeaf" then
+				petal.Color = d.tier.color:Lerp(d.glow, 0.32)
+				petal.Size *= Vector3.new(0.74 + d.tierIndex * 0.11, 1, 1)
+			elseif petal.Name == "Dew" then
+				petal.Color = d.tier.color
+				petal.Transparency = d.tierIndex < 2 and 1 or 0
+				petal.Size *= 0.65 + d.tierIndex * 0.14
+			end
+		end
+	end
 	local box, size = m:GetBoundingBox()
 	if not m:GetAttribute("KeepPivot") then m.WorldPivot = box end
 	if not d.mix then return m, size end

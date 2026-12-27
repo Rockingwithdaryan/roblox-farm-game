@@ -279,27 +279,32 @@ local pickA, pickB
 function Menus.mix()
 	if wheel.Visible then return end
 	pickA, pickB = nil, nil
-	show("mix", "Mixing Cauldron", "Pick two rare seeds. The first shapes the turret, the second gives it a power.", function()
+	show("mix", "Seed Cauldron", "Choose a rare seed for the turret shape, then one for its power.", function()
 		local function have(id, other) return Kit.count("rare_" .. id) - (other == id and 1 or 0) end
 		if pickA and have(pickA, pickB) < 1 then pickA = nil end
 		if pickB and have(pickB, pickA) < 1 then pickB = nil end
 		n += 1
-		local top = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 176), BackgroundColor3 = col.card, Round = 14, Line = col.edge, Parent = list })
-		for i, p in { { pickA, "Shape" }, { pickB, "Power" } } do
-			local box = make("Frame", { Position = UDim2.fromOffset(14 + (i - 1) * 118, 14), Size = UDim2.fromOffset(104, 104), BackgroundColor3 = p[1] and C.RareSeeds[p[1]].color:Lerp(col.slot, 0.35) or col.slot, Round = 14, Line = col.wood, Parent = top })
+		local top = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 176), BackgroundColor3 = Color3.fromRGB(30, 52, 52), Round = 18, Line = col.honey, Parent = list })
+		local wash = Instance.new("UIGradient")
+		wash.Color = ColorSequence.new(Color3.fromRGB(255,255,255), Color3.fromRGB(150,168,201))
+		wash.Rotation = 28
+		wash.Parent = top
+		for i, p in { { pickA, "1   Shape" }, { pickB, "2   Power" } } do
+			local box = make("Frame", { Position = UDim2.fromOffset(14 + (i - 1) * 118, 14), Size = UDim2.fromOffset(104, 104), BackgroundColor3 = p[1] and C.RareSeeds[p[1]].color:Lerp(col.slot, 0.35) or Color3.fromRGB(40, 73, 70), Round = 20, Line = p[1] and col.gold or Color3.fromRGB(104,155,136), Parent = top })
 			if p[1] then Kit.icon("C_" .. p[1]:upper(), { Size = UDim2.fromScale(1, 1), Parent = box })
-			else make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = "?", Font = Kit.head, TextSize = 46, TextColor3 = col.gold, Parent = box }) end
-			make("TextLabel", { Position = UDim2.fromOffset(14 + (i - 1) * 118, 122), Size = UDim2.fromOffset(104, 42), TextSize = 16, TextWrapped = true, TextColor3 = col.ink, Text = p[1] and (i == 1 and C.Crops[p[1]].name .. " Turret" or C.RareSeeds[p[1]].power) or p[2], Parent = top })
+			else make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = "+", Font = Kit.head, TextSize = 48, TextColor3 = col.gold, Parent = box }) end
+			make("TextLabel", { Position = UDim2.fromOffset(14 + (i - 1) * 118, 122), Size = UDim2.fromOffset(104, 42), TextSize = 16, TextWrapped = true, TextColor3 = col.paper, Text = p[1] and (i == 1 and C.Crops[p[1]].name .. " Turret" or C.RareSeeds[p[1]].power) or p[2], Parent = top })
 		end
 		local ready = pickA and pickB
 		local odds = C.mixOdds(pickA or "carrot", pickB or "carrot")
 		for i, t in C.Tiers do
-			local chip = make("Frame", { Position = UDim2.fromOffset(252 + (i - 1) * 82, 14), Size = UDim2.fromOffset(76, 74), BackgroundColor3 = t.color:Lerp(col.bark, 0.25), BackgroundTransparency = ready and 0 or 0.5, Round = 10, Parent = top })
-			make("TextLabel", { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 30), Font = Kit.head, TextSize = 21, Outline = 1.5, Text = ready and string.format("%.1f%%", odds[i] * 100) or "?", Parent = chip })
-			make("TextLabel", { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 22), TextSize = 15, Outline = 1, Text = t.name, Parent = chip })
+			local chip = make("Frame", { Position = UDim2.fromOffset(252 + (i - 1) * 82, 14), Size = UDim2.fromOffset(76, 74), BackgroundColor3 = t.color:Lerp(Color3.fromRGB(17,28,40), 0.62), BackgroundTransparency = ready and 0 or 0.35, Round = 12, Line = t.color, Parent = top })
+			make("Frame", { Position = UDim2.fromOffset(8, 65), Size = UDim2.fromOffset(60, 4), BackgroundColor3 = t.color, Round = 2, Parent = chip })
+			make("TextLabel", { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 30), Font = Kit.head, TextSize = 21, Outline = 1.5, Text = ready and string.format("%.1f%%", odds[i] * 100) or "–", Parent = chip })
+			make("TextLabel", { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 22), TextSize = 14, Outline = 1, Text = t.name, Parent = chip })
 		end
-		make("TextLabel", { Position = UDim2.fromOffset(252, 96), Size = UDim2.fromOffset(240, 68), TextSize = 16, TextWrapped = true, TextColor3 = col.inkDim, TextXAlignment = Enum.TextXAlignment.Left, Text = ready and "Pricier seeds improve the odds. Mythic and Worldroot turrets get both seeds' powers." or "Harvest any crop for a small chance of a rare seed. Pricier crops drop them more often.", Parent = top })
-		local go, label = Kit.button({ Position = UDim2.fromOffset(506, 102), Size = UDim2.fromOffset(150, 56), Active = ready ~= nil, Parent = top }, ready and col.leaf or Color3.fromRGB(196, 176, 146), "Mix", 24)
+		make("TextLabel", { Position = UDim2.fromOffset(252, 96), Size = UDim2.fromOffset(240, 68), TextSize = 16, TextWrapped = true, TextColor3 = col.paper, TextXAlignment = Enum.TextXAlignment.Left, Text = ready and "Mythic and Worldroot turrets inherit both powers." or "Choose two seeds to see your odds. Find rare seeds by harvesting crops.", Parent = top })
+		local go, label = Kit.button({ Position = UDim2.fromOffset(506, 102), Size = UDim2.fromOffset(150, 56), Active = ready ~= nil, Parent = top }, ready and Color3.fromRGB(29,132,95) or Color3.fromRGB(196, 176, 146), "Mix seeds", 21)
 		label.TextColor3 = ready and col.text or Color3.fromRGB(92, 70, 52)
 		local sent = false
 		go.Activated:Connect(function()
