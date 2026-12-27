@@ -64,7 +64,7 @@ local function makeReload(id: string, empty: boolean, shells: number)
 		local m, s = at.mag or g + V(0, -0.5, small and 0.1 or -0.8), box.mag or V(0.2, 0.6, 0.4)
 		local well = small and m + V(-0.02, -0.2, 0) or m + V(-0.05, -s.Y * 0.24, -0.04)
 		local slide = at.slide and at.slide + V(-box.slide.X / 2 - (small and 0 or 0.08), small and 0.08 or 0, small and box.slide.Z * 0.36 or 0) or g + V(-0.2, 0.3, -0.4)
-		local up = small and CF(-0.6, 0.95, -0.45) * turn(24, 26, -28) or CF(-0.45, 0.62, -0.25) * turn(17, 24, -32) -- up by the face, magazine toward the free hand
+		local up = small and CF(0.03, 0.62, -0.2) * turn(20, 11, -22) or CF(0.08, 0.5, -0.1) * turn(14, 9, -26) -- raised but kept to the side, magazine toward the free hand
 		local k = empty and 1 or 1.3 -- without the rack, the rest fills the time
 		local out = well + V(-0.03, small and -0.75 or -0.62, 0.06) -- clear of the gun
 		o.mag, o.well = { 0.2 * k, 0.63 * k }, well

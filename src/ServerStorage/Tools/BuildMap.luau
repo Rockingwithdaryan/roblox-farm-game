@@ -71,7 +71,7 @@ return function()
 	task.wait()
 	local blooms, vines, sparks = Instance.new("Model"), Instance.new("Model"), Instance.new("Model")
 	blooms.Name, vines.Name, sparks.Name = "Blossom", "Vines", "Sparks"
-	local glow = { rgb(255, 170, 214), rgb(255, 205, 232), rgb(255, 140, 200) }
+	local glow = { rgb(158, 85, 120), rgb(158, 103, 130), rgb(158, 70, 112) }
 	local function soft(m) for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false end end end
 	local tips = {}
 	for i = 1, 2200 do
@@ -109,12 +109,12 @@ return function()
 		end
 		if i % 2 == 0 then
 			local len = rng:NextNumber(10, 26)
-			part(sparks, "Thread", V(0.18, len, 0.18), CF(at - V(0, len / 2, 0)), rgb(255, 196, 226), M.Neon, nil, { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 0.45 })
-			part(sparks, "Bead", V(1.5, 1.5, 1.5), CF(at - V(0, len, 0)), rgb(255, 226, 160), M.Neon, "Ball", { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
+			part(sparks, "Thread", V(0.18, len, 0.18), CF(at - V(0, len / 2, 0)), rgb(150, 92, 112), M.Neon, nil, { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 0.7 })
+			part(sparks, "Bead", V(1.5, 1.5, 1.5), CF(at - V(0, len, 0)), rgb(186, 138, 78), M.Neon, "Ball", { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
 		end
 		if i % 5 == 0 then
 			local e = part(sparks, "Glow", V(26, 6, 26), CF(at + out * 20), nil, nil, nil, ghost)
-			B.light(e, rgb(255, 160, 210), 60, 1.5)
+			B.light(e, rgb(226, 160, 160), 60, 0.1)
 			local pe = Instance.new("ParticleEmitter")
 			pe.Name, pe.Texture = "Petals", "rbxasset://textures/particles/sparkles_main.dds"
 			pe.Color, pe.LightEmission, pe.Size = ColorSequence.new(rgb(255, 176, 214), rgb(255, 220, 236)), 0.6, NumberSequence.new(1.1)
@@ -136,7 +136,7 @@ return function()
 			local hit = workspace:Raycast(V(0, y, 0) + dir * 80, -dir * 80, tp)
 			local at = hit and hit.Position
 			if at and last and (at - last).Magnitude < 16 then
-				part(sparks, "Vein", V(0.7, 0.7, (at - last).Magnitude + 0.6), CFrame.lookAt((at + last) / 2, at), rgb(255, 150, 210), M.Neon, nil, { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
+				part(sparks, "Vein", V(0.7, 0.7, (at - last).Magnitude + 0.6), CFrame.lookAt((at + last) / 2, at), rgb(104, 36, 66), M.Neon, nil, { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
 			end
 			last = at
 		end
@@ -172,8 +172,8 @@ return function()
 			local cf = CFrame.lookAt(V(math.cos(a) * (R0 - 1.8), 2, math.sin(a) * (R0 - 1.8)), V(0, 2, 0))
 			part(pl, "Pillar", V(6, 8, 6), cf * CF(0, 4, 0), rgb(116, 112, 110), M.Slate)
 			part(pl, "PillarCap", V(7.4, 1.2, 7.4), cf * CF(0, 8.5, 0), rgb(190, 184, 172), M.Limestone)
-			part(pl, "Rune", V(1.6, 3.6, 0.3), cf * CF(0, 4.4, 3.1), rgb(255, 150, 210), M.Neon, nil, noHit)
-			B.light(part(pl, "Orb", V(3.2, 3.2, 3.2), cf * CF(0, 11, 0), rgb(255, 190, 224), M.Neon, "Ball", noHit), rgb(255, 200, 220), 26, 0.6)
+			part(pl, "Rune", V(1.6, 3.6, 0.3), cf * CF(0, 4.4, 3.1), rgb(92, 56, 42), M.CorrodedMetal, nil, noHit)
+			B.light(part(pl, "Orb", V(2, 2, 2), cf * CF(0, 9.7, 0), rgb(52, 38, 34), M.Slate, "Ball", noHit), rgb(255, 170, 100), 22, 0.45)
 		end
 		-- planting between the roots
 		local tr = RaycastParams.new()
@@ -216,7 +216,7 @@ return function()
 			local cf = CFrame.lookAt(p, V(0, 0, 0))
 			part(wall, "Hedge", V(17, 14, 6), cf * CF(0, 9.4, 0), rgb(66 + (i % 3) * 8, 122 + (i % 2) * 8, 56), M.Grass)
 			part(wall, "Base", V(17, 3, 7.4), cf * CF(0, 3, 0), rgb(138, 136, 140), M.Cobblestone)
-			if i % 3 == 1 then part(wall, "Rune", V(2, 4, 0.4), cf * CF(0, 8, -3.2), rgb(255, 170, 214), M.Neon) end
+			if i % 3 == 1 then part(wall, "Rune", V(2, 4, 0.4), cf * CF(0, 8, -3.2), rgb(92, 56, 42), M.CorrodedMetal) end
 		end
 	end
 	local gates = folder(farm, "Gates")
@@ -247,8 +247,15 @@ return function()
 	-- the altar: offerings by day, the Sunburst by night
 	part(farm, "AltarBase", V(1.4, 13, 13), CF(0, 2.6, 102) * CFrame.Angles(0, 0, rad(90)), rgb(132, 128, 138), M.Slate, "Cylinder")
 	part(farm, "Altar", V(3.4, 6, 6), CF(0, 5, 102) * CFrame.Angles(0, 0, rad(90)), rgb(158, 152, 160), M.Cobblestone, "Cylinder")
-	B.light(part(farm, "AltarFire", V(3, 3, 3), CF(0, 8.4, 102), rgb(255, 170, 214), M.Neon, "Ball"), rgb(255, 160, 210), 36, 2)
+	B.light(part(farm, "AltarFire", V(3, 3, 3), CF(0, 7.4, 102), rgb(52, 38, 34), M.Slate, "Ball"), rgb(255, 140, 70), 30, 0.9)
 	spot("Tree", 0, 102, 14, 6)
+	-- small fires on the altar and the planter's coals
+	for _, d in farm:GetDescendants() do
+		if d.Name == "AltarFire" or d.Name == "Orb" and d:IsA("BasePart") then
+			local f = Instance.new("Fire")
+			f.Size, f.Heat, f.Color, f.SecondaryColor, f.Parent = d.Name == "Orb" and 3 or 5, 5, rgb(236, 128, 52), rgb(120, 48, 24), d
+		end
+	end
 	-- the mixing cauldron: a pot of light on a stone ring, under an arch hung with the five tier colours
 	do
 		local mx, mz = -104, 44

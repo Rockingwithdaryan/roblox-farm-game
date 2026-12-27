@@ -216,7 +216,7 @@ function Fx.start()
 		local step = math.ceil(share * 10)
 		if step == lastStep then return end
 		lastStep = step
-		local color = rgb(120, 20, 24):Lerp(rgb(255, 150, 210), step / 10)
+		local color = rgb(90, 16, 18):Lerp(rgb(104, 36, 66), step / 10)
 		for _, v in veins do v.Color = color end
 	end
 	Kit.State:GetAttributeChangedSignal("TreeHP"):Connect(sicken)
@@ -225,43 +225,50 @@ function Fx.start()
 
 	local grade, clouds = Lighting:FindFirstChild("Grade"), workspace.Terrain:FindFirstChildOfClass("Clouds")
 	-- outdoor lamps burn low by day. They stream in as the player moves, so new ones are caught too
-	local lamps = {}
+	local lamps, bulbs = {}, {}
 	local function dimLamp(l, t)
-		Kit.tween(l, t, { Brightness = lamps[l] * (Kit.night() and 1 or 0.15) })
+		local night = Kit.night()
+		Kit.tween(l, t, { Brightness = lamps[l] * (night and 1 or 0.15) })
+		for p, color in bulbs[l] do Kit.tween(p, t, { Color = night and color or rgb(70, 58, 40) }) end
 	end
 	local function lamp(l)
 		if not l:IsA("PointLight") or lamps[l] then return end
 		local n, m = l.Parent.Name, l.Parent.Parent
 		if n == "H_LANTERN_glow" or n == "Flame" or n == "Glow" and m and m.Name == "D_LANTERN" then
 			lamps[l] = l.Brightness
+			bulbs[l] = {}
+			for _, p in n == "Glow" and m:GetChildren() or n ~= "Flame" and { l.Parent } or {} do
+				if p:IsA("BasePart") and p.Material == Enum.Material.Neon then bulbs[l][p] = n == "Glow" and rgb(214, 130, 62) or p.Color end
+			end
 			dimLamp(l, 0.1)
 		end
 	end
 	workspace.DescendantAdded:Connect(lamp)
 	workspace.DescendantRemoving:Connect(function(l)
-		if lamps[l] then l.Brightness = lamps[l] lamps[l] = nil end
+		for p, color in bulbs[l] or {} do p.Color = color end
+		if lamps[l] then l.Brightness = lamps[l] lamps[l], bulbs[l] = nil, nil end
 	end)
 	for _, l in workspace:GetDescendants() do lamp(l) end
 	local function phase()
 		local night = Kit.night()
-		-- days are dusty and washed out, nights keep their color
-		if grade then Kit.tween(grade, 2.5, { Saturation = night and 0 or -0.2, Contrast = night and 0.02 or 0.06, TintColor = night and rgb(255, 255, 255) or rgb(255, 240, 216) }) end
+		-- days are dusty and washed out, nights are cold and dim
+		if grade then Kit.tween(grade, 2.5, { Saturation = night and -0.15 or -0.28, Contrast = night and 0.08 or 0.12, TintColor = night and rgb(236, 242, 255) or rgb(250, 236, 214) }) end
 		if clouds then Kit.tween(clouds, 2.5, { Cover = night and 0.5 or 0.74, Color = night and rgb(84, 88, 120) or rgb(186, 166, 140) }) end
 		if night then
 			Kit.tween(dome, 1.6, { Size = Vector3.new(12, 0.1, 12), Transparency = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-			Kit.tween(Lighting, 2.5, { Ambient = rgb(74, 84, 122), OutdoorAmbient = rgb(84, 96, 140), Brightness = 1.6, ExposureCompensation = 0.25 })
-			Kit.tween(atmos, 2.5, { Density = 0.36, Haze = 1.4, Color = rgb(112, 126, 176), Decay = rgb(44, 48, 88) })
-			Kit.tween(glow, 2, { Brightness = 0.7, Color = rgb(150, 190, 255) })
+			Kit.tween(Lighting, 2.5, { Ambient = rgb(74, 82, 100), OutdoorAmbient = rgb(88, 98, 122), Brightness = 1.9, ExposureCompensation = 0.4 })
+			Kit.tween(atmos, 2.5, { Density = 0.36, Haze = 1.4, Color = rgb(78, 88, 108), Decay = rgb(28, 32, 44) })
+			Kit.tween(glow, 2, { Brightness = 0.2, Color = rgb(150, 170, 200) })
 		else
 			Kit.tween(dome, 2.2, { Size = Vector3.one * (C.WallRadius * 2 + 12), Transparency = 0.6 }, Enum.EasingStyle.Quart)
 			local rain = Kit.State:GetAttribute("Weather") == "Rain"
-			Kit.tween(Lighting, 2.5, { Ambient = rgb(106, 98, 88), OutdoorAmbient = rgb(156, 144, 126), Brightness = rain and 1.7 or 2.6, ExposureCompensation = 0.25 })
+			Kit.tween(Lighting, 2.5, { Ambient = rgb(80, 75, 68), OutdoorAmbient = rgb(116, 107, 94), Brightness = rain and 1.3 or 1.9, ExposureCompensation = 0 })
 			Kit.tween(atmos, 2.5, { Density = rain and 0.44 or 0.36, Haze = rain and 2.8 or 2.2, Color = rgb(206, 182, 148), Decay = rgb(130, 104, 78) })
-			Kit.tween(glow, 2, { Brightness = 1.5, Color = rgb(255, 180, 215) })
+			Kit.tween(glow, 2, { Brightness = 0.25, Color = rgb(236, 190, 170) })
 		end
 		for l in lamps do dimLamp(l, 2.5) end
-		-- the blossom dims while the tree sleeps
-		for _, l in blossom do Kit.tween(l, 2.5, { Brightness = night and 0.6 or 1.5 }) end
+		-- 66 of these overlap, so each one stays faint or the whole farm turns pink
+		for _, l in blossom do Kit.tween(l, 2.5, { Brightness = night and 0.12 or 0.1 }) end
 	end
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
 	phase()

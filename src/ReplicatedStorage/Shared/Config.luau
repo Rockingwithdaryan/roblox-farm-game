@@ -142,7 +142,7 @@ C.Weapons = {
 	harrow = { name = "Pump Shotgun", price = 450, damage = 17, head = 1.5, rate = 0.8, mag = 6, reserve = 42, reload = 2, range = 80, spread = 4.5, pellets = 8, recoil = 3.5, color = rgb(255, 190, 90), hearts = 0, desc = "Clears a gate in one blast." },
 	husker = { name = "AK-47", price = 900, damage = 12, head = 1.7, rate = 0.1, mag = 30, reserve = 240, reload = 1.8, range = 160, spread = 2, auto = true, recoil = 0.7, color = rgb(250, 220, 90), hearts = 2, desc = "Steady automatic fire." },
 	longstalk = { name = "M24 Rifle", price = 1400, damage = 130, head = 3, rate = 0.9, mag = 6, reserve = 48, reload = 2.2, range = 400, spread = 0.1, pierce = 3, recoil = 4, color = rgb(160, 255, 190), hearts = 3, desc = "One shot pierces three zombies." },
-	gourd = { name = "Grenade Launcher", price = 2600, damage = 190, rate = 1.1, mag = 2, reserve = 16, reload = 2.6, range = 200, spread = 0.4, splash = 15, recoil = 5, color = rgb(255, 140, 40), hearts = 5, desc = "Explosive rounds." },
+	gourd = { name = "Grenade Launcher", price = 2600, damage = 190, rate = 1.1, mag = 6, reserve = 18, reload = 4.2, range = 200, spread = 0.4, splash = 15, recoil = 5, color = rgb(255, 140, 40), hearts = 5, desc = "Explosive rounds." },
 	sunlance = { name = "M4 Carbine", price = 6000, damage = 34, head = 1.5, rate = 0.06, mag = 90, reserve = 360, reload = 2.8, range = 250, spread = 0.3, auto = true, pierce = 4, recoil = 0.3, color = rgb(255, 235, 130), hearts = 8, desc = "High-capacity automatic rifle. The seed crate can drop it early." },
 }
 C.WeaponUpgradeCost = { 400, 1200, 3000 }
