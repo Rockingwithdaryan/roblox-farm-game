@@ -71,7 +71,7 @@ local function addZombie(root)
 	local z = { root = root, rig = rig, kind = kind, def = C.Zombies[kind], cf = root.CFrame, phase = math.random() * 6, born = os.clock(), swing = -9, flinch = 0, speed = 0, zombie = true }
 	rig.model:SetAttribute("Id", tonumber(root.Name))
 	rig.model.Name = root.Name
-	local bar = Kit.make("BillboardGui", { Size = UDim2.fromScale(z.def.boss and 9 or 3.4, z.def.boss and 0.7 or 0.36), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y / 2 + 1.4, 0), MaxDistance = 160, Enabled = false, Parent = rig.model, Adornee = rig.parts[1] })
+	local bar = Kit.make("BillboardGui", { Size = UDim2.fromScale(z.def.boss and 9 or 3.4, z.def.boss and 0.7 or 0.36), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y / 2 + 1.4, 0), MaxDistance = 240, Enabled = false, Parent = rig.model, Adornee = rig.parts[1] })
 	local back = Kit.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Kit.color.bg, Parent = bar })
 	local fill = Kit.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Kit.color.bad, Parent = back })
 	root:GetAttributeChangedSignal("HP"):Connect(function()
@@ -189,7 +189,7 @@ function P.start()
 				p.hidden = hidden
 				p.rig.model.Parent = hidden and nil or folder
 			end
-			if (far < 260 or not p.placed) and not hidden then
+			if (far < 420 or not p.placed) and not hidden then
 				p.placed = true -- pose everyone once, even far away, so nobody is left at the model's origin
 				local angles, lean, bob
 				if p.zombie then angles, lean, bob = zombieAngles(p, now) else angles, lean, bob = npcAngles(p, now, cam) end

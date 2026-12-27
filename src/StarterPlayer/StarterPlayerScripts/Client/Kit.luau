@@ -132,6 +132,17 @@ function Kit.sound(name: string, at: Vector3?, pitch: number?)
 end
 
 function Kit.night(): boolean return Kit.State:GetAttribute("Phase") == "Night" end
+-- Weapons are always out at night, and can be drawn in the day too.
+Kit.drawn = false
+Kit.armedChanged = Instance.new("BindableEvent")
+function Kit.armed(): boolean return Kit.night() or Kit.drawn end
+function Kit.draw(on: boolean)
+	if Kit.drawn == on or Kit.night() then return end
+	Kit.drawn = on
+	Kit.armedChanged:Fire()
+	task.spawn(Kit.call, "draw", on)
+end
+Kit.State:GetAttributeChangedSignal("Phase"):Connect(function() Kit.drawn = false end)
 function Kit.count(id: string): number return Kit.profile and Kit.profile.items[id] or 0 end
 function Kit.call(...) return Kit.Net.Call:InvokeServer(...) end
 

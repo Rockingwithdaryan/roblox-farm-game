@@ -12,7 +12,7 @@ local Town = require(Server.Town)
 local State = RS.State
 local Net = RS.Net
 
-for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "Sun", EastOpen = false, Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "" } do
+for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "Sun", EastOpen = false, Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "", HouseLevel = 1, HouseWall = 1, HouseFloor = 1 } do
 	State:SetAttribute(k, v)
 end
 
@@ -44,7 +44,7 @@ local started = false
 local function onCharacter(plr, char)
 	local hum = char:WaitForChild("Humanoid")
 	Town.applyPerks(plr)
-	if State:GetAttribute("Phase") == "Night" and W.ammo[plr] then
+	if W.ammo[plr] and (State:GetAttribute("Phase") == "Night" or W.ammo[plr].drawn) then
 		task.wait(0.5)
 		W.hold(plr, W.ammo[plr].held)
 	end
@@ -70,6 +70,8 @@ local function onPlayer(plr)
 		Farm.import(w)
 		T.import(w)
 		T.refresh()
+	elseif plr == Data.host and not started then
+		Farm.furnish()
 	end
 	W.setup(plr)
 	Data.touch(plr)
@@ -103,6 +105,7 @@ function calls.place(plr, kind, id, pos, yaw)
 	return Farm.placeDecor(plr, id, pos, yaw)
 end
 function calls.equip(plr, id) return type(id) == "string" and W.equip(plr, id) end
+function calls.draw(plr, on) return W.draw(plr, on == true) end
 function calls.reload(plr) return W.reload(plr) end
 function calls.hello(plr) Data.touch(plr) W.push(plr) return true end
 Net.Call.OnServerInvoke = function(plr, name, ...)
@@ -127,7 +130,7 @@ local function gather()
 		local char = plr.Character
 		if char then
 			local a = (i - 1) / math.max(1, #Players:GetPlayers()) * math.pi * 2 + math.pi / 8 -- clear of Elder Sorrel and the workbenches
-			local pos = Vector3.new(math.cos(a), 0, math.sin(a)) * 32 + Vector3.new(0, C.Ground + 4, 0)
+			local pos = Vector3.new(math.cos(a), 0, math.sin(a)) * 96 + Vector3.new(0, C.Ground + 4, 0)
 			local hum = char:FindFirstChildOfClass("Humanoid")
 			if hum then hum.Sit = false end
 			pcall(function() plr:RequestStreamAroundAsync(pos, 2) end)
@@ -158,7 +161,7 @@ local function runDay()
 		hour = math.min(C.DuskHour, hour + dt * speed / C.HourSeconds)
 		State:SetAttribute("Hour", hour)
 		Farm.tick(dt * speed)
-		Town.tick(dt, hour)
+		Town.tick(dt)
 		Z.addSun(dt * speed / C.HourSeconds * C.Tree.sunPerHour)
 		if not warned and hour > C.WarnHour then
 			warned = true
@@ -203,7 +206,7 @@ local function runNight()
 	State:SetAttribute("Day", d + 1)
 	State:SetAttribute("Wave", 0)
 	State:SetAttribute("Left", 0)
-	for _, plr in Players:GetPlayers() do W.hold(plr, nil) end
+	for _, plr in Players:GetPlayers() do W.draw(plr, false) W.hold(plr, nil) end
 	local w = world()
 	for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr, w) end
 end

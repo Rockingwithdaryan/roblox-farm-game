@@ -1,5 +1,6 @@
--- The people of Mossbrook. home/stroll are world positions; lines unlock with hearts.
-local T = Vector3.new(560, 8, 0) -- town center
+-- The people of Mossbrook. They stay inside their own buildings, moving between home and stroll. Lines unlock with hearts.
+local P = require(script.Parent.Places)
+local T = P.Town
 local N = {}
 
 N.TownCenter = T
@@ -7,7 +8,7 @@ N.Order = { "marla", "bram", "juniper", "osric", "pell", "sorrel" }
 N.List = {
 	marla = {
 		name = "Marla Fennick", role = "Seed seller", asset = "NPC_MARLA", shop = "seeds",
-		home = T + Vector3.new(0, 0, -46), stroll = T + Vector3.new(-14, 0, -14),
+		at = "seedshop", home = P.inside("seedshop", 0, 13), stroll = P.inside("seedshop", 12, 15),
 		love = { "sunflower", "moonpetal" }, like = { "carrot", "lettuce", "tomato", "berry" }, dislike = { "chili" },
 		reward = { [3] = { "seed_corn", 6 }, [6] = { "seed_sunflower", 6 }, [9] = { "seed_pumpkin", 8 } },
 		lines = {
@@ -19,7 +20,7 @@ N.List = {
 	},
 	bram = {
 		name = "Bram Ironwood", role = "Weaponsmith", asset = "NPC_BRAM", shop = "weapons",
-		home = T + Vector3.new(44, 0, -40), stroll = T + Vector3.new(16, 0, -16),
+		at = "smithy", home = P.inside("smithy", -10, 12), stroll = P.inside("smithy", 13, 12),
 		love = { "chili", "sunstone" }, like = { "corn", "pumpkin", "cabbage" }, dislike = { "moonpetal", "lettuce" },
 		reward = { [3] = { "chili", 6 }, [6] = { "sunstone", 4 }, [9] = { "sunstone", 10 } },
 		lines = {
@@ -31,11 +32,11 @@ N.List = {
 	},
 	juniper = {
 		name = "Juniper Vale", role = "Carpenter", asset = "NPC_JUNIPER", shop = "decor",
-		home = T + Vector3.new(0, 0, 48), stroll = T + Vector3.new(-12, 0, 16),
+		at = "workshop", home = P.inside("workshop", 0, 14.5), stroll = P.inside("workshop", 15, 16),
 		love = { "pumpkin", "glowcap" }, like = { "tomato", "sunflower", "berry" }, dislike = { "cabbage" },
 		reward = { [3] = { "decor_lantern", 2 }, [6] = { "decor_gnome", 1 }, [9] = { "decor_fountain", 1 } },
 		lines = {
-			[0] = { "Zombies are no excuse for an ugly yard.", "Those gate planks? Mine. Hold the prompt at a gate to nail them back up.", "Buy a bench. Sit on it. Radical idea, I know." },
+			[0] = { "Zombies are no excuse for an ugly house. I sell furniture, and I can plan you a bigger place.", "Those gate planks? Mine. Hold the prompt at a gate to nail them back up.", "Buy a bench. Sit on it. Radical idea, I know." },
 			[3] = { "I sketched your farm yesterday. I left the zombies out.", "Measure twice, cut once, run if it groans." },
 			[6] = { "I am building something for the plaza. You will be on it. Do not argue." },
 			[9] = { "You make this place feel worth repairing." },
@@ -43,11 +44,11 @@ N.List = {
 	},
 	osric = {
 		name = "Doc Osric", role = "Apothecary", asset = "NPC_OSRIC", shop = "tonics",
-		home = T + Vector3.new(42, 0, 44), stroll = T + Vector3.new(14, 0, 14),
+		at = "tonics", home = P.inside("tonics", 0, 13), stroll = P.inside("tonics", 11, 14),
 		love = { "glowcap", "lettuce" }, like = { "moonpetal", "cabbage", "carrot" }, dislike = { "pumpkin" },
 		reward = { [3] = { "glowcap", 6 }, [6] = { "moonpetal", 6 }, [9] = { "seed_sunflower", 10 } },
 		lines = {
-			[0] = { "My tonics are permanent and only slightly alarming.", "The risen avoid sunlight. The tree stores it. Draw your own conclusions.", "Glowcaps grow in the crystal hollow, north of you. Bring gloves." },
+			[0] = { "My tonics are permanent and only slightly alarming.", "The risen avoid sunlight. The tree stores it. Draw your own conclusions.", "Glowcaps grow in the crystal hollow, far north of your farm. Bring gloves." },
 			[3] = { "Your pulse is excellent for someone chased nightly.", "I have a theory the blight began in the south graves." },
 			[6] = { "I tested a cure on a turnip. The turnip is thriving. Progress!" },
 			[9] = { "If I ever do cure this, your name goes in the book beside mine." },
@@ -55,7 +56,7 @@ N.List = {
 	},
 	pell = {
 		name = "Pell Harrow", role = "Innkeeper", asset = "NPC_PELL", shop = "orders",
-		home = T + Vector3.new(56, 0, 4), stroll = T + Vector3.new(20, 0, 0),
+		at = "inn", home = P.inside("inn", -18, 9), stroll = P.inside("inn", -28, 9),
 		love = { "corn", "berry" }, like = { "tomato", "pumpkin", "lettuce", "carrot" }, dislike = { "sunstone" },
 		reward = { [3] = { "seed_tomato", 8 }, [6] = { "seed_chili", 8 }, [9] = { "seed_pumpkin", 6 } },
 		lines = {
@@ -67,7 +68,7 @@ N.List = {
 	},
 	sorrel = {
 		name = "Elder Sorrel", role = "Keeper of the Heart Tree", asset = "NPC_SORREL", shop = "tree",
-		home = Vector3.new(24, 2, 24), stroll = Vector3.new(24, 2, 24),
+		at = "keeper", home = P.inside("keeper", 0, 10), stroll = P.inside("keeper", 6, 10),
 		love = { "moonpetal", "sunstone" }, like = { "sunflower", "glowcap", "cabbage" }, dislike = { "corn" },
 		reward = { [3] = { "moonpetal", 5 }, [6] = { "sunstone", 5 }, [9] = { "seed_sunflower", 12 } },
 		lines = {
@@ -78,6 +79,8 @@ N.List = {
 		},
 	},
 }
+
+for _, d in N.List do d.face = P.cf(P.byId[d.at]).LookVector end
 
 function N.lineFor(id: string, hearts: number, day: number): string
 	local best = 0

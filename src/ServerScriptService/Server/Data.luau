@@ -9,7 +9,7 @@ local Data = { profiles = {}, host = nil }
 local dirty = {}
 local store
 do
-	local ok, s = pcall(function() return DataStoreService:GetDataStore("Farm_v1") end)
+	local ok, s = pcall(function() return DataStoreService:GetDataStore("Farm_v2") end)
 	store = ok and s or nil
 end
 

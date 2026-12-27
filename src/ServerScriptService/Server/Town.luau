@@ -47,8 +47,7 @@ function Town.setup()
 		root.Size, root.Transparency, root.Anchored = Vector3.new(2, 2, 2), 1, true
 		root.CanCollide, root.CanQuery, root.CanTouch = false, false, false
 		root:SetAttribute("Npc", id)
-		local look = (d.stroll - d.home)
-		root.CFrame = CFrame.lookAlong(d.home, look.Magnitude > 1 and look.Unit or Vector3.new(1, 0, 1).Unit)
+		root.CFrame = CFrame.lookAlong(d.home, d.face)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText, prompt.ObjectText = "Talk", d.name
 		prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 12, false
@@ -68,17 +67,16 @@ function Town.setup()
 	end
 end
 
--- They stroll to the plaza around midday and head home at night.
-function Town.tick(dt, hour)
+-- They potter about inside their shops and face the door when they stop.
+function Town.tick(dt)
 	for id, root in Town.roots do
 		local d = N.List[id]
-		local offset = #id * 0.35
-		local goal = (hour > 10.5 + offset and hour < 14 + offset) and d.stroll or d.home
+		local goal = (os.clock() + #id * 7) % 46 > 34 and d.stroll or d.home
 		local to = (goal - root.Position) * Vector3.new(1, 0, 1)
 		if to.Magnitude > 0.6 then
-			root.CFrame = CFrame.lookAlong(root.Position + to.Unit * math.min(6 * dt, to.Magnitude), to.Unit)
-		elseif goal == d.home and (d.stroll - d.home).Magnitude > 1 then
-			root.CFrame = CFrame.lookAlong(root.Position, (d.stroll - d.home).Unit)
+			root.CFrame = CFrame.lookAlong(root.Position + to.Unit * math.min(5 * dt, to.Magnitude), to.Unit)
+		else
+			root.CFrame = CFrame.lookAlong(root.Position, d.face)
 		end
 	end
 end
@@ -206,8 +204,28 @@ function calls.feed(plr, item, amount)
 	if n < 1 or not Data.take(plr, item, n) then return false, "None left" end
 	Z.healTree(price * n * C.Tree.feedHeal)
 	Z.addSun(price * n * C.Tree.feedSun)
-	Net.Fx:FireAllClients("LevelUp", Vector3.new(0, C.Ground, 0))
+	Net.Fx:FireAllClients("LevelUp", spots.Tree.Position - Vector3.new(0, 3, 0))
 	return true, "The tree drinks it in"
+end
+
+-- Expanding and restyling the house. Juniper's friendship makes it cheaper.
+function calls.house(plr, action, value)
+	if State:GetAttribute("Phase") ~= "Day" or not nearPart(plr, workspace.Farm.House.Level1.Desk) then return false end
+	local h, level = hearts(plr, "juniper"), State:GetAttribute("HouseLevel")
+	if action == "expand" then
+		local cost = C.House.costs[level]
+		if not cost then return false, "Your house is as grand as it gets" end
+		if not Data.spend(plr, C.price(cost, h)) then return false, "Not enough coins" end
+		Farm.setHouse(level + 1, nil, nil, plr)
+		Data.toast(nil, C.House.names[level + 1] .. " built!", "good")
+		return true
+	end
+	local list = action == "wall" and C.House.walls or action == "floor" and C.House.floors
+	if not list or type(value) ~= "number" or not list[value] then return false end
+	if State:GetAttribute(action == "wall" and "HouseWall" or "HouseFloor") == value then return false end
+	if not Data.spend(plr, C.price(C.House.styleCost, h)) then return false, "Not enough coins" end
+	Farm.setHouse(level, action == "wall" and value or nil, action == "floor" and value or nil)
+	return true, list[value].name .. " it is"
 end
 
 Town.calls = calls
@@ -231,8 +249,9 @@ end
 
 function Town.setupSpots(onBell)
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
+	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
 	prompt(spots.Bench, "Build turrets", "Workbench", 0, function(plr) Net.Push:FireClient(plr, "Open", "build") end)
-	local tree = prompt(spots.Tree, "Offer crops", "Heart Tree", 0, function(plr)
+	local tree = prompt(spots.Tree, "Offer crops", "Heart Tree Altar", 0, function(plr)
 		if State:GetAttribute("Phase") == "Night" then
 			local ok, why = Z.pulse(plr)
 			if not ok then Data.toast(plr, why, "bad") end

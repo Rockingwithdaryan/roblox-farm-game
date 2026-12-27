@@ -159,8 +159,8 @@ Fx.on = on
 
 function Fx.sunburst()
 	local wave = Fx.part(Vector3.one * 20, CFrame.new(0, 20, 0), rgb(255, 225, 130), Enum.Material.ForceField, BALL)
-	Kit.tween(wave, 1.1, { Size = Vector3.one * 350 }, Enum.EasingStyle.Quad).Completed:Once(function() wave:Destroy() end)
-	Fx.ring(Vector3.new(0, 3, 0), 170, rgb(255, 214, 100), 1.1)
+	Kit.tween(wave, 1.1, { Size = Vector3.one * (C.WallRadius * 2 + 80) }, Enum.EasingStyle.Quad).Completed:Once(function() wave:Destroy() end)
+	Fx.ring(Vector3.new(0, 3, 0), C.WallRadius, rgb(255, 214, 100), 1.1)
 	Kit.sound("boom", nil, 0.5)
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Brightness, cc.TintColor, cc.Parent = 0.6, rgb(255, 230, 170), Lighting
@@ -172,22 +172,26 @@ function Fx.start()
 	local atmos = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere", Lighting)
 	local dome = workspace:WaitForChild("Farm"):WaitForChild("Dome"):WaitForChild("Barrier") -- Dome never streams out
 	local glow = workspace.Farm.Dome:WaitForChild("TreeGlow"):WaitForChild("PointLight")
+	local blossom = {}
+	for _, d in workspace.Farm:WaitForChild("HeartTree"):GetDescendants() do if d:IsA("PointLight") then table.insert(blossom, d) end end
 	Kit.Net.Fx.OnClientEvent:Connect(function(name, ...) if on[name] then on[name](...) end end)
 
 	local function phase()
 		local night = Kit.night()
 		if night then
-			Kit.tween(dome, 1.6, { Size = Vector3.new(306, 4, 306) * 0.02, Transparency = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			Kit.tween(dome, 1.6, { Size = Vector3.new(12, 0.1, 12), Transparency = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 			Kit.tween(Lighting, 2.5, { Ambient = rgb(74, 84, 122), OutdoorAmbient = rgb(84, 96, 140), Brightness = 1.6, ExposureCompensation = 0.25 })
 			Kit.tween(atmos, 2.5, { Density = 0.36, Haze = 1.4, Color = rgb(112, 126, 176), Decay = rgb(44, 48, 88) })
 			Kit.tween(glow, 2, { Brightness = 0.7, Color = rgb(150, 190, 255) })
 		else
-			Kit.tween(dome, 2.2, { Size = Vector3.one * 306, Transparency = 0.2 }, Enum.EasingStyle.Quart)
+			Kit.tween(dome, 2.2, { Size = Vector3.one * (C.WallRadius * 2 + 12), Transparency = 0.3 }, Enum.EasingStyle.Quart)
 			local rain = Kit.State:GetAttribute("Weather") == "Rain"
 			Kit.tween(Lighting, 2.5, { Ambient = rgb(112, 108, 104), OutdoorAmbient = rgb(142, 140, 136), Brightness = rain and 1.6 or 2.6, ExposureCompensation = 0 })
 			Kit.tween(atmos, 2.5, { Density = rain and 0.4 or 0.28, Haze = rain and 2.2 or 1, Color = rgb(206, 214, 220), Decay = rgb(120, 130, 146) })
-			Kit.tween(glow, 2, { Brightness = 1.5, Color = rgb(255, 220, 120) })
+			Kit.tween(glow, 2, { Brightness = 1.5, Color = rgb(255, 180, 215) })
 		end
+		-- the blossom dims while the tree sleeps
+		for _, l in blossom do Kit.tween(l, 2.5, { Brightness = night and 0.6 or 1.5 }) end
 	end
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
 	phase()

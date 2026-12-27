@@ -144,7 +144,7 @@ function Z.spawn(kind: string, day: number, gateIndex: number)
 	local def = C.Zombies[kind]
 	local dir = C.Gates[gateIndex].dir
 	local side = Vector3.new(-dir.Z, 0, dir.X)
-	local pos = dir * (C.WallRadius + math.random(70, 95)) + side * math.random(-14, 14)
+	local pos = dir * (C.WallRadius + math.random(70, 95)) + side * math.random(-26, 26)
 	nextId += 1
 	local root = Instance.new("Part")
 	root.Name = tostring(nextId)
@@ -157,7 +157,7 @@ function Z.spawn(kind: string, day: number, gateIndex: number)
 	local hp = def.hp * C.hpScale(day) * (def.boss and (1 + (#Players:GetPlayers() - 1) * 0.6) or 1)
 	local z = {
 		id = nextId, kind = kind, def = def, hp = hp, max = hp, pos = pos + Vector3.new(0, C.Ground, 0), root = root, face = -dir,
-		gate = gateIndex, lane = math.random(-5, 5), stage = "walk", next = 0, slow = 1, slowUntil = 0, burnUntil = 0, burn = 0,
+		gate = gateIndex, lane = math.random(-10, 10), stage = "walk", next = 0, slow = 1, slowUntil = 0, burnUntil = 0, burn = 0,
 		speed = def.speed * (0.9 + math.random() * 0.25) * (1 + math.min(day, 15) * 0.015), summon = os.clock() + 12,
 	}
 	Z.alive[tostring(nextId)] = z
@@ -226,8 +226,8 @@ local function think(z, dt, now, people)
 		end
 	end
 	if z.stage == "in" then
-		local best = 30
-		if z.pos.Magnitude < C.TreeRadius + 6 then best = 14 end
+		local best = 40
+		if z.pos.Magnitude < C.TreeRadius + 6 then best = 18 end
 		for _, p in people do
 			local d = flat(p.pos - z.pos).Magnitude
 			if d < best and math.abs(p.pos.Y - z.pos.Y) < 11 then
@@ -253,7 +253,7 @@ local function think(z, dt, now, people)
 		if not goal then
 			goal, reach = Vector3.zero, C.TreeRadius + (def.ranged and 20 or def.reach - 4)
 			strike = function()
-				if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + Vector3.new(0, 4, 0), Vector3.new(0, 10, 0)) end
+				if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + Vector3.new(0, 4, 0), Vector3.new(0, 24, 0)) end
 				hurtTree(def.damage)
 			end
 		end

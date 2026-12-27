@@ -41,7 +41,7 @@ local function drawPlant(p)
 	if p.model then p.model:Destroy() p.model = nil end
 	if not p.crop then return end
 	local m = Assets["C_" .. p.crop:upper()]:Clone()
-	m:ScaleTo(m:GetScale() * ({ [0] = 0.22, 0.42, 0.7, 1 })[p.stage])
+	m:ScaleTo(m:GetScale() * ({ [0] = 0.3, 0.56, 0.95, 1.35 })[p.stage])
 	Farm.anchor(m, false)
 	local _, size = m:GetBoundingBox()
 	m:PivotTo(CFrame.new(p.part.Position + Vector3.new(0, 0.2 + size.Y / 2, 0)) * CFrame.Angles(0, p.yaw, 0))
@@ -54,7 +54,7 @@ local function makePlot(field, col, row)
 	local part = Instance.new("Part")
 	part.Name = field .. "_" .. col .. "_" .. row
 	part.Anchored = true
-	part.Size = Vector3.new(5.5, 0.6, 5.5)
+	part.Size = Vector3.new(C.TileSize - 0.6, 0.6, C.TileSize - 0.6)
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.Position = C.tilePos(field, col, row) + Vector3.new(0, 0.2, 0)
 	part.Parent = plotFolder
@@ -154,7 +154,9 @@ function Farm.addDecor(id: string, pos: Vector3, yaw: number)
 	local m = Assets["D_" .. id:upper()]:Clone()
 	Farm.anchor(m, true)
 	local _, size = m:GetBoundingBox()
-	m:PivotTo(CFrame.new(pos.X, C.Ground + size.Y / 2, pos.Z) * CFrame.Angles(0, yaw, 0))
+	-- wall pieces are placed by their center, everything else by its base
+	m:PivotTo(CFrame.new(pos + Vector3.new(0, C.Decor[id].wall and 0 or size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0))
+	if C.Decor[id].soft then Farm.anchor(m, false) end
 	m.Name = id
 	m.Parent = decorFolder
 	if id == "lantern" then
@@ -180,12 +182,56 @@ end
 
 function Farm.placeDecor(plr, id, pos, yaw)
 	if not C.Decor[id] then return false end
-	local ok, why = C.canPlace(pos, Farm.eastOpen)
+	local level = State:GetAttribute("HouseLevel")
+	local ok, why = C.canDecorate(id, pos, Farm.eastOpen, level)
 	if not ok then return false, why end
-	if #Farm.decor >= 80 then return false, "The farm is full of decorations" end
+	if #Farm.decor >= C.House.maxDecor then return false, "There is no room for more decorations" end
 	if not Data.take(plr, "decor_" .. id, 1) then return false, "You don't have one" end
+	if not C.Decor[id].wall then pos = Vector3.new(pos.X, C.houseRoom(pos, level) or C.Ground, pos.Z) end
 	Farm.addDecor(id, pos, yaw)
 	return true, "Placed"
+end
+
+-- The player's house ---------------------------------------------------------
+local house = folder:WaitForChild("House")
+local levels = game:GetService("ServerStorage"):WaitForChild("HouseLevels")
+function Farm.setHouse(level: number, wall: number?, floor: number?, plr)
+	State:SetAttribute("HouseLevel", level)
+	if wall then State:SetAttribute("HouseWall", wall) end
+	if floor then State:SetAttribute("HouseFloor", floor) end
+	for i = 2, level do
+		local cap, built = house:FindFirstChild("Cap" .. i), levels:FindFirstChild("Level" .. i)
+		if cap then cap:Destroy() end
+		if built then
+			built.Parent = house
+			if i == 4 then
+				-- the new stairs need room, so hand back anything standing there
+				for _, d in table.clone(Farm.decor) do
+					local p, s = C.House.cf:PointToObjectSpace(d.pos), C.House.stairs
+					if plr and p.X > s.x0 - 3 and p.X < s.x1 + 3 and p.Z > s.z0 - 3 and p.Z < 27 and not C.Decor[d.id].wall then
+						d.gone = true
+						table.remove(Farm.decor, table.find(Farm.decor, d))
+						d.model:Destroy()
+						Data.give(plr, "decor_" .. d.id, 1)
+					end
+				end
+			end
+		end
+	end
+	local w, f = C.House.walls[State:GetAttribute("HouseWall")], C.House.floors[State:GetAttribute("HouseFloor")]
+	for _, root in { house, levels } do
+		for _, d in root:GetDescendants() do
+			if d.Name == "Wallpaper" then d.Color, d.Material = w.color, w.wood and Enum.Material.WoodPlanks or Enum.Material.SmoothPlastic
+			elseif d.Name == "Floorboards" then d.Color, d.Material = f.color, f.mat end
+		end
+	end
+end
+-- A new farm starts with a few pieces already in the house.
+function Farm.furnish()
+	for _, d in { { "bed", 24, 19, 0 }, { "rug", 0, 0, 0 }, { "table", -14, 8, 0 }, { "chair", -14, 4.4, 180 }, { "chair", -14, 11.6, 0 }, { "floorlamp", 28, -21, 0 }, { "bookshelf", 10, 24.5, 0 }, { "houseplant", -28, 22, 0 } } do
+		local cf = C.House.cf * CFrame.new(d[2], 1, d[3])
+		Farm.addDecor(d[1], cf.Position, math.pi + math.rad(d[4]))
+	end
 end
 
 -- Forage: respawns at marked spots every morning --------------------------
@@ -263,11 +309,13 @@ function Farm.export(w)
 	for name, p in Farm.plots do
 		if p.state ~= "wild" then w.plots[name] = { p.crop or "", p.stage, math.floor(p.grow * 100) / 100, p.wet } end
 	end
-	for _, d in Farm.decor do table.insert(w.decor, { d.id, math.floor(d.pos.X * 10) / 10, math.floor(d.pos.Z * 10) / 10, d.yaw }) end
+	for _, d in Farm.decor do table.insert(w.decor, { d.id, math.floor(d.pos.X * 10) / 10, math.floor(d.pos.Z * 10) / 10, d.yaw, math.floor(d.pos.Y * 10) / 10 }) end
+	w.house = { State:GetAttribute("HouseLevel"), State:GetAttribute("HouseWall"), State:GetAttribute("HouseFloor") }
 end
 
 function Farm.import(w)
 	if w.east then Farm.openEast() end
+	if w.house then Farm.setHouse(w.house[1], w.house[2], w.house[3]) end
 	for name, s in w.plots or {} do
 		local p = Farm.plots[name]
 		if p then
@@ -276,7 +324,7 @@ function Farm.import(w)
 			paint(p)
 		end
 	end
-	for _, d in w.decor or {} do Farm.addDecor(d[1], Vector3.new(d[2], C.Ground, d[3]), d[4]) end
+	for _, d in w.decor or {} do Farm.addDecor(d[1], Vector3.new(d[2], d[5] or C.Ground, d[3]), d[4]) end
 end
 
 return Farm

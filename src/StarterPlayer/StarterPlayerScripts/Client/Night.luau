@@ -1,4 +1,4 @@
--- First-person night: weapon in hand, aiming, firing, reloading and swapping.
+-- First-person fighting, at night or with a weapon drawn in the day: weapon in hand, aiming, firing, reloading and swapping.
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
@@ -56,7 +56,7 @@ function Night.equip(id: string)
 	if not Kit.profile or not Kit.profile.weapons[id] then return end
 	Night.held = id
 	reloadEnd = 0
-	if Kit.night() then buildView(id) end
+	if Kit.armed() then buildView(id) end
 	Hud.gun(id, false)
 	Kit.sound("click")
 	task.spawn(Kit.call, "equip", id)
@@ -163,7 +163,7 @@ local function shoot()
 end
 
 local function phase()
-	local night = Kit.night()
+	local night = Kit.armed()
 	actions.Enabled = night
 	Kit.Inputs.Day.Enabled = not night
 	Kit.player.CameraMode = night and Enum.CameraMode.LockFirstPerson or Enum.CameraMode.Classic
@@ -176,25 +176,26 @@ local function phase()
 		clearView()
 		-- step the camera back out to third person
 		Kit.player.CameraMinZoomDistance = 18
-		task.delay(0.3, function() if not Kit.night() then Kit.player.CameraMinZoomDistance = 6 end end)
+		task.delay(0.3, function() if not Kit.armed() then Kit.player.CameraMinZoomDistance = 6 end end)
 	end
 end
 
 function Night.start()
 	actions.Fire.Pressed:Connect(function() queued = true end)
-	actions.Reload.Pressed:Connect(function() if Kit.night() then Night.reload() end end)
+	actions.Reload.Pressed:Connect(function() if Kit.armed() then Night.reload() end end)
 	actions.Swap.Pressed:Connect(function()
 		local list = Night.owned()
 		local i = table.find(list, Night.held) or 1
 		Night.equip(list[i % #list + 1])
 	end)
 	UIS.InputChanged:Connect(function(input, used)
-		if used or not Kit.night() or input.UserInputType ~= Enum.UserInputType.MouseWheel then return end
+		if used or not Kit.armed() or input.UserInputType ~= Enum.UserInputType.MouseWheel then return end
 		local list = Night.owned()
 		local i = table.find(list, Night.held) or 1
 		Night.equip(list[(i - 1 - math.sign(input.Position.Z)) % #list + 1])
 	end)
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
+	Kit.armedChanged.Event:Connect(phase)
 	phase()
 	local lastLook = workspace.CurrentCamera.CFrame.LookVector
 	RunService:BindToRenderStep("NightView", Enum.RenderPriority.Camera.Value + 2, function(dt)

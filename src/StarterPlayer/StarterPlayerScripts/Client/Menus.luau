@@ -31,6 +31,7 @@ close.Activated:Connect(Menus.close)
 local function clear() for _, c in list:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end end
 
 local function show(id: string, name: string, text: string, draw)
+	Kit.draw(false)
 	local fresh = current ~= id
 	current = id
 	title.Text, note.Text = name, text
@@ -145,7 +146,7 @@ function Menus.bag()
 		for _, id in C.DecorOrder do
 			if Kit.count("decor_" .. id) > 0 then
 				any = true
-				row("D_" .. id:upper(), C.Decor[id].name .. "  x" .. Kit.count("decor_" .. id), "Decoration for your farm", { { text = "Place", fn = function() Menus.close() Day.place("decor", id) end } })
+				row("D_" .. id:upper(), C.Decor[id].name .. "  x" .. Kit.count("decor_" .. id), C.Decor[id].wall and "Hangs on a wall in your house" or C.Decor[id].indoor and "Furniture for your house" or "Decoration for your farm or house", { { text = "Place", fn = function() Menus.close() Day.place("decor", id) end } })
 			end
 		end
 		for _, id in goods() do
@@ -155,6 +156,26 @@ function Menus.bag()
 			row(Kit.itemKey(id), C.itemName(id) .. "  x" .. Kit.count(id), "Sells for " .. C.sellPrice(id) .. (#fans > 0 and ". Loved by " .. table.concat(fans, ", ") or ""), {})
 		end
 		if not any then row("C_CARROT", "Your bag is empty", "Seeds are on the bar at the bottom of the screen.", {}) end
+	end)
+end
+
+function Menus.house()
+	show("house", "Your House", "Expand it and restyle it. Friendship with Juniper lowers these prices.", function()
+		local p, H = Kit.profile, C.House
+		local hearts, level = C.hearts(p.friends.juniper), Kit.State:GetAttribute("HouseLevel")
+		local cost = H.costs[level]
+		local price = cost and C.price(cost, hearts)
+		row("D_BED", cost and "Build the " .. H.names[level + 1]:lower() or "Fully expanded", cost and ({ "A bright new wing on one side of the hall.", "A second wing on the other side.", "Stairs and a whole new floor above the hall." })[level] or "Every room is yours to decorate.", {
+			{ text = cost and "Build " .. price or "Done", w = 130, off = not cost or p.coins < price, fn = function() ask("house", "expand") end },
+		})
+		local style = C.price(H.styleCost, hearts)
+		for _, set in { { "wall", H.walls, "HouseWall", "walls" }, { "floor", H.floors, "HouseFloor", "floors" } } do
+			for i, s in set[2] do
+				local on = Kit.State:GetAttribute(set[3]) == i
+				local r = row(" ", s.name .. " " .. set[4], on and "In use now" or "Changes every room", { { text = on and "In use" or "Use " .. style, w = 110, off = on or p.coins < style, fn = function() if ask("house", set[1], i) then Menus.refresh() end end } })
+				r:FindFirstChildOfClass("Frame").BackgroundColor3 = s.color
+			end
+		end
 	end)
 end
 
@@ -193,7 +214,7 @@ local function shop(id: string)
 		elseif d.shop == "decor" then
 			for _, item in C.DecorOrder do
 				local price = C.price(C.Decor[item].price, hearts)
-				row("D_" .. item:upper(), C.Decor[item].name, "You have " .. Kit.count("decor_" .. item) .. ". Place it from your bag.", { { text = "Buy " .. price, w = 110, off = p.coins < price, fn = function() ask("buy", id, item) end } })
+				row("D_" .. item:upper(), C.Decor[item].name, (C.Decor[item].indoor and "For your house. " or "For the farm or house. ") .. "You have " .. Kit.count("decor_" .. item), { { text = "Buy " .. price, w = 110, off = p.coins < price, fn = function() ask("buy", id, item) end } })
 			end
 		elseif d.shop == "tonics" then
 			for _, item in C.PerkOrder do
@@ -244,6 +265,7 @@ end
 
 function Menus.talk(id: string, line: string)
 	Menus.close()
+	Kit.draw(false)
 	local d = N.List[id]
 	talkId = id
 	for _, c in face:GetChildren() do if c:IsA("ViewportFrame") then c:Destroy() end end
@@ -283,12 +305,15 @@ end
 function Menus.start()
 	local bag = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20), Size = UDim2.fromOffset(92, 52), Text = "Bag", Font = Kit.head, TextSize = 22, BackgroundColor3 = col.bg, Round = 12, Line = col.line, Parent = Kit.gui })
 	bag.Activated:Connect(Menus.bag)
+	local weapon = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -122, 1, -20), Size = UDim2.fromOffset(118, 52), Text = "Weapon", Font = Kit.head, TextSize = 22, BackgroundColor3 = col.bg, Round = 12, Line = col.line, Parent = Kit.gui })
+	weapon.Activated:Connect(function() Kit.draw(true) end)
+	local tip = make("TextLabel", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -118), Size = UDim2.fromOffset(300, 24), Text = "G to put it away", TextSize = 17, TextColor3 = col.dim, TextXAlignment = Enum.TextXAlignment.Right, Outline = 2, Visible = false, Parent = Kit.gui })
 	Kit.Inputs.Common.Bag.Pressed:Connect(Menus.bag)
 	local function phase()
-		bag.Visible = not Kit.night()
-		Menus.close()
-		endTalk()
+		bag.Visible, weapon.Visible, tip.Visible = not Kit.armed(), not Kit.armed(), Kit.drawn
+		if Kit.armed() or Kit.night() then Menus.close() endTalk() end
 	end
+	Kit.armedChanged.Event:Connect(phase)
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
 	phase()
 	-- menus close when you walk away

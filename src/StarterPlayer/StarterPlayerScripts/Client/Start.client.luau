@@ -29,7 +29,7 @@ function push.Profile(p)
 end
 function push.Ammo(a)
 	Kit.ammo = a
-	if Kit.night() then Hud.gun(Night.held, false) end
+	if Kit.armed() then Hud.gun(Night.held, false) end
 end
 function push.Toast(text, kind) Hud.toast(text, kind) end
 function push.Gain(id, n, pos) Hud.gain("+" .. n .. " " .. C.itemName(id), pos) end
@@ -92,17 +92,19 @@ task.spawn(function() while not Kit.call("hello") do task.wait(0.5) end end)
 local common = Kit.Inputs:WaitForChild("Common")
 for i = 1, 8 do
 	common["Slot" .. i].Pressed:Connect(function()
-		if Kit.night() then Night.slot(i) elseif C.CropOrder[i] then Hud.pick(C.CropOrder[i]) end
+		if Kit.armed() then Night.slot(i) elseif C.CropOrder[i] then Hud.pick(C.CropOrder[i]) end
 	end)
 end
 game:GetService("RunService").Heartbeat:Connect(function()
 	local hum = Kit.player.Character and Kit.player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
-		local speed = common.Sprint:GetState() and (Kit.night() and 23 or 32) or 17
+		local speed = common.Sprint:GetState() and (Kit.armed() and 27 or 38) or 18
 		if Kit.profile and Kit.profile.perks.swiftsap then speed *= 1.2 end
 		if hum.WalkSpeed ~= speed then hum.WalkSpeed = speed end
 	end
 end)
+
+common.Draw.Pressed:Connect(function() Kit.draw(not Kit.drawn) end)
 
 -- Touch buttons, shown only while touch is the preferred input
 local touch = make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -170), Size = UDim2.fromOffset(250, 170), BackgroundTransparency = 1, Parent = Kit.gui })
@@ -116,9 +118,10 @@ local dayPads = { pad("Turn", 166, 0, 58, "Day", "Rotate"), pad("Stop", 98, 0, 5
 pad("Run", 0, 100, 60, "Common", "Sprint")
 local function pads()
 	touch.Visible = UIS.PreferredInput == Enum.PreferredInput.Touch
-	for _, b in nightPads do b.Visible = Kit.night() end
-	for _, b in dayPads do b.Visible = not Kit.night() end
+	for _, b in nightPads do b.Visible = Kit.armed() end
+	for _, b in dayPads do b.Visible = not Kit.armed() end
 end
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(pads)
 State:GetAttributeChangedSignal("Phase"):Connect(pads)
+Kit.armedChanged.Event:Connect(pads)
 pads()

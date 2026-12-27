@@ -66,7 +66,19 @@ function W.equip(plr, id)
 	local p, a = Data.get(plr), W.ammo[plr]
 	if not p or not a or not p.weapons[id] then return false end
 	a.held, a.reloading = id, nil
-	if State:GetAttribute("Phase") == "Night" then W.hold(plr, id) end
+	if W.armed(plr) then W.hold(plr, id) end
+	return true
+end
+
+-- Weapons are always out at night. In the day each player draws or puts theirs away.
+function W.armed(plr): boolean
+	return State:GetAttribute("Phase") == "Night" or (W.ammo[plr] ~= nil and W.ammo[plr].drawn == true)
+end
+function W.draw(plr, on: boolean): boolean
+	local a = W.ammo[plr]
+	if not a then return false end
+	a.drawn = on
+	if State:GetAttribute("Phase") == "Day" then W.hold(plr, on and a.held or nil) end
 	return true
 end
 
@@ -92,7 +104,7 @@ function W.start()
 	Net.Shot.OnServerEvent:Connect(function(plr, origin, tip, hits)
 		local p, a = Data.get(plr), W.ammo[plr]
 		local char = plr.Character
-		if not p or not a or not char or State:GetAttribute("Phase") ~= "Night" then return end
+		if not p or not a or not char or not W.armed(plr) then return end
 		if not finite(origin) or not finite(tip) or type(hits) ~= "table" then return end
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if not hum or hum.Health <= 0 or (char:GetPivot().Position - origin).Magnitude > 18 then return end

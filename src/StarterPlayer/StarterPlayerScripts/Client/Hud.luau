@@ -162,9 +162,9 @@ function Hud.goals()
 		elseif not s.plant then text = "Click tilled soil to plant a seed. Keys 1 to 8 pick the seed"
 		elseif not s.water then text = "Click a dry crop to water it. Crops get thirsty at every growth stage"
 		elseif State:GetAttribute("Turrets") == 0 then text = "Build a Carrot Turret at the workbench by the barn, and guard a gate with it"
-		elseif not s.harvest then text = "Harvest ripe crops, then sell them at the bin by the house or keep them for turrets"
-		elseif hour < 17 then text = "Follow the east road to Mossbrook. The townsfolk sell seeds, weapons and more"
-		else text = "Night is close. Ring the Dusk Bell by the tree when you are ready" end
+		elseif not s.harvest then text = "Harvest ripe crops, then sell them at the bin by your house or keep them for turrets"
+		elseif hour < 17 then text = "Follow the east road to Mossbrook. The shopkeepers are inside their shops"
+		else text = "Night is close. Ring the Dusk Bell near your house when you are ready" end
 	elseif State:GetAttribute("Day") % C.BossEvery == 0 then
 		text = "The Harvest King walks tonight. Fill the tree with sunlight"
 	end
@@ -172,14 +172,15 @@ function Hud.goals()
 end
 
 local function phase()
-	local night = Kit.night()
-	seeds.Visible, seedName.Visible = not night, not night
-	ammo.Visible, health.Visible, cross.Visible, wave.Visible = night, night, night, night
+	local night, armed = Kit.night(), Kit.armed()
+	seeds.Visible, seedName.Visible = not armed, not armed
+	ammo.Visible, health.Visible, cross.Visible, wave.Visible = armed, armed, armed, night
 	Hud.goals()
 end
 
 function Hud.start()
 	State:GetAttributeChangedSignal("Phase"):Connect(phase)
+	Kit.armedChanged.Event:Connect(phase)
 	phase()
 	local n = 0
 	RunService.PreRender:Connect(function(dt)
