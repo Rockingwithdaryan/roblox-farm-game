@@ -36,7 +36,18 @@ local function H(x, z)
 			if math.abs(s) < 11 then road = true end
 		end
 	end
+	-- grass blades poke through floors and hide paths, so mown ground surrounds every place people walk or build
+	local mown = false
+	for _, w in near do if w > 0.15 then mown = true end end
+	for _, r in roads do
+		local d, s = x * r[1] + z * r[2], x * r[2] + z * r[1]
+		if d > 200 and d < r[4] + 60 then
+			s += r[6] * math.sin(math.clamp((d - r[3]) / (r[4] - r[3]), 0, 1) * math.pi * 2)
+			if math.abs(s) < 34 + n(x / 40, z / 40, 6) * 14 then mown = true end
+		end
+	end
 	local d0 = math.sqrt(x * x + z * z)
+	if d0 < 370 + n(x / 50, z / 50, 8) * 40 then mown = true end
 	h = lerp(h, 0, 1 - sm((d0 - 430) / 130))
 	local water = false
 	if z < 960 then
@@ -51,13 +62,15 @@ local function H(x, z)
 	elseif (near.grave or 0) > 0.5 then mat = n(x / 24, z / 24, 2) > 0.05 and M.Mud or M.Ground
 	elseif (near.hollow or 0) > 0.6 then mat = n(x / 30, z / 30, 5) > 0 and M.Slate or M.Rock
 	elseif t > 0.25 then mat = h > 230 and M.Snow or M.Rock
-	elseif x < -480 or (near.grove or 0) > 0.3 then mat = M.LeafyGrass
+	elseif x < -480 or mown then mat = M.LeafyGrass
 	else mat = M.Grass end
 	return h, mat
 end
 
 return function()
 	local T = workspace.Terrain
+	T:SetMaterialColor(M.LeafyGrass, Color3.fromRGB(96, 142, 58)) -- LeafyGrass has no blades. Match it to the meadows
+	T.GrassLength = 0.1
 	T:Clear()
 	local CH, Y0, Y1 = 128, -32, 480
 	local N, ny = CH / 4, (Y1 - Y0) / 4

@@ -4,6 +4,7 @@ local C = require(RS.Shared.Config)
 local Data = require(script.Parent.Data)
 local Farm = require(script.Parent.Farm)
 local Z = require(script.Parent.Zombies)
+local Look = require(RS.Shared.TurretLook)
 local State = RS.State
 local Net = RS.Net
 
@@ -20,10 +21,10 @@ local function show(t)
 	t.model:SetAttribute("Level", t.level)
 	local day = State:GetAttribute("Phase") == "Day"
 	if t.level < C.TurretMaxLevel then
-		t.up.ActionText = "Upgrade: " .. t.def.need .. " " .. C.Crops[t.id].name .. " + " .. t.def.coins * t.level .. "c"
+		t.up.ActionText = "Upgrade: " .. t.def.need .. " " .. C.Crops[t.def.crop].name .. " + " .. t.def.coins * t.level .. "c"
 	end
 	t.up.Enabled = t.level < C.TurretMaxLevel
-	t.fix.ActionText = t.hp < T.maxHP(t) - 1 and "Repair (1 " .. C.Crops[t.id].name .. ")" or "Pack up"
+	t.fix.ActionText = t.hp < T.maxHP(t) - 1 and "Repair (1 " .. C.Crops[t.def.crop].name .. ")" or "Pack up"
 	t.fix.Enabled = day or t.hp < T.maxHP(t) - 1
 end
 function T.refresh() State:SetAttribute("Turrets", #T.list) State:SetAttribute("TurretCap", T.cap()) for _, t in T.list do show(t) end end
@@ -37,11 +38,12 @@ local function remove(t)
 end
 
 function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?)
-	local def = C.Turrets[id]
-	local m = RS.Assets["T_" .. id:upper()]:Clone()
+	local def = C.turret(id)
+	if not def then return warn("Unknown turret", id) end
+	local crop = def.crop
+	local m, size = Look.make(id)
 	Farm.anchor(m, true)
-	local _, size = m:GetBoundingBox()
-	if not m:GetAttribute("KeepPivot") then m.WorldPivot = m:GetBoundingBox() end
+	for _, n in { "TierRing", "PowerRing" } do if m:FindFirstChild(n) then m[n].CanCollide = false end end
 	m:PivotTo(CFrame.new(pos.X, C.Ground + size.Y / 2, pos.Z) * CFrame.Angles(0, yaw, 0))
 	m.Name = id
 	m:SetAttribute("Id", id)
@@ -65,10 +67,10 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 		local coins = def.coins * t.level
 		local p = Data.get(plr)
 		if not p then return end
-		if Data.count(plr, id) < def.need or p.coins < coins then
-			return Data.toast(plr, "Needs " .. def.need .. " " .. C.Crops[id].name .. " and " .. coins .. " coins", "bad")
+		if Data.count(plr, crop) < def.need or p.coins < coins then
+			return Data.toast(plr, "Needs " .. def.need .. " " .. C.Crops[crop].name .. " and " .. coins .. " coins", "bad")
 		end
-		Data.take(plr, id, def.need)
+		Data.take(plr, crop, def.need)
 		Data.spend(plr, coins)
 		t.level += 1
 		t.hp = T.maxHP(t)
@@ -78,14 +80,20 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 	t.fix.Triggered:Connect(function(plr)
 		if t.gone then return end
 		if t.hp < T.maxHP(t) - 1 then
-			if not Data.take(plr, id, 1) then return Data.toast(plr, "Needs 1 " .. C.Crops[id].name, "bad") end
+			if not Data.take(plr, crop, 1) then return Data.toast(plr, "Needs 1 " .. C.Crops[crop].name, "bad") end
 			t.hp = math.min(T.maxHP(t), t.hp + T.maxHP(t) * 0.5)
 			show(t)
 		elseif State:GetAttribute("Phase") == "Day" then
 			remove(t)
-			Data.give(plr, id, math.ceil(def.need * t.level * 0.75))
-			Data.coins(plr, def.coins * 0.5)
-			Data.toast(plr, "Packed up. Most of the parts were returned")
+			if def.mix then
+				Data.give(plr, id, 1)
+				if t.level > 1 then Data.give(plr, crop, math.ceil(def.need * (t.level - 1) * 0.75)) end
+				Data.toast(plr, def.name .. " is back in your bag")
+			else
+				Data.give(plr, id, math.ceil(def.need * t.level * 0.75))
+				Data.coins(plr, def.coins * 0.5)
+				Data.toast(plr, "Packed up. Most of the parts were returned")
+			end
 		end
 	end)
 	m.Parent = folder
@@ -96,7 +104,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 end
 
 function T.place(plr, id, pos: Vector3, yaw: number)
-	local def = C.Turrets[id]
+	local def = C.turret(id)
 	local p = Data.get(plr)
 	if not def or not p then return false end
 	if #T.list >= T.cap() then return false, "Turret limit reached. Elder Sorrel can raise it" end
@@ -104,6 +112,11 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	if not ok then return false, why end
 	for _, t in T.list do
 		if (Vector3.new(pos.X, C.Ground, pos.Z) - t.pos).Magnitude < C.TurretSpacing then return false, "Too close to another turret" end
+	end
+	if def.mix then
+		if not Data.take(plr, id, 1) then return false, "You don't have one" end
+		T.add(id, pos, yaw, 1)
+		return true, def.name .. " planted"
 	end
 	if Data.count(plr, id) < def.need then return false, "Needs " .. def.need .. " " .. C.Crops[id].name end
 	if not Data.spend(plr, def.coins) then return false, "Needs " .. def.coins .. " coins" end
@@ -121,11 +134,14 @@ function T.nearest(pos, radius)
 	return found
 end
 
-function T.hurt(t, n)
+local function has(t, power) return t.def.powers and t.def.powers[power] end
+
+function T.hurt(t, n, by)
 	if t.gone then return end
 	t.hp -= n
+	if by and has(t, "pumpkin") then Z.damage(by, C.Powers.thorns * t.def.tier.power * C.TurretLevelScale[t.level], nil, {}) end
 	if t.hp <= 0 then
-		Net.Fx:FireAllClients("Boom", t.pos, 6, C.Crops[t.id].color)
+		Net.Fx:FireAllClients("Boom", t.pos, 6, t.def.glow or C.Crops[t.def.crop].color)
 		Data.toast(nil, "A " .. t.def.name .. " was destroyed!", "bad")
 		remove(t)
 	else
@@ -134,27 +150,61 @@ function T.hurt(t, n)
 end
 Z.turrets = T
 
-local function fire(t, target, dist)
+-- Damages one zombie, then adds whatever powers a mixed turret has.
+local function strike(t, z, dmg, near)
+	if z.dead then return end
+	local def, P = t.def, C.Powers
+	if not def.mix then return Z.damage(z, dmg, nil, {}) end
+	local n = def.tier.power
+	if has(t, "lettuce") and not (z.slowUntil > os.clock() and z.slow < P.slow) then z.slow, z.slowUntil = P.slow, os.clock() + P.slowTime * n end
+	if has(t, "tomato") then
+		-- a fast gun must not cancel a stronger poison that is still working
+		local burn = dmg * P.venom * n / 4 / math.max(def.rate, 0.25)
+		if z.burnUntil < os.clock() or burn >= z.burn then z.burn, z.burnUntil = burn, os.clock() + 4 end
+	end
+	Z.damage(z, dmg, nil, {})
+	if has(t, "cabbage") and not near then
+		for _, o in table.clone(Z.alive) do
+			if o ~= z and (o.pos - z.pos).Magnitude < P.blastRadius then Z.damage(o, dmg * P.blast * n, nil, {}) end
+		end
+	end
+	if z.dead and has(t, "chili") then
+		Net.Fx:FireAllClients("Boom", z.pos + Vector3.new(0, 3, 0), P.wildfireRadius, C.RareSeeds.chili.color)
+		Z.splash(z.pos, P.wildfireRadius, z.max * P.wildfire * n, nil, {})
+	end
+end
+local function burst(t, at, radius, dmg, each)
+	if has(t, "cabbage") then radius *= 1 + C.Powers.blast end -- Blast widens attacks that already hit an area
+	for _, z in table.clone(Z.alive) do
+		local d = ((z.pos - at) * Vector3.new(1, 0, 1)).Magnitude
+		if d < radius then
+			strike(t, z, dmg * (1 - 0.5 * d / radius), true)
+			if each and not z.dead then each(z) end
+		end
+	end
+end
+
+local function fire(t, target, dist, share)
 	local def = t.def
-	local dmg = def.damage * C.TurretLevelScale[t.level]
+	local dmg = def.damage * C.TurretLevelScale[t.level] * (share or 1)
 	local at = target.pos
 	Net.Fx:FireAllClients("Turret", t.model, t.id, at + Vector3.new(0, target.def.height * 0.55, 0))
 	if def.mode == "dart" then
-		task.delay(dist / 160, function() Z.damage(target, dmg, nil, {}) end)
+		task.delay(dist / 160, function() strike(t, target, dmg) end)
 	elseif def.mode == "slow" then
 		task.delay(dist / 70, function()
-			Z.splash(at, def.splash, dmg, nil, {}, function(z) z.slow, z.slowUntil = def.slow, os.clock() + 2.5 end)
+			burst(t, at, def.splash, dmg, function(z) z.slow, z.slowUntil = def.slow, os.clock() + 2.5 end)
 		end)
 	elseif def.mode == "lob" then
-		task.delay(0.9, function() Z.splash(at, def.splash, dmg, nil, {}) end)
+		task.delay(0.9, function() burst(t, at, def.splash, dmg) end)
 	elseif def.mode == "burn" then
 		task.delay(0.6, function()
-			Z.splash(at, def.splash, dmg, nil, {}, function(z)
+			burst(t, at, def.splash, dmg, function(z)
 				z.burn, z.burnUntil = def.dot * C.TurretLevelScale[t.level], os.clock() + 4
 			end)
 		end)
 	elseif def.mode == "slam" then
-		Z.splash(t.pos, def.splash, dmg, nil, {}, function(z) z.slow, z.slowUntil = 0.3, os.clock() + 1 end)
+		burst(t, t.pos, def.splash * (def.mix and def.tier.range or 1), dmg, function(z) z.slow, z.slowUntil = 0.3, os.clock() + 1 end)
 	else -- beam and cone hit everything in front
 		local dir = (at - t.pos) * Vector3.new(1, 0, 1)
 		dir = dir.Magnitude > 0.1 and dir.Unit or Vector3.zAxis
@@ -163,7 +213,7 @@ local function fire(t, target, dist)
 			local along = to:Dot(dir)
 			local off = (to - dir * along).Magnitude
 			if along > 0 and along < def.range + 4 and off < (def.mode == "beam" and 3 or 2 + along * 0.45) then
-				Z.damage(z, dmg, nil, {})
+				strike(t, z, dmg, true)
 			end
 		end
 		if def.heal then
@@ -193,6 +243,25 @@ function T.start()
 						if found then
 							t.next = now + t.def.rate
 							fire(t, found, best)
+							if has(t, "carrot") then
+								-- the twin shot looks for a different zombie
+								local reach, other = t.def.range, nil
+								for _, z in Z.alive do
+									local d = ((z.pos - t.pos) * Vector3.new(1, 0, 1)).Magnitude
+									if z ~= found and d < reach then reach, other = d, z end
+								end
+								if other then fire(t, other, reach, math.min(1, C.Powers.twin * t.def.tier.power)) end
+							end
+							if has(t, "sunflower") then
+								local n = t.def.tier.power * t.def.rate
+								Z.healTree(C.Powers.treeHeal * n)
+								for _, o in T.list do
+									if o.hp < T.maxHP(o) and (o.pos - t.pos).Magnitude < 30 then
+										o.hp = math.min(T.maxHP(o), o.hp + C.Powers.turretHeal * n)
+										show(o)
+									end
+								end
+							end
 						end
 					end
 				end

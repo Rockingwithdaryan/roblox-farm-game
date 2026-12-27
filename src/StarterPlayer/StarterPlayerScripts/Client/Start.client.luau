@@ -33,6 +33,18 @@ function push.Ammo(a)
 end
 function push.Toast(text, kind) Hud.toast(text, kind) end
 function push.Gain(id, n, pos) Hud.gain("+" .. n .. " " .. C.itemName(id), pos) end
+function push.Rare(crop, pos)
+	local r = C.RareSeeds[crop]
+	Hud.banner(r.name .. "!", "A rare seed. Mix two at the cauldron west of the Heart Tree", r.color, 4)
+	Hud.gain("+1 " .. r.name, pos + Vector3.new(0, 2, 0), r.color)
+	Fx.ring(pos + Vector3.new(0, 0.6, 0), 10, r.color, 0.9)
+	Fx.burst(pos + Vector3.new(0, 2, 0), r.color, 22, 30, 0.6)
+	Kit.sound("coin", nil, 0.7)
+end
+function push.TreeAlarm(side)
+	Hud.toast("Zombies are attacking the Heart Tree from the " .. side:lower() .. "!", "bad")
+	Kit.sound("bell", nil, 1.4)
+end
 function push.Open(name) Menus[name]() end
 function push.Talk(id, line) Menus.talk(id, line) end
 local chain, chainAt = 0, 0

@@ -208,6 +208,29 @@ function calls.feed(plr, item, amount)
 	return true, "The tree drinks it in"
 end
 
+-- Mixing two rare seeds. The result is decided and handed over here; the wheel only shows it.
+function calls.mix(plr, body, power)
+	if State:GetAttribute("Phase") ~= "Day" or not nearPart(plr, spots.Mixer) then return false, "Stand by the cauldron in the day" end
+	if type(body) ~= "string" or type(power) ~= "string" or not C.RareSeeds[body] or not C.RareSeeds[power] then return false end
+	local a, b = "rare_" .. body, "rare_" .. power
+	if Data.count(plr, a) < 1 or Data.count(plr, b) < (a == b and 2 or 1) then return false, "You need both rare seeds" end
+	Data.take(plr, a, 1)
+	Data.take(plr, b, 1)
+	local roll, tier = math.random(), 1
+	for i, share in C.mixOdds(body, power) do
+		tier = i
+		roll -= share
+		if roll <= 0 then break end
+	end
+	local id = C.mixId(body, power, tier)
+	Data.give(plr, id, 1)
+	Net.Fx:FireAllClients("Mix", spots.Mixer.Position, tier)
+	if tier >= 4 then
+		task.delay(6.5, function() Data.toast(nil, plr.DisplayName .. " mixed a " .. C.turret(id).name .. "!", "gold") end)
+	end
+	return true, tier
+end
+
 -- Expanding and restyling the house. Juniper's friendship makes it cheaper.
 function calls.house(plr, action, value)
 	if State:GetAttribute("Phase") ~= "Day" or not nearPart(plr, workspace.Farm.House.Level1.Desk) then return false end
@@ -251,6 +274,9 @@ function Town.setupSpots(onBell)
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
 	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
 	prompt(spots.Bench, "Build turrets", "Workbench", 0, function(plr) Net.Push:FireClient(plr, "Open", "build") end)
+	prompt(spots.Mixer, "Mix rare seeds", "Mixing Cauldron", 0, function(plr)
+		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "The cauldron sleeps at night", "bad") end
+	end)
 	local tree = prompt(spots.Tree, "Offer crops", "Heart Tree Altar", 0, function(plr)
 		if State:GetAttribute("Phase") == "Night" then
 			local ok, why = Z.pulse(plr)

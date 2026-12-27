@@ -264,6 +264,17 @@ local function phase()
 end
 
 function Hud.start()
+	-- the tree's bar flashes whenever it is hurt
+	local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BackgroundColor3 = Color3.new(1, 1, 1), Round = 9, ZIndex = 3, Parent = hpBar })
+	local before = State:GetAttribute("TreeHP") or 0
+	State:GetAttributeChangedSignal("TreeHP"):Connect(function()
+		local hp = State:GetAttribute("TreeHP")
+		if hp < before then
+			flash.BackgroundTransparency = 0.25
+			Kit.tween(flash, 0.3, { BackgroundTransparency = 1 })
+		end
+		before = hp
+	end)
 	State:GetAttributeChangedSignal("Phase"):Connect(phase)
 	Kit.armedChanged.Event:Connect(phase)
 	phase()

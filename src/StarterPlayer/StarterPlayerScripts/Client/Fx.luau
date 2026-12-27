@@ -110,7 +110,7 @@ function shots.cone(from, to)
 		Kit.tween(p, 0.4, { Position = goal, Size = Vector3.one * 4, Transparency = 1 }).Completed:Once(function() p:Destroy() end)
 	end
 end
-function shots.beam(from, to) local far = from + (to - from).Unit * 72 Fx.beam(from, far, rgb(255, 236, 150), 1.4, 0.4) Kit.sound("shot", from, 0.6) end
+function shots.beam(from, to, color, def) local far = from + (to - from).Unit * (def.range + 2) Fx.beam(from, far, def.glow and color or rgb(255, 236, 150), 1.4, 0.4) Kit.sound("shot", from, 0.6) end
 function shots.slam(from) Fx.ring(from - Vector3.new(0, 4, 0), 20, rgb(255, 160, 60), 0.5) Kit.sound("boom", from, 0.8) end
 
 local on = {}
@@ -121,13 +121,40 @@ function on.Turret(model, id, at)
 	local from = model:GetPivot().Position + Vector3.new(0, size.Y * 0.18, 0)
 	local to = at - from
 	if h then h.goal, h.kick = math.atan2(-to.X, -to.Z), 1 end
-	local def = C.Turrets[id]
+	local def = C.turret(id)
 	if def.mode ~= "slam" then from += (to * Vector3.new(1, 0, 1)).Unit * size.Z * 0.45 end
-	shots[def.mode](from, at, C.Crops[id].color)
+	shots[def.mode](from, at, def.glow or C.Crops[def.crop].color, def)
 end
 function on.Boom(pos, r, color) Fx.boom(pos, r, color) end
 function on.Plank(pos) Fx.burst(pos, rgb(160, 110, 70), 10, 26, 1) Kit.sound("thud", pos) end
 function on.Spit(from, to) fly(from, to, 0.45, 6, 1.2, rgb(150, 230, 80), function() Fx.burst(to, rgb(150, 230, 80), 5, 14, 0.4) end) end
+-- bark and petals fly off where a zombie hits the Heart Tree
+local PETAL, BARK = rgb(255, 170, 214), rgb(120, 62, 50)
+function on.TreeHit(at, kind)
+	local near = (at - workspace.CurrentCamera.CFrame.Position).Magnitude < 190
+	local big = kind == "brute" or kind == "king"
+	if near then
+		if kind == "spitter" then Fx.burst(at, rgb(150, 230, 80), 6, 18, 0.7)
+		else Fx.burst(at, kind == "runner" and BARK or rgb(150, 144, 150), big and 9 or 4, big and 30 or 18, big and 1.1 or 0.55) end
+		Fx.burst(at + Vector3.new(0, 4, 0), PETAL, big and 6 or 2, 14, 0.5)
+		if big then Fx.ring(at * Vector3.new(1, 0, 1) + Vector3.new(0, C.Ground + 0.6, 0), kind == "king" and 16 or 9, rgb(255, 120, 100), 0.5) end
+	end
+	Kit.sound("thud", at, big and 0.55 or kind == "runner" and 1.7 or 1)
+end
+-- the cauldron bubbles while a wheel spins, then flares in the colour of the prize
+function on.Mix(pos, tier)
+	local color = C.Tiers[tier].color
+	task.spawn(function()
+		for i = 1, 14 do
+			local crop = C.CropOrder[math.random(#C.CropOrder)]
+			Fx.burst(pos, C.RareSeeds[crop].color, 2, 14 + i, 0.5)
+			task.wait(0.38)
+		end
+		Fx.ring(pos, 10 + tier * 5, color, 0.8)
+		Fx.burst(pos, color, 8 + tier * 5, 26 + tier * 5, 0.7)
+		Kit.sound("boom", pos, 1.5)
+	end)
+end
 function on.Slam(pos, r) Fx.ring(pos + Vector3.new(0, 1, 0), r, rgb(255, 120, 40), 0.7) Kit.sound("boom", pos, 0.6) end
 function on.LevelUp(pos)
 	Fx.ring(pos + Vector3.new(0, 0.6, 0), 9, Kit.color.gold, 0.8)
@@ -174,6 +201,19 @@ function Fx.start()
 	local glow = workspace.Farm.Dome:WaitForChild("TreeGlow"):WaitForChild("PointLight")
 	local blossom = {}
 	for _, d in workspace.Farm:WaitForChild("HeartTree"):GetDescendants() do if d:IsA("PointLight") then table.insert(blossom, d) end end
+	-- the glowing veins sicken as the tree loses health
+	local veins, lastStep = {}, nil
+	for _, d in workspace.Farm.HeartTree:WaitForChild("Sparks"):GetChildren() do if d.Name == "Vein" then table.insert(veins, d) end end
+	local function sicken()
+		local share = (Kit.State:GetAttribute("TreeHP") or 1) / math.max(1, Kit.State:GetAttribute("TreeMax") or 1)
+		local step = math.ceil(share * 10)
+		if step == lastStep then return end
+		lastStep = step
+		local color = rgb(120, 20, 24):Lerp(rgb(255, 150, 210), step / 10)
+		for _, v in veins do v.Color = color end
+	end
+	Kit.State:GetAttributeChangedSignal("TreeHP"):Connect(sicken)
+	sicken()
 	Kit.Net.Fx.OnClientEvent:Connect(function(name, ...) if on[name] then on[name](...) end end)
 
 	local function phase()

@@ -4,7 +4,9 @@ local rgb = Color3.fromRGB
 
 C.Ground = 2 -- height of the flat farm ground
 C.WallRadius = 300 -- hedge ring and barrier radius
-C.TreeRadius = 66 -- how close zombies stand to hit the tree
+C.PlanterRadius = 70 -- outside edge of the stone ring around the Heart Tree
+C.TreeHarm = 0.6 -- share of a zombie's damage that the tree takes, so there is time to run back and save it
+C.TreeRadius = 73 -- how close zombies stand to hit the tree
 
 -- TIME ---------------------------------------------------------------
 C.HourSeconds = 36 -- real seconds per in-game hour in the day
@@ -43,9 +45,82 @@ C.Turrets = {
 	sunflower = { name = "Sunflower Turret", need = 4, coins = 260, hp = 140, range = 70, rate = 1.6, damage = 60, mode = "beam", heal = 3, desc = "Sunbeams that pierce, and it heals nearby turrets." },
 	pumpkin = { name = "Pumpkin Turret", need = 3, coins = 300, hp = 600, range = 24, rate = 2.6, damage = 70, mode = "slam", splash = 20, desc = "A tough wall that slams the ground." },
 }
+for id, d in C.Turrets do d.crop = id end
 C.TurretMaxLevel = 3
 C.TurretLevelScale = { 1, 1.6, 2.5 }
 C.TurretSpacing = 6
+
+-- RARE SEEDS AND MIXED TURRETS ---------------------------------------
+-- Any harvest can drop the crop's rare seed. Two rare seeds go in the Mixing Cauldron:
+-- the first decides the body (how it shoots), the second decides the power, and the wheel decides the tier.
+C.RareDrop = { least = 0.01, most = 0.07 } -- chance per harvested plant, cheapest crop to priciest
+C.RareSeeds = {
+	carrot = { name = "Twinroot Seed", power = "Twin Shot", desc = "Hits a second zombie with every shot.", color = rgb(255, 150, 50) },
+	lettuce = { name = "Frostleaf Seed", power = "Frost", desc = "Every hit slows zombies.", color = rgb(140, 225, 255) },
+	cabbage = { name = "Thunderhead Seed", power = "Blast", desc = "Hits explode and hurt zombies nearby.", color = rgb(150, 255, 170) },
+	tomato = { name = "Venomvine Seed", power = "Venom", desc = "Hits poison zombies for 4 seconds.", color = rgb(170, 90, 255) },
+	corn = { name = "Quicksilk Seed", power = "Frenzy", desc = "Fires much faster.", color = rgb(255, 235, 90) },
+	chili = { name = "Hellpepper Seed", power = "Wildfire", desc = "Zombies it kills burst into flames.", color = rgb(255, 70, 40) },
+	sunflower = { name = "Dawnpetal Seed", power = "Radiance", desc = "Heals the Heart Tree and nearby turrets as it fires.", color = rgb(255, 205, 120) },
+	pumpkin = { name = "Ironrind Seed", power = "Thornhide", desc = "Double health, and biting it hurts.", color = rgb(255, 130, 200) },
+}
+-- weight: how common it is. luck: how much pricier seeds raise it. stat: damage and health. power: strength of the seed's power.
+C.Tiers = {
+	{ name = "Sturdy", weight = 50, luck = 0, stat = 1.5, range = 1, power = 1, size = 1, color = rgb(170, 190, 150) },
+	{ name = "Blooming", weight = 28, luck = 0.5, stat = 2, range = 1.05, power = 1.25, size = 1.05, color = rgb(90, 200, 255) },
+	{ name = "Grand", weight = 14, luck = 1.5, stat = 2.8, range = 1.1, power = 1.6, size = 1.12, color = rgb(190, 110, 255) },
+	{ name = "Mythic", weight = 6.5, luck = 3, stat = 4, range = 1.2, power = 2.2, size = 1.2, color = rgb(255, 180, 50), both = true },
+	{ name = "Worldroot", weight = 1.5, luck = 5, stat = 6, range = 1.35, power = 3, size = 1.32, color = rgb(255, 90, 170), both = true },
+}
+C.Powers = { -- numbers at power 1
+	twin = 0.6, -- share of damage the second shot does
+	slow = 0.65, slowTime = 1.5, blast = 0.35, blastRadius = 7, venom = 0.5,
+	frenzy = 0.75, wildfire = 0.2, wildfireRadius = 11, treeHeal = 1.2, turretHeal = 2, thorns = 18,
+}
+
+function C.rareChance(crop: string): number
+	local first, last = C.Crops[C.CropOrder[1]], C.Crops[C.CropOrder[#C.CropOrder]]
+	local t = math.clamp((C.Crops[crop].seed - first.seed) / (last.seed - first.seed), 0, 1)
+	return C.RareDrop.least + (C.RareDrop.most - C.RareDrop.least) * t
+end
+-- The chance of each tier, as shares of 1. Pricier seeds shift it toward the top.
+function C.mixOdds(a: string, b: string): { number }
+	local luck = (table.find(C.CropOrder, a) + table.find(C.CropOrder, b)) / (2 * #C.CropOrder)
+	local out, total = {}, 0
+	for i, t in C.Tiers do out[i] = t.weight * (1 + t.luck * luck) total += out[i] end
+	for i in out do out[i] /= total end
+	return out
+end
+function C.mixId(body: string, power: string, tier: number): string return "mix_" .. body .. "_" .. power .. "_" .. tier end
+
+-- Stats of any turret: a plain crop id, or a mixed one such as mix_corn_chili_4.
+local mixed = {}
+function C.turret(id: string): any
+	if C.Turrets[id] then return C.Turrets[id] end
+	if mixed[id] then return mixed[id] end
+	local body, power, n = id:match("^mix_(%a+)_(%a+)_(%d)$")
+	local tier = C.Tiers[tonumber(n)]
+	if not tier or not C.Turrets[body] or not C.RareSeeds[power] then return nil end
+	local d = table.clone(C.Turrets[body])
+	d.mix, d.tier, d.tierIndex = true, tier, tonumber(n)
+	d.powers = { [power] = true }
+	if tier.both then d.powers[body] = true end
+	d.name = tier.name .. " " .. C.Crops[body].name .. " Turret"
+	d.damage *= tier.stat
+	d.hp *= tier.stat * (d.powers.pumpkin and 2 or 1)
+	d.range *= tier.range
+	d.coins *= 2
+	if d.dot then d.dot *= tier.stat end
+	if d.powers.corn then d.rate *= C.Powers.frenzy end
+	d.glow = C.RareSeeds[power].color
+	local list = {}
+	for _, c in { power, body } do if d.powers[c] and not table.find(list, C.RareSeeds[c].power) then table.insert(list, C.RareSeeds[c].power) end end
+	d.powerText = table.concat(list, " and ")
+	d.desc = d.powerText .. ". " .. (tier.both and "" or C.RareSeeds[power].desc)
+	mixed[id] = d
+	return d
+end
+function C.turretCrop(id: string): string return C.turret(id).crop end
 
 -- WEAPONS --------------------------------------------------------------
 C.WeaponOrder = { "pitchfork", "popper", "harrow", "husker", "longstalk", "gourd", "sunlance" }
@@ -160,6 +235,9 @@ end
 function C.itemName(id: string): string
 	local seed = id:match("^seed_(.+)")
 	if seed then return C.Crops[seed].name .. " Seeds" end
+	local rare = id:match("^rare_(.+)")
+	if rare then return C.RareSeeds[rare].name end
+	if id:match("^mix_") then return C.turret(id).name end
 	local decor = id:match("^decor_(.+)")
 	if decor then return C.Decor[decor].name end
 	local d = C.Crops[id] or C.Forage[id]
@@ -182,7 +260,8 @@ function C.tilePos(field: string, col: number, row: number): Vector3
 end
 -- circles zombies steer around and nothing can be placed on: x, z, radius
 C.Obstacles = {
-	{ 0, 0, 58 }, { 0, 102, 7 }, -- the tree and its altar
+	{ 0, 0, C.PlanterRadius - 1 }, { 0, 102, 7 }, -- the tree in its planter, and its altar
+	{ -104, 44, 9 }, -- the mixing cauldron
 	{ 132, -140, 40 }, { 86, -140, 28 }, { 178, -140, 28 }, -- the house and room for its wings
 	{ -140, -128, 38 }, { -140, -162, 38 }, { 105, 210, 26 }, -- barn, keeper's cottage
 	{ -112, -92, 9 }, { 108, -88, 9 }, { -80, -80, 6 }, { -80, 80, 5 }, { 80, -80, 6 }, -- workbench, bin, crate, ammo, bell
@@ -197,7 +276,7 @@ C.Gates = {
 function C.canPlace(pos: Vector3, eastOpen: boolean): (boolean, string?)
 	local flat = Vector3.new(pos.X, 0, pos.Z)
 	if flat.Magnitude > C.WallRadius - 8 then return false, "Too close to the hedge" end
-	if flat.Magnitude < 80 then return false, "Too close to the Heart Tree" end
+	if flat.Magnitude < 85 then return false, "Too close to the Heart Tree" end
 	for _, o in C.Obstacles do
 		if (flat - Vector3.new(o[1], 0, o[2])).Magnitude < o[3] + 1 then return false, "Something is in the way" end
 	end

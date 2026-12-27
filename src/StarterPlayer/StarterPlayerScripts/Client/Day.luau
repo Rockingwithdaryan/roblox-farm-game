@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
+local Look = require(RS.Shared.TurretLook)
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Fx = require(script.Parent.Fx)
@@ -79,8 +80,13 @@ function Day.place(kind: string, id: string)
 	Day.stop()
 	if Kit.night() then return Hud.toast("You can only build in the day", "bad") end
 	Kit.draw(false)
-	local model = Kit.Assets[(kind == "turret" and "T_" or "D_") .. id:upper()]:Clone()
-	local _, size = model:GetBoundingBox()
+	local model, size
+	if kind == "turret" then
+		model, size = Look.make(id)
+	else
+		model = Kit.Assets["D_" .. id:upper()]:Clone()
+		size = select(2, model:GetBoundingBox())
+	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.Transparency = true, false, false, math.max(d.Transparency, 0.35) end
 	end
@@ -88,7 +94,7 @@ function Day.place(kind: string, id: string)
 	glow.FillTransparency, glow.Parent = 0.55, model
 	local range
 	if kind == "turret" then
-		local r = C.Turrets[id].range
+		local r = C.turret(id).range
 		range = Fx.part(Vector3.new(0.15, r * 2, r * 2), CFrame.new(), Kit.color.gold, Enum.Material.ForceField, Enum.PartType.Cylinder)
 		range.Parent = model
 	end
@@ -124,7 +130,8 @@ local function confirm(at: Vector2?)
 		Kit.sound("thud", pos)
 		Fx.ring(pos + Vector3.new(0, 0.4, 0), 6, Kit.color.good, 0.5)
 		local more
-		if placing and placing.kind == "turret" then more = Kit.count(placing.id) - C.Turrets[placing.id].need >= C.Turrets[placing.id].need
+		if placing and placing.id:match("^mix_") then more = Kit.count(placing.id) > 1
+		elseif placing and placing.kind == "turret" then more = Kit.count(placing.id) - C.Turrets[placing.id].need >= C.Turrets[placing.id].need
 		elseif placing then more = Kit.count("decor_" .. placing.id) > 1 end
 		if not more then Day.stop() end
 	end

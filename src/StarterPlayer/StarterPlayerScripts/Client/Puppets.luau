@@ -132,10 +132,31 @@ local function zombieAngles(z, now)
 		L, R = up, z.kind == "shambler" and arm or up
 		lean -= (t > 0.45 and 16 or -8) * lift
 	end
+	local twist, nod = 0, 0
+	if z.root:GetAttribute("AtTree") then
+		-- hammering on the Heart Tree: every kind has its own way
+		local n = (z.root:GetAttribute("Swing") or 0) % 2 == 0 and 1 or -1
+		local hit = t < 0.45 and t / 0.45 or t < 1 and 1 - (t - 0.45) / 0.55 or 0 -- up, then down hard
+		local drop = t >= 0.45 and t < 1
+		if z.kind == "runner" then
+			L, R = 95 + math.sin(now * 17 + z.born) * 42, 95 - math.sin(now * 17 + z.born) * 42
+			lean, twist, nod = -20, math.sin(now * 8.5) * 9, math.sin(now * 11) * 12
+		elseif z.kind == "spitter" then
+			L, R = 30 - hit * 60, 30 - hit * 60
+			lean, nod = hit * (drop and -22 or 20), hit * (drop and -20 or 34)
+		elseif z.kind == "shambler" then
+			local high, low = 72 + hit * 92, 72 - hit * 20
+			L, R = n == 1 and high or low, n == 1 and low or high
+			lean, twist = -6 - (drop and hit * 16 or 0), n * hit * 16
+		else
+			L, R = 40 + hit * 130, 40 + hit * 130
+			lean = hit * (drop and -26 or 16)
+		end
+	end
 	lean += z.flinch * 16
 	return {
-		torso = CFrame.Angles(0, 0, rad(s * 4 * walk)),
-		head = CFrame.Angles(rad(math.sin(z.phase * 0.5) * 8 + z.flinch * 20), 0, rad(math.sin(z.phase * 0.7) * 12)),
+		torso = CFrame.Angles(0, rad(twist), rad(s * 4 * walk)),
+		head = CFrame.Angles(rad(math.sin(z.phase * 0.5) * 8 + z.flinch * 20 + nod), 0, rad(math.sin(z.phase * 0.7) * 12)),
 		armL = CFrame.Angles(rad(L), 0, rad(-4)), armR = CFrame.Angles(rad(R), 0, rad(4)),
 		legL = CFrame.Angles(rad(-s * 34 * walk), 0, 0), legR = CFrame.Angles(rad(s * 34 * walk), 0, 0),
 	}, lean, math.abs(s) * 0.22 * walk

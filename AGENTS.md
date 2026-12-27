@@ -12,7 +12,7 @@ Farm by day, fight zombies in first person by night, protect the Heart Tree. The
 
 The project owner's word beats this table.
 
-For now (from 2026-12-26) the owner has asked Claude to improve all assets first, turrets and weapons included, using ForgeGUI. ChatGPT / Codex start after that.
+Claude's first asset round is finished. The owner's next job for ChatGPT / Codex is the rare turret models, listed under "Rare turret models needed".
 
 ## The one rule that prevents lost work
 
@@ -30,12 +30,27 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 
 - `ReplicatedStorage.Shared.Config`: every number (prices, damage, ranges, crop times, house costs). Balance changes go here.
 - `ReplicatedStorage.Shared.Places`: position and size of every building. `Npcs`: townsfolk and their lines.
+- `ReplicatedStorage.Shared.TurretLook`: builds the model for a turret id, and adds the glow for rare ones.
 - `ReplicatedStorage.Assets`: every model, found by name.
 - `ServerScriptService.Server`: `Main` (day and night), `Farm` (crops, decorations, house), `Town` (shops, friendship), `Zombies`, `Turrets`, `Combat`.
 - `StarterPlayerScripts.Client`: `Day`, `Night` (first person weapon), `Puppets` (animates zombies and townsfolk), `Hud`, `Menus`, `Fx`, `Kit` (shared helpers, and the wood and parchment interface pieces: `board`, `button`, `key`, `coin`).
 - `ServerStorage.Tools`: editor scripts that generate the world. They never run in the game.
 
 **`BuildMap` deletes and rebuilds the map, and `BuildTerrain` resculpts the land.** Anything placed by hand in the generated map is lost when they run again, so add permanent map pieces to those scripts.
+
+## Rare seeds and mixing
+
+- Any harvest can also drop that crop's rare seed. The chance goes from 1% (carrot) to 7% (pumpkin), by crop price.
+- Rare seeds are not planted. By day the player mixes two at the cauldron near the farm. The first seed picks the turret's body, the second picks its power, and a wheel picks one of five tiers. The server decides the result before the wheel spins.
+- Numbers are in `Config`: `RareDrop`, `RareSeeds`, `Tiers` (odds and strength), `Powers`. A mixed turret's id is `mix_<body>_<power>_<tier>`, such as `mix_corn_chili_5`.
+
+### Rare turret models needed
+
+Until these exist, a rare turret is the normal model with glowing rings. Add a model with one of these names to `ReplicatedStorage.Assets` and the game uses it for every rare turret of that crop, with no code change:
+
+`TR_CARROT`, `TR_LETTUCE`, `TR_CABBAGE`, `TR_TOMATO`, `TR_CORN`, `TR_CHILI`, `TR_SUNFLOWER`, `TR_PUMPKIN`
+
+Follow the same rules as the matching `T_` model: child models `head` and `base`, front to -Z, similar size, pivot at the stem with `KeepPivot`. The tier and power rings are added by the code, so leave them out.
 
 ## Replacing or adding a model
 
@@ -44,6 +59,7 @@ Put a Model in `ReplicatedStorage.Assets` with the right name and the game uses 
 | Prefix | What | Parts the code looks for |
 | --- | --- | --- |
 | `T_` | Turrets, such as `T_CARROT` | child models `head` (turns to aim) and `base` |
+| `TR_` | Rare turrets, such as `TR_CARROT` | same as `T_` |
 | `W_` | Weapons, such as `W_POPPER` | none; barrel points to -Z |
 | `Z_`, `NPC_` | Zombies, townsfolk | child models `head`, `torso`, `left arm`, `right arm`, `left leg`, `right leg` |
 | `C_`, `F_` | Crops, wild plants | none |
@@ -59,6 +75,8 @@ Interface pictures are listed by id in `Kit.images`. Remove one and the drawn ve
 
 ## Testing notes
 
+- An invisible wall in the planter (`Keepout`) keeps players off the Heart Tree. Zombies ignore it.
+- Studio sometimes shows a black 3D view while the game runs fine. Saving, closing and reopening the place usually fixes it.
 - The Dusk Bell near the player's house skips to night.
 - `G` draws or puts away a weapon in the day. It is always out at night.
 - Lines starting with `ContentId` in the Studio console are harmless.

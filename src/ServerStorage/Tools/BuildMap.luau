@@ -136,6 +136,64 @@ return function()
 	end
 	task.wait()
 
+	-- THE PLANTER: a round stone wall that holds the tree's soil, on a paved circle
+	do
+		local pl = Instance.new("Model")
+		pl.Name, pl.ModelStreamingMode = "Planter", Enum.ModelStreamingMode.Persistent
+		local r2 = Random.new(5)
+		local R0, up = C.PlanterRadius, CFrame.Angles(0, 0, rad(90))
+		local noHit = { CanCollide = false, CanQuery = false, CanTouch = false }
+		part(pl, "Paving", V(0.5, R0 * 2 + 26, R0 * 2 + 26), CF(0, 1.95, 0) * up, rgb(150, 144, 138), M.Cobblestone, "Cylinder")
+		part(pl, "PavingEdge", V(0.5, R0 * 2 + 30, R0 * 2 + 30), CF(0, 1.88, 0) * up, rgb(112, 108, 112), M.Slate, "Cylinder")
+		part(pl, "Soil", V(4, R0 * 2 - 5, R0 * 2 - 5), CF(0, 3.4, 0) * up, rgb(92, 64, 46), M.Ground, "Cylinder")
+		part(pl, "Moss", V(4, R0 * 2 - 22, R0 * 2 - 22), CF(0, 3.55, 0) * up, rgb(92, 134, 62), M.LeafyGrass, "Cylinder")
+		-- two uneven courses of blocks under a smooth cap
+		local n, step = 44, 6.28319 / 44
+		for i = 0, n - 1 do
+			for c = 0, 1 do
+				local a = (i + c * 0.5) * step
+				local shade = r2:NextNumber(-10, 10)
+				local cf = CFrame.lookAt(V(math.cos(a) * (R0 - 2), 0, math.sin(a) * (R0 - 2)), V(0, 0, 0))
+				part(pl, "Block", V(step * R0 - r2:NextNumber(0.1, 0.5), 2.3, 3.4 + r2:NextNumber(0, 0.7)), cf * CF(0, 2.9 + c * 2.25, 0) * CFrame.Angles(0, r2:NextNumber(-0.02, 0.02), 0), rgb(138 + shade, 134 + shade, 130 + shade), M.Slate)
+			end
+			local a = (i + 0.25) * step
+			part(pl, "Cap", V(step * R0 + 0.35, 1, 5), CFrame.lookAt(V(math.cos(a) * (R0 - 2.1), 6.7, math.sin(a) * (R0 - 2.1)), V(0, 6.7, 0)), rgb(190, 184, 172), M.Limestone)
+		end
+		-- pillars with rune lights, clear of the four paths
+		for i = 0, 7 do
+			local a = (i + 0.5) * math.pi / 4
+			local cf = CFrame.lookAt(V(math.cos(a) * (R0 - 1.8), 2, math.sin(a) * (R0 - 1.8)), V(0, 2, 0))
+			part(pl, "Pillar", V(6, 8, 6), cf * CF(0, 4, 0), rgb(116, 112, 110), M.Slate)
+			part(pl, "PillarCap", V(7.4, 1.2, 7.4), cf * CF(0, 8.5, 0), rgb(190, 184, 172), M.Limestone)
+			part(pl, "Rune", V(1.6, 3.6, 0.3), cf * CF(0, 4.4, 3.1), rgb(255, 150, 210), M.Neon, nil, noHit)
+			B.light(part(pl, "Orb", V(3.2, 3.2, 3.2), cf * CF(0, 11, 0), rgb(255, 190, 224), M.Neon, "Ball", noHit), rgb(255, 200, 220), 26, 0.6)
+		end
+		-- planting between the roots
+		local tr = RaycastParams.new()
+		tr.FilterType, tr.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { trunk }
+		for i = 1, 90 do
+			local a, r = r2:NextNumber() * 6.28, r2:NextNumber(46, 62)
+			local x, z = math.cos(a) * r, math.sin(a) * r
+			if not workspace:Raycast(V(x, 40, z), V(0, -36, 0), tr) then
+				if i % 5 == 0 then put(pl, i % 10 == 0 and "N_BUSH" or "N_ROCK", x, z, r2:NextNumber() * 6, r2:NextNumber(0.35, 0.6), false, 0.4, 5.4)
+				else
+					local h = r2:NextNumber(1, 2.4)
+					local c = ({ rgb(255, 170, 214), rgb(255, 240, 246), rgb(255, 214, 120), rgb(200, 160, 255) })[r2:NextInteger(1, 4)]
+					part(pl, "Stem", V(0.2, h, 0.2), CF(x, 5.4 + h / 2, z), rgb(84, 130, 60), M.SmoothPlastic, nil, noHit)
+					part(pl, "Flower", V(1, 0.6, 1), CF(x, 5.5 + h, z) * CFrame.Angles(r2:NextNumber(-0.3, 0.3), 0, r2:NextNumber(-0.3, 0.3)), c, M.SmoothPlastic, "Ball", noHit)
+				end
+			end
+		end
+		-- keeps people off the tree. Shots pass through, and zombies are moved by the server so it never stops them
+		part(pl, "Keepout", V(120, R0 * 2 + 1.6, R0 * 2 + 1.6), CF(0, 58, 0) * up, nil, nil, "Cylinder", { Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false })
+		pl.Parent = farm
+		-- the paths carry on to the paving
+		for _, g in { { 1, 0 }, { -1, 0 }, { 0, -1 } } do
+			for d = 86, 114, 7 do for _, s in { -5, 0, 5 } do part(farm, "PathStone", V(5 + r2:NextNumber(), 0.4, 5), CF(g[1] * d + g[2] * s, 2.05, g[2] * d + g[1] * s) * CFrame.Angles(0, r2:NextNumber() * 6, 0), rgb(158, 150, 140), M.Cobblestone) end end
+		end
+	end
+	task.wait()
+
 	-- FARM
 	local keep = Instance.new("Model")
 	keep.Name, keep.ModelStreamingMode = "Dome", Enum.ModelStreamingMode.Persistent
@@ -189,6 +247,39 @@ return function()
 	part(farm, "Altar", V(3.4, 6, 6), CF(0, 5, 102) * CFrame.Angles(0, 0, rad(90)), rgb(158, 152, 160), M.Cobblestone, "Cylinder")
 	B.light(part(farm, "AltarFire", V(3, 3, 3), CF(0, 8.4, 102), rgb(255, 170, 214), M.Neon, "Ball"), rgb(255, 160, 210), 36, 2)
 	spot("Tree", 0, 102, 14, 6)
+	-- the mixing cauldron: a pot of light on a stone ring, under an arch hung with the five tier colours
+	do
+		local mx, mz = -104, 44
+		local mo = Instance.new("Model")
+		mo.Name = "Mixer"
+		local cf = CF(mx, 2, mz) * CFrame.Angles(0, facing(mx, mz, 0, 0), 0)
+		local flat, iron = CFrame.Angles(0, 0, rad(90)), rgb(62, 58, 74)
+		local noHit = { CanCollide = false, CanQuery = false, CanTouch = false }
+		part(mo, "Step", V(0.8, 17, 17), cf * CF(0, 0.3, 0) * flat, rgb(132, 128, 138), M.Slate, "Cylinder")
+		part(mo, "Hearth", V(1.4, 10, 10), cf * CF(0, 1.2, 0) * flat, rgb(158, 152, 160), M.Cobblestone, "Cylinder")
+		part(mo, "Embers", V(0.5, 7, 7), cf * CF(0, 1.9, 0) * flat, rgb(255, 130, 60), M.Neon, "Cylinder", noHit)
+		part(mo, "Pot", V(4.6, 7.4, 7.4), cf * CF(0, 4.4, 0) * flat, iron, M.Metal, "Cylinder")
+		part(mo, "Belly", V(2.6, 8.2, 8.2), cf * CF(0, 4.2, 0) * flat, iron, M.Metal, "Cylinder")
+		part(mo, "Lip", V(0.7, 8.4, 8.4), cf * CF(0, 6.8, 0) * flat, rgb(214, 166, 72), M.Metal, "Cylinder")
+		local brew = part(mo, "Brew", V(0.3, 6.9, 6.9), cf * CF(0, 7.1, 0) * flat, rgb(190, 110, 255), M.Neon, "Cylinder", noHit)
+		B.light(brew, rgb(200, 130, 255), 26, 2)
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture, pe.LightEmission, pe.Rate = "rbxasset://textures/particles/sparkles_main.dds", 0.8, 14
+		pe.Color, pe.Size = ColorSequence.new(rgb(220, 150, 255), rgb(255, 190, 224)), NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
+		pe.Lifetime, pe.Speed, pe.SpreadAngle, pe.EmissionDirection, pe.Parent = NumberRange.new(1, 2), NumberRange.new(3, 6), Vector2.new(20, 20), Enum.NormalId.Right, brew
+		for _, x in { -7, 7 } do
+			part(mo, "Post", V(1.5, 14, 1.5), cf * CF(x, 7, 2.5), rgb(98, 64, 42), M.Wood)
+			part(mo, "Foot", V(2.6, 1.6, 2.6), cf * CF(x, 1.2, 2.5), rgb(158, 152, 160), M.Cobblestone)
+		end
+		part(mo, "Beam", V(18, 1.5, 1.9), cf * CF(0, 14.4, 2.5), rgb(112, 74, 48), M.Wood)
+		for i, t in C.Tiers do
+			local x = (i - 3) * 2.7
+			part(mo, "Cord", V(0.15, 1.6, 0.15), cf * CF(x, 13, 2.5), rgb(70, 42, 28), M.Fabric, nil, noHit)
+			part(mo, "Gem", V(1.5, 1.5, 1.5), cf * CF(x, 11.6, 2.5) * CFrame.Angles(rad(45), 0, rad(35)), t.color, M.Neon, nil, noHit)
+		end
+		mo.Parent = farm
+		spot("Mixer", mx, mz, 15, 9)
+	end
 	local ex, ez = C.Fields.east.x + 48, C.Fields.east.z + 36
 	spot("EastField", ex, C.Fields.east.z - 8, 16)
 	for _, f in C.Fields do

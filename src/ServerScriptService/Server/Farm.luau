@@ -104,6 +104,13 @@ function Farm.interact(plr, name: string, seed: string?)
 		local n = C.Crops[p.crop].yield + (prof.perks.greenthumb and 1 or 0)
 		Data.give(plr, p.crop, n)
 		Net.Push:FireClient(plr, "Gain", p.crop, n, p.part.Position)
+		if math.random() < C.rareChance(p.crop) then
+			Data.give(plr, "rare_" .. p.crop, 1)
+			Net.Push:FireClient(plr, "Rare", p.crop, p.part.Position)
+			for _, other in game:GetService("Players"):GetPlayers() do
+				if other ~= plr then Data.toast(other, plr.DisplayName .. " found a " .. C.RareSeeds[p.crop].name .. "!", "gold") end
+			end
+		end
 		p.crop, p.stage, p.grow, p.wet = nil, 0, 0, false
 		drawPlant(p)
 		paint(p)

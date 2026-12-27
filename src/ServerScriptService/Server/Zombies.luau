@@ -170,6 +170,7 @@ function Z.damage(z, amount: number, plr, opt)
 	if z.dead then return end
 	if os.clock() < Z.insta and not z.def.boss and not opt.dot then amount = 1e6 end
 	z.hp -= amount
+	if plr then z.madUntil = os.clock() + 5 end -- being shot pulls a zombie off the tree
 	z.root:SetAttribute("HP", math.max(0, z.hp / z.max))
 	if z.hp > 0 then return end
 	z.dead = true
@@ -204,15 +205,52 @@ function Z.splash(pos: Vector3, radius: number, amount: number, plr, opt, each)
 end
 
 -- BRAINS --------------------------------------------------------------------------
-local function hurtTree(n)
-	State:SetAttribute("TreeHP", math.max(0, State:GetAttribute("TreeHP") - n))
+local alarmAt = {}
+local function hurtTree(z)
+	State:SetAttribute("TreeHP", math.max(0, State:GetAttribute("TreeHP") - z.def.damage * C.TreeHarm))
+	local out = flat(z.pos).Unit
+	local at = z.def.ranged and out * 22 + Vector3.new(0, 20, 0) or z.pos - out * 3 + Vector3.new(0, z.def.height * 0.6, 0)
+	Net.Fx:FireAllClients("TreeHit", at, z.kind)
+	local best, side = -1, nil
+	for _, g in C.Gates do if g.dir:Dot(out) > best then best, side = g.dir:Dot(out), g.name end end
+	if os.clock() > (alarmAt[side] or 0) then
+		alarmAt[side] = os.clock() + 15
+		Net.Push:FireAllClients("TreeAlarm", side)
+	end
+end
+
+-- Zombies spread around the stone ring instead of piling up: each one claims its own place.
+-- Weedrunners vault the wall and claw at the roots, spitters hang back, the rest pound the stones.
+local places = {
+	shambler = { row = "wall", r = 0, w = 4.2 }, brute = { row = "wall", r = 1.5, w = 9 }, king = { row = "wall", r = 4, w = 16 },
+	runner = { row = "roots", r = -8.5, w = 4.2 }, spitter = { row = "back", r = 17, w = 7 },
+}
+local function claim(z)
+	local p = places[z.kind]
+	local r = C.TreeRadius + p.r
+	local start = math.atan2(z.pos.Z, z.pos.X) + (math.random() - 0.5) * 0.7
+	for i = 0, 60 do
+		local a = start + (i % 2 == 0 and 1 or -1) * math.ceil(i / 2) * p.w / r
+		local free = true
+		for _, o in Z.alive do
+			local s = o ~= z and o.place
+			if s and s.row == p.row then
+				local gap = math.abs((a - s.a + math.pi) % (math.pi * 2) - math.pi) * r
+				if gap < (p.w + s.w) / 2 - 0.1 then free = false break end
+			end
+		end
+		if free or i == 60 then
+			z.place = { a = a, row = p.row, w = p.w, pos = Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), try = os.clock() + 5 }
+			return
+		end
+	end
 end
 
 local function think(z, dt, now, people)
 	local def = z.def
 	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
 	local speed = z.speed * (z.slowUntil > now and z.slow or 1)
-	local goal, reach, strike
+	local goal, reach, strike, tree
 	local dir = C.Gates[z.gate].dir
 	local side = Vector3.new(-dir.Z, 0, dir.X)
 	local here = flat(z.pos)
@@ -227,7 +265,8 @@ local function think(z, dt, now, people)
 	end
 	if z.stage == "in" then
 		local best = 40
-		if z.pos.Magnitude < C.TreeRadius + 6 then best = 18 end
+		-- at the tree they ignore players unless one is close or shooting them
+		if here.Magnitude < C.TreeRadius + 8 then best = (z.madUntil or 0) > now and 34 or 12 end
 		for _, p in people do
 			local d = flat(p.pos - z.pos).Magnitude
 			if d < best and math.abs(p.pos.Y - z.pos.Y) < 11 then
@@ -246,15 +285,20 @@ local function think(z, dt, now, people)
 				goal, reach = flat(t.pos), def.reach + 2
 				strike = function()
 					if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + Vector3.new(0, 4, 0), t.pos) end
-					Z.turrets.hurt(t, def.damage)
+					Z.turrets.hurt(t, def.damage, z)
 				end
 			end
 		end
 		if not goal then
-			goal, reach = Vector3.zero, C.TreeRadius + (def.ranged and 20 or def.reach - 4)
+			if not z.place then claim(z) end
+			local gap = (z.place.pos - here).Magnitude
+			if gap > 12 then z.place.try = now + 5 elseif gap > 2.5 and now > z.place.try then claim(z) end -- someone is in the way
+			tree, goal, reach = true, z.place.pos, 2.5
 			strike = function()
-				if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + Vector3.new(0, 4, 0), Vector3.new(0, 24, 0)) end
-				hurtTree(def.damage)
+				if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + Vector3.new(0, 4, 0), here.Unit * 22 + Vector3.new(0, 20, 0)) end
+				if def.boss then Net.Fx:FireAllClients("Slam", z.pos, 14) end
+				if def.ranged then task.wait(0.45) end
+				hurtTree(z)
 			end
 		end
 	end
@@ -274,7 +318,7 @@ local function think(z, dt, now, people)
 	local attacking = false
 	if strike and dist <= reach then
 		attacking = true
-		if dist > 0.1 then z.face = to.Unit end
+		if tree then z.face = -here.Unit elseif dist > 0.1 then z.face = to.Unit end
 		if now >= z.next then
 			z.next = now + def.rate
 			z.root:SetAttribute("Swing", (z.root:GetAttribute("Swing") or 0) + 1)
@@ -294,7 +338,8 @@ local function think(z, dt, now, people)
 			for _, o in C.Obstacles do
 				local gap = here - Vector3.new(o[1], 0, o[2])
 				local d = gap.Magnitude
-				if d < o[3] + 3 and d > 0.05 then
+				local vault = tree and z.place.row == "roots" and o[1] == 0 and o[2] == 0
+				if d < o[3] + 3 and d > 0.05 and not vault then
 					local out = gap.Unit
 					local tangent = Vector3.new(-out.Z, 0, out.X)
 					if tangent:Dot(to) < 0 then tangent = -tangent end
@@ -311,10 +356,12 @@ local function think(z, dt, now, people)
 		local hit = workspace:Raycast(Vector3.new(z.pos.X, 60, z.pos.Z), Vector3.new(0, -100, 0), rayParams)
 		y = hit and hit.Position.Y or y
 	end
+	if flat(z.pos).Magnitude < C.PlanterRadius + 0.6 then y = C.Ground + 3.4 end -- standing on the planter's soil
 	z.pos = Vector3.new(z.pos.X, y, z.pos.Z)
 	local face = z.face.Magnitude > 0.05 and z.face.Unit or Vector3.zAxis
 	z.root.CFrame = CFrame.lookAlong(z.pos, face)
-	if z.root:GetAttribute("Attacking") ~= attacking then z.root:SetAttribute("Attacking", attacking) end
+	local atTree = attacking and tree or false
+	if z.root:GetAttribute("AtTree") ~= atTree then z.root:SetAttribute("AtTree", atTree) end
 end
 
 function Z.people()
