@@ -109,7 +109,7 @@ Interface pictures are listed by id in `Kit.images`. Remove one and the drawn ve
 
 - An invisible wall in the planter (`Keepout`) keeps players off the Heart Tree. Zombies ignore it.
 - Studio sometimes shows a black 3D view while the game runs fine. Saving, closing and reopening the place usually fixes it.
-- Sleep in a bed or the shed's cot to skip to night. The Hacks button (Studio only) gives coins and every weapon.
+- Sleep in a bed or the shed's cot to skip to night. The Hacks button (Studio only) gives coins and every weapon. The same panel has Fly (`Z`) and Speed (`C`), also Studio only, in `OrchardStudioTest`.
 - `G` draws or puts away a weapon in the day. It is always out at night.
 - Lines starting with `ContentId` in the Studio console are harmless.
 - Simulated mouse clicks in Studio ignore the 58 pixel top bar, so subtract 58 from a screenshot's y.

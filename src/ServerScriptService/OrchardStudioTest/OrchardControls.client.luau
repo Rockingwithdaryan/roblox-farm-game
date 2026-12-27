@@ -43,11 +43,74 @@ end
 local toggle=button(90,"Hacks • OFF")
 local build=button(133,"Test turrets")
 local mix=button(176,"Mix seeds")
+-- Flight and super speed, for looking around the map in Studio. Z flies, C is super speed.
+local UIS=game:GetService("UserInputService")
+local FLY,FLY_FAST,RUN=140,340,130
+local fly=button(133,"Fly • Z")
+local fast=button(176,"Speed • C")
+local flying,running,push,turn=false,false,nil,nil
+local function place(on) fly.Position=UDim2.new(1,-163,0,on and 219 or 133) fast.Position=UDim2.new(1,-163,0,on and 262 or 176) end
+local function show()
+ fly.Text=flying and "Fly • ON" or "Fly • Z"
+ fast.Text=running and "Speed • ON" or "Speed • C"
+ fly.BackgroundColor3=flying and Color3.fromRGB(29,113,76) or Color3.fromRGB(45,36,33)
+ fast.BackgroundColor3=running and Color3.fromRGB(29,113,76) or Color3.fromRGB(45,36,33)
+end
+local function setFly(on)
+ local ch=p.Character
+ local root,hum=ch and ch:FindFirstChild("HumanoidRootPart"),ch and ch:FindFirstChildOfClass("Humanoid")
+ if on and (not root or not hum or hum.Health<=0) then return end
+ flying=on
+ if push then push:Destroy() push=nil end
+ if turn then turn:Destroy() turn=nil end
+ if hum then hum.PlatformStand=on end
+ if on then
+  local at=root:FindFirstChild("RootAttachment") or Instance.new("Attachment",root)
+  push=Instance.new("LinearVelocity") push.Attachment0=at push.MaxForce=math.huge push.VectorVelocity=Vector3.zero push.Parent=root
+  turn=Instance.new("AlignOrientation") turn.Mode=Enum.OrientationAlignmentMode.OneAttachment turn.Attachment0=at turn.RigidityEnabled=true turn.CFrame=root.CFrame.Rotation turn.Parent=root
+ elseif hum then hum:ChangeState(Enum.HumanoidStateType.Freefall) end
+ show()
+end
+local function setFast(on) running=on show() end
+fly.Activated:Connect(function() setFly(not flying) end)
+fast.Activated:Connect(function() setFast(not running) end)
+UIS.InputBegan:Connect(function(input,used)
+ if used or UIS:GetFocusedTextBox() then return end
+ if input.KeyCode==Enum.KeyCode.Z then setFly(not flying) elseif input.KeyCode==Enum.KeyCode.C then setFast(not running) end
+end)
+p.CharacterRemoving:Connect(function() flying=false push=nil turn=nil show() end)
+Run.PreSimulation:Connect(function()
+ local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+ if not hum then return end
+ if flying and push then
+  local cam=workspace.CurrentCamera.CFrame
+  -- the walking direction, tilted to where the camera looks
+  local flat=cam.LookVector*Vector3.new(1,0,1)
+  local move=hum.MoveDirection
+  local dir=flat.Magnitude>0.01 and cam.LookVector*move:Dot(flat.Unit)+cam.RightVector*move:Dot(cam.RightVector) or move
+  if not UIS:GetFocusedTextBox() then
+   if UIS:IsKeyDown(Enum.KeyCode.Space) then dir+=Vector3.yAxis end
+   if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir-=Vector3.yAxis end
+  end
+  local quick=running or UIS:IsKeyDown(Enum.KeyCode.LeftShift)
+  push.VectorVelocity=dir.Magnitude>0.05 and dir.Unit*(quick and FLY_FAST or FLY) or Vector3.zero
+  if flat.Magnitude>0.05 then turn.CFrame=CFrame.lookAlong(Vector3.zero,flat) end
+ end
+end)
+-- the game sets the walking speed every frame, so this puts the fast one back each time
+local function keepFast(ch)
+ local hum=ch:WaitForChild("Humanoid")
+ local function set() if running and hum.WalkSpeed~=RUN then hum.WalkSpeed=RUN end end
+ hum:GetPropertyChangedSignal("WalkSpeed"):Connect(set)
+ Run.PreAnimation:Connect(function() if hum.Parent then set() end end)
+end
+p.CharacterAdded:Connect(keepFast)
+if p.Character then task.spawn(keepFast,p.Character) end
 local function update(on)
  skins(on)
  toggle.Text=on and "Hacks • ON" or "Hacks • OFF"
  toggle.BackgroundColor3=on and Color3.fromRGB(29,113,76) or Color3.fromRGB(45,36,33)
- build.Visible=on mix.Visible=on
+ build.Visible=on mix.Visible=on place(on)
 end
 local d=p:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local kit=require(d.Kit)
