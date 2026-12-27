@@ -536,6 +536,13 @@ function S.build()
 		glow(m:FindFirstChildWhichIsA("BasePart", true), rgb(255, 210, 110), 22, 1.6)
 		m.Parent = map.Chests
 	end
+	-- grass blades poke through floors, so the ground here is mown (LeafyGrass has no blades and the same color)
+	for _, s in P.Points do
+		if s.clear then
+			local lo, hi = V(s.x - s.clear[1], -8, s.z - s.clear[2]), V(s.x + s.clear[1], 120, s.z + s.clear[2])
+			workspace.Terrain:ReplaceMaterial(Region3.new(lo, hi):ExpandToGrid(4), 4, M.Grass, M.LeafyGrass)
+		end
+	end
 	-- trees and rocks make way
 	local gone = 0
 	for _, d in map:GetDescendants() do
