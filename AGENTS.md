@@ -7,7 +7,7 @@ Farm by day, fight zombies in first person by night, protect the Heart Tree. The
 | Area | Owner |
 | --- | --- |
 | Code, game systems, map layout | Claude |
-| Look and design of turrets and weapons, other assets | ChatGPT / Codex |
+| Look and design of turrets and weapons, other assets, the town | ChatGPT / Codex |
 | Playtesting and bug fixes | ChatGPT / Codex |
 
 The project owner's word beats this table.
@@ -38,7 +38,7 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 
 **`BuildMap` deletes and rebuilds the map, and `BuildTerrain` resculpts the land.** Anything placed by hand in the generated map is lost when they run again, except `Map.MeadowArt` and `Map.Orchard` (the town art), which `BuildMap` puts back. Both scripts were changed for the post-apocalyptic look but have not been run since, so save a copy of the place first.
 
-`Ruins` makes the cracked roads, wrecks, ruined houses, towers, the workshop's furniture and the faded colors. `Ruins.build()` can be run alone: it only replaces `Farm.Roads` and `Map.Wasteland`.
+`Sites` builds the ruined places outside the farm and town (see below). `Ruins` makes the cracked roads, wrecks, ruined houses, towers, the workshop's furniture and the faded colors. `Ruins.build()` can be run alone: it only replaces `Farm.Roads` and `Map.Wasteland`, then runs `Sites`.
 
 ## Rare seeds and mixing
 
@@ -55,6 +55,17 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 ## Weapons in hand
 
 `Client.Night` moves the gun and both hands with short key tracks. `style` holds each weapon's poses, `makeReload` builds its reload, and `chops` is the axe's three blows. Nobody can fire while running. Right mouse, left trigger or the Aim pad aims.
+
+Reloads move the gun's own pieces. The models are one mesh each, so `ReplicatedStorage.Shared.GunParts` cuts out the magazine, slide, pump or drum when the game starts (cut meshes can't be saved in the place file). If you replace a `W_` model, either:
+
+- supply it as separate parts named `body`, `mag`, `slide`, `pump`, `drum` and `round1` to `round6` (whichever that gun has), and add `At` (the piece's middle, from the grip) and `Box` (its size) as Vector3 attributes, then remove its rule from `GunParts`, or
+- keep its pieces unjoined in the one mesh, and check that the gun's rule in `GunParts` still finds them.
+
+If a gun can't be cut, it stays in one piece and the game still works.
+
+## Ruined places
+
+`ServerStorage.Tools.Sites` builds Ashfall City (with Skyline Tower, which can be climbed), Flight 209, Camp Halden, Sunny Acres Funfair, Last Stop Fuel, Northline Freight Yard, the Radio Mast and more broken skyscrapers. `Sites.build()` can be run alone: it only replaces `Map.Sites` and the chests named `Site...`, and clears trees inside the places. Names, positions and sizes are in `Places.Points`, and the chest rewards are in the `loot` list in `Server.Farm`. The game shows a place's name the first time a player walks in.
 
 ## Sleeping, scrap and the workshop
 

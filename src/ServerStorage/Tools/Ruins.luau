@@ -33,6 +33,7 @@ local function text(b, face, words, color)
 	t.Parent = g
 	g.Parent = b
 end
+R.part, R.model, R.text = part, model, text
 local paints = { rgb(98, 44, 34), rgb(50, 72, 82), rgb(112, 100, 70), rgb(62, 74, 48), rgb(88, 86, 84), rgb(112, 74, 28) }
 
 -- THINGS -------------------------------------------------------------------------
@@ -556,6 +557,7 @@ function R.build()
 	end
 	R.waterTower(out, CF(P.Town.X - 150, (ground(P.Town.X - 150, 330)) - 1, 330))
 	out.Parent = map
+	require(game.ServerStorage.Tools.Sites:Clone()).build()
 	return "wrecks " .. count .. ", parts " .. #out:GetDescendants() .. ", road parts " .. #roads:GetChildren()
 end
 

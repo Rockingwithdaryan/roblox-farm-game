@@ -4,6 +4,7 @@ local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Kit = require(script.Parent.Kit)
+local Places = require(game:GetService("ReplicatedStorage").Shared.Places)
 local make, col = Kit.make, Kit.color
 local State = Kit.State
 
@@ -266,7 +267,21 @@ local function phase()
 	Hud.goals()
 end
 
+-- names a ruined place the first time the player walks into it
+local seen = {}
+local function places()
+	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or Kit.night() then return end
+	for _, p in Places.Points do
+		if not seen[p.name] and (root.Position - Vector3.new(p.x, root.Position.Y, p.z)).Magnitude < p.r then
+			seen[p.name] = true
+			Hud.banner(p.name, p.sub, Color3.fromRGB(240, 206, 140), 3.4)
+		end
+	end
+end
+
 function Hud.start()
+	task.spawn(function() while task.wait(1) do places() end end)
 	-- the tree's bar flashes whenever it is hurt
 	local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BackgroundColor3 = Color3.new(1, 1, 1), Round = 9, ZIndex = 3, Parent = hpBar })
 	local before = State:GetAttribute("TreeHP") or 0

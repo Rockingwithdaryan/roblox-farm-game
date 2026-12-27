@@ -7,13 +7,14 @@ local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Fx = require(script.Parent.Fx)
 local Puppets = require(script.Parent.Puppets)
+local GunParts = require(RS.Shared.GunParts)
 
 local Night = { held = "popper" }
 local rad = math.rad
 local view, nextShot, reloadStart, reloadEnd = nil, 0, 0, 0
 local kick, swing, draw, bob, sway = 0, -9, 0, 0, Vector2.zero
 local run, aim, climb, lastShot, combo = 0, 0, 0, -9, 0
-local reload -- the reload being played: its tracks, sounds and prop
+local reload -- the reload being played: its tracks and sounds
 local actions = Kit.Inputs:WaitForChild("Night")
 local queued = false
 
@@ -24,7 +25,7 @@ end
 
 -- ANIMATION TRACKS ------------------------------------------------------------
 -- Everything is in gun space: the middle of the gun is 0, the barrel points to -Z.
--- A track is a list of { time from 0 to 1, Vector3 or CFrame }.
+-- A track is a list of { time from 0 to 1, Vector3, CFrame or number }.
 local V, CF = Vector3.new, CFrame.new
 local function turn(x, y, z) return CFrame.Angles(rad(x), rad(y), rad(z)) end
 local function track(keys, t: number)
@@ -32,89 +33,108 @@ local function track(keys, t: number)
 		if t < keys[i][1] then
 			local a, b = keys[i - 1], keys[i]
 			local u = math.clamp((t - a[1]) / (b[1] - a[1]), 0, 1)
+			if typeof(a[2]) == "number" then return a[2] + (b[2] - a[2]) * u * u * (3 - 2 * u) end
 			return a[2]:Lerp(b[2], u * u * (3 - 2 * u))
 		end
 	end
 	return keys[#keys][2]
 end
 
+-- the pieces of a gun that move on their own (see Shared.GunParts)
+local moves = { mag = true, slide = true, pump = true, drum = true, round = true }
+local rackedAt = -9 -- when the slide was last let go
+-- the drum turned out on its hinge. n: 0 shut, 1 open
+local function swung(hinge: Vector3, n: number) return CF(hinge) * turn(0, 0, 78 * n) * CF(-hinge) end
+
 -- how each gun is loaded
 local style = { popper = "pistol", husker = "rifle", sunlance = "rifle", harrow = "shells", longstalk = "bolt", gourd = "drum" }
 local STILL = CF()
 
 -- Builds the hand and gun movement for one reload. empty: the magazine ran dry, so the gun is racked at the end.
+-- The gun's own pieces move with the hand: o.mag is when the magazine is held, o.rack when the slide or handle is pulled.
 local function makeReload(id: string, empty: boolean, shells: number)
-	local v, g = view, view.grip
+	local v, g, at, box = view, view.grip, view.at, view.box
 	local rest, right = v.left.Position, v.right.Position
 	local away = V(g.X - 0.35, g.Y - 2.4, g.Z + 0.5) -- down at the belt, out of sight
 	local kind = style[id]
-	local o = { gun = {}, left = {}, sounds = {}, show = {} }
+	local o = { gun = {}, left = {}, sounds = {} }
 	if kind == "rifle" or kind == "pistol" then
 		local small = kind == "pistol"
-		local well = small and g + V(-0.05, -0.8, 0.02) or g + V(-0.05, -0.82, -0.78)
-		local up = CF(-0.4, 0.5, 0.05) * turn(20, 16, -34) -- up by the face, magazine well toward the free hand
-		local low = CF(-0.3, small and -0.35 or -0.6, 0.15) * turn(34, 8, -20) -- dropped to the belt while the fresh magazine comes out
-		local slide = small and g + V(-0.02, 0.32, 0.1) or g + V(-0.2, 0.12, -0.55)
+		-- the hand wraps the lower half of the magazine
+		local m, s = at.mag or g + V(0, -0.5, small and 0.1 or -0.8), box.mag or V(0.2, 0.6, 0.4)
+		local well = small and m + V(-0.02, -0.2, 0) or m + V(-0.05, -s.Y * 0.24, -0.04)
+		local slide = at.slide and at.slide + V(-box.slide.X / 2 - (small and 0 or 0.08), small and 0.08 or 0, small and box.slide.Z * 0.36 or 0) or g + V(-0.2, 0.3, -0.4)
+		local up = small and CF(-0.6, 0.95, -0.45) * turn(24, 26, -28) or CF(-0.45, 0.62, -0.25) * turn(17, 24, -32) -- up by the face, magazine toward the free hand
 		local k = empty and 1 or 1.3 -- without the rack, the rest fills the time
-		o.prop = small and V(0.17, 0.75, 0.3) or V(0.2, 0.95, 0.42)
-		o.gun = { { 0, STILL }, { 0.13 * k, up }, { 0.25 * k, up }, { 0.29 * k, up * CF(0, -0.1, 0) * turn(-7, 0, 5) }, { 0.38 * k, low }, { 0.47 * k, low }, { 0.57 * k, up * turn(3, 0, -3) }, { 0.62 * k, up * CF(0, 0.13, 0) * turn(6, 0, 0) }, { 0.68 * k, up } }
-		o.left = { { 0, rest }, { 0.15 * k, well }, { 0.25 * k, well }, { 0.37 * k, away }, { 0.45 * k, away }, { 0.56 * k, well - V(0.05, 0.42, -0.08) }, { 0.62 * k, well }, { 0.67 * k, well } }
-		o.show = { 0.22 * k, 0.66 * k }
-		o.sounds = { { 0.13 * k, "swing", 1.2 }, { 0.26 * k, "click", 0.7 }, { 0.61 * k, "thud", 2.2 }, { 0.62 * k, "click", 1.1 } }
+		local out = well + V(-0.03, small and -0.75 or -0.62, 0.06) -- clear of the gun
+		o.mag, o.well = { 0.2 * k, 0.63 * k }, well
+		o.gun = { { 0, STILL }, { 0.13 * k, up }, { 0.2 * k, up }, { 0.24 * k, up * turn(-6, 0, 5) }, { 0.32 * k, up * turn(3, -3, -3) }, { 0.52 * k, up * turn(2, -2, -4) }, { 0.59 * k, up * CF(0, 0.11, 0) * turn(6, 0, 0) }, { 0.63 * k, up * CF(0, 0.02, 0) }, { 0.67 * k, up } }
+		o.left = { { 0, rest }, { 0.14 * k, well }, { 0.2 * k, well }, { 0.28 * k, out }, { 0.37 * k, away }, { 0.44 * k, away }, { 0.53 * k, out + V(0, 0.08, 0) }, { 0.59 * k, well }, { 0.64 * k, well } }
+		o.sounds = { { 0.12 * k, "swing", 1.2 }, { 0.21 * k, "click", 0.7 }, { 0.57 * k, "thud", 2.2 }, { 0.59 * k, "click", 1.1 } }
 		if empty then
 			local tilt = CF(-0.12, 0.1, 0.18) * turn(8, 10, 22)
 			for _, q in { { 0.76, tilt }, { 0.82, tilt * CF(0, 0, 0.14) * turn(4, 0, 0) }, { 0.86, tilt * CF(0, 0, -0.07) }, { 0.9, tilt } } do table.insert(o.gun, q) end
-			for _, q in { { 0.76, slide }, { 0.82, slide + V(0, 0, 0.42) }, { 0.85, slide + V(-0.1, 0.05, 0.4) } } do table.insert(o.left, q) end
-			table.insert(o.sounds, { 0.8, "click", 0.6 })
-			table.insert(o.sounds, { 0.85, "click", 1.5 })
+			for _, q in { { 0.75, slide }, { 0.81, slide + V(0, 0, 0.32) }, { 0.85, slide + V(-0.12, 0.08, 0.36) } } do table.insert(o.left, q) end
+			o.rack, o.pull, o.locked = { 0.75, 0.82 }, slide, small and 0.28 or 0
+			table.insert(o.sounds, { 0.79, "click", 0.6 })
+			table.insert(o.sounds, { 0.83, "click", 1.5 })
 		end
 	elseif kind == "shells" then
 		-- roll the gun over and thumb shells in one at a time, then pump
 		local over = CF(-0.35, 0.5, 0.1) * turn(14, 18, -58)
 		local port = g + V(-0.04, -0.34, -0.72)
-		o.prop, o.round, o.color = V(0.42, 0.2, 0.2), true, Color3.fromRGB(190, 44, 38)
+		o.shell = {}
 		o.gun, o.left = { { 0, STILL }, { 0.1, over } }, { { 0, rest } }
 		local span = 0.72 / shells
 		for i = 0, shells - 1 do
 			local a = 0.1 + i * span
-			for _, q in { { a + span * 0.3, port + V(-0.12, -1.3, 0.35) }, { a + span * 0.7, port - V(0, 0.12, -0.12) }, { a + span * 0.86, port + V(0, 0.06, -0.18) } } do table.insert(o.left, q) end
+			for _, q in { { a + span * 0.3, port + V(-0.12, -1.6, 0.45) }, { a + span * 0.7, port - V(0, 0.12, -0.12) }, { a + span * 0.86, port + V(0, 0.06, -0.18) } } do table.insert(o.left, q) end
 			table.insert(o.gun, { a + span * 0.68, over })
 			table.insert(o.gun, { a + span * 0.86, over * CF(0, 0.04, -0.03) * turn(3, 0, 2) })
 			table.insert(o.sounds, { a + span * 0.8, "click", 0.9 + i * 0.05 })
+			table.insert(o.shell, { a + span * 0.3, a + span * 0.86 }) -- held from the belt until it is in the tube
 		end
-		o.show = { 0.14, 0.8 }
-		for _, q in { { 0.88, rest }, { 0.92, rest + V(0, 0, 0.5) }, { 0.96, rest } } do table.insert(o.left, q) end
+		for _, q in { { 0.88, rest }, { 0.92, rest + V(0, 0, 0.45) }, { 0.96, rest } } do table.insert(o.left, q) end
 		for _, q in { { 0.88, CF(0, 0.05, 0.05) * turn(8, 4, -6) }, { 0.92, CF(0, 0, 0.14) * turn(5, 2, -8) } } do table.insert(o.gun, q) end
+		o.rack, o.pull, o.locked = { 0.88, 0.96 }, rest, 0
 		table.insert(o.sounds, { 0.9, "click", 0.55 })
 		table.insert(o.sounds, { 0.95, "click", 0.8 })
 	elseif kind == "bolt" then
 		-- the trigger hand works the bolt while the other hand swaps the magazine
-		local up = CF(-0.35, 0.4, 0.15) * turn(14, 14, -30)
-		local well, handle = g + V(-0.05, -0.62, -0.8), g + V(0.2, 0.08, -0.35)
-		o.prop = V(0.2, 0.5, 0.6)
-		o.gun = { { 0, STILL }, { 0.1, CF(0, 0.08, 0.1) * turn(6, 4, 12) }, { 0.2, CF(0, 0.05, 0.2) * turn(9, 4, 14) }, { 0.32, up }, { 0.4, up * turn(-5, 0, 0) }, { 0.5, CF(-0.25, -0.35, 0.15) * turn(26, 8, -16) }, { 0.54, CF(-0.25, -0.35, 0.15) * turn(26, 8, -16) }, { 0.63, up }, { 0.68, up * CF(0, 0.1, 0) * turn(5, 0, 0) }, { 0.78, CF(0, 0.06, 0.18) * turn(8, 4, 14) }, { 0.86, CF(0, 0.05, 0) * turn(4, 3, 10) } }
+		local up = CF(-0.5, 0.85, -0.35) * turn(20, 26, -46)
+		local m = at.mag or g + V(0, -0.1, -0.65)
+		local well, handle = m + V(-0.03, -0.2, 0), g + V(0.2, 0.08, -0.35)
+		local out = well + V(-0.03, -0.6, 0.05)
+		o.mag, o.well = { 0.36, 0.7 }, well
+		o.gun = { { 0, STILL }, { 0.1, CF(0, 0.08, 0.1) * turn(6, 4, 12) }, { 0.2, CF(0, 0.05, 0.2) * turn(9, 4, 14) }, { 0.31, up }, { 0.36, up }, { 0.4, up * turn(-5, 0, 4) }, { 0.5, up * turn(3, -2, -3) }, { 0.6, up }, { 0.66, up * CF(0, 0.1, 0) * turn(5, 0, 0) }, { 0.7, up }, { 0.78, CF(0, 0.06, 0.18) * turn(8, 4, 14) }, { 0.86, CF(0, 0.05, 0) * turn(4, 3, 10) } }
 		o.right = { { 0, right }, { 0.08, handle }, { 0.12, handle + V(0, 0.16, 0) }, { 0.2, handle + V(0, 0.16, 0.6) }, { 0.3, right }, { 0.7, right }, { 0.77, handle + V(0, 0.16, 0.6) }, { 0.84, handle + V(0, 0.16, 0) }, { 0.88, handle }, { 0.96, right } }
-		o.left = { { 0, rest }, { 0.26, rest }, { 0.35, well }, { 0.4, well }, { 0.5, away }, { 0.54, away }, { 0.64, well - V(0.04, 0.35, 0) }, { 0.68, well }, { 0.72, well }, { 0.84, rest } }
-		o.show = { 0.38, 0.71 }
-		o.sounds = { { 0.11, "click", 0.8 }, { 0.19, "click", 0.6 }, { 0.4, "click", 0.7 }, { 0.68, "thud", 2.1 }, { 0.83, "click", 0.7 }, { 0.87, "click", 1.2 } }
+		o.left = { { 0, rest }, { 0.24, rest }, { 0.32, well }, { 0.36, well }, { 0.42, out }, { 0.5, away }, { 0.54, away }, { 0.61, out }, { 0.66, well }, { 0.71, well }, { 0.84, rest } }
+		o.sounds = { { 0.11, "click", 0.8 }, { 0.19, "click", 0.6 }, { 0.37, "click", 0.7 }, { 0.65, "thud", 2.1 }, { 0.83, "click", 0.7 }, { 0.87, "click", 1.2 } }
 	else
-		-- tip the barrel up, feed the drum, flick it shut
-		local open = CF(-0.45, 0.35, 0.2) * turn(34, 22, -34)
-		local drum = g + V(-0.32, -0.3, -0.55)
-		o.prop, o.round, o.color = V(0.55, 0.36, 0.36), true, Color3.fromRGB(196, 160, 60)
-		o.gun, o.left = { { 0, STILL }, { 0.14, open }, { 0.2, open * turn(0, 0, -10) } }, { { 0, rest }, { 0.14, drum }, { 0.2, drum + V(-0.2, 0, 0) } }
-		local span = 0.56 / shells
-		for i = 0, shells - 1 do
-			local a = 0.22 + i * span
-			for _, q in { { a + span * 0.35, away }, { a + span * 0.78, drum - V(0.05, 0.1, -0.2) }, { a + span * 0.92, drum } } do table.insert(o.left, q) end
-			table.insert(o.gun, { a + span * 0.75, open * turn(0, 0, -10) })
-			table.insert(o.gun, { a + span * 0.92, open * turn(4, 0, 14) })
-			table.insert(o.sounds, { a + span * 0.88, "thud", 1.9 })
-		end
-		o.show = { 0.3, 0.78 }
-		table.insert(o.gun, { 0.86, CF(-0.1, 0.05, 0.15) * turn(10, 8, 18) })
+		-- swing the drum out to the side, drop the spent rounds, feed fresh ones in from behind, flick it shut
+		local open = CF(-0.5, 0.42, -0.1) * turn(24, 30, -20)
+		local d = at.drum or g + V(0, 0.17, -0.93)
+		local grab = d + V(-0.62, -0.12, 0.1)
+		o.hinge, o.drum = d + V(-0.5, -0.36, 0), { { 0, 0 }, { 0.12, 0 }, { 0.19, 1 }, { 0.82, 1 }, { 0.88, 0 } }
+		o.rounds = {}
+		o.gun, o.left = { { 0, STILL }, { 0.12, open }, { 0.2, open * turn(-10, 0, -14) }, { 0.25, open } }, { { 0, rest }, { 0.11, grab }, { 0.19, grab + V(-0.45, -0.2, 0) }, { 0.25, away } }
 		table.insert(o.sounds, { 0.12, "click", 0.6 })
-		table.insert(o.sounds, { 0.85, "click", 1.1 })
+		table.insert(o.sounds, { 0.2, "thud", 1.6 })
+		local span = 0.54 / shells
+		for i = 1, shells do
+			local a = 0.25 + (i - 1) * span
+			local n = 6 - shells + i
+			local seat = (swung(o.hinge, 1) * CF((at["round" .. n] or d) + V(0, -0.05, 0.5))).Position -- the hand's place when round n is home
+			for _, q in { { a + span * 0.2, away }, { a + span * 0.62, seat + V(-0.1, -0.12, 0.8) }, { a + span * 0.92, seat } } do table.insert(o.left, q) end
+			table.insert(o.gun, { a + span * 0.7, open })
+			table.insert(o.gun, { a + span * 0.92, open * CF(0, 0.02, -0.05) * turn(2, 0, 0) })
+			table.insert(o.sounds, { a + span * 0.88, "thud", 1.9 })
+			o.rounds[n] = { a + span * 0.2, a + span * 0.92, seat }
+		end
+		for _, q in { { 0.82, grab + V(-0.45, -0.2, 0) }, { 0.88, grab } } do table.insert(o.left, q) end
+		table.insert(o.gun, { 0.82, open })
+		table.insert(o.gun, { 0.88, open * turn(4, -6, 16) })
+		table.insert(o.sounds, { 0.87, "click", 1.1 })
 	end
 	table.insert(o.gun, { 1, STILL })
 	table.insert(o.left, { 1, rest })
@@ -138,17 +158,24 @@ local function clearView()
 end
 local function buildView(id)
 	clearView()
-	local model = Kit.Assets["W_" .. id:upper()]:Clone()
+	local model = GunParts.clone("W_" .. id:upper())
 	local center, size = model:GetBoundingBox()
 	local kept = model:GetAttribute("KeepPivot") and center:PointToObjectSpace(model:GetPivot().Position)
-	local parts, offsets, groups = {}, {}, {}
+	local parts, offsets, groups, where, box = {}, {}, {}, {}, {}
 	local function add(p, offset, group)
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 		table.insert(parts, p)
 		table.insert(offsets, offset)
 		table.insert(groups, group)
 	end
-	for _, d in model:GetDescendants() do if d:IsA("BasePart") then add(d, center:Inverse() * d.CFrame, "gun") end end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			add(d, center:Inverse() * d.CFrame, moves[(d.Name:gsub("%d", ""))] and d.Name or "gun")
+			-- where each moving piece sits
+			local at = d:GetAttribute("At")
+			if at then where[d.Name], box[d.Name] = center:PointToObjectSpace(model:GetPivot() * at), d:GetAttribute("Box") end
+		end
+	end
 	-- gloved arms. Each hand moves on its own
 	local function arm(group, x, z, yaw, y)
 		local function limb(shape, s, at, color, mat)
@@ -176,13 +203,34 @@ local function buildView(id)
 		right = arm("right", 0.05, size.Z * (melee and 0.3 or 0.2), 8, melee and -0.06)
 		left = arm("left", -0.15, -size.Z * (melee and 0 or 0.16), -26, melee and -0.06)
 	end
-	-- the magazine or shell carried during a reload
-	local prop = Instance.new("Part")
-	prop.Material, prop.Size, prop.Parent = Enum.Material.Metal, V(0.2, 0.2, 0.2), model
-	add(prop, CF(), "prop")
+	-- a pistol magazine is hidden inside the grip, so only its foot belongs to the model. This is the rest of it
+	if where.mag and style[id] == "pistol" then
+		local tube = Instance.new("Part")
+		tube.Material, tube.Color, tube.Size, tube.Parent = Enum.Material.Metal, Color3.fromRGB(58, 60, 66), V(0.17, 0.62, 0.24), model
+		add(tube, CF(where.mag + V(0, 0.33, -0.13)) * turn(-20, 0, 0), "mag")
+		where.mag += V(0, 0.2, -0.08)
+	end
+	-- brass ends for the launcher's rounds, hidden inside the drum until it opens
+	for i = 1, 6 do
+		if where["round" .. i] then
+			for k, q in { { 0.34, 0.05, Color3.fromRGB(202, 162, 78) }, { 0.12, 0.06, Color3.fromRGB(120, 60, 40) } } do
+				local cap = Instance.new("Part")
+				cap.Shape, cap.Size, cap.Color, cap.Material, cap.Parent = Enum.PartType.Cylinder, V(q[2], q[1], q[1]), q[3], Enum.Material.Metal, model
+				add(cap, CF(where["round" .. i] + V(0, 0, box["round" .. i].Z / 2 + 0.01 * k)) * turn(0, 90, 0), "round" .. i)
+			end
+		end
+	end
+	-- the shotgun shell carried during a reload: red case, brass base
+	if style[id] == "shells" then
+		for i, q in { { V(0.3, 0.17, 0.17), Color3.fromRGB(176, 40, 34), 0 }, { V(0.1, 0.185, 0.185), Color3.fromRGB(202, 162, 78), 0.18 } } do
+			local shell = Instance.new("Part")
+			shell.Shape, shell.Size, shell.Color, shell.Material, shell.Parent = Enum.PartType.Cylinder, q[1], q[2], i == 1 and Enum.Material.SmoothPlastic or Enum.Material.Metal, model
+			add(shell, CF(0, 0, q[3]) * turn(0, 90, 0), "shell")
+		end
+	end
 	model.Name = "View"
 	model.Parent = workspace.CurrentCamera
-	view = { model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, prop = prop }
+	view = { model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box }
 	draw = 1
 end
 
@@ -212,8 +260,6 @@ function Night.reload()
 	if view then
 		reload = makeReload(Night.held, a.mag <= 0, math.clamp(math.min(d.mag - a.mag, a.reserve), 1, 6))
 		reload.last = 0
-		view.prop.Shape = reload.round and Enum.PartType.Cylinder or Enum.PartType.Block
-		view.prop.Size, view.prop.Color = reload.prop, reload.color or Color3.fromRGB(46, 46, 48)
 	end
 	Hud.gun(Night.held, true)
 	task.spawn(Kit.call, "reload")
@@ -335,6 +381,10 @@ local function phase()
 end
 
 function Night.start()
+	-- a gun drawn before its pieces were ready is swapped for the cut one
+	GunParts.start(function(name)
+		if view and "W_" .. view.id:upper() == name and os.clock() > reloadEnd then buildView(view.id) end
+	end)
 	actions.Fire.Pressed:Connect(function() queued = true end)
 	actions.Reload.Pressed:Connect(function() if Kit.armed() then Night.reload() end end)
 	actions.Swap.Pressed:Connect(function()
@@ -417,14 +467,50 @@ function Night.start()
 		end
 
 		local left, right = view.left, view.right
-		local prop
+		-- where each moving piece is, in gun space. false hides it
+		local piece: any = { mag = STILL, slide = STILL, pump = STILL, drum = STILL, shell = false }
+		local since = now - lastShot
+		local pistol = style[Night.held] == "pistol"
+		if pistol or style[Night.held] == "rifle" then
+			-- the slide kicks back with each shot, and a pistol's stays back when it runs dry
+			local a = Kit.ammo[Night.held]
+			local dry = pistol and a and a.mag <= 0 and lastShot > rackedAt
+			local back = dry and since > 0.03 and 1 or math.max(0, 1 - math.abs(since / 0.045 - 1))
+			piece.slide = CF(0, 0, back * (pistol and 0.28 or 0.24))
+		end
 		if reloading then
 			local t = (now - reloadStart) / (reloadEnd - reloadStart)
 			cf *= track(reload.gun, t)
 			local hand = track(reload.left, t)
 			left = CF(hand) * left.Rotation
 			if reload.right then right = CF(track(reload.right, t)) * right.Rotation end
-			if t > reload.show[1] and t < reload.show[2] then prop = CF(hand + V(0.05, reload.round and 0.26 or 0.42, -0.08)) * turn(reload.round and 0 or -8, reload.round and 90 or 0, 0) end
+			local m = reload.mag
+			if m and t > m[1] and t < m[2] then
+				-- the magazine goes where the hand goes, tipping as it leaves the gun
+				local off = hand - reload.well
+				local mid = view.at.mag or reload.well
+				piece.mag = CF(off + mid) * STILL:Lerp(turn(-16, 0, 10), math.clamp(off.Magnitude / 0.8, 0, 1)) * CF(-mid)
+			end
+			if reload.rack and t > reload.rack[1] then
+				local held = t < reload.rack[2]
+				local pulled = CF(0, 0, held and math.clamp(hand.Z - reload.pull.Z, reload.locked, 0.5) or 0)
+				piece.slide, piece.pump = pulled, pulled
+				if not held then rackedAt = now end
+			end
+			for _, q in reload.shell or {} do if t > q[1] and t < q[2] then piece.shell = CF(hand + V(0.03, 0.27, -0.1)) end end
+			if reload.drum then
+				local n = track(reload.drum, t)
+				piece.drum = swung(reload.hinge, n)
+				local seated = piece.drum * CF(0, 0, 0.12 * n) -- the rounds stand proud of the open drum
+				for i = 1, 6 do
+					local q = reload.rounds[i]
+					local key = "round" .. i
+					if not q or t > q[2] or t < 0.19 then piece[key] = seated
+					elseif t < 0.27 and t < q[1] then piece[key] = seated * CF(0, -((t - 0.19) * 16) ^ 2, (t - 0.19) * 14) -- spent rounds drop out of the back
+					elseif t > q[1] then piece[key] = CF(hand - q[3]) * seated
+					else piece[key] = false end
+				end
+			end
 			for _, q in reload.sounds do if t >= q[1] and reload.last < q[1] then Kit.sound(q[2], nil, q[3]) end end
 			reload.last = t
 		elseif style[Night.held] == "shells" or style[Night.held] == "bolt" then
@@ -432,7 +518,7 @@ function Night.start()
 			local t = (now - lastShot - 0.14) / math.min(0.5, d.rate - 0.2)
 			if t > 0 and t < 1 then
 				local back = math.sin(t * math.pi)
-				if style[Night.held] == "shells" then left = CF(left.Position + V(0, 0, 0.5 * back)) * left.Rotation
+				if style[Night.held] == "shells" then left, piece.pump = CF(left.Position + V(0, 0, 0.45 * back)) * left.Rotation, CF(0, 0, 0.45 * back)
 				else right = CF(right.Position:Lerp(view.grip + V(0.2, 0.24, -0.35 + 0.6 * back), math.min(1, back * 2.2))) * right.Rotation end
 				cf *= CF(0, -0.03 * back, 0.08 * back) * turn(4 * back, 0, -9 * back)
 				if not view.cycled then view.cycled = true Kit.sound("click", nil, 0.6) end
@@ -443,12 +529,14 @@ function Night.start()
 			local t = (now - swing) / CHOP
 			if t < 1 and chops[combo] then cf *= track(chops[combo], t) end
 		end
-		local where = { gun = cf, left = cf * left, right = cf * right, prop = prop and cf * prop or cf }
+		local whole = { gun = cf, left = cf * left, right = cf * right }
 		local frames = table.create(#view.parts)
 		for i, o in view.offsets do
 			local g = view.groups[i]
-			frames[i] = where[g] * o
-			view.parts[i].LocalTransparencyModifier = g == "prop" and not prop and 1 or 0
+			local own = piece[g]
+			if own == nil then own = piece.drum end -- rounds sit in the drum
+			frames[i] = (whole[g] or cf * (own or STILL)) * o
+			view.parts[i].LocalTransparencyModifier = own == false and 1 or 0
 		end
 		workspace:BulkMoveTo(view.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end)

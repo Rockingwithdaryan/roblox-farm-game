@@ -169,8 +169,7 @@ end
 -- Wrecks: each one can be stripped for scrap once a day.
 local wrecks = {}
 function Farm.setupWrecks()
-	local ruins = workspace.Map:FindFirstChild("Wasteland")
-	for _, m in ruins and ruins:GetDescendants() or {} do
+	for _, m in workspace.Map:GetDescendants() do
 		if m:IsA("Model") and m:GetAttribute("Wreck") then
 			local p = Instance.new("ProximityPrompt")
 			p.ActionText, p.ObjectText, p.HoldDuration = "Strip for scrap", m:GetAttribute("Wreck"), 1.2
@@ -321,12 +320,17 @@ local loot = {
 	{ coins = 200, items = { seed_tomato = 6 } }, { coins = 260, items = { seed_corn = 6 } },
 	{ coins = 300, items = { sunstone = 3 } }, { coins = 350, items = { seed_chili = 6 } },
 	{ coins = 400, items = { seed_sunflower = 4 } }, { coins = 500, items = { seed_pumpkin = 4 } },
+	-- the ruined places, in the order ServerStorage.Tools.Sites numbers them. Harder to reach pays more
+	{ coins = 900, items = { scrap = 25, rare_pumpkin = 1 } }, { coins = 500, items = { scrap = 12, seed_corn = 8 } },
+	{ coins = 600, items = { scrap = 20, seed_chili = 8 } }, { coins = 550, items = { scrap = 10, rare_tomato = 1 } },
+	{ coins = 250, items = { scrap = 8, seed_tomato = 6 } }, { coins = 600, items = { scrap = 18, seed_sunflower = 6 } },
+	{ coins = 450, items = { scrap = 10, rare_corn = 1 } },
 }
 function Farm.setupChests()
 	for i, chest in workspace.Map.Chests:GetChildren() do
 		local part = chest:FindFirstChildWhichIsA("BasePart", true)
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText, prompt.ObjectText = "Open", "Treasure Chest"
+		prompt.ActionText, prompt.ObjectText = "Open", chest:GetAttribute("Loot") and "Survivor's Stash" or "Treasure Chest"
 		prompt.HoldDuration, prompt.MaxActivationDistance = 0.6, 11
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = part
@@ -336,7 +340,7 @@ function Farm.setupChests()
 			if not p then return end
 			if p.chests[key] then return Data.toast(plr, "You already emptied this chest") end
 			p.chests[key] = true
-			local l = loot[(i - 1) % #loot + 1]
+			local l = loot[chest:GetAttribute("Loot") or (i - 1) % 6 + 1]
 			Data.coins(plr, l.coins)
 			local text = "+" .. l.coins .. " coins"
 			for id, n in l.items do

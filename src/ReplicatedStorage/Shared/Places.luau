@@ -54,4 +54,14 @@ P.Signs = {
 	{ x = 24, z = -330, text = "Crystal Hollow", to = Vector3.new(0, 0, -1) },
 	{ x = 24, z = 330, text = "Graveyard and Reedwater", to = Vector3.new(0, 0, 1) },
 }
+-- Ruined places to explore, built by ServerStorage.Tools.Sites. r: how close counts as arriving. clear: half the width and depth kept free of trees.
+P.Points = {
+	{ name = "Ashfall City", sub = "Climb Skyline Tower for the view", x = -915, z = -325, r = 270, clear = { 290, 150 } },
+	{ name = "Flight 209", sub = "Something is still inside the tail", x = 500, z = -1095, r = 100, clear = { 80, 85 } },
+	{ name = "Camp Halden", sub = "The army left in a hurry", x = 1470, z = -1290, r = 95, clear = { 72, 78 } },
+	{ name = "Sunny Acres Funfair", sub = "Closed until further notice", x = -1140, z = 1325, r = 115, clear = { 110, 100 } },
+	{ name = "Last Stop Fuel", sub = "Out of fuel, not out of loot", x = 660, z = 340, r = 70, clear = { 48, 48 } },
+	{ name = "Northline Freight Yard", sub = "Check the open boxcar", x = 1090, z = 1375, r = 130, clear = { 125, 60 } },
+	{ name = "Radio Mast", sub = "Still broadcasting to no one", x = -445, z = 690, r = 60, clear = { 42, 28 } },
+}
 return P
