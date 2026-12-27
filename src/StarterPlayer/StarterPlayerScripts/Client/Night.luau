@@ -25,6 +25,7 @@ local function buildView(id)
 	clearView()
 	local model = Kit.Assets["W_" .. id:upper()]:Clone()
 	local center, size = model:GetBoundingBox()
+	local grip = model:GetAttribute("KeepPivot") and center:PointToObjectSpace(model:GetPivot().Position)
 	local parts, offsets = {}, {}
 	local function add(p, offset)
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
@@ -33,8 +34,8 @@ local function buildView(id)
 	end
 	for _, d in model:GetDescendants() do if d:IsA("BasePart") then add(d, center:Inverse() * d.CFrame) end end
 	-- gloved arms
-	local function arm(x, z, yaw)
-		local cf = CFrame.new(x, -0.42, z) * CFrame.Angles(rad(-18), rad(yaw), 0)
+	local function arm(x, z, yaw, y)
+		local cf = CFrame.new(x, y or -0.42, z) * CFrame.Angles(0, rad(yaw), 0) * CFrame.Angles(rad(38), 0, 0)
 		local function limb(shape, s, at, color)
 			local p = Instance.new("Part")
 			p.Shape, p.Size, p.Color, p.Material, p.Parent = shape, s, color, Enum.Material.SmoothPlastic, model
@@ -44,14 +45,19 @@ local function buildView(id)
 		local along = CFrame.Angles(0, rad(90), 0)
 		limb(Enum.PartType.Ball, Vector3.one * 0.46, CFrame.new(0, 0, 0), Color3.fromRGB(150, 98, 58))
 		limb(Enum.PartType.Cylinder, Vector3.new(0.18, 0.46, 0.46), CFrame.new(0, 0, 0.26) * along, Color3.fromRGB(196, 146, 92))
-		limb(Enum.PartType.Cylinder, Vector3.new(1.7, 0.4, 0.4), CFrame.new(0, 0, 1.15) * along, Color3.fromRGB(116, 134, 96))
+		limb(Enum.PartType.Cylinder, Vector3.new(2.8, 0.4, 0.4), CFrame.new(0, 0, 1.7) * along, Color3.fromRGB(116, 134, 96))
 	end
 	local melee = C.Weapons[id].melee
-	arm(0.05, size.Z * (melee and 0.3 or 0.2), 8)
-	if size.Z > 2.6 then arm(-0.15, -size.Z * (melee and 0 or 0.16), -26) end
+	if grip and not melee then
+		arm(grip.X, grip.Z + 0.16, 8, grip.Y - 0.42)
+		if size.Z > 2.6 then arm(grip.X - 0.12, grip.Z - math.min(1.15, size.Z * 0.28), -26, grip.Y - 0.3) end
+	else
+		arm(0.05, size.Z * (melee and 0.3 or 0.2), 8, melee and -0.06)
+		if size.Z > 2.6 then arm(-0.15, -size.Z * (melee and 0 or 0.16), -26, melee and -0.06) end
+	end
 	model.Name = "View"
 	model.Parent = workspace.CurrentCamera
-	view = { model = model, parts = parts, offsets = offsets, size = size, id = id }
+	view = { model = model, out = grip and (melee and 0.3 or 0.75) or 0, low = grip and not melee and 0.14 or 0, parts = parts, offsets = offsets, size = size, id = id }
 	draw = 1
 end
 
@@ -90,7 +96,7 @@ end
 
 local function muzzle()
 	local cam = workspace.CurrentCamera.CFrame
-	return view and (cam * CFrame.new(0.7, -0.5, -1.6 - view.size.Z * 0.5)).Position or cam.Position
+	return view and (cam * CFrame.new(0.7, -0.55, -1.6 - view.out - view.size.Z * 0.5)).Position or cam.Position
 end
 
 local function shoot()
@@ -226,7 +232,7 @@ function Night.start()
 		local speed = root and (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude or 0
 		bob += dt * speed * 0.55
 		local walk = math.min(1, speed / 16)
-		local cf = cam.CFrame * CFrame.new(0.75 + math.sin(bob) * 0.05 * walk + sway.X * 2, -0.78 - math.abs(math.cos(bob)) * 0.06 * walk + sway.Y * 2 - draw * 1.4 + math.sin(now * 1.6) * 0.012, -1.5 - view.size.Z * 0.12 + kick * 0.16)
+		local cf = cam.CFrame * CFrame.new(0.75 + math.sin(bob) * 0.05 * walk + sway.X * 2, -0.78 - view.low - math.abs(math.cos(bob)) * 0.06 * walk + sway.Y * 2 - draw * 1.4 + math.sin(now * 1.6) * 0.012, -1.5 - view.out - view.size.Z * 0.12 + kick * 0.16)
 		cf *= CFrame.Angles(rad(kick * 5 - draw * 50), rad(2) + sway.X, 0)
 		if now < reloadEnd then
 			-- dip, roll the weapon over, slap it back up

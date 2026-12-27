@@ -41,7 +41,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 	local m = RS.Assets["T_" .. id:upper()]:Clone()
 	Farm.anchor(m, true)
 	local _, size = m:GetBoundingBox()
-	m.WorldPivot = m:GetBoundingBox()
+	if not m:GetAttribute("KeepPivot") then m.WorldPivot = m:GetBoundingBox() end
 	m:PivotTo(CFrame.new(pos.X, C.Ground + size.Y / 2, pos.Z) * CFrame.Angles(0, yaw, 0))
 	m.Name = id
 	m:SetAttribute("Id", id)

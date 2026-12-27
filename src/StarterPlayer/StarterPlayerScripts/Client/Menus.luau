@@ -12,16 +12,17 @@ local current, redraw, anchor = nil, nil, nil
 
 local frame, page = Kit.board({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 530), Round = 24, Visible = false, Active = true, ZIndex = 20, Parent = Kit.gui }, col.paper, 12)
 frame:SetAttribute("Solid", true)
-local head = make("Frame", { Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = col.bark, Round = 14, Parent = page })
+local head = make("Frame", { Position = UDim2.fromOffset(42, 4), Size = UDim2.new(1, -84, 0, 54), BackgroundColor3 = col.bark, Round = 14, Line = col.wood, Parent = page })
 Kit.shade(head, 0.3)
 local title = make("TextLabel", { Position = UDim2.fromOffset(20, 0), Size = UDim2.new(1, -250, 1, 0), Font = Kit.head, TextSize = 29, TextXAlignment = Enum.TextXAlignment.Left, Parent = head })
 local wallet = make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -66, 0.5, 0), Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = col.bg, Round = 18, Parent = head }, { Kit.list(Enum.FillDirection.Horizontal, 8) })
 make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 14), Parent = wallet })
 Kit.coin({ LayoutOrder = 1, Parent = wallet }, 22)
 local purse = make("TextLabel", { LayoutOrder = 2, Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, Font = Kit.head, TextSize = 21, TextColor3 = col.gold, Parent = wallet })
-local close = Kit.button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(44, 44), Parent = head }, col.berry, "\u{00D7}", 30)
-local note = make("TextLabel", { Position = UDim2.fromOffset(20, 64), Size = UDim2.new(1, -40, 0, 26), TextSize = 18, TextColor3 = col.inkDim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = page })
-local list = make("ScrollingFrame", { Position = UDim2.fromOffset(16, 96), Size = UDim2.new(1, -28, 1, -108), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = page })
+local close = Kit.button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(44, 44), Parent = head }, Kit.images.close and col.card or col.berry, Kit.images.close and "" or "\u{00D7}", 30)
+Kit.picture("close", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromOffset(26, 26), Parent = close })
+local note = make("TextLabel", { Position = UDim2.fromOffset(44, 63), Size = UDim2.new(1, -88, 0, 24), TextSize = 18, TextColor3 = col.inkDim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = page })
+local list = make("ScrollingFrame", { Position = UDim2.fromOffset(10, 92), Size = UDim2.new(1, -18, 1, -104), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = page })
 local rows = Kit.list(nil, 8)
 rows.VerticalAlignment = Enum.VerticalAlignment.Top
 rows.Parent = list
@@ -317,16 +318,17 @@ end
 
 function Menus.start()
 	-- a labelled button with its key beside the name
-	local function corner(x, w, text, key, pad, color, fn)
+	local function corner(x, w, text, key, pad, color, art, fn)
 		local b = Kit.button({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, x, 1, -18), Size = UDim2.fromOffset(w, 54), Round = 14, Parent = Kit.gui }, color, "", 21)
 		local holder = make("Frame", { Size = UDim2.new(1, 0, 1, -5), BackgroundTransparency = 1, Parent = b }, { Kit.list(Enum.FillDirection.Horizontal, 8, Enum.HorizontalAlignment.Center) })
 		Kit.key({ LayoutOrder = 1, Parent = holder }, key, pad)
 		make("TextLabel", { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Font = Kit.head, TextSize = 20, Text = text, Outline = 1.5, Parent = holder })
+		Kit.picture(art, { LayoutOrder = 3, Size = UDim2.fromOffset(34, 34), Parent = holder })
 		b.Activated:Connect(fn)
 		return b
 	end
-	local bag = corner(-20, 112, "Bag", "B", "Up", col.wood, Menus.bag)
-	local weapon = corner(-20, 150, "Weapon", "G", "Down", col.honey, function() Kit.draw(true) end)
+	local bag = corner(-20, Kit.images.bag and 146 or 112, "Bag", "B", "Up", col.wood, "bag", Menus.bag)
+	local weapon = corner(-20, Kit.images.weapon and 184 or 150, "Weapon", "G", "Down", col.honey, "weapon", function() Kit.draw(true) end)
 	weapon.Position = UDim2.new(1, -20, 1, -80)
 	Kit.Inputs.Common.Bag.Pressed:Connect(Menus.bag)
 	local function phase()

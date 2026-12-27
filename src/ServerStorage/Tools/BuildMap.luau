@@ -22,7 +22,7 @@ return function()
 		return f
 	end
 	B.makeFurniture()
-	for _, a in A:GetChildren() do a.WorldPivot = CFrame.new() a.WorldPivot = (a:GetBoundingBox()) end
+	for _, a in A:GetChildren() do if not a:GetAttribute("KeepPivot") then a.WorldPivot = CFrame.new() a.WorldPivot = (a:GetBoundingBox()) end end
 	local farm, map = folder(workspace, "Farm"), folder(workspace, "Map")
 	folder(workspace, "Zombies")
 	folder(workspace, "Npcs")

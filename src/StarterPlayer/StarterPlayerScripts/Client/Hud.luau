@@ -17,6 +17,9 @@ Kit.shade(badge, 0.2)
 local orb = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = col.gold, Round = 15, Parent = badge })
 local orbGlow = make("UIStroke", { Color = col.gold, Thickness = 5, Transparency = 0.6, Parent = orb })
 local bite = make("Frame", { Position = UDim2.fromOffset(10, -4), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromRGB(44, 48, 96), Round = 14, Visible = false, Parent = orb })
+local sunArt = Kit.picture("sun", { Size = UDim2.fromScale(0.86, 0.86), Position = UDim2.fromScale(0.07, 0.07), Parent = badge })
+local moonArt = Kit.picture("moon", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Visible = false, Parent = badge })
+orb.Visible = not (sunArt and moonArt)
 local dayText = make("TextLabel", { Position = UDim2.fromOffset(82, 9), Size = UDim2.new(1, -94, 0, 26), Font = Kit.head, TextSize = 23, TextXAlignment = Enum.TextXAlignment.Left, Parent = info })
 local clock = make("TextLabel", { Position = UDim2.fromOffset(82, 9), Size = UDim2.new(1, -94, 0, 26), TextSize = 19, TextColor3 = col.dim, TextXAlignment = Enum.TextXAlignment.Right, Parent = info })
 local track = make("Frame", { Position = UDim2.fromOffset(82, 41), Size = UDim2.new(1, -96, 0, 7), BackgroundColor3 = col.slot, Round = 4, Parent = info })
@@ -30,7 +33,7 @@ local goal = make("TextLabel", { Position = UDim2.fromOffset(0, 20), Size = UDim
 
 -- top center: the Heart Tree
 local _, tree = Kit.board({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(460, 78), Parent = gui })
-Kit.icon("HEARTTREE", { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(60, 60), Parent = tree })
+local _ = Kit.picture("tree", { Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(56, 56), Parent = tree }) or Kit.icon("HEARTTREE", { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(60, 60), Parent = tree })
 local treeLabel = make("TextLabel", { Position = UDim2.fromOffset(70, 5), Size = UDim2.new(1, -84, 0, 22), Font = Kit.head, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, Parent = tree })
 local sunLabel = make("TextLabel", { Position = UDim2.fromOffset(70, 5), Size = UDim2.new(1, -84, 0, 22), TextSize = 16, TextColor3 = col.gold, TextXAlignment = Enum.TextXAlignment.Right, Parent = tree })
 local function bar(y, h, color)
@@ -56,13 +59,17 @@ local function slot(parent, i: number, key: string, fn)
 	local b = make("TextButton", { LayoutOrder = i, Size = UDim2.fromOffset(68, 74), BackgroundColor3 = col.slot, Round = 10, Parent = parent })
 	Kit.shade(b, 0.3)
 	local line = make("UIStroke", { Color = col.line, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+	local off = Kit.picture("slot", { Size = UDim2.fromScale(1, 1), Parent = b }, 0.3)
+	local on = Kit.picture("slotOn", { Size = UDim2.fromScale(1, 1), Visible = false, Parent = b }, 0.3)
+	if off and on then b.BackgroundTransparency, line.Enabled = 1, false end
 	Kit.icon(key, { Size = UDim2.new(1, -8, 0, 50), Position = UDim2.fromOffset(4, 4), Parent = b })
 	local n = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.new(1, -4, 0, 20), Font = Kit.head, TextSize = 17, Outline = 1.5, Parent = b })
 	make("TextLabel", { Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(14, 16), TextSize = 14, TextColor3 = col.dim, Text = tostring(i), Parent = b })
 	b.Activated:Connect(fn)
-	return { button = b, line = line, count = n }
+	return { button = b, line = line, count = n, off = off, on = on }
 end
 local function mark(s, on: boolean)
+	if s.off and s.on then s.off.Visible, s.on.Visible = not on, on end
 	s.line.Color, s.line.Thickness = on and col.gold or col.line, on and 4 or 2
 	s.button.BackgroundColor3 = on and Color3.fromRGB(124, 92, 58) or col.slot
 end
@@ -110,6 +117,7 @@ local healthFill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor
 Kit.shade(healthFill, 0.25)
 local healthText = make("TextLabel", { Size = UDim2.fromScale(1, 1), Font = Kit.head, TextSize = 18, Outline = 1.5, ZIndex = 2, Parent = health })
 
+local heartArt = Kit.picture("heart", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -18), Size = UDim2.fromOffset(48, 48), ZIndex = 3, Parent = gui })
 local cross = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1, Visible = false, Parent = gui })
 local ticks = {}
 for i, d in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
@@ -199,7 +207,7 @@ function Hud.refresh()
 		local s, n = slots[id], Kit.count("seed_" .. id)
 		s.count.Text = tostring(n)
 		s.count.TextColor3 = n > 0 and col.text or col.bad
-		s.button.BackgroundTransparency = n > 0 and 0 or 0.5
+		if not s.on then s.button.BackgroundTransparency = n > 0 and 0 or 0.5 end
 		mark(s, Hud.seed == id)
 	end
 	seedName.Text = C.Crops[Hud.seed].name .. " Seeds"
@@ -244,6 +252,7 @@ local function phase()
 	local night, armed = Kit.night(), Kit.armed()
 	Hud.cover(covered)
 	ammo.Visible, health.Visible, cross.Visible, wave.Visible = armed, armed, armed, night
+	if heartArt then heartArt.Visible = armed end
 	drawArms()
 	-- weapons cannot be put away at night, so the prompt is for the day only
 	away.Visible = Kit.drawn and not night
@@ -282,6 +291,7 @@ function Hud.start()
 		sunDot.Position = UDim2.fromScale(night and 1 or (hour - C.DawnHour) / (C.DuskHour - C.DawnHour), 0.5)
 		sunDot.BackgroundColor3 = night and Color3.fromRGB(170, 190, 255) or col.gold
 		orb.BackgroundColor3 = night and Color3.fromRGB(226, 232, 255) or col.gold
+		if sunArt and moonArt then sunArt.Visible, moonArt.Visible = not night, night end
 		orbGlow.Color, bite.Visible = orb.BackgroundColor3, night
 		badge.BackgroundColor3 = night and Color3.fromRGB(44, 48, 96) or hour > C.WarnHour and Color3.fromRGB(240, 150, 104) or Color3.fromRGB(120, 188, 226)
 		local hp, max = State:GetAttribute("TreeHP") or 1, State:GetAttribute("TreeMax") or 1

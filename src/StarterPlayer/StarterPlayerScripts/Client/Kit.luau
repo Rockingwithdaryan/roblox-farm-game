@@ -75,6 +75,22 @@ function Kit.tween(o, t, props, style, dir)
 	return tw
 end
 
+-- Uploaded interface art: name = Roblox image id. Anything left out falls back to drawn shapes.
+Kit.images = {
+	panel = 121666316498628, button = 106975992158642, slot = 114218899351404, slotOn = 93791431951249,
+	coin = 94362068524622, bag = 113243978490910, weapon = 87373504968942, sun = 123336040830573, moon = 93092032551692, heart = 133784581756292,
+	tree = 120062219519248, close = 119760775059687, key = 116902606654279,
+}
+local slices = { panel = Rect.new(112, 112, 656, 339), button = Rect.new(72, 72, 440, 148), slot = Rect.new(56, 56, 200, 200), slotOn = Rect.new(56, 56, 200, 200), key = Rect.new(100, 100, 156, 156) }
+function Kit.picture(name: string, props, scale: number?)
+	local id = Kit.images[name]
+	if not id then return nil end
+	props.Image, props.BackgroundTransparency = "rbxassetid://" .. id, 1
+	if slices[name] then props.ScaleType, props.SliceCenter, props.SliceScale = Enum.ScaleType.Slice, slices[name], scale or 0.4
+	else props.ScaleType = Enum.ScaleType.Fit end
+	return Kit.make("ImageLabel", props)
+end
+
 -- Darkens an object toward its bottom edge.
 function Kit.shade(o, amount: number?)
 	local v = 255 * (1 - (amount or 0.25))
@@ -84,6 +100,12 @@ end
 -- A wooden frame around an inner panel. Returns both; put contents in the inner one.
 function Kit.board(props, inside: Color3?, edge: number?)
 	local e = edge or 7
+	if inside == Kit.color.paper and Kit.images.panel then
+		props.BackgroundTransparency, props.Round = 1, nil
+		local outer = Kit.make("Frame", props)
+		Kit.picture("panel", { Size = UDim2.fromScale(1, 1), Parent = outer }, 0.5)
+		return outer, Kit.make("Frame", { Name = "Inside", Position = UDim2.fromOffset(18, 18), Size = UDim2.new(1, -36, 1, -36), BackgroundTransparency = 1, Parent = outer })
+	end
 	props.BackgroundColor3, props.Round, props.Line = Kit.color.wood, props.Round or 18, Kit.color.bark
 	local outer = Kit.make("Frame", props)
 	Kit.shade(outer, 0.35)
@@ -93,6 +115,17 @@ end
 
 -- A chunky button with a lip along the bottom. Returns the button and its label.
 function Kit.button(props, color: Color3, text: string, size: number?)
+	if color == Kit.color.leaf and Kit.images.button then
+		props.BackgroundTransparency, props.AutoButtonColor, props.Round = 1, false, nil
+		local b = Kit.make("TextButton", props)
+		local art = Kit.picture("button", { Name = "Face", Size = UDim2.fromScale(1, 1), Parent = b }, 0.3)
+		local label = Kit.make("TextLabel", { Name = "Label", Size = UDim2.new(1, -14, 1, 0), Position = UDim2.fromOffset(7, 0), Font = Kit.head, TextSize = size or 18, Text = text, TextWrapped = true, Parent = b })
+		b.MouseEnter:Connect(function() art.ImageColor3 = rgb(255, 255, 255) b.ZIndex += 1 Kit.tween(art, 0.1, { Size = UDim2.new(1, 6, 1, 6), Position = UDim2.fromOffset(-3, -3) }) end)
+		b.MouseLeave:Connect(function() art.ImageColor3 = rgb(255, 255, 255) b.ZIndex -= 1 Kit.tween(art, 0.12, { Size = UDim2.fromScale(1, 1), Position = UDim2.new() }) end)
+		b.MouseButton1Down:Connect(function() art.ImageColor3 = rgb(205, 205, 205) end)
+		b.MouseButton1Up:Connect(function() art.ImageColor3 = rgb(255, 255, 255) end)
+		return b, label
+	end
 	local round = props.Round or 12
 	props.Round, props.Line, props.BackgroundColor3, props.AutoButtonColor = round, Kit.color.bark, color:Lerp(Color3.new(), 0.38), false
 	local b = Kit.make("TextButton", props)
@@ -111,7 +144,9 @@ local UIS = game:GetService("UserInputService")
 function Kit.key(props, key: string, pad: string)
 	props.BackgroundColor3, props.Round, props.Size, props.AutomaticSize = rgb(188, 164, 130), 7, UDim2.fromOffset(28, 30), Enum.AutomaticSize.X
 	local cap = Kit.make("Frame", props)
-	local top = Kit.make("TextLabel", { Size = UDim2.fromOffset(28, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 0, BackgroundColor3 = Kit.color.card, TextColor3 = Kit.color.ink, Font = Kit.head, TextSize = 17, Round = 7, Parent = cap })
+	local art = Kit.picture("key", { Position = UDim2.fromOffset(-4, -4), Size = UDim2.new(1, 8, 1, 8), Parent = cap }, 0.16)
+	if art then cap.BackgroundTransparency = 1 end
+	local top = Kit.make("TextLabel", { Size = UDim2.fromOffset(28, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = art and 1 or 0, BackgroundColor3 = Kit.color.card, TextColor3 = Kit.color.ink, Font = Kit.head, TextSize = 17, Round = 7, Parent = cap })
 	Kit.make("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7), Parent = top })
 	local function show()
 		cap.Visible = UIS.PreferredInput ~= Enum.PreferredInput.Touch
@@ -123,7 +158,9 @@ function Kit.key(props, key: string, pad: string)
 end
 
 function Kit.coin(props, size: number)
-	props.Size, props.BackgroundColor3, props.Round = UDim2.fromOffset(size, size), rgb(255, 200, 74), size / 2
+	props.Size = UDim2.fromOffset(size, size)
+	if Kit.images.coin then return Kit.picture("coin", props) end
+	props.BackgroundColor3, props.Round = rgb(255, 200, 74), size / 2
 	local c = Kit.make("Frame", props)
 	Kit.make("UIStroke", { Color = rgb(150, 92, 24), Thickness = 2, Parent = c })
 	Kit.shade(c, 0.22)
@@ -141,12 +178,14 @@ function Kit.icon(key: string, props)
 	if src then
 		local m = src:Clone()
 		local _, size = m:GetBoundingBox()
+		m.WorldPivot = m:GetBoundingBox()
 		m:PivotTo(CFrame.new())
 		m.Parent = v
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 30
 		local dist = size.Magnitude / 2 / math.tan(math.rad(15)) * 0.92
 		local from = key:sub(1, 2) == "W_" and Vector3.new(1, 0.15, -0.25) or Vector3.new(-0.5, 0.35, -1)
+		if key == "W_PITCHFORK" then from, dist = Vector3.new(0.5, 1, -0.3), dist * 0.85 end -- show the prongs
 		cam.CFrame = CFrame.lookAt(from.Unit * dist, Vector3.zero)
 		cam.Parent = v
 		v.CurrentCamera = cam

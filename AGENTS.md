@@ -48,9 +48,14 @@ Put a Model in `ReplicatedStorage.Assets` with the right name and the game uses 
 | `Z_`, `NPC_` | Zombies, townsfolk | child models `head`, `torso`, `left arm`, `right arm`, `left leg`, `right leg` |
 | `C_`, `F_` | Crops, wild plants | none |
 | `D_` | Decorations and furniture | none; wall pieces have their back to +Z |
+| `H_` | House pieces: door, window, chimney, dormer, porch post, ivy, lantern | none; `Builder` puts them on every building, so run `BuildMap` to see changes |
 | `N_`, `P_`, `HT_` | Nature, props, Heart Tree pieces | none; run `BuildMap` to see changes |
 
 A brand new turret, weapon or decoration also needs an entry in `Config`.
+
+The turrets, weapons, trees and house pieces came from Blender GLB files. Studio's importer turns those to face +Z and drops their pivots, so each one was turned to face -Z and given its pivot back: turrets at the stem, weapons at the grip, house pieces where they touch the wall. The attribute `KeepPivot` tells the code to trust that pivot. A replacement needs the same.
+
+Interface pictures are listed by id in `Kit.images`. Remove one and the drawn version comes back.
 
 ## Testing notes
 

@@ -50,8 +50,10 @@ function W.hold(plr, id)
 	if not hand then return end
 	local m = RS.Assets["W_" .. id:upper()]:Clone()
 	m.Name = "HeldWeapon"
-	m.WorldPivot = m:GetBoundingBox()
-	m:PivotTo(hand.CFrame * CFrame.new(0, -0.3, -0.8))
+	-- new models keep their pivot at the grip
+	local grip = m:GetAttribute("KeepPivot")
+	if not grip then m.WorldPivot = m:GetBoundingBox() end
+	m:PivotTo(hand.CFrame * CFrame.new(0, grip and 0.35 or -0.3, grip and 0 or -0.8))
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored, d.CanCollide, d.CanQuery, d.Massless = false, false, false, true

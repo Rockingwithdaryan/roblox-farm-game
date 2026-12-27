@@ -28,6 +28,28 @@ function B.light(parent, color, range, brightness)
 	return l
 end
 
+-- Adds a detailed piece from Assets (H_ models). cf is its mounting point with the front toward -Z; s stretches it.
+function B.piece(p, key, cf, s, skip)
+	local src, made = A[key], {}
+	local origin = src:GetPivot()
+	for _, d in src:GetChildren() do
+		if d.Name ~= skip then
+			local q = d:Clone()
+			local rel = origin:ToObjectSpace(d.CFrame)
+			q.Size, q.CFrame, q.Anchored, q.CanCollide = d.Size * s, cf * CF(rel.Position * s) * rel.Rotation, true, false
+			q.Name = key .. "_" .. d.Name
+			q.Parent = p
+			made[d.Name] = q
+		end
+	end
+	return made
+end
+function B.lantern(p, cf, size, range)
+	local l = B.piece(p, "H_LANTERN", cf, V(1, 1, 1) * size)
+	l.glow.Material, l.glow.TextureID, l.glow.Color, l.glow.CastShadow = M.Neon, "", rgb(255, 206, 130), false
+	B.light(l.glow, nil, range or 26, 1.2)
+end
+
 function B.sign(p, text, cf, w, h, color)
 	local board = part(p, "Sign", V(w, h, 0.5), cf, color or rgb(120, 80, 48), M.Wood)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
@@ -65,13 +87,20 @@ function B.wall(p, cf, x0, z0, x1, z1, y, h, out, ops, o)
 		at = r
 		local c = base * CF(w[1], w[3] + w[4] / 2, s * 0.2)
 		local trim = o.trim or DARK
+		local out3 = c * CF(0, 0, s * 0.8) * CFrame.Angles(0, s > 0 and math.pi or 0, 0) -- on the outside wall, facing out
 		for _, e in { -1, 1 } do part(p, "Frame", V(0.8, w[4] + 0.8, 2), c * CF(e * (w[2] / 2), 0, 0), trim, M.Wood) end
 		part(p, "Frame", V(w[2] + 1.6, 0.8, 2), c * CF(0, w[4] / 2, 0), trim, M.Wood)
 		if w[5] == "window" then
-			part(p, "Frame", V(w[2] + 1.8, 0.7, 2.6), c * CF(0, -w[4] / 2, 0), trim, M.Wood)
+			part(p, "Frame", V(w[2] + 1.6, 0.8, 2), c * CF(0, -w[4] / 2, 0), trim, M.Wood)
 			local g = part(p, "Glass", V(w[2], w[4], 0.2), c, rgb(190, 222, 236), M.Glass, nil, { Transparency = 0.24, CastShadow = false })
-			part(p, "Frame", V(0.35, w[4], 0.5), g.CFrame, trim, M.Wood)
-			part(p, "Frame", V(w[2], 0.35, 0.5), g.CFrame, trim, M.Wood)
+			g.Name = "Glass"
+			B.piece(p, "H_WINDOW", out3, V(w[2] / 3.8, w[4] / 4.1, 1.3), "glass")
+		elseif w[5] == "door" and w[2] <= 12 then
+			-- an arched frame with its door standing open into the room
+			local k = V(w[2] / 4.48, w[4] / 7.75, 1.5)
+			local at0 = out3 * CF(0, -w[4] / 2, 0)
+			B.piece(p, "H_DOOR", at0, k, "door")
+			B.piece(p, "H_DOOR", at0 * CF(-w[2] / 2 + 0.4, 0, 1.4) * CFrame.Angles(0, rad(-96), 0) * CF(w[2] / 2, 0, 0), k * V(0.94, 0.97, 0.7), "frame")
 		elseif w[5] == "door" then
 			-- both leaves stand open against the outside wall
 			for _, e in { -1, 1 } do
@@ -379,10 +408,15 @@ function B.building(parent, b, cf)
 	for i = 1, math.floor(w / 14) do part(m, "Rafter", V(1.2, 1.4, d), cf * CF(-w / 2 + i * w / (math.floor(w / 14) + 1), top - 0.7, 0), o.trim, M.Wood, nil, { CanCollide = false }) end
 	if not grim then for _, x in (w > 60 and { -w / 4, w / 4 } or { 0 }) do B.chandelier(m, cf * CF(x, math.min(top, h > 40 and 26 or top), -d * 0.1), 52) end end
 	B.roof(m, cf, w, d, top, o)
-	if b.kind ~= "barn" and not grim and b.kind ~= "mill" then part(m, "Chimney", V(5, 18, 5), cf * CF(w * 0.3, top + d * 0.42 - 2, d * 0.16), STONE, M.Cobblestone) end
+	if b.kind ~= "barn" and not grim and b.kind ~= "mill" then B.piece(m, "H_CHIMNEY", cf * CF(w * 0.3, top + d * 0.42 - 11, d * 0.16), V(1.8, 2.25, 1.8)) end
+	if b.kind ~= "barn" and not grim and b.kind ~= "mill" then
+		-- dormers on the front roof slope, ivy up the back wall
+		for _, x in (w > 60 and { -w * 0.27, w * 0.27 } or { -w * 0.2 }) do B.piece(m, "H_DORMER", cf * CF(x, top + d * 0.13, -d * 0.36), V(1.5, 1.4, 2)) end
+		for i, x in { -w * 0.3, w * 0.24 } do B.piece(m, "H_IVY", cf * CF(x, 0, d / 2 + 1) * CFrame.Angles(0, math.pi, 0), V(1.7, 1.5 + i * 0.25, 1.4)) end
+	end
 	if b.sign then
 		B.sign(m, b.sign, cf * CF(0, dh + 4.4, -d / 2 - 1.8), math.min(w * 0.5, 26), 4.4)
-		for _, e in { -1, 1 } do local l = part(m, "DoorLamp", V(1.2, 1.8, 1.2), cf * CF(e * (dw / 2 + 3.4), 10, -d / 2 - 1.8), rgb(255, 206, 130), M.Neon) B.light(l, nil, 26, 1.2) end
+		for _, e in { -1, 1 } do B.lantern(m, cf * CF(e * (dw / 2 + 4), 11, -d / 2 - 1), 1.7) end
 	end
 	if b.kind == "mill" then
 		local src = A.B_WINDMILL.blades:Clone()
@@ -424,11 +458,13 @@ function B.house(parent, C)
 		part(cap, "Wallpaper", V(0.4, 13, 12), cf * CF(e * (w / 2 - 0.2), 7.5, 0), o.paper)
 	end
 	B.posts(core, cf, w, d, 1, h, o)
-	part(core, "Chimney", V(5, 40, 5), cf * CF(24, 21, d / 2 + 3.4), STONE, M.Cobblestone)
+	part(core, "Chimney", V(5, 29, 5), cf * CF(24, 15.5, d / 2 + 3.4), STONE, M.Cobblestone)
+	B.piece(core, "H_CHIMNEY", cf * CF(24, 30, d / 2 + 3.4), V(1.75, 3, 1.75))
+	B.piece(core, "H_IVY", cf * CF(-14, 0, d / 2 + 1) * CFrame.Angles(0, math.pi, 0), V(2, 2, 1.4))
 	for _, x in { -16, 16 } do B.chandelier(core, cf * CF(x, 22.4, -4), 52) end
-	for _, e in { -1, 1 } do B.light(part(core, "DoorLamp", V(1.2, 1.8, 1.2), cf * CF(e * 9.4, 10, -d / 2 - 1.8), rgb(255, 206, 130), M.Neon), nil, 28, 1.2) end
+	for _, e in { -1, 1 } do B.lantern(core, cf * CF(e * 9.6, 11, -d / 2 - 1), 1.7, 28) end
 	-- porch
-	for _, x in { -13, 13 } do part(core, "PorchPost", V(1.4, 15, 1.4), cf * CF(x, 8, -d / 2 - 10), DARK, M.Wood) end
+	for _, x in { -13, 13 } do part(core, "PorchPost", V(1.2, 14, 1.2), cf * CF(x, 8, -d / 2 - 10), DARK, M.Wood, nil, { Transparency = 1, CastShadow = false }) B.piece(core, "H_POST", cf * CF(x, 1, -d / 2 - 10), V(1.6, 1.74, 1.6)) end
 	part(core, "PorchDeck", V(30, 1.6, 11), cf * CF(0, 0.2, -d / 2 - 6.8), WOOD, M.WoodPlanks)
 	part(core, "PorchRoof", V(32, 1, 13.6), cf * CF(0, 17, -d / 2 - 6.4) * CFrame.Angles(rad(-14), 0, 0), B.roofs.red, M.RoofShingles)
 	local desk = part(core, "DeskTop", V(6, 0.5, 3.4), cf * CF(-24, 4.4, -d / 2 + 5), DARK, M.Wood)
@@ -438,6 +474,7 @@ function B.house(parent, C)
 	local cap4 = sub("Cap4")
 	part(cap4, "Ceiling", V(w, 0.6, d), cf * CF(0, h + 1.3, 0), rgb(196, 156, 110), M.WoodPlanks)
 	B.roof(cap4, cf, w, d, h + 1, o)
+	for _, x in { -17, 17 } do B.piece(cap4, "H_DORMER", cf * CF(x, h + 1 + d * 0.13, -d * 0.36), V(1.5, 1.4, 2)) end
 	for i, x in { -50.5, 50.5 } do
 		local g, s, wh = sub("Level" .. (i + 1)), x > 0 and 1 or -1, 16
 		local c, ww, wd = cf * CF(x, 0, 0), 36, 44
@@ -460,6 +497,7 @@ function B.house(parent, C)
 	part(up, "Ceiling", V(w, 0.6, d), cf * CF(0, 42.3, 0), rgb(196, 156, 110), M.WoodPlanks)
 	for _, x in { -16, 16 } do B.chandelier(up, cf * CF(x, 42, -4), 50) end
 	B.roof(up, cf, w, d, 42, o)
+	for _, x in { -17, 17 } do B.piece(up, "H_DORMER", cf * CF(x, 42 + d * 0.13, -d * 0.36), V(1.5, 1.4, 2)) end
 	root.WorldPivot = cf
 	root.Parent = parent
 	return root
