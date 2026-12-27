@@ -37,41 +37,31 @@ R.part, R.model, R.text = part, model, text
 local paints = { rgb(98, 44, 34), rgb(50, 72, 82), rgb(112, 100, 70), rgb(62, 74, 48), rgb(88, 86, 84), rgb(112, 74, 28) }
 
 -- THINGS -------------------------------------------------------------------------
--- A car with its front toward -Z. bare leaves out the hood and wheels, for the workshop.
-function R.car(p, cf, name: string?, bare: boolean?)
+-- Places one of the Ashfall models (AC_, LS_, MT_, PR_, RD_, WR_ in Assets). cf is where its base goes, front toward -Z.
+-- s: a number or a Vector3 to stretch it.
+function R.asset(p, key: string, cf, s)
+	s = typeof(s) == "Vector3" and s or V(1, 1, 1) * (s or 1)
+	local m = RS.Assets[key]:Clone()
+	for _, d in m:GetChildren() do
+		local at = d.CFrame
+		d.Size *= s
+		d.CFrame, d.Anchored = cf * CF(at.Position * s) * at.Rotation, true
+	end
+	m.WorldPivot = cf
+	m.Parent = p
+	return m
+end
+local wrecks = { { "axi", "WR_Taxi" }, { "Van", "WR_Van" }, { "Police", "WR_Patrol" }, { "Wagon", "WR_Wagon" }, { "Pickup", "WR_Pickup" }, { "Truck", "WR_Pickup" }, { "Jeep", "WR_Pickup" } }
+-- A dead car with its front toward -Z. The name picks the model, and a named car can be stripped for scrap.
+-- The model is only the look: two plain unseen blocks are what players bump into, and the first one holds the prompt.
+function R.car(p, cf, name: string?)
 	local m = model(p, "Car")
-	local paint = paints[rng:NextInteger(1, #paints)]
-	local body = part(m, V(7.4, 2.2, 17), cf * CF(0, 2.5, 0), paint, M.CorrodedMetal)
-	m.PrimaryPart = body
-	part(m, V(7, 1, 16.4), cf * CF(0, 1.2, 0), DARK, M.Metal)
-	if bare then
-		part(m, V(4.4, 1.8, 3.6), cf * CF(0, 3.7, -5.6), IRON, M.DiamondPlate)
-		for i = -1, 1 do part(m, V(3, 0.5, 0.5), cf * CF(0, 4.8, -5.6 + i * 1.1) * side * side, RUST, M.CorrodedMetal, "Cylinder") end
-	else
-		part(m, V(7, 0.5, 5.2), cf * CF(0, 3.85, -5.7) * A(rad(rng:NextNumber() < 0.3 and 34 or -2), 0, 0), paint:Lerp(RUST, 0.3), M.CorrodedMetal)
-	end
-	part(m, V(7, 0.6, 3.6), cf * CF(0, 3.85, 6.6), paint, M.CorrodedMetal)
-	-- cabin: roof on four posts around dark, broken glass
-	part(m, V(6.4, 0.45, 6.2), cf * CF(0, 6.3, 0.9), paint, M.CorrodedMetal)
-	part(m, V(6, 2.3, 7.2), cf * CF(0, 4.8, 0.9), rgb(30, 34, 36), M.Glass, nil, { Transparency = 0.25 })
-	for _, x in { -3, 3 } do
-		part(m, V(0.4, 3, 0.4), cf * CF(x, 4.9, -3.1) * A(rad(-32), 0, 0), paint, M.CorrodedMetal)
-		part(m, V(0.4, 2.6, 0.5), cf * CF(x, 4.9, 1), paint, M.CorrodedMetal)
-		part(m, V(0.4, 2.9, 0.4), cf * CF(x, 4.9, 4.5) * A(rad(26), 0, 0), paint, M.CorrodedMetal)
-		part(m, V(1.3, 0.8, 0.3), cf * CF(x * 0.86, 2.9, -8.5), rgb(200, 196, 170), M.Glass)
-		part(m, V(1.2, 0.6, 0.3), cf * CF(x * 0.86, 2.9, 8.5), rgb(120, 34, 28), M.Glass)
-	end
-	part(m, V(7.8, 0.7, 0.7), cf * CF(0, 1.8, -8.8) * A(0, 0, rad(rng:NextNumber(-7, 7))), IRON, M.Metal)
-	part(m, V(7.8, 0.7, 0.7), cf * CF(0, 1.8, 8.8), IRON, M.Metal)
-	for i, w in { { -3.6, -5.2 }, { 3.6, -5.2 }, { -3.6, 5.2 }, { 3.6, 5.2 } } do
-		if not bare and rng:NextNumber() < 0.75 then
-			part(m, V(1.1, 3, 3), cf * CF(w[1], 1.4, w[2]), rgb(28, 28, 30), M.Rubber, "Cylinder")
-			part(m, V(1.2, 1.5, 1.5), cf * CF(w[1], 1.4, w[2]), IRON, M.CorrodedMetal, "Cylinder")
-		else
-			part(m, V(1.4, 1.4, 1.8), cf * CF(w[1] * 0.85, 0.7, w[2]), CONCRETE, M.Brick)
-		end
-	end
-	for _ = 1, 3 do part(m, V(0.1, rng:NextNumber(0.7, 1.6), rng:NextNumber(1.4, 4)), cf * CF(rng:NextNumber() < 0.5 and -3.74 or 3.74, 2.6, rng:NextNumber(-6, 6)), RUST, M.CorrodedMetal) end
+	local unseen = { Transparency = 1, CastShadow = false }
+	m.PrimaryPart = part(m, V(7.6, 3.6, 17), cf * CF(0, 2.2, 0), DARK, M.Metal, nil, unseen)
+	part(m, V(6.8, 3, 8), cf * CF(0, 5.4, 1), DARK, M.Metal, nil, unseen)
+	local key = "WR_Sedan"
+	for _, w in wrecks do if name and name:find(w[1], 1, true) then key = w[2] end end
+	R.asset(m, key, cf)
 	if name then m:SetAttribute("Wreck", name) end
 	return m
 end
@@ -93,11 +83,7 @@ function R.bus(p, cf, name: string?)
 	if name then m:SetAttribute("Wreck", name) end
 	return m
 end
-function R.barrier(p, cf)
-	part(p, V(10, 1, 3), cf * CF(0, 0.5, 0), CONCRETE, M.Concrete)
-	part(p, V(10, 3, 1.4), cf * CF(0, 2.4, 0), CONCRETE, M.Concrete)
-	for i = -2, 2 do part(p, V(1, 1.1, 1.5), cf * CF(i * 2, 2.8, 0), i % 2 == 0 and rgb(186, 142, 44) or DARK, M.Concrete) end
-end
+function R.barrier(p, cf) return R.asset(p, "PR_Barrier", cf) end
 function R.sandbags(p, cf, long: number, high: number)
 	for y = 0, high - 1 do
 		for i = 0, long - 1 - y % 2 do
@@ -197,27 +183,18 @@ function R.house(p, cf, w, d)
 	R.rubble(m, cf * CF(-w / 4, 0.8, d / 4), 8)
 	R.rubble(m, cf * CF(w / 2 + 3, 0, 0), 7)
 end
--- A gutted tower block for the skyline.
-function R.tower(p, cf, w, floors)
-	local m = model(p, "Tower")
-	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	local c = CONCRETE:Lerp(rgb(110, 104, 98), rng:NextNumber())
-	-- the top floors crumble toward one corner
-	local s, corner = 1, rng:NextNumber() < 0.5 and -1 or 1
-	for f = 0, floors - 1 do
-		if f > floors - 5 then s *= rng:NextNumber(0.72, 0.95) end
-		local off = (1 - s) * w / 2 * corner
-		part(m, V(w * s, 1.6, w * s), cf * CF(off, f * 15, off), c, M.Concrete)
-		part(m, V(w * s * 0.86, 13.4, w * s * 0.86), cf * CF(off, f * 15 + 7.5, off), rgb(52, 56, 58), M.Slate)
-		for _, x in { -1, 0, 1 } do for _, z in { -1, 1 } do
-			if rng:NextNumber() < 0.86 then
-				part(m, V(4, 13.4, 3), cf * CF(off + x * (w * s / 2 - 2), f * 15 + 7.5, off + z * (w * s / 2 - 1.5)), c, M.Concrete)
-				part(m, V(3, 13.4, 4), cf * CF(off + z * (w * s / 2 - 1.5), f * 15 + 7.5, off + x * (w * s / 2 - 2)), c, M.Concrete)
-			end
-		end end
-	end
-	for _ = 1, 5 do part(m, V(0.8, rng:NextNumber(8, 20), 0.8), cf * CF(corner * (1 - s) * w / 2 + rng:NextNumber(-0.3, 0.3) * w * s, floors * 15, corner * (1 - s) * w / 2 + rng:NextNumber(-0.3, 0.3) * w * s) * A(rad(rng:NextNumber(-20, 20)), 0, rad(rng:NextNumber(-20, 20))), RUST, M.CorrodedMetal) end
-	R.rubble(m, cf * CF(w / 2 + 6, 0, 0), 16)
+-- A dead skyscraper. They are shells: nobody can go inside. key: AC_Annex (102 tall), AC_Exchange (144) or AC_Meridian (223)
+function R.skyscraper(p, cf, key: string, s: number?)
+	local m = R.asset(p, key, cf, s)
+	m.Name, m.ModelStreamingMode = "Tower", Enum.ModelStreamingMode.Persistent
+	return m
+end
+-- The same, picked by how many floors it should have
+function R.tower(p, cf, floors)
+	local key, tall = "AC_Annex", 102
+	if floors >= 16 then key, tall = "AC_Meridian", 223 elseif floors >= 11 then key, tall = "AC_Exchange", 144 end
+	R.skyscraper(p, cf, key, math.clamp(floors * 14 / tall, 0.86, 1.12))
+	R.rubble(p, cf * CF(34, 1, 0), 12)
 end
 function R.waterTower(p, cf)
 	for i = 0, 3 do part(p, V(2, 48, 2), cf * A(0, rad(45 + i * 90), 0) * CF(0, 23, -11) * A(rad(6), 0, 0), RUST, M.CorrodedMetal) end
@@ -226,42 +203,49 @@ function R.waterTower(p, cf)
 	part(p, V(1, 27, 27), cf * CF(0, 46, 0) * side, IRON, M.DiamondPlate, "Cylinder")
 	for i = 0, 4 do part(p, V(1.6, 24 - i * 5, 24 - i * 5), cf * CF(0, 66.6 + i * 1.5, 0) * side, RUST, M.CorrodedMetal, "Cylinder") end
 end
--- A cracked strip of road from a to b.
-function R.road(p, a, b, w)
+-- One stretch of broken road. cf is the middle of its surface, w its width and long its length along Z.
+function R.tile(p, cf, w, long, key: string?)
+	if not key then
+		local n = rng:NextNumber()
+		key = n < 0.5 and "RD_Median" or n < 0.82 and "RD_Fracture" or "RD_Washout"
+	end
+	local wide = (key == "RD_Market" and 12 or key == "RD_Sidewalk" and 6 or 24)
+	if rng:NextNumber() < 0.5 then cf *= A(0, math.pi, 0) end
+	return R.asset(p, key, cf * CF(0, -0.06, 0), V(w / wide, 1, long / 12))
+end
+-- A cracked road from a to b. cross: "start" or "finish" puts a crossing at that end.
+-- Players and zombies walk on a smooth unseen bed; the broken surface is only the look.
+function R.road(p, a, b, w, cross: string?)
 	local d = b - a
-	local n = math.max(1, math.floor(d.Magnitude / 12))
+	local n = math.max(1, math.floor(d.Magnitude / 12 + 0.5))
 	local cf0, step = CFrame.lookAt(a, b), d.Magnitude / n
-	local dark = rgb(58, 56, 55)
+	part(p, V(w, 0.5, d.Magnitude), cf0 * CF(0, 0, -d.Magnitude / 2), DARK, M.Asphalt, nil, { Name = "RoadBed", Transparency = 1, CastShadow = false })
 	for i = 0, n - 1 do
-		local cf = cf0 * CF(0, 0, -(i + 0.5) * step)
-		-- two slabs side by side, each settled a little differently
-		for _, s in { -1, 1 } do
-			local lift = rng:NextNumber(-0.05, 0.07)
-			part(p, V(w / 2 - 0.12, 0.5, step - rng:NextNumber(0.1, 0.35)), cf * CF(s * w / 4, lift, 0) * A(rad(rng:NextNumber(-0.35, 0.35)), rad(rng:NextNumber(-0.7, 0.7)), 0), dark:Lerp(rgb(84, 79, 73), rng:NextNumber() * 0.6), M.Asphalt, nil, { Name = "Road" })
-			-- crumbling edge
-			for _ = 1, 2 do
-				local z = rng:NextNumber(1.6, 4)
-				part(p, V(rng:NextNumber(1, 2.4), 0.42, z), cf * CF(s * (w / 2 + rng:NextNumber(-0.2, 0.6)), 0, rng:NextNumber(-step / 2, step / 2)) * A(0, rad(rng:NextNumber(-25, 25)), 0), rgb(74, 70, 65), M.Asphalt, nil, { Name = "Road" })
+		local key = (cross == "start" and i == 0 or cross == "finish" and i == n - 1) and "RD_Crosswalk" or nil
+		R.tile(p, cf0 * CF(0, 0.25, -(i + 0.5) * step), w, step, key)
+	end
+end
+-- New paving and a broken main street for Mossbrook, laid over the plain shapes BuildMap makes.
+function R.town(p)
+	local P = require(RS.Shared.Places:Clone())
+	local town = workspace.Map.Town
+	local f = Instance.new("Folder")
+	f.Name = "Settlement"
+	for x = -90, 90, 12 do for z = -90, 90, 12 do
+		if x * x + z * z < 93 * 93 then R.tile(f, CF(P.Town.X + x, 8.31, z), 12, 12, "RD_Market") end
+	end end
+	for _, d in town:GetChildren() do
+		if d.Name == "Path" then
+			local street, long = d.Size.X > 20, d.Size.Z
+			local n = math.max(1, math.floor(long / 12 + 0.5))
+			for i = 0, n - 1 do
+				local cf = d.CFrame * CF(0, 0.33, -long / 2 + (i + 0.5) * long / n)
+				R.tile(f, cf, d.Size.X, long / n, not street and "RD_Market" or i == n - 1 and "RD_Crosswalk" or nil)
+				if street then for _, s in { -1, 1 } do R.tile(f, cf * CF(s * 14, 0.02, 0), 6, long / n, "RD_Sidewalk") end end
 			end
 		end
-		if rng:NextNumber() < 0.75 then part(p, V(0.6, 0.06, step * 0.5), cf * CF(0, 0.34, 0), rgb(176, 146, 70), M.Concrete, nil, { Name = "Road", CanCollide = false, CastShadow = false }) end
-		if rng:NextNumber() < 0.4 then
-			-- a pothole filled with dirt and weeds
-			local at = cf * CF(rng:NextNumber(-w / 3, w / 3), 0.3, rng:NextNumber(-3, 3))
-			local s = rng:NextNumber(2, 3.6)
-			part(p, V(0.08, s, s * 1.2), at * side, rgb(88, 72, 54), M.Ground, "Cylinder", { Name = "Road", CanCollide = false, CastShadow = false })
-			for _ = 1, 3 do part(p, V(0.14, rng:NextNumber(0.7, 1.5), 0.3), at * CF(rng:NextNumber(-1, 1), 0.5, rng:NextNumber(-1, 1)) * A(rad(rng:NextNumber(-20, 20)), rng:NextNumber() * 6, rad(rng:NextNumber(-20, 20))), rgb(126, 122, 70), M.Grass, nil, { Name = "Road", CanCollide = false, CastShadow = false }) end
-		end
-		-- long cracks
-		local at, dir = CF(rng:NextNumber(-w / 3, w / 3), 0.32, step / 2), 0
-		for _ = 1, 3 do
-			dir += rng:NextNumber(-40, 40)
-			local next = at * A(0, rad(dir), 0) * CF(0, 0, -step / 3)
-			part(p, V(0.16, 0.06, step / 3 + 0.2), cf * CFrame.lookAt(at.Position:Lerp(next.Position, 0.5), next.Position), rgb(38, 36, 34), M.SmoothPlastic, nil, { Name = "Road", CanCollide = false, CastShadow = false })
-			at = CF(next.Position)
-			dir = 0
-		end
 	end
+	f.Parent = p
 end
 
 -- COLORS ------------------------------------------------------------------------------
@@ -315,7 +299,7 @@ function R.workshop(p, cf, w, d, h)
 		l.Color, l.Range, l.Brightness, l.Parent = rgb(226, 236, 255), 30, 1.5, tube
 	end
 	-- a car on blocks under an engine hoist
-	R.car(p, cf * CF(-w / 2 + 10, 0.9, 6) * A(0, rad(8), 0), nil, true)
+	R.car(p, cf * CF(-w / 2 + 10, 0.9, 6) * A(0, rad(8), 0))
 	for _, x in { -5.4, 5.4 } do part(p, V(0.8, 15, 0.8), cf * CF(-w / 2 + 10.6 + x, 7.5, -1), rgb(176, 122, 44), M.Metal) end
 	part(p, V(12, 0.9, 0.9), cf * CF(-w / 2 + 10.6, 15, -1), rgb(176, 122, 44), M.Metal)
 	part(p, V(0.2, 6, 0.2), cf * CF(-w / 2 + 10.6, 12, -1), DARK, M.Metal)
@@ -384,7 +368,7 @@ function R.age()
 	local n = 0
 	for _, root in { map, workspace.Farm.House, game:GetService("ServerStorage").HouseLevels } do
 		for _, d in root:GetDescendants() do
-			if d:IsA("BasePart") and d.Transparency < 1 and not (d.Parent and (tints[d.Parent.Name] or d.Parent.Name == "N_BUSH")) and d.Material ~= M.Neon and d.Material ~= M.Glass and d.Material ~= M.ForceField then
+			if d:IsA("BasePart") and not d:GetAttribute("Ashfall") and d.Transparency < 1 and not (d.Parent and (tints[d.Parent.Name] or d.Parent.Name == "N_BUSH")) and d.Material ~= M.Neon and d.Material ~= M.Glass and d.Material ~= M.ForceField then
 				if d:IsA("MeshPart") then
 					local sa = d:FindFirstChildOfClass("SurfaceAppearance")
 					if sa and sa.Color == Color3.new(1, 1, 1) then sa.Color = rgb(212, 196, 170) elseif not sa then d.Color = dust(d.Color, 0.6) end
@@ -436,6 +420,7 @@ function R.build()
 	local function clear(x, z, r)
 		local y, mat = ground(x, z)
 		if mat == M.Water or y < 1.5 then return false end
+		for _, s in P.Points do if s.clear and math.abs(x - s.x) < s.clear[1] + r and math.abs(z - s.z) < s.clear[2] + r then return false end end
 		return #workspace:GetPartBoundsInBox(CF(x, y + 8, z), V(r * 2, 14, r * 2), op) == 0
 	end
 
@@ -478,7 +463,7 @@ function R.build()
 
 	-- the four roads out. Their middle is found by looking for bare ground
 	local names = { "Rusted Sedan", "Burnt-out Wagon", "Wrecked Taxi", "Stripped Coupe" }
-	local count = 0
+	local count, patches, stops = 0, {}, 0
 	for i, g in { { 1, 0, 860 }, { -1, 0, 1130 }, { 0, -1, 1060 }, { 0, 1, 1060 } } do
 		local dir, right = V(g[1], 0, g[2]), V(-g[2], 0, g[1])
 		local function middle(d)
@@ -492,6 +477,17 @@ function R.build()
 		end
 		local poles, lastMid = {}, 0
 		lastMid = middle(390) or 0
+		-- what is left of the asphalt: a few lengths of it, then bare ground. It is laid last, so nothing avoids it
+		local left = 4
+		for d = 366, g[3], 12 do
+			left -= 1
+			if left < -3 then left = rng:NextInteger(2, 7) end
+			local a, b = middle(d - 6), middle(d + 6)
+			if left > 0 and a and b then
+				local p0, p1 = dir * (d - 6) + right * a, dir * (d + 6) + right * b
+				if math.abs(a - b) < 7 then table.insert(patches, { V(p0.X, (ground(p0.X, p0.Z)), p0.Z), V(p1.X, (ground(p1.X, p1.Z)), p1.Z) }) end
+			end
+		end
 		local step = 0
 		for d = 372, g[3], 34 do
 			step += 1
@@ -517,20 +513,27 @@ function R.build()
 					R.barrier(out, seat(q.X, q.Z, yaw + 1.2))
 					R.tires(out, seat(q.X + 7, q.Z + 3, 0), rng:NextInteger(2, 4))
 				elseif kind == 4 then
-					R.drum(out, seat(q.X, q.Z, 0)) R.drum(out, seat(q.X + 3.4, q.Z + 1, 0))
-					R.drum(out, seat(q.X + 1, q.Z + 5, 0) * CF(0, 1.4, 0) * side)
+					R.drum(out, seat(q.X, q.Z, 0)) R.asset(out, "PR_Salvage", seat(q.X + 7, q.Z + 1, yaw))
 				else R.rubble(out, seat(q.X, q.Z, 0), 7) R.sandbags(out, seat(q.X + 4, q.Z, yaw), 4, 2) end
 			end
 			if step % 6 == 3 then
 				local h = dir * d + right * (mid - s * rng:NextNumber(58, 80))
 				if clear(h.X, h.Z, 22) then
 					local _, _, nrm = ground(h.X, h.Z)
-					if nrm.Y > 0.93 then R.house(out, CF(h.X, (ground(h.X, h.Z)) - 0.3, h.Z) * A(0, yaw or rng:NextNumber() * 6, 0), rng:NextInteger(6, 8) * 4, rng:NextInteger(5, 7) * 4) end
+					if nrm.Y > 0.93 then 						local at = CF(h.X, (ground(h.X, h.Z)) - 0.3, h.Z) * CFrame.lookAlong(Vector3.zero, right * s) * A(0, rng:NextNumber(-0.4, 0.4), 0)
+						local deep = rng:NextInteger(5, 7) * 4
+						R.house(out, at, rng:NextInteger(6, 8) * 4, deep)
+						R.asset(out, "PR_Cottage", at * CF(0, 0.8, -deep / 2 - 0.8))
+					end
 				end
 			end
 			if step % 8 == 5 then
 				local h = dir * d + right * (mid + 21)
 				if clear(h.X, h.Z, 6) then R.sign(out, CF(h.X, (ground(h.X, h.Z)), h.Z) * face * A(0, math.pi, 0), ({ "EVACUATION ROUTE", "QUARANTINE ZONE\nTURN BACK", "NO FUEL AHEAD", "DEAD INSIDE\nDO NOT ENTER" })[rng:NextInteger(1, 4)], ({ rgb(140, 62, 44), rgb(74, 88, 96), rgb(150, 116, 48) })[rng:NextInteger(1, 3)], 17) end
+			end
+			if step % 7 == 4 then
+				local h = dir * d - right * (18 - mid)
+				if clear(h.X, h.Z, 6) then R.asset(out, "PR_BusStop", CF(h.X, (ground(h.X, h.Z)), h.Z) * CFrame.lookAlong(Vector3.zero, right)) stops += 1 end
 			end
 			task.wait()
 		end
@@ -549,13 +552,35 @@ function R.build()
 		if clear(x, z, 10) then R.car(out, seat(x, z, rng:NextNumber() * 6), names[rng:NextInteger(1, #names)]) count += 1 end
 	end
 	-- landmarks on the horizon: a dead city block and a water tower
-	for _, q in { { 560, -420, 44, 11 }, { 640, -500, 52, 15 }, { 540, -540, 40, 8 }, { 720, -430, 46, 9 }, { -520, 430, 46, 12 }, { -610, 500, 54, 16 }, { -470, 540, 42, 9 }, { 520, 470, 48, 10 }, { 600, 560, 42, 14 } } do
+	for _, q in { { 560, -420, 11 }, { 640, -500, 16 }, { 540, -540, 8 }, { 720, -430, 9 }, { -520, 430, 12 }, { -610, 500, 17 }, { -470, 540, 9 }, { 520, 470, 10 }, { 600, 560, 14 } } do
 		local lo = math.huge
 		for _, o in { { 0, 0 }, { 24, 24 }, { -24, 24 }, { 24, -24 }, { -24, -24 } } do lo = math.min(lo, (ground(q[1] + o[1], q[2] + o[2]))) end
-		if lo > 1 then R.tower(out, CF(q[1], lo - 1, q[2]) * A(rad(rng:NextNumber(-3, 3)), rng:NextNumber() * 1.5, rad(rng:NextNumber(-3, 3))), q[3], q[4]) end
+		if lo > 1 then R.tower(out, CF(q[1], lo - 1, q[2]) * A(rad(rng:NextNumber(-3, 3)), rng:NextNumber() * 1.5, rad(rng:NextNumber(-3, 3))), q[3]) end
 		task.wait()
 	end
 	R.waterTower(out, CF(P.Town.X - 150, (ground(P.Town.X - 150, 330)) - 1, 330))
+	-- dead oaks, scrap heaps and water tanks all over the wasteland, away from the farm, the town and the roads
+	for _, kind in { { "PR_BareOak", 90 }, { "PR_Salvage", 22 }, { "PR_Tank", 7 } } do
+		local key, n = kind[1], kind[2]
+		local done, tries = 0, 0
+		while done < n and tries < n * 25 do
+			tries += 1
+			local x, z = rng:NextNumber(-1500, 1500), rng:NextNumber(-1500, 1500)
+			local _, mat, nrm = ground(x, z)
+			if V(x, 0, z).Magnitude > 390 and (V(x, 0, z) - P.Town).Magnitude > 390 and mat ~= M.Ground and nrm.Y > (key == "PR_Tank" and 0.97 or 0.86) and clear(x, z, key == "PR_BareOak" and 7 or 9) then
+				local s = key == "PR_BareOak" and rng:NextNumber(1, 1.9) or 1
+				local cf = key == "PR_Salvage" and seat(x, z, rng:NextNumber() * 6) or CF(x, (ground(x, z)) - 0.4, z) * A(0, rng:NextNumber() * 6, 0)
+				local m = R.asset(out, key, cf, s)
+				if key == "PR_BareOak" then part(m, V(12, 2.2 * s, 2.2 * s), cf * CF(0, 6, 0) * side, WOOD, M.Wood, "Cylinder", { Transparency = 1, CastShadow = false }) end
+				done += 1
+				if done % 15 == 0 then task.wait() end
+			end
+		end
+	end
+	for _, q in patches do
+		R.tile(out, CFrame.lookAt((q[1] + q[2]) / 2, q[2]) * CF(0, 0.2, 0), 21, (q[2] - q[1]).Magnitude + 0.3)
+	end
+	R.town(out)
 	out.Parent = map
 	require(game.ServerStorage.Tools.Sites:Clone()).build()
 	return "wrecks " .. count .. ", parts " .. #out:GetDescendants() .. ", road parts " .. #roads:GetChildren()

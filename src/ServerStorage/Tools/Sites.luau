@@ -25,27 +25,6 @@ end
 local function persist(m) m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent return m end
 
 -- BUILDINGS ---------------------------------------------------------------------
--- An office block: bands of glass, many panes gone, and a slanting break at the top.
-function S.office(p, cf, w, floors)
-	local m = persist(model(p, "Office"))
-	local tint = ({ rgb(58, 78, 88), rgb(70, 82, 76), rgb(84, 76, 66) })[rng:NextInteger(1, 3)]
-	local frame = CONCRETE:Lerp(rgb(96, 92, 90), rng:NextNumber())
-	local bite = rng:NextNumber(0.25, 0.5) -- how much of the top is torn away
-	for f = 0, floors - 1 do
-		local left = math.clamp((floors - f) / (floors * bite), 0.25, 1)
-		local lw, off = w * left, -(1 - left) * w / 2
-		part(m, V(lw, 1.4, w), cf * CF(off, f * 14, 0) * A(0, 0, left < 1 and rad(rng:NextNumber(-3, 0)) or 0), frame, M.Concrete)
-		part(m, V(lw * 0.7, 12.6, w * 0.7), cf * CF(off, f * 14 + 7, 0), rgb(44, 47, 50), M.Slate)
-		for _, z in { -1, 1 } do
-			for _, x in { -0.25, 0.25 } do if rng:NextNumber() < 0.68 then part(m, V(lw / 2 - 0.8, 11, 0.5), cf * CF(off + x * lw, f * 14 + 7, z * (w / 2 - 0.5)), tint, M.Glass, nil, { Transparency = 0.12, Reflectance = 0.05 }) end end
-			part(m, V(1.6, 12.6, 1.6), cf * CF(off + z * (lw / 2 - 0.8), f * 14 + 7, w / 2 - 0.8), frame, M.Concrete)
-			part(m, V(1.6, 12.6, 1.6), cf * CF(off + z * (lw / 2 - 0.8), f * 14 + 7, -w / 2 + 0.8), frame, M.Concrete)
-			for _, q in { -0.25, 0.25 } do if rng:NextNumber() < (z == 1 and left < 1 and 0.1 or 0.68) then part(m, V(0.5, 11, w / 2 - 2), cf * CF(off + z * (lw / 2 - 0.5), f * 14 + 7, q * w), tint, M.Glass, nil, { Transparency = 0.12, Reflectance = 0.05 }) end end
-		end
-		if left < 1 then beam(m, (cf * CF(off + lw / 2 - 2, f * 14 + 1, rng:NextNumber(-w / 3, w / 3))).Position, (cf * CF(off + lw / 2 + rng:NextNumber(5, 10), f * 14 + rng:NextNumber(-3, 7), rng:NextNumber(-w / 3, w / 3))).Position, 0.8, RUST) end
-	end
-	R.rubble(m, cf * CF(w / 2 + 5, 0, rng:NextNumber(-8, 8)), 13)
-end
 -- A gutted block with every floor open and a ramp up through each one. The way in is at -Z. Returns the roof.
 function S.climb(p, cf, w, floors)
 	local m = persist(model(p, "OpenTower"))
@@ -141,26 +120,32 @@ function S.city(p, c)
 	-- streets
 	local streets = model(p, "Streets")
 	c.road(streets, V(-1175, 0, -335), V(-655, 0, -335), 22)
-	for _, x in { -1052, -930, -790 } do c.road(streets, V(x, 0, -445), V(x, 0, -347), 18) c.road(streets, V(x, 0, -323), V(x, 0, -200), 18) end
+	for _, x in { -1052, -930, -790 } do c.road(streets, V(x, 0, -445), V(x, 0, -347), 18, "finish") c.road(streets, V(x, 0, -323), V(x, 0, -200), 18, "start") end
 	c.road(streets, V(-930, 0, -200), V(-930, 0, -14), 18)
 	task.wait()
 	-- pavements
 	for _, a in { { -1175, -1062 }, { -1042, -940 }, { -920, -800 }, { -780, -655 } } do for _, b in { { -455, -347 }, { -323, -226 } } do
 		part(p, V(a[2] - a[1], 2, b[2] - b[1]), CF((a[1] + a[2]) / 2, y - 0.35, (b[1] + b[2]) / 2), rgb(112, 106, 98), M.Pavement)
 		part(p, V(a[2] - a[1] + 1, 1.8, b[2] - b[1] + 1), CF((a[1] + a[2]) / 2, y - 0.4, (b[1] + b[2]) / 2), rgb(146, 140, 130), M.Concrete)
+		-- broken paving slabs along the main street
+		local n = math.floor((a[2] - a[1]) / 12)
+		for i = 0, n - 1 do
+			R.tile(p, CF(a[1] + (i + 0.5) * (a[2] - a[1]) / n, y + 0.76, b[1] == -323 and -319.9 or -350.1) * A(0, rad(90), 0), 6, (a[2] - a[1]) / n, "RD_Sidewalk")
+		end
 	end end
-	-- blocks. The tall ones stand in the middle so the skyline has a peak
-	for _, q in { { -1140, -400, 44, 10 }, { -1092, -272, 42, 13 }, { -1012, -412, 46, 19 }, { -968, -268, 40, 22 }, { -872, -400, 48, 24 }, { -832, -270, 38, 15 }, { -748, -404, 44, 17 }, { -690, -276, 40, 11 } } do
-		S.office(p, at(q[1], q[2], rad(90 * rng:NextInteger(0, 3))), q[3], q[4])
-		task.wait()
-	end
-	for _, q in { { -1148, -268, 38, 9 }, { -1076, -428, 34, 15 }, { -960, -432, 34, 12 }, { -735, -262, 34, 13 }, { -684, -418, 40, 20 } } do
-		R.tower(p, at(q[1], q[2], 0) * A(rad(rng:NextNumber(-2, 2)), 0, rad(rng:NextNumber(-2, 2))), q[3], q[4])
+	-- towers: shells that nobody can enter. The tall ones stand in the middle so the skyline has a peak
+	for _, q in { { -1140, -400, "AC_Exchange", 180 }, { -1085, -405, "AC_Annex", 180 }, { -1012, -400, "AC_Meridian", 180 }, { -962, -408, "AC_Annex", 180 }, { -885, -402, "AC_Exchange", 180 }, { -748, -402, "AC_Meridian", 180 }, { -692, -404, "AC_Annex", 180 },
+		{ -1148, -272, "AC_Annex", 0 }, { -1096, -274, "AC_Meridian", 0 }, { -965, -270, "AC_Meridian", 0 }, { -830, -270, "AC_Annex", 0 }, { -742, -274, "AC_Exchange", 0 }, { -686, -274, "AC_Annex", 0 } } do
+		R.skyscraper(p, at(q[1], q[2], rad(q[4])) * CF(0, 0.8, 0), q[3])
+		R.rubble(p, at(q[1], q[2], rad(q[4])) * CF(rng:NextNumber(-14, 14), 1, -30), 9)
 		task.wait()
 	end
 	-- one leans on its neighbor, and one lies where it fell
-	R.tower(p, CF(-1026, y - 5, -272) * A(0, 0, rad(-13)), 34, 13)
-	R.tower(p, CF(-828, y + 13, -372) * A(rad(-90), 0, 0) * A(0, rad(8), 0), 30, 6)
+	R.skyscraper(p, CF(-1019, y - 5, -272) * A(0, 0, rad(-13)), "AC_Annex")
+	R.skyscraper(p, CF(-829, y + 17, -362) * A(rad(-90), 0, 0) * A(0, rad(8), 0), "AC_Annex")
+	R.rubble(p, at(-829, -350) * CF(0, 1, 0), 16)
+	for _, q in { { -1000, -352.5, 180 }, { -760, -317.5, 0 } } do R.asset(p, "PR_BusStop", at(q[1], q[2], rad(q[3])) * CF(0, 1.1, 0)) end
+	for _, q in { { -1036, -350 }, { -915, -354 }, { -905, -314 }, { -712, -317 } } do R.asset(p, "PR_Salvage", at(q[1], q[2], rng:NextNumber() * 6) * CF(0, 1.1, 0)) end
 	-- the open tower: climb it for the view
 	local roof = S.climb(p, at(-880, -284, 0) * CF(0, 0.7, 0), 50, 8)
 	c.chest("City", roof.Position + V(8, 0, 12), 7)
@@ -357,50 +342,23 @@ function S.fuel(p, c)
 	local x, z = 660, 340
 	local cf = CF(x, c.ground(x, z), z) * A(0, rad(90), 0)
 	part(p, V(74, 0.8, 58), cf * CF(0, 0, -4), rgb(84, 80, 76), M.Asphalt)
-	-- canopy, one leg buckled
-	local top = cf * CF(0, 15, -16) * A(rad(3), 0, rad(-6))
-	part(p, V(44, 2.4, 24), top, WHITE, M.CorrodedMetal)
-	part(p, V(44.4, 1, 24.4), top * CF(0, 0.2, 0), rgb(164, 62, 46), M.Metal)
-	for _, a in { -16, 16 } do for _, b in { -7, 7 } do
-		local e = top * CF(a, -1, b)
-		beam(p, e.Position, V(e.X, cf.Y, e.Z) + cf.RightVector * (a > 0 and b < 0 and 5 or 0), 1.6, IRON)
-	end end
+	-- the Ashfall station: a sagging canopy, two islands with two pumps each, and a shop to walk into
+	local pad = cf * CF(0, 0.4, 0)
+	R.asset(p, "LS_Canopy", pad * CF(0, 0, -16))
 	for _, a in { -10, 10 } do
-		part(p, V(7, 1, 14), cf * CF(a, 0.8, -16), CONCRETE, M.Concrete)
-		for _, b in { -4, 4 } do
-			local q = cf * CF(a, 1.3, -16 + b) * (a > 0 and b > 0 and A(0, 0, rad(68)) or CF())
-			part(p, V(3, 6, 2), q * CF(0, 3, 0), rgb(164, 62, 46), M.CorrodedMetal)
-			part(p, V(2.4, 1.6, 2.1), q * CF(0, 4.6, 0), rgb(36, 42, 44), M.SmoothPlastic)
-			part(p, V(0.4, 2.6, 0.5), q * CF(1.7, 3.4, 0), DARK, M.Rubber)
-		end
+		R.asset(p, "LS_Island", pad * CF(a, 0, -16))
+		for _, b in { -20, -12 } do R.asset(p, "LS_Pump", pad * CF(a, 1, b)) end
 	end
-	-- the shop: walk in through the broken front
-	local s = cf * CF(0, 0.4, 14)
-	part(p, V(44, 0.4, 22), s, rgb(150, 140, 122), M.Slate)
-	part(p, V(44, 13, 1), s * CF(0, 6.5, 11), rgb(150, 136, 112), M.Brick)
-	for _, a in { -22, 22 } do part(p, V(1, 13, 22), s * CF(a, 6.5, 0), rgb(150, 136, 112), M.Brick) end
-	part(p, V(44, 3, 1), s * CF(0, 11.5, -11), rgb(150, 136, 112), M.Brick)
-	for _, a in { -17, 17 } do part(p, V(10, 3.6, 1), s * CF(a, 1.8, -11), rgb(150, 136, 112), M.Brick) part(p, V(4, 6.4, 0.2), s * CF(a + 2, 6.8, -11), rgb(120, 140, 140), M.Glass, nil, { Transparency = 0.5 }) end
-	part(p, V(46, 1, 24), s * CF(0, 13.4, 0) * A(rad(1.5), 0, 0), RUST, M.CorrodedMetal)
-	R.text(part(p, V(26, 3.4, 0.6), s * CF(0, 12, -11.8) * A(0, 0, rad(3)), rgb(164, 62, 46), M.Metal), Enum.NormalId.Front, "LAST STOP FUEL", rgb(246, 232, 200))
-	for i = -1, 1 do
-		local q = s * CF(i * 10, 0.2, 1) * (i == 1 and CF(0, 1.4, 0) * A(rad(72), 0, 0) or CF())
-		part(p, V(7, 6, 0.4), q * CF(0, 3, 0), IRON, M.Metal)
-		for _, h in { 0.8, 2.8, 4.8 } do
-			part(p, V(7, 0.3, 3), q * CF(0, h, 0), IRON, M.Metal)
-			for _ = 1, 2 do part(p, V(1, 1.4, 1), q * CF(rng:NextNumber(-3, 3), h + 0.8, rng:NextNumber() < 0.5 and -1 or 1), ({ rgb(160, 70, 50), rgb(80, 110, 120), rgb(170, 140, 70) })[rng:NextInteger(1, 3)], M.Metal) end
-		end
-	end
-	part(p, V(12, 3.4, 3), s * CF(-13, 1.8, 7), WOOD, M.WoodPlanks)
+	local s = pad * CF(0, 0, 14)
+	R.asset(p, "LS_Shop", s)
 	local bulb = part(p, V(8, 0.4, 0.6), s * CF(-8, 12.4, 2), rgb(236, 244, 220), M.Neon)
 	glow(bulb, rgb(226, 236, 210), 30, 1.2)
-	-- price board on a tall pole
-	local b = persist(model(p, "FuelSign"))
-	for _, a in { -3, 3 } do part(b, V(1, 40, 1), cf * CF(32 + a, 20, -26), IRON, M.CorrodedMetal) end
-	for _, f in { 0, 180 } do R.text(part(b, V(15, 14, 0.8), cf * CF(32, 38, -26) * A(0, rad(f), rad(f == 0 and 4 or -4)) * CF(0, 0, -0.5), rgb(164, 62, 46), M.Metal), Enum.NormalId.Front, "LAST STOP\nFUEL 99.99\nNO FOOD", rgb(246, 232, 200)) end
-	R.car(p, cf * CF(-3, 0.4, -16) * A(0, 0.1, 0), "Stranded Pickup") R.car(p, cf * CF(26, 0.4, 4) * A(0, 2, 0), "Rusted Sedan", true)
+	-- the sign stands clear of the way in
+	local b = R.asset(p, "LS_Pylon", cf * CF(32, 0.4, -26))
+	b.Name, b.ModelStreamingMode = "FuelSign", Enum.ModelStreamingMode.Persistent
+	R.car(p, cf * CF(0, 0.4, -16), "Stranded Pickup") R.car(p, cf * CF(29, 0.4, 14) * A(0, 0.2, 0), "Rusted Sedan")
 	R.tires(p, cf * CF(-27, 0.4, 6), 4) R.tires(p, cf * CF(-31, 0.4, 3), 2) R.drum(p, cf * CF(-28, 0.4, -20), true)
-	c.chest("Fuel", (s * CF(-14, 0.2, 9.2)).Position + V(0, 0, 0), 11, s)
+	c.chest("Fuel", (s * CF(-14, 0.2, 5.4)).Position + V(0, 0, 0), 11, s)
 end
 
 function S.freight(p, c)
@@ -516,11 +474,11 @@ function S.build()
 		return CFrame.fromMatrix(V(x, y, z), up:Cross(V(0, 0, 1)).Unit, up) * A(0, yaw, 0)
 	end
 	-- a road that follows the land
-	function c.road(p, a, b, w)
+	function c.road(p, a, b, w, cross)
 		local n = math.max(1, math.floor((b - a).Magnitude / 26))
 		for i = 0, n - 1 do
 			local u, v = a:Lerp(b, i / n), a:Lerp(b, (i + 1) / n)
-			R.road(p, V(u.X, c.ground(u.X, u.Z) + 0.1, u.Z), V(v.X, c.ground(v.X, v.Z) + 0.1, v.Z), w)
+			R.road(p, V(u.X, c.ground(u.X, u.Z) + 0.1, u.Z), V(v.X, c.ground(v.X, v.Z) + 0.1, v.Z), w, (cross == "start" and i == 0 or cross == "finish" and i == n - 1) and cross or nil)
 		end
 	end
 	-- loot: which entry of the list in Server.Farm
@@ -563,11 +521,10 @@ function S.build()
 	-- more dead towers on the skyline, away from the town
 	local sky = Instance.new("Folder")
 	sky.Name = "skyline"
-	for i, q in { { 905, -1090, 44, 16 }, { 880, -1190, 40, 11 }, { 975, -1150, 38, 20 }, { -745, 1035, 40, 15 }, { -790, 975, 36, 10 }, { 690, 500, 38, 17 }, { -560, -350, 42, 18 } } do
+	for _, q in { { 905, -1090, 16 }, { 880, -1190, 9 }, { 975, -1150, 13 }, { -745, 1035, 15 }, { -790, 975, 8 }, { 690, 500, 17 }, { -560, -350, 13 } } do
 		local lo = math.huge
-		for _, o in { { 0, 0 }, { 20, 20 }, { -20, 20 }, { 20, -20 }, { -20, -20 } } do lo = math.min(lo, (c.ground(q[1] + o[1], q[2] + o[2]))) end
-		local cf = CF(q[1], lo - 1, q[2]) * A(0, rng:NextNumber() * 1.5, 0)
-		if i % 2 == 0 then R.tower(sky, cf * A(rad(rng:NextNumber(-6, 6)), 0, rad(rng:NextNumber(-6, 6))), q[3], q[4]) else S.office(sky, cf, q[3], q[4]) end
+		for _, o in { { 0, 0 }, { 24, 24 }, { -24, 24 }, { 24, -24 }, { -24, -24 } } do lo = math.min(lo, (c.ground(q[1] + o[1], q[2] + o[2]))) end
+		R.tower(sky, CF(q[1], lo - 1, q[2]) * A(rad(rng:NextNumber(-3, 3)), rng:NextNumber() * 1.5, rad(rng:NextNumber(-3, 3))), q[3])
 	end
 	sky.Parent = out
 	-- boards outside the farm's gates say what lies that way

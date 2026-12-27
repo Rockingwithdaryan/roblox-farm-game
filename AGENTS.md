@@ -63,6 +63,15 @@ Reloads move the gun's own pieces. The models are one mesh each, so `ReplicatedS
 
 If a gun can't be cut, it stays in one piece and the game still works.
 
+The arms are copies of the player's own character (`ownArms` in `Client.Night`), with its skin and shirt, so there is no separate hand model. The axe is held upright by its handle. Its three blows go right to left, left to right, then overhead.
+
+## Ashfall models
+
+- All 38 models are in `Assets`, facing -Z with their pivot at the base (`KeepPivot`). Those with the `Ashfall` attribute keep their own colors: `Ruins.age` skips them.
+- `Ruins.asset` places one. `Ruins.car` picks the wreck model from the wreck's name and keeps the `Wreck` attribute, which makes it strippable. `Ruins.road` and `Ruins.town` lay the roads, sidewalks and town paving over a smooth unseen bed.
+- `Builder.front` puts an `MT_` storefront on a building and boards up windows it half covers.
+- The old townsfolk and the earlier town paving are kept in `ServerStorage.ReplacedArt`. The game doesn't use them.
+
 ## Ruined places
 
 `ServerStorage.Tools.Sites` builds Ashfall City (with Skyline Tower, which can be climbed), Flight 209, Camp Halden, Sunny Acres Funfair, Last Stop Fuel, Northline Freight Yard, the Radio Mast and more broken skyscrapers. `Sites.build()` can be run alone: it only replaces `Map.Sites` and the chests named `Site...`, and clears trees inside the places. Names, positions and sizes are in `Places.Points`, and the chest rewards are in the `loot` list in `Server.Farm`. The game shows a place's name the first time a player walks in.
@@ -86,6 +95,8 @@ Put a Model in `ReplicatedStorage.Assets` with the right name and the game uses 
 | `C_`, `F_` | Crops, wild plants | none |
 | `D_` | Decorations and furniture | none; wall pieces have their back to +Z |
 | `H_` | House pieces: door, window, chimney, dormer, porch post, ivy, lantern | none; `Builder` puts them on every building, so run `BuildMap` to see changes |
+| `AC_`, `LS_`, `WR_`, `RD_`, `PR_` | Ashfall towers, fuel stop, wrecks, road and paving tiles, wasteland props | one part named `Look`; run `Ruins.build()` to see changes |
+| `MT_` | Ashfall storefronts for the six Mossbrook buildings | one part named `Look`, with an open doorway; `Builder.front` fits it |
 | `N_`, `P_`, `HT_` | Nature, props, Heart Tree pieces | none; run `BuildMap` to see changes |
 
 A brand new turret, weapon or decoration also needs an entry in `Config`.

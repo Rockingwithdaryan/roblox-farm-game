@@ -142,12 +142,32 @@ local function makeReload(id: string, empty: boolean, shells: number)
 	return o
 end
 
--- Three axe blows that follow one another: down from the right, back from the left, and straight overhead.
+-- THE AXE ---------------------------------------------------------------------
+-- An axe pose, seen from the camera: where the hands are, where the head points, and which way the edge faces.
+local GRIP = V(0, 0.32, 0.8) -- the point on the handle between the two hands
+local function hold(at: Vector3, head: Vector3, edge: Vector3) return CF(at) * CFrame.lookAlong(Vector3.zero, head, -edge) end
+local UPRIGHT = hold(V(0.95, -1.5, -2.6), V(-0.1, 1, -0.12), V(-0.1, 0, -1))
+-- Three blows that follow one another: right to left, left to right, then straight down from overhead.
+-- Each is drawn back to the first pose, struck through the second into the third, then brought upright again.
 local chops = {
-	{ { 0, STILL }, { 0.24, CF(0.45, 0.62, 0.42) * turn(52, -28, -34) }, { 0.3, CF(0.45, 0.66, 0.46) * turn(56, -30, -36) }, { 0.44, CF(-0.7, -0.42, -0.95) * turn(-52, 42, 30) }, { 0.56, CF(-0.95, -0.72, -0.6) * turn(-66, 58, 40) }, { 1, STILL } },
-	{ { 0, STILL }, { 0.24, CF(-1.05, 0.3, 0.1) * turn(24, 74, 62) }, { 0.3, CF(-1.1, 0.32, 0.12) * turn(26, 80, 66) }, { 0.44, CF(0.25, -0.12, -1) * turn(-18, -34, 58) }, { 0.56, CF(0.6, -0.3, -0.6) * turn(-24, -62, 46) }, { 1, STILL } },
-	{ { 0, STILL }, { 0.26, CF(-0.5, 0.95, 0.5) * turn(84, 4, 4) }, { 0.33, CF(-0.5, 1, 0.55) * turn(90, 4, 4) }, { 0.45, CF(-0.55, -0.25, -1.25) * turn(-48, 4, 0) }, { 0.58, CF(-0.55, -0.5, -1) * turn(-60, 4, 0) }, { 1, STILL } },
+	{ hold(V(1.25, -0.95, -2.1), V(0.86, 0.5, 0.15), V(-0.15, 0, -1)), hold(V(0.35, -0.8, -2.5), V(0.1, 0.16, -1), V(-1, -0.1, -0.1)), hold(V(-0.75, -1, -2.2), V(-0.92, -0.05, -0.3), V(-0.3, -0.1, 0.92)) },
+	{ hold(V(-0.7, -0.95, -2.1), V(-0.86, 0.5, 0.15), V(0.15, 0, -1)), hold(V(0.2, -0.8, -2.5), V(-0.1, 0.16, -1), V(1, -0.1, -0.1)), hold(V(1.15, -1, -2.2), V(0.92, -0.05, -0.3), V(0.3, -0.1, 0.92)) },
+	{ hold(V(0.2, -0.25, -1.9), V(0.05, 0.75, 0.66), V(0, 0.66, -0.75)), hold(V(0.15, -0.45, -2.4), V(0, 0.5, -0.86), V(0, -0.86, -0.5)), hold(V(0.1, -0.9, -2.45), V(0, -0.22, -0.975), V(0, -0.975, 0.22)) },
 }
+local axeFrom, axeNow = UPRIGHT, UPRIGHT -- the pose a swing started from, and the current one
+local function chopPose(keys, t: number)
+	if t < 0.26 then
+		local u = t / 0.26
+		return axeFrom:Lerp(keys[1], u * u * (3 - 2 * u))
+	elseif t < 0.52 then
+		-- one unbroken, quickening stroke
+		local u = ((t - 0.26) / 0.26) ^ 1.6
+		if u < 0.5 then return keys[1]:Lerp(keys[2], u * 2) end
+		return keys[2]:Lerp(keys[3], u * 2 - 1)
+	elseif t < 0.62 then return keys[3] end
+	local u = (t - 0.62) / 0.38
+	return keys[3]:Lerp(UPRIGHT, u * u * (3 - 2 * u))
+end
 local CHOP = 0.58 -- seconds
 local BITE = 0.4 -- share of the swing when the blade lands
 
@@ -155,6 +175,59 @@ local function clearView()
 	if view then view.model:Destroy() view = nil end
 	reload = nil
 	workspace.CurrentCamera.FieldOfView = 70
+end
+-- Copies the arms off the player's character. Returns { right = { { part, offset }, ... }, left = ... }
+local function ownArms(view: Model)
+	local character = Kit.player.Character
+	local arms = { right = {}, left = {} }
+	local m = Instance.new("Model")
+	m.Name = "Arms"
+	-- clothes only show on a model that has a Humanoid
+	local hum = Instance.new("Humanoid")
+	hum.DisplayDistanceType, hum.HealthDisplayType = Enum.HumanoidDisplayDistanceType.None, Enum.HumanoidHealthDisplayType.AlwaysOff
+	hum.RequiresNeck, hum.BreakJointsOnDeath, hum.EvaluateStateMachine = false, false, false
+	hum.Parent = m
+	for _, class in { "Shirt", "BodyColors" } do
+		local worn = character and character:FindFirstChildOfClass(class)
+		if worn then worn:Clone().Parent = m end
+	end
+	for group, side in { right = "Right", left = "Left" } do
+		local chain = {}
+		for _, name in { "Hand", "LowerArm", "UpperArm" } do
+			local p = character and character:FindFirstChild(side .. name)
+			if p and p:IsA("BasePart") then table.insert(chain, p) end
+		end
+		local whole = character and character:FindFirstChild(side .. " Arm")
+		if #chain < 3 then chain = { whole } end
+		if not chain[1] then
+			-- the character hasn't loaded: a plain arm until it has
+			local plain = Instance.new("Part")
+			plain.Name, plain.Size, plain.Color = side .. " Arm", V(1, 2, 1), Color3.fromRGB(214, 164, 128)
+			chain = { plain }
+		end
+		local n = 0.5 / math.max(0.4, chain[math.min(2, #chain)].Size.X) -- as wide as a hand should look beside these guns
+		local at = CF()
+		for i, p in chain do
+			if i > 1 then
+				-- laid out straight along the wrist and the elbow
+				local joint = i == 2 and side .. "WristRigAttachment" or side .. "ElbowRigAttachment"
+				local a, b = chain[i - 1]:FindFirstChild(joint), p:FindFirstChild(joint)
+				at *= a and b and CF(a.Position) * CF(-b.Position) or CF(0, (chain[i - 1].Size.Y + p.Size.Y) / 2, 0)
+			elseif #chain == 1 then at = CF(0, p.Size.Y * 0.36, 0) end
+			local c = p:Clone()
+			for _, d in c:GetDescendants() do
+				if d:IsA("JointInstance") or d:IsA("Constraint") or d:IsA("Attachment") or d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("TouchTransmitter") then d:Destroy() end
+			end
+			local mesh = c:FindFirstChildOfClass("SpecialMesh")
+			if mesh and mesh.MeshType == Enum.MeshType.FileMesh then mesh.Scale *= n end
+			c.Size *= n
+			c.Transparency = 0
+			c.Parent = m
+			table.insert(arms[group], { c, turn(90, 0, 0) * CF(at.Position * n) })
+		end
+	end
+	m.Parent = view
+	return arms
 end
 local function buildView(id)
 	clearView()
@@ -176,32 +249,27 @@ local function buildView(id)
 			if at then where[d.Name], box[d.Name] = center:PointToObjectSpace(model:GetPivot() * at), d:GetAttribute("Box") end
 		end
 	end
-	-- gloved arms. Each hand moves on its own
-	local function arm(group, x, z, yaw, y)
-		local function limb(shape, s, at, color, mat)
-			local p = Instance.new("Part")
-			p.Shape, p.Size, p.Color, p.Material, p.Parent = shape, s, color, mat or Enum.Material.SmoothPlastic, model
-			add(p, at, group)
-		end
-		-- fingerless glove, strap, bandaged wrist and a rolled, dusty sleeve
-		local along = CFrame.Angles(0, rad(90), 0)
-		limb(Enum.PartType.Ball, Vector3.one * 0.46, CF(0, 0, 0), Color3.fromRGB(66, 62, 54), Enum.Material.Fabric)
-		limb(Enum.PartType.Ball, V(0.3, 0.3, 0.3), CF(-0.02, 0.1, -0.17), Color3.fromRGB(214, 164, 128))
-		limb(Enum.PartType.Cylinder, V(0.16, 0.47, 0.47), CF(0, 0, 0.24) * along, Color3.fromRGB(38, 36, 34))
-		limb(Enum.PartType.Cylinder, V(0.4, 0.38, 0.38), CF(0, 0, 0.5) * along, Color3.fromRGB(196, 184, 160), Enum.Material.Fabric)
-		limb(Enum.PartType.Cylinder, V(2.6, 0.44, 0.44), CF(0, 0, 1.95) * along, Color3.fromRGB(92, 92, 66), Enum.Material.Fabric)
-		return CF(x, y or -0.42, z) * CFrame.Angles(0, rad(yaw), 0) * CFrame.Angles(rad(38), 0, 0)
+	-- the player's own arms, with their own skin and sleeves. Each hand moves on its own.
+	-- In a hand's space the hand is 0, the arm runs back along +Z and the thumb side is +Y.
+	local arms = ownArms(model)
+	local function arm(group, x, z, y)
+		for _, q in arms[group] do add(q[1], q[2], group) end
+		return CF(x, y or -0.42, z)
 	end
 	local melee = C.Weapons[id].melee
 	local left, right
 	local g = kept or V(0, 0, size.Z * 0.2)
 	if kept and not melee then
-		right = arm("right", g.X, g.Z + 0.16, 8, g.Y - 0.42)
-		if size.Z > 2.6 then left = arm("left", g.X - 0.12, g.Z - math.min(1.15, size.Z * 0.28), -26, g.Y - 0.3)
-		else left = arm("left", g.X - 0.2, g.Z + 0.1, -30, g.Y - 0.62) end -- a second hand steadies the pistol
+		right = arm("right", g.X, g.Z + 0.12, g.Y - 0.3)
+		if size.Z > 2.6 then left = arm("left", g.X - 0.1, g.Z - math.min(1.15, size.Z * 0.28), g.Y - 0.2)
+		else left = arm("left", g.X - 0.16, g.Z + 0.06, g.Y - 0.5) end -- a second hand steadies the pistol
+	elseif melee then
+		-- both hands around the lower half of the handle
+		right = arm("right", GRIP.X, GRIP.Z - 0.42, GRIP.Y)
+		left = arm("left", GRIP.X, GRIP.Z + 0.42, GRIP.Y)
 	else
-		right = arm("right", 0.05, size.Z * (melee and 0.3 or 0.2), 8, melee and -0.06)
-		left = arm("left", -0.15, -size.Z * (melee and 0 or 0.16), -26, melee and -0.06)
+		right = arm("right", 0.05, size.Z * 0.2)
+		left = arm("left", -0.15, -size.Z * 0.16)
 	end
 	-- a pistol magazine is hidden inside the grip, so only its foot belongs to the model. This is the rest of it
 	if where.mag and style[id] == "pistol" then
@@ -291,7 +359,7 @@ local function shoot()
 	local hits, tip = {}, origin + cam.LookVector * d.range
 	local headshot = false
 	if d.melee then
-		swing, combo = now, now - swing < 1.3 and combo % #chops + 1 or 1
+		swing, combo, axeFrom = now, now - swing < 1.3 and combo % #chops + 1 or 1, axeNow
 		Kit.sound("swing", nil, 0.8)
 		task.delay(CHOP * BITE, function()
 			if not Kit.armed() or not alive() or Night.held ~= "pitchfork" then return end
@@ -453,15 +521,14 @@ function Night.start()
 		local calm = 1 - aim * 0.8
 		local hip = V(0.75, -0.78 - view.low, -1.5 - view.out - view.size.Z * 0.12)
 		local sight = V(0, -view.size.Y * 0.5 - 0.06, -1.25 - view.size.Z * 0.42)
-		local at = hip:Lerp(sight, aim)
+		local at = d.melee and Vector3.zero or hip:Lerp(sight, aim)
 		local cf = cam.CFrame * CF(at + V(math.sin(bob) * 0.05 * walk + sway.X * 2 * calm, -math.abs(math.cos(bob)) * 0.06 * walk + sway.Y * 2 * calm - draw * draw * 1.4 + math.sin(now * 1.6) * 0.012 * calm, kick * 0.16))
 		cf *= CFrame.Angles(rad(kick * 5 * (1 - aim * 0.6) - draw * draw * 50), rad(2) * (1 - aim) + sway.X * calm, rad(sway.X * 60 * calm + draw * 20))
-		if run > 0.01 then
+		if run > 0.01 and not d.melee then
 			-- tucked across the chest, swinging with each stride
 			local stride, step = math.sin(bob), math.abs(math.cos(bob))
 			local tuck
-			if d.melee then tuck = CF(0.12 + stride * 0.1, -0.25 - step * 0.12, 0.45) * turn(38 + stride * 9, -12, -18)
-			elseif view.size.Z < 2.6 then tuck = CF(-0.18 + stride * 0.07, 0.1 - step * 0.1, 0.5) * turn(52 + stride * 5, 16, -8 + stride * 5)
+			if view.size.Z < 2.6 then tuck = CF(-0.18 + stride * 0.07, 0.1 - step * 0.1, 0.5) * turn(52 + stride * 5, 16, -8 + stride * 5)
 			else tuck = CF(-0.32 + stride * 0.13, -0.2 - step * 0.13, 0.42 + stride * 0.05) * turn(-10 + step * 7, 50 + stride * 6, 14 + stride * 7) end
 			cf *= STILL:Lerp(tuck, reloading and run * 0.25 or run)
 		end
@@ -525,11 +592,21 @@ function Night.start()
 			elseif t >= 1 then view.cycled = false end
 		end
 		if d.melee then
-			cf *= turn(12, 10, 0)
 			local t = (now - swing) / CHOP
-			if t < 1 and chops[combo] then cf *= track(chops[combo], t) end
+			if t < 1 and chops[combo] then axeNow = chopPose(chops[combo], t)
+			else
+				-- upright in both hands, laid back over the shoulder while running
+				local stride, step = math.sin(bob), math.abs(math.cos(bob))
+				axeNow = UPRIGHT:Lerp(hold(V(0.85 + stride * 0.08, -1.5 - step * 0.12, -2.3), V(0.42 + stride * 0.05, 0.9, 0.25), V(-0.3, 0.2, -1)), run)
+			end
+			cf *= axeNow * CF(-GRIP)
 		end
-		local whole = { gun = cf, left = cf * left, right = cf * right }
+		-- each arm runs from the hand to its own shoulder, below the view
+		local function reach(hand: CFrame, shoulder: Vector3)
+			local p = cf * hand.Position
+			return CFrame.lookAlong(p, p - cam.CFrame * shoulder, d.melee and cf.LookVector or cf.UpVector)
+		end
+		local whole = { gun = cf, left = reach(left, V(-0.9, -2.2, -0.3)), right = reach(right, V(0.95, -2.2, -0.3)) }
 		local frames = table.create(#view.parts)
 		for i, o in view.offsets do
 			local g = view.groups[i]
@@ -541,5 +618,8 @@ function Night.start()
 		workspace:BulkMoveTo(view.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end)
 end
+
+-- the arms are drawn again once the character has its own skin and clothes
+Kit.player.CharacterAppearanceLoaded:Connect(function() if view and os.clock() > reloadEnd then buildView(view.id) end end)
 
 return Night

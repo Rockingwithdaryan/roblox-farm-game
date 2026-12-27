@@ -372,6 +372,41 @@ function inside.crypt(p, cf, b, w, d)
 end
 
 -- Puts up one complete building from the Places list.
+-- The Ashfall storefront of a town shop, fitted over the plain front wall. The doorway stays clear, and the old
+-- sign, lamps and shuttered windows behind it are taken away. It can be run again on a building that is already up.
+local fronts = { seeds = "MT_Seedshop", smithy = "MT_Smithy", inn = "MT_Inn", tonics = "MT_Tonics", workshop = "MT_Workshop", hall = "MT_Hall" }
+function B.front(m, b, cf)
+	local key = fronts[b.kind]
+	if not (key and A:FindFirstChild(key)) then return end
+	for _, d in m:GetChildren() do if d.Name == "Storefront" or d.Name == "Boards" or d.Name == "AwningLamp" then d:Destroy() end end
+	local size = A[key].Look.Size
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") then
+			local at = cf:PointToObjectSpace(d.Position)
+			if at.Z < -b.d / 2 + 2 and math.abs(at.X) < size.X / 2 + 1 and at.Y < size.Y + 2 and (d.Name == "Sign" or d.Name:find("^H_WINDOW") or d.Name:find("^H_LANTERN")) then d:Destroy() end
+		end
+	end
+	-- windows that the storefront cuts in half are boarded up
+	for _, d in m:GetChildren() do
+		if d:IsA("BasePart") and d.Name == "Glass" then
+			local at = cf:PointToObjectSpace(d.Position)
+			local x = math.abs(at.X)
+			if at.Z < -b.d / 2 + 2 and at.Y < size.Y and x > size.X / 2 - 6 and x < size.X / 2 + 5 then
+				for _, q in m:GetChildren() do
+					if q.Name:find("^H_WINDOW") and math.abs(cf:PointToObjectSpace(q.Position).X - at.X) < 6 and cf:PointToObjectSpace(q.Position).Y < size.Y and cf:PointToObjectSpace(q.Position).Z < -b.d / 2 + 2 then q:Destroy() end
+				end
+				for k = -1, 1 do part(m, "Boards", V(8.6, 2.5, 0.5), cf * CF(at.X, at.Y + k * 2.7, -b.d / 2 - 1.4) * CFrame.Angles(0, 0, rad(k * 3)), rgb(104 + k * 8, 78, 56), M.WoodPlanks) end
+			end
+		end
+	end
+	local look = A[key]:Clone()
+	look.Name = "Storefront"
+	look:PivotTo(cf * CF(0, 0, -b.d / 2 - 1))
+	look.Parent = m
+	-- a warm lamp under the awning, so the way in is easy to find
+	local bulb = part(m, "AwningLamp", V(0.6, 0.6, 0.6), cf * CF(0, 11, -b.d / 2 - 4), rgb(255, 196, 120), M.Neon, nil, { Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false })
+	B.light(bulb, rgb(255, 190, 120), 26, 1.1)
+end
 function B.building(parent, b, cf)
 	local m = Instance.new("Model")
 	m.Name = b.id == "windmill" and "Windmill" or b.id
@@ -429,6 +464,7 @@ function B.building(parent, b, cf)
 		src.Parent = m
 	end
 	if inside[b.kind] then inside[b.kind](m, cf, b, w, d) end
+	B.front(m, b, cf)
 	m.WorldPivot = cf
 	m.Parent = parent
 	return m
