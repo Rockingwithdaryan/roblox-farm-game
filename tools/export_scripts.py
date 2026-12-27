@@ -2,7 +2,7 @@
 
 Usage: python tools/export_scripts.py      (Windows 11, no extra packages needed)
 """
-import ctypes, re, shutil, struct
+import ctypes, re, struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,7 +90,7 @@ while at < len(buf):
 
 EXT = {"Script": ".server.luau", "LocalScript": ".client.luau", "ModuleScript": ".luau"}
 src, count = ROOT / "src", 0
-if src.exists(): shutil.rmtree(src)
+for old in src.rglob("*.luau"): old.unlink()  # keep the folders: Windows locks one that a terminal is open in
 for i, source in text["Source"].items():
     if kind[i] not in EXT: continue
     parts, up = [], i

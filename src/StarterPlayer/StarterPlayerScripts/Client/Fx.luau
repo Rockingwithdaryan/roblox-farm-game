@@ -1,0 +1,248 @@
+-- Sky, barrier, weather, projectiles, explosions and turret motion.
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local RS = game:GetService("ReplicatedStorage")
+local C = require(RS.Shared.Config)
+local Kit = require(script.Parent.Kit)
+local rgb = Color3.fromRGB
+
+local Fx = {}
+local bin = Instance.new("Folder")
+bin.Name = "Fx"
+bin.Parent = workspace
+
+function Fx.part(size, cf, color, mat, shape)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Size, p.CFrame, p.Color, p.Material = size, cf, color, mat or Enum.Material.Neon
+	if shape then p.Shape = shape end
+	p.Parent = bin
+	return p
+end
+local BALL = Enum.PartType.Ball
+
+function Fx.burst(pos: Vector3, color: Color3, n: number, speed: number, size: number?)
+	for _ = 1, n do
+		local s = (size or 0.5) * (0.6 + math.random() * 0.8)
+		local p = Fx.part(Vector3.one * s, CFrame.new(pos) * CFrame.Angles(math.random() * 6, math.random() * 6, 0), color, Enum.Material.SmoothPlastic)
+		local v = Vector3.new(math.random() - 0.5, 0.4 + math.random() * 0.7, math.random() - 0.5).Unit * speed * (0.5 + math.random())
+		task.spawn(function()
+			local t, at = 0, pos
+			while t < 0.7 do
+				local dt = task.wait()
+				t += dt
+				v += Vector3.new(0, -50 * dt, 0)
+				at += v * dt
+				p.CFrame = CFrame.new(at) * p.CFrame.Rotation * CFrame.Angles(dt * 8, dt * 5, 0)
+				p.Transparency = math.max(0, t / 0.7 * 2 - 1)
+			end
+			p:Destroy()
+		end)
+	end
+end
+
+function Fx.beam(a: Vector3, b: Vector3, color: Color3, width: number, life: number)
+	local d = (b - a).Magnitude
+	if d < 0.2 then return end
+	local p = Fx.part(Vector3.new(width, width, d), CFrame.lookAt((a + b) / 2, b), color)
+	Kit.tween(p, life, { Transparency = 1, Size = Vector3.new(width * 0.2, width * 0.2, d) }).Completed:Once(function() p:Destroy() end)
+end
+
+function Fx.ring(pos: Vector3, radius: number, color: Color3, life: number)
+	local p = Fx.part(Vector3.new(0.5, 2, 2), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), color, Enum.Material.Neon, Enum.PartType.Cylinder)
+	p.Transparency = 0.35
+	Kit.tween(p, life, { Size = Vector3.new(0.2, radius * 2, radius * 2), Transparency = 1 }).Completed:Once(function() p:Destroy() end)
+end
+
+function Fx.boom(pos: Vector3, radius: number, color: Color3)
+	local p = Fx.part(Vector3.one * 2, CFrame.new(pos), color, Enum.Material.Neon, BALL)
+	Kit.tween(p, 0.35, { Size = Vector3.one * radius * 1.5, Transparency = 1 }).Completed:Once(function() p:Destroy() end)
+	Fx.burst(pos, color, 10, 32, 1)
+	Fx.ring(pos, radius, color, 0.4)
+	Kit.sound("boom", pos, 1.2)
+end
+
+local function fly(from: Vector3, to: Vector3, time: number, arc: number, size: number, color: Color3, done)
+	local p = Fx.part(Vector3.one * size, CFrame.new(from), color, Enum.Material.SmoothPlastic, BALL)
+	task.spawn(function()
+		local t = 0
+		while t < time do
+			t += task.wait()
+			local u = math.min(1, t / time)
+			p.Position = from:Lerp(to, u) + Vector3.new(0, math.sin(u * math.pi) * arc, 0)
+		end
+		p:Destroy()
+		if done then done() end
+	end)
+end
+
+-- TURRETS: heads turn, recoil and settle ------------------------------------------
+local heads = {}
+local function headOf(model)
+	local h = heads[model]
+	if h then return h end
+	local head = model:FindFirstChild("head")
+	if not head then return nil end
+	local parts, offsets = {}, {}
+	for _, d in head:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+			table.insert(offsets, model:GetPivot():ToObjectSpace(d.CFrame))
+		end
+	end
+	local look = model:GetPivot().LookVector
+	h = { base = model:GetPivot(), parts = parts, offsets = offsets, yaw = math.atan2(-look.X, -look.Z), kick = 0 }
+	h.goal = h.yaw
+	heads[model] = h
+	return h
+end
+
+local shots = {}
+function shots.dart(from, to, color) fly(from, to, (to - from).Magnitude / 160, 0, 0.7, color, function() Fx.burst(to, color, 3, 14, 0.35) end) Kit.sound("pop", from) end
+function shots.slow(from, to, color) for i = -1, 1 do fly(from, to + Vector3.new(i * 3, 0, i * 2), (to - from).Magnitude / 70, 3, 0.9, color, function() Fx.burst(to, color, 4, 18, 0.5) end) end Kit.sound("swing", from) end
+function shots.lob(from, to, color) fly(from, to, 0.9, 26, 2.4, color, function() Fx.boom(to, 12, color) end) Kit.sound("thud", from, 1.4) end
+function shots.burn(from, to, color) fly(from, to, 0.6, 12, 1.8, color, function() Fx.ring(to - Vector3.new(0, 2, 0), 8, color, 1.4) Fx.burst(to, color, 8, 22, 0.6) Kit.sound("water", to) end) Kit.sound("swing", from) end
+function shots.cone(from, to)
+	local dir = (to - from).Unit
+	for _ = 1, 4 do
+		local p = Fx.part(Vector3.one, CFrame.new(from), rgb(255, 130 + math.random(90), 40), Enum.Material.Neon, BALL)
+		local goal = from + (dir + Vector3.new(math.random() - 0.5, math.random() * 0.2, math.random() - 0.5) * 0.6) * (14 + math.random() * 10)
+		Kit.tween(p, 0.4, { Position = goal, Size = Vector3.one * 4, Transparency = 1 }).Completed:Once(function() p:Destroy() end)
+	end
+end
+function shots.beam(from, to) local far = from + (to - from).Unit * 72 Fx.beam(from, far, rgb(255, 236, 150), 1.4, 0.4) Kit.sound("shot", from, 0.6) end
+function shots.slam(from) Fx.ring(from - Vector3.new(0, 4, 0), 20, rgb(255, 160, 60), 0.5) Kit.sound("boom", from, 0.8) end
+
+local on = {}
+function on.Turret(model, id, at)
+	if not model or not model.Parent then return end
+	local h = headOf(model)
+	local _, size = model:GetBoundingBox()
+	local from = model:GetPivot().Position + Vector3.new(0, size.Y * 0.18, 0)
+	local to = at - from
+	if h then h.goal, h.kick = math.atan2(-to.X, -to.Z), 1 end
+	local def = C.Turrets[id]
+	if def.mode ~= "slam" then from += (to * Vector3.new(1, 0, 1)).Unit * size.Z * 0.45 end
+	shots[def.mode](from, at, C.Crops[id].color)
+end
+function on.Boom(pos, r, color) Fx.boom(pos, r, color) end
+function on.Plank(pos) Fx.burst(pos, rgb(160, 110, 70), 10, 26, 1) Kit.sound("thud", pos) end
+function on.Spit(from, to) fly(from, to, 0.45, 6, 1.2, rgb(150, 230, 80), function() Fx.burst(to, rgb(150, 230, 80), 5, 14, 0.4) end) end
+function on.Slam(pos, r) Fx.ring(pos + Vector3.new(0, 1, 0), r, rgb(255, 120, 40), 0.7) Kit.sound("boom", pos, 0.6) end
+function on.LevelUp(pos)
+	Fx.ring(pos + Vector3.new(0, 0.6, 0), 9, Kit.color.gold, 0.8)
+	Fx.burst(pos + Vector3.new(0, 3, 0), Kit.color.gold, 12, 24, 0.5)
+	Kit.sound("coin", pos)
+end
+function on.Shot(plr, id, tip)
+	local held = plr.Character and plr.Character:FindFirstChild("HeldWeapon")
+	if not held or C.Weapons[id].melee then return end
+	local from = held:GetPivot().Position
+	Fx.beam(from, tip, C.Weapons[id].color, 0.14, 0.12)
+	Kit.sound("shot", from)
+end
+function on.Crate(pos, got)
+	local order = { "harrow", "husker", "longstalk", "gourd", "sunlance" }
+	task.spawn(function()
+		for i = 1, 13 do
+			local m = Kit.Assets["W_" .. (i == 13 and got or order[i % 5 + 1]):upper()]:Clone()
+			m:PivotTo(CFrame.new(pos + Vector3.new(0, 1.5 + i * 0.28, 0)) * CFrame.Angles(0, i * 0.5, 0))
+			m.Parent = bin
+			Kit.sound("click", pos, 0.8 + i * 0.05)
+			task.wait(i == 13 and 1.6 or 0.08 + i * 0.013)
+			m:Destroy()
+		end
+		Fx.burst(pos + Vector3.new(0, 5, 0), Kit.color.gold, 14, 26, 0.5)
+	end)
+end
+Fx.on = on
+
+function Fx.sunburst()
+	local wave = Fx.part(Vector3.one * 20, CFrame.new(0, 20, 0), rgb(255, 225, 130), Enum.Material.ForceField, BALL)
+	Kit.tween(wave, 1.1, { Size = Vector3.one * (C.WallRadius * 2 + 80) }, Enum.EasingStyle.Quad).Completed:Once(function() wave:Destroy() end)
+	Fx.ring(Vector3.new(0, 3, 0), C.WallRadius, rgb(255, 214, 100), 1.1)
+	Kit.sound("boom", nil, 0.5)
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Brightness, cc.TintColor, cc.Parent = 0.6, rgb(255, 230, 170), Lighting
+	Kit.tween(cc, 1.4, { Brightness = 0, TintColor = Color3.new(1, 1, 1) }).Completed:Once(function() cc:Destroy() end)
+end
+
+-- SKY AND BARRIER ----------------------------------------------------------------------
+function Fx.start()
+	local atmos = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere", Lighting)
+	local dome = workspace:WaitForChild("Farm"):WaitForChild("Dome"):WaitForChild("Barrier") -- Dome never streams out
+	local glow = workspace.Farm.Dome:WaitForChild("TreeGlow"):WaitForChild("PointLight")
+	local blossom = {}
+	for _, d in workspace.Farm:WaitForChild("HeartTree"):GetDescendants() do if d:IsA("PointLight") then table.insert(blossom, d) end end
+	Kit.Net.Fx.OnClientEvent:Connect(function(name, ...) if on[name] then on[name](...) end end)
+
+	local function phase()
+		local night = Kit.night()
+		if night then
+			Kit.tween(dome, 1.6, { Size = Vector3.new(12, 0.1, 12), Transparency = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			Kit.tween(Lighting, 2.5, { Ambient = rgb(74, 84, 122), OutdoorAmbient = rgb(84, 96, 140), Brightness = 1.6, ExposureCompensation = 0.25 })
+			Kit.tween(atmos, 2.5, { Density = 0.36, Haze = 1.4, Color = rgb(112, 126, 176), Decay = rgb(44, 48, 88) })
+			Kit.tween(glow, 2, { Brightness = 0.7, Color = rgb(150, 190, 255) })
+		else
+			Kit.tween(dome, 2.2, { Size = Vector3.one * (C.WallRadius * 2 + 12), Transparency = 0.3 }, Enum.EasingStyle.Quart)
+			local rain = Kit.State:GetAttribute("Weather") == "Rain"
+			Kit.tween(Lighting, 2.5, { Ambient = rgb(112, 108, 104), OutdoorAmbient = rgb(142, 140, 136), Brightness = rain and 1.6 or 2.6, ExposureCompensation = 0 })
+			Kit.tween(atmos, 2.5, { Density = rain and 0.4 or 0.28, Haze = rain and 2.2 or 1, Color = rgb(206, 214, 220), Decay = rgb(120, 130, 146) })
+			Kit.tween(glow, 2, { Brightness = 1.5, Color = rgb(255, 180, 215) })
+		end
+		-- the blossom dims while the tree sleeps
+		for _, l in blossom do Kit.tween(l, 2.5, { Brightness = night and 0.6 or 1.5 }) end
+	end
+	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
+	phase()
+
+	local drops = Fx.part(Vector3.new(90, 1, 90), CFrame.new(), Color3.new(), nil)
+	drops.Transparency = 1
+	local rain = Instance.new("ParticleEmitter")
+	rain.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	rain.Color, rain.Size = ColorSequence.new(rgb(170, 200, 230)), NumberSequence.new(0.22)
+	rain.Squash = NumberSequence.new(3)
+	rain.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
+	rain.EmissionDirection, rain.Speed, rain.Lifetime, rain.Rate = Enum.NormalId.Bottom, NumberRange.new(80), NumberRange.new(0.8), 500
+	rain.Transparency = NumberSequence.new(0.4)
+	rain.Enabled, rain.Parent = false, drops
+
+	local blades = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Landmarks")
+	local hour = Kit.State:GetAttribute("Hour") or 6
+	RunService.PreRender:Connect(function(dt)
+		local night = Kit.night()
+		local target = night and 24 or (Kit.State:GetAttribute("Hour") or 6)
+		if math.abs(target - hour) > 12 then hour = target end
+		hour += (target - hour) * math.min(1, dt * 2)
+		Lighting.ClockTime = hour % 24
+		local wet = not night and Kit.State:GetAttribute("Weather") == "Rain"
+		rain.Enabled = wet
+		if wet then drops.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 34, 0)) end
+		for model, h in heads do
+			if not model.Parent then
+				heads[model] = nil
+			else
+				local diff = (h.goal - h.yaw + math.pi) % (math.pi * 2) - math.pi
+				h.yaw += diff * math.min(1, dt * 12)
+				h.kick = math.max(0, h.kick - dt * 5)
+				if math.abs(diff) > 0.002 or h.kick > 0 or not h.rest then
+					h.rest = h.kick <= 0 and math.abs(diff) <= 0.002
+					local cf = CFrame.new(h.base.Position) * CFrame.Angles(0, h.yaw, 0) * CFrame.new(0, 0, h.kick * 0.5) * CFrame.Angles(math.rad(h.kick * 9), 0, 0)
+					local frames = table.create(#h.parts)
+					for i, o in h.offsets do frames[i] = cf * o end
+					workspace:BulkMoveTo(h.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+				end
+			end
+		end
+		local mill = blades and blades:FindFirstChild("Windmill")
+		local b = mill and mill:FindFirstChild("blades")
+		if b then
+			local cf = b:GetBoundingBox()
+			local axis = mill:GetPivot().LookVector
+			local spin = CFrame.new(cf.Position) * CFrame.fromAxisAngle(axis, dt * 0.5) * CFrame.new(-cf.Position)
+			for _, d in b:GetDescendants() do if d:IsA("BasePart") then d.CFrame = spin * d.CFrame end end
+		end
+	end)
+end
+
+return Fx
