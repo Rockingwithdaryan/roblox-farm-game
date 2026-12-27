@@ -12,6 +12,8 @@ Farm by day, fight zombies in first person by night, protect the Heart Tree. The
 
 The project owner's word beats this table.
 
+For now (from 2026-12-26) the owner has asked Claude to improve all assets first, turrets and weapons included, using ForgeGUI. ChatGPT / Codex start after that.
+
 ## The one rule that prevents lost work
 
 A `.rbxl` file cannot be merged. If two copies are edited at once, one of them is lost. So only one of us edits at a time:
@@ -30,7 +32,7 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - `ReplicatedStorage.Shared.Places`: position and size of every building. `Npcs`: townsfolk and their lines.
 - `ReplicatedStorage.Assets`: every model, found by name.
 - `ServerScriptService.Server`: `Main` (day and night), `Farm` (crops, decorations, house), `Town` (shops, friendship), `Zombies`, `Turrets`, `Combat`.
-- `StarterPlayerScripts.Client`: `Day`, `Night` (first person weapon), `Puppets` (animates zombies and townsfolk), `Hud`, `Menus`, `Fx`, `Kit` (shared helpers).
+- `StarterPlayerScripts.Client`: `Day`, `Night` (first person weapon), `Puppets` (animates zombies and townsfolk), `Hud`, `Menus`, `Fx`, `Kit` (shared helpers, and the wood and parchment interface pieces: `board`, `button`, `key`, `coin`).
 - `ServerStorage.Tools`: editor scripts that generate the world. They never run in the game.
 
 **`BuildMap` deletes and rebuilds the map, and `BuildTerrain` resculpts the land.** Anything placed by hand in the generated map is lost when they run again, so add permanent map pieces to those scripts.
