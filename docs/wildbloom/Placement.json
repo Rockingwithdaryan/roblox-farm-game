@@ -1,0 +1,527 @@
+{
+  "Brassbloom": {
+    "tier": "Legendary",
+    "accent": "#ffb222",
+    "cueSeconds": [
+      0.08,
+      0.33,
+      0.58,
+      0.83
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Husk"
+      },
+      {
+        "mesh": 1,
+        "name": "Rotor",
+        "translation": [
+          0,
+          3.0299999713897705,
+          0
+        ]
+      },
+      {
+        "children": [
+          0,
+          1
+        ],
+        "name": "head",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      },
+      {
+        "mesh": 2,
+        "name": "Rootstock"
+      },
+      {
+        "mesh": 3,
+        "name": "Wisps"
+      },
+      {
+        "children": [
+          3,
+          4
+        ],
+        "name": "base",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      }
+    ]
+  },
+  "Haymaker": {
+    "tier": "Legendary",
+    "accent": "#ff332c",
+    "cueSeconds": [
+      0.215,
+      0.607
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Boxer"
+      },
+      {
+        "mesh": 1,
+        "name": "LeftHook",
+        "translation": [
+          -1.2029999494552612,
+          2.4730000495910645,
+          0.8180000185966492
+        ]
+      },
+      {
+        "mesh": 2,
+        "name": "RightHook",
+        "translation": [
+          1.2029999494552612,
+          2.309999942779541,
+          0.8180000185966492
+        ]
+      },
+      {
+        "children": [
+          0,
+          1,
+          2
+        ],
+        "name": "head",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      },
+      {
+        "mesh": 3,
+        "name": "Rootstock"
+      },
+      {
+        "mesh": 4,
+        "name": "Wisps"
+      },
+      {
+        "children": [
+          4,
+          5
+        ],
+        "name": "base",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      }
+    ]
+  },
+  "Snapjaw": {
+    "tier": "Legendary",
+    "accent": "#ff369e",
+    "cueSeconds": [
+      0.443
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Collar"
+      },
+      {
+        "mesh": 1,
+        "name": "Lower",
+        "rotation": [
+          0.11474670469760895,
+          0,
+          0,
+          0.9933947920799255
+        ],
+        "translation": [
+          0,
+          3.0299999713897705,
+          -0.2630000114440918
+        ]
+      },
+      {
+        "mesh": 2,
+        "name": "Upper",
+        "rotation": [
+          -0.11474670469760895,
+          0,
+          0,
+          0.9933947920799255
+        ],
+        "translation": [
+          0,
+          3.0299999713897705,
+          -0.2630000114440918
+        ]
+      },
+      {
+        "children": [
+          0,
+          1,
+          2
+        ],
+        "name": "head",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      },
+      {
+        "mesh": 3,
+        "name": "Rootstock"
+      },
+      {
+        "mesh": 4,
+        "name": "Wisps"
+      },
+      {
+        "children": [
+          4,
+          5
+        ],
+        "name": "base",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      }
+    ]
+  },
+  "Briarlock": {
+    "tier": "Legendary",
+    "accent": "#26f488",
+    "cueSeconds": [
+      0.36
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Elder"
+      },
+      {
+        "children": [
+          0
+        ],
+        "name": "head",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      },
+      {
+        "mesh": 1,
+        "name": "Rootstock"
+      },
+      {
+        "mesh": 2,
+        "name": "SnareL",
+        "scale": [
+          1,
+          0.3659999966621399,
+          1
+        ],
+        "translation": [
+          -0.7900000214576721,
+          0.4410000145435333,
+          0.7210000157356262
+        ]
+      },
+      {
+        "mesh": 3,
+        "name": "SnareR",
+        "scale": [
+          1,
+          0.3659999966621399,
+          1
+        ],
+        "translation": [
+          0.7900000214576721,
+          0.4410000145435333,
+          0.7210000157356262
+        ]
+      },
+      {
+        "mesh": 4,
+        "name": "Wisps"
+      },
+      {
+        "children": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "name": "base",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      }
+    ]
+  },
+  "Pyrodrake": {
+    "tier": "Mythic",
+    "accent": "#ff5514",
+    "cueSeconds": [
+      0.42
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Breath",
+        "scale": [
+          0.0020000000949949026,
+          0.0020000000949949026,
+          0.0020000000949949026
+        ],
+        "translation": [
+          0,
+          2.5420000553131104,
+          1.0460000038146973
+        ]
+      },
+      {
+        "mesh": 1,
+        "name": "Drake"
+      },
+      {
+        "mesh": 2,
+        "name": "Jaw",
+        "rotation": [
+          0.09286601841449738,
+          0,
+          0,
+          0.995678722858429
+        ],
+        "translation": [
+          0,
+          2.615999937057495,
+          0
+        ]
+      },
+      {
+        "children": [
+          0,
+          1,
+          2
+        ],
+        "name": "head",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      },
+      {
+        "mesh": 3,
+        "name": "Rootstock"
+      },
+      {
+        "mesh": 4,
+        "name": "Wisps"
+      },
+      {
+        "children": [
+          4,
+          5
+        ],
+        "name": "base",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      }
+    ]
+  },
+  "Tempest": {
+    "tier": "Mythic",
+    "accent": "#588bff",
+    "cueSeconds": [
+      0.44
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Coils",
+        "translation": [
+          0,
+          3.0299999713897705,
+          0
+        ]
+      },
+      {
+        "mesh": 1,
+        "name": "Orchid"
+      },
+      {
+        "children": [
+          0,
+          1
+        ],
+        "name": "head",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      },
+      {
+        "mesh": 2,
+        "name": "Rootstock"
+      },
+      {
+        "mesh": 3,
+        "name": "Wisps"
+      },
+      {
+        "children": [
+          3,
+          4
+        ],
+        "name": "base",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      }
+    ]
+  },
+  "Rimebell": {
+    "tier": "Mythic",
+    "accent": "#3aeaff",
+    "cueSeconds": [
+      0.48
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Frost"
+      },
+      {
+        "mesh": 1,
+        "name": "Hail",
+        "translation": [
+          0,
+          3.2799999713897705,
+          0
+        ]
+      },
+      {
+        "children": [
+          0,
+          1
+        ],
+        "name": "head",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      },
+      {
+        "mesh": 2,
+        "name": "Rootstock"
+      },
+      {
+        "mesh": 3,
+        "name": "Wisps"
+      },
+      {
+        "children": [
+          3,
+          4
+        ],
+        "name": "base",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      }
+    ]
+  },
+  "Eclipse": {
+    "tier": "Mythic",
+    "accent": "#b234ff",
+    "cueSeconds": [
+      0.45
+    ],
+    "nodes": [
+      {
+        "mesh": 0,
+        "name": "Iris"
+      },
+      {
+        "mesh": 1,
+        "name": "Orbit",
+        "translation": [
+          0,
+          3.0299999713897705,
+          0
+        ]
+      },
+      {
+        "children": [
+          0,
+          1
+        ],
+        "name": "head",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      },
+      {
+        "mesh": 2,
+        "name": "Rootstock"
+      },
+      {
+        "mesh": 3,
+        "name": "Wisps"
+      },
+      {
+        "children": [
+          3,
+          4
+        ],
+        "name": "base",
+        "rotation": [
+          0,
+          -1,
+          0,
+          4.371138828673793e-08
+        ]
+      }
+    ]
+  }
+}

@@ -1,5 +1,7 @@
 # Working on this game together
 
+**Unfinished work and the next steps are in `CODEX-GUIDE.md`.**
+
 Farm by day, fight zombies in first person by night, protect the Heart Tree. The game is `farm to survive.rbxl`.
 
 ## Who does what
