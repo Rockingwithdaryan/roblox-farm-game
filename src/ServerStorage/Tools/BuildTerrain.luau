@@ -8,6 +8,8 @@ local function lerp(a, b, t) return a + (b - a) * t end
 local function riverX(z) return 720 + 60 * math.sin(z / 230) end
 -- dirX, dirZ, from, to, end height, wiggle
 local roads = { { 1, 0, 430, 930, 6, 0 }, { -1, 0, 430, 1120, 8, 45 }, { 0, -1, 430, 1100, 2, 38 }, { 0, 1, 430, 1090, 3, 38 } }
+-- the farm beside the arena's east gate: x0, x1, z0, z1, blend. The same rectangle as Config.Yard
+local yard = { 315, 570, -335, -50, 45 }
 -- x, z, radius, blend, height
 local flats = {
 	grave = { 0, 1270, 190, 110, 3 }, hollow = { 0, -1270, 180, 110, 2 }, ruin = { -1270, 0, 150, 120, 8 },
@@ -49,6 +51,10 @@ local function H(x, z)
 	local d0 = math.sqrt(x * x + z * z)
 	if d0 < 370 + n(x / 50, z / 50, 8) * 40 then mown = true end
 	h = lerp(h, 0, 1 - sm((d0 - 430) / 130))
+	local yx, yz = math.max(yard[1] - x, 0, x - yard[2]), math.max(yard[3] - z, 0, z - yard[4])
+	local yw = 1 - sm(math.sqrt(yx * yx + yz * yz) / yard[5])
+	h = lerp(h, 0, yw)
+	if yw > 0.15 then mown = true end
 	local water = false
 	if z < 960 then
 		local dr = math.abs(x - riverX(z))
@@ -67,16 +73,17 @@ local function H(x, z)
 	return h, mat
 end
 
-return function()
+-- With x0, x1, z0, z1 (steps of 128) it redoes only that piece of land.
+return function(x0: number?, x1: number?, z0: number?, z1: number?)
 	local T = workspace.Terrain
 	require(game:GetService("ServerStorage").Tools.Ruins:Clone()).terrain() -- dry, dusty colors. LeafyGrass has no blades, so it matches the meadows
 	T.GrassLength = 0.1
-	T:Clear()
+	if not x0 then T:Clear() end
 	local CH, Y0, Y1 = 128, -32, 480
 	local N, ny = CH / 4, (Y1 - Y0) / 4
 	local chunks = 0
-	for cx = -HALF, HALF - 1, CH do
-		for cz = -HALF, HALF - 1, CH do
+	for cx = x0 or -HALF, (x1 or HALF) - 1, CH do
+		for cz = z0 or -HALF, (z1 or HALF) - 1, CH do
 			local hs, ms, mx = {}, {}, 0
 			for i = 1, N do
 				hs[i], ms[i] = {}, {}
@@ -85,7 +92,7 @@ return function()
 					hs[i][k], ms[i][k], mx = h, m, math.max(mx, h)
 				end
 			end
-			local top = math.min(ny, math.ceil((mx - Y0) / 4) + 1)
+			local top = x0 and ny or math.min(ny, math.ceil((mx - Y0) / 4) + 1)
 			local mats, occ = table.create(N), table.create(N)
 			for i = 1, N do
 				local mi, oi = table.create(top), table.create(top)

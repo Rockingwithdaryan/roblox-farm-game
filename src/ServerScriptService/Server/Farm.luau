@@ -381,7 +381,13 @@ function Farm.import(w)
 			paint(p)
 		end
 	end
-	for _, d in w.decor or {} do Farm.addDecor(d[1], Vector3.new(d[2], d[5] or C.Ground, d[3]), d[4]) end
+	for _, d in w.decor or {} do
+		local pos = Vector3.new(d[2], d[5] or C.Ground, d[3])
+		if not C.inArena(pos) then Farm.addDecor(d[1], pos, d[4])
+		-- saved before the farm moved out of the arena: the house took its furniture along, the rest goes back in the bag
+		elseif math.abs(d[2] - 132) < 72 and math.abs(d[3] + 140) < 28 then Farm.addDecor(d[1], pos + Vector3.new(334, 0, -150), d[4])
+		elseif Data.host and C.Decor[d[1]] then Data.give(Data.host, "decor_" .. d[1], 1) end
+	end
 end
 
 return Farm

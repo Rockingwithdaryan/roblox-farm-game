@@ -18,7 +18,7 @@ local function fresh()
 		coins = C.StartCoins, items = table.clone(C.StartItems),
 		weapons = { pitchfork = 0, popper = 0 }, loadout = { "popper" },
 		perks = {}, friends = {}, talked = {}, gifted = {}, rewards = {}, chests = {},
-		kills = 0, nights = 0, tips = {}, world = nil,
+		kills = 0, nights = 0, tips = {}, tutorial = 0, world = nil,
 		looks = {}, wear = {}, petals = 0, opened = 0, bought = {}, notes = {}, best = 0,
 		story = { at = 1, n = 0 }, jobs = { day = 0, list = {} }, daily = { last = 0, step = 0 },
 	}
@@ -27,11 +27,13 @@ end
 function Data.get(plr) return Data.profiles[plr] end
 function Data.touch(plr) dirty[plr] = true end
 
-function Data.push(plr)
+-- Sends the profile, or any other message by name.
+function Data.push(plr, name: string?, ...)
+	if name then return Net.Push:FireClient(plr, name, ...) end
 	local p = Data.profiles[plr]
 	if not p then return end
 	local view = table.clone(p)
-	view.world = nil
+	view.world, view.day = nil, p.world and p.world.day or 1
 	Net.Push:FireClient(plr, "Profile", view)
 end
 
@@ -78,13 +80,16 @@ function Data.toast(plr, text: string, kind: string?)
 	if plr then Net.Push:FireClient(plr, "Toast", text, kind) else Net.Push:FireAllClients("Toast", text, kind) end
 end
 
+function Data.luggage(_plr) return nil end -- set by Travel
 function Data.load(plr)
 	local p
+	if Data.profiles[plr] then return Data.profiles[plr] end -- Studio: the farm took over from the depot
 	local loadFailed = false
 	if store then
 		local ok, res = pcall(function() return store:GetAsync("User_" .. plr.UserId) end)
 		if ok then p = res else loadFailed = true end
 	end
+	if loadFailed then p = Data.luggage(plr) end
 	local base = fresh()
 	if p then
 		for k, v in base do if p[k] == nil then p[k] = v end end
@@ -96,18 +101,20 @@ function Data.load(plr)
 	-- never overwrite a real save with a blank profile after a failed read
 	plr:SetAttribute("NoSave", loadFailed)
 	if loadFailed and game.PlaceId ~= 0 then Data.toast(plr, "Your save could not be loaded, so this session won't be saved.", "bad") end
-	if not Data.host then Data.host = plr end
 	return p
 end
 
-function Data.save(plr, world)
+-- Returns false only when a save was tried and failed.
+function Data.save(plr, world): boolean
 	local p = Data.profiles[plr]
-	if not p or not store or plr:GetAttribute("NoSave") then return end
-	if plr == Data.host and world then p.world = world end
+	if p and plr == Data.host and world then p.world = world end
+	-- once someone is on the bus, the next server owns their save
+	if not p or not store or plr:GetAttribute("NoSave") or plr:GetAttribute("Moving") then return true end
 	local ok, err = pcall(function()
 		store:UpdateAsync("User_" .. plr.UserId, function() return p, { plr.UserId } end)
 	end)
 	if not ok then warn("Save failed:", err) end
+	return ok
 end
 
 function Data.start()

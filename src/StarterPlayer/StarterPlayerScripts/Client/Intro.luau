@@ -1,0 +1,455 @@
+-- The title screen, and Juniper's tutorial for new players.
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
+local C = require(RS.Shared.Config)
+local N = require(RS.Shared.Npcs)
+local Kit = require(script.Parent.Kit)
+local Hud = require(script.Parent.Hud)
+local Day = require(script.Parent.Day)
+local Menus = require(script.Parent.Menus)
+local make, col, rgb = Kit.make, Kit.color, Color3.fromRGB
+local V2, U = Vector2.new, UDim2.new
+local I = {}
+local player = Kit.player
+
+local function root() return player.Character and player.Character:FindFirstChild("HumanoidRootPart") end
+local function flat(a: Vector3, b: Vector3): number return ((a - b) * Vector3.new(1, 0, 1)).Magnitude end
+
+-- TITLE SCREEN, in the depot. view(t) gives the camera --------------------------------------------------------------------
+local function title(view)
+	local gui = Instance.new("ScreenGui")
+	gui.Name, gui.IgnoreGuiInset, gui.ResetOnSpawn, gui.DisplayOrder = "Title", true, false, 20
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	local size = Instance.new("UIScale")
+	size.Parent = gui
+	local cam = workspace.CurrentCamera
+	Kit.gui.Enabled = false
+	local shade = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(10, 9, 14), Parent = gui })
+	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.45, 1), NumberSequenceKeypoint.new(1, 0.1) }), Parent = shade })
+	local logo = Kit.picture("logo", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0.31, 0), Size = UDim2.fromOffset(600, 385), Parent = gui })
+	local line = make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.31, 192), Size = UDim2.fromOffset(700, 30), TextSize = 22, Outline = 2, Text = "Grow by day. Fight by night. Keep the last tree alive.", Parent = gui })
+	-- Modal frees the mouse, even in first person
+	local play = make("TextButton", { AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -104), Size = UDim2.fromOffset(300, 92), BackgroundTransparency = 1, AutoButtonColor = false, Modal = true, Parent = gui })
+	local face = Kit.picture("btn_play", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = play }, 0.6)
+	Kit.picture("icon_play", { AnchorPoint = V2(0, 0.5), Position = U(0, 40, 0.5, -4), Size = UDim2.fromOffset(50, 50), Parent = face })
+	local label = make("TextLabel", { Position = UDim2.fromOffset(84, 0), Size = U(1, -104, 1, -8), Font = Kit.head, TextSize = 44, Outline = 3, Text = "PLAY", Parent = face })
+	local info = make("TextLabel", { AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -62), Size = UDim2.fromOffset(700, 26), TextSize = 19, TextColor3 = col.dim, Outline = 2, Text = "Loading your save...", Parent = gui })
+	gui.Parent = player.PlayerGui
+
+	local open, t = true, 0
+	local loop = RunService.RenderStepped:Connect(function(dt)
+		t += dt
+		local s = cam.ViewportSize
+		size.Scale = math.clamp(math.min(s.X / 1280, s.Y / 720), 0.5, 1.5)
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame = view(t)
+		cam.FieldOfView = 60
+		logo.Rotation = math.sin(t * 0.8) * 1.2
+		local k = 1 + math.sin(t * 3) * 0.025
+		face.Size = UDim2.fromScale(k, k)
+		local p = Kit.profile
+		if p then info.Text = C.learning(p) and "New survivor" or "Day " .. (p.day or 1) .. "   \u{00B7}   " .. p.coins .. " coins   \u{00B7}   " .. p.nights .. " nights survived" end
+	end)
+	local done = Instance.new("BindableEvent")
+	local function go()
+		if not open or not Kit.profile then return end
+		open = false
+		Kit.sound("coin", nil, 0.7)
+		done:Fire()
+	end
+	play.Activated:Connect(go)
+	local keys = UIS.InputBegan:Connect(function(i)
+		if i.KeyCode == Enum.KeyCode.Return or i.KeyCode == Enum.KeyCode.Space or i.KeyCode == Enum.KeyCode.ButtonA then go() end
+	end)
+	done.Event:Wait()
+	keys:Disconnect()
+	-- fade through black, back to the player
+	local black = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(10, 9, 14), BackgroundTransparency = 1, ZIndex = 10, Parent = gui })
+	Kit.tween(black, 0.45, { BackgroundTransparency = 0 }).Completed:Wait()
+	loop:Disconnect()
+	for _, o in { shade, logo, line, play, info } do o:Destroy() end
+	cam.CameraType = Enum.CameraType.Custom
+	cam.FieldOfView = 70
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then cam.CameraSubject = hum end
+	local r = root()
+	if r then cam.CFrame = CFrame.lookAt(r.Position - r.CFrame.LookVector * 14 + Vector3.new(0, 6, 0), r.Position + Vector3.new(0, 3, 0)) end
+	Kit.gui.Enabled = true
+	Kit.call("play")
+	Kit.tween(black, 0.8, { BackgroundTransparency = 1 }).Completed:Once(function() gui:Destroy() end)
+end
+
+-- JUNIPER'S SPEECH CARD ------------------------------------------------------------------
+local card = make("Frame", { AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -112), Size = UDim2.fromOffset(760, 180), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 24, Parent = Kit.gui })
+Kit.picture("speech_panel", { Size = UDim2.fromScale(1, 1), Parent = card }, 0.74)
+local sheet = make("Frame", { Position = UDim2.fromOffset(18, 18), Size = U(1, -40, 1, -36), BackgroundTransparency = 1, ZIndex = 2, Parent = card })
+card:SetAttribute("Solid", true)
+make("UIScale", { Scale = 0.9, Parent = card })
+local faceBox = make("Frame", { Position = UDim2.fromOffset(3, 4), Size = U(0, 112, 1, -8), BackgroundColor3 = rgb(72, 88, 92), Round = 10, ClipsDescendants = true, Parent = sheet })
+make("TextLabel", { Position = UDim2.fromOffset(150, 2), Size = U(1, -300, 0, 28), Font = Kit.head, TextSize = 23, TextColor3 = col.gold, TextXAlignment = Enum.TextXAlignment.Left, Text = "Juniper Vale", Parent = sheet })
+-- one lamp for each part of the lesson
+local lamps = {}
+for i = 1, 6 do lamps[i] = Kit.picture("step_dot_off", { AnchorPoint = V2(1, 0), Position = U(1, -6 - (6 - i) * 24, 0, 4), Size = UDim2.fromOffset(22, 22), Parent = sheet }) end
+local function part(n: number) for i, l in lamps do Kit.Art.apply(l, i <= n and "step_dot_on" or "step_dot_off") end end
+local said = make("TextLabel", { Position = UDim2.fromOffset(150, 32), Size = U(1, -160, 0, 68), TextSize = 19, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = sheet })
+local nextB, nextL = Kit.button({ AnchorPoint = V2(1, 1), Position = U(1, -6, 1, -2), Size = UDim2.fromOffset(130, 42), Parent = sheet }, col.leaf, "Next", 18)
+local skipB = Kit.button({ AnchorPoint = V2(1, 1), Position = U(1, -146, 1, -2), Size = UDim2.fromOffset(130, 42), Parent = sheet }, col.wood, "Skip tutorial", 15)
+local showing, pressed = false, Instance.new("BindableEvent")
+local skipped = false
+nextB.Activated:Connect(function() pressed:Fire() end)
+skipB.Activated:Connect(function() skipped = true pressed:Fire() end)
+local function portrait()
+	if faceBox:FindFirstChildOfClass("ViewportFrame") then return end
+	local v = Kit.icon(N.List.juniper.asset, { Size = UDim2.fromScale(1, 1), Parent = faceBox })
+	make("UICorner", { CornerRadius = UDim.new(0, 10), Parent = v })
+	local model = v:FindFirstChildOfClass("Model")
+	local head = model and model:FindFirstChild("head")
+	if head then
+		local cf = head:GetBoundingBox()
+		v.CurrentCamera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(-1.6, 0.4, -7), cf.Position - Vector3.new(0, 0.5, 0))
+	end
+end
+local talkN = 0
+local function say(text: string, button: string?)
+	portrait()
+	talkN += 1
+	local mine = talkN
+	said.Text, said.MaxVisibleGraphemes = text, 0
+	nextL.Text = button or "Got it"
+	showing = true
+	Kit.sound("pop", nil, 0.9)
+	task.spawn(function()
+		for i = 1, utf8.len(text) :: number do
+			if mine ~= talkN then return end
+			said.MaxVisibleGraphemes = i
+			task.wait(0.014)
+		end
+	end)
+end
+local function hush() showing = false talkN += 1 end
+
+-- THE TRAIL: a glowing line along the ground and an arrow over the place to go ---------------
+local from, to, tip = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Attachment")
+from.Name, to.Name, tip.Name = "TrailFrom", "TrailTo", "TrailTip"
+from.Parent, to.Parent, tip.Parent = workspace.Terrain, workspace.Terrain, workspace.Terrain
+local beam = Instance.new("Beam")
+beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Width0, beam.Width1, beam.Enabled = from, to, true, 0.5, 1.6, false
+beam.Color = ColorSequence.new(rgb(255, 190, 70), rgb(255, 140, 190))
+beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.25), NumberSequenceKeypoint.new(1, 0.1) })
+beam.LightEmission, beam.LightInfluence, beam.Parent = 0.8, 0, workspace.Terrain
+local arrow = make("BillboardGui", { Size = UDim2.fromOffset(90, 104), AlwaysOnTop = true, MaxDistance = 4000, Enabled = false, ResetOnSpawn = false, Adornee = tip, Parent = player.PlayerGui })
+local arrowArt = Kit.picture("arrow_marker", { Size = UDim2.fromOffset(66, 66), Position = UDim2.fromOffset(12, 0), Parent = arrow })
+local arrowTag = Kit.picture("distance_tag", { AnchorPoint = V2(0.5, 0), Position = UDim2.fromOffset(45, 74), Size = UDim2.fromOffset(170, 32), Parent = arrow }, 0.55)
+local arrowText = make("TextLabel", { Size = UDim2.fromScale(1, 1), Font = Kit.head, TextSize = 17, TextColor3 = col.gold, Outline = 1.5, Parent = arrowTag })
+local goalAt: Vector3?, goalName = nil, ""
+local function lead(at: Vector3?, name: string?) goalAt, goalName = at, name or "" end
+RunService.Heartbeat:Connect(function()
+	local r = root()
+	local busy = Menus.open() ~= nil or Menus.talking() or Kit.night() or Hud.busy or Day.placing()
+	card.Visible = showing and not busy
+	if not r or not goalAt or Kit.night() then beam.Enabled, arrow.Enabled = false, false return end
+	local at = goalAt
+	-- the farm has one way in and out, under the arch. The arena has four gates, and the one that makes the shortest way is used
+	local hedge = flat(r.Position, Vector3.zero) < C.WallRadius - 4
+	if C.inYard(r.Position) ~= C.inYard(at) and not (hedge and C.inYard(at)) then
+		at = C.Yard.gate + Vector3.new(0, 0, C.inYard(r.Position) and 12 or -12)
+	elseif hedge ~= (flat(at, Vector3.zero) < C.WallRadius) then
+		local best, least = nil, 1e9
+		for _, g in C.Gates do
+			local way = flat(r.Position, g.dir * C.WallRadius) + flat(g.dir * C.WallRadius, goalAt)
+			if way < least then best, least = g.dir, way end
+		end
+		at = best * (C.WallRadius + (hedge and 6 or -14)) + Vector3.new(0, C.Ground, 0)
+	end
+	local far = flat(r.Position, at)
+	beam.Enabled, arrow.Enabled = far > 12, true
+	local dir = (at - r.Position) * Vector3.new(1, 0, 1)
+	local low = r.Position - Vector3.new(0, 2.4, 0)
+	if dir.Magnitude > 1 then
+		from.WorldPosition = low + dir.Unit * 2
+		local e = low + dir.Unit * math.min(far, 60)
+		to.WorldPosition = far <= 60 and Vector3.new(e.X, math.min(at.Y, low.Y + 4), e.Z) or e
+	end
+	tip.WorldPosition = Vector3.new(at.X, at.Y + 9, at.Z)
+	arrowArt.Position = UDim2.fromOffset(12, math.sin(os.clock() * 5) * 6)
+	arrowText.Text = goalName .. "  " .. math.floor(flat(r.Position, goalAt) / 3) .. "m"
+end)
+
+-- PICTURE CARDS: the shape of a day, and the ways to use one ------------------------------
+local DAY = {
+	{ name = "Farm", art = "pic_plant", color = col.leaf, text = "Plant, water and harvest. Crops feed your coins and your turrets." },
+	{ name = "Explore", art = "pic_explore", color = col.honey, text = "All day long the way out is open. Ruins hold treasure, scrap and stories." },
+	{ name = "Get ready", art = "pic_home", color = col.sky, text = "Walk to the arena and place turrets. At eight everyone is taken there." },
+	{ name = "Survive", art = "pic_turret", color = col.berry, text = "Keep the Heart Tree standing until dawn. Then you wake up back on the farm." },
+}
+local WAYS = {
+	{ id = "explore", name = "Explore", art = "pic_explore", color = col.honey, text = "Ten ruined places wait outside. Every one has a stash, a note and trouble." },
+	{ id = "sell", name = "Sell in town", art = "pic_sell", color = col.leaf, text = "Mossbrook buys crops. Coins buy seeds, weapons and furniture." },
+	{ id = "build", name = "Build a turret", art = "pic_turret", color = col.sky, text = "Four carrots and 40 coins make a turret for the arena. It shoots all night." },
+	{ id = "mix", name = "Mix rare seeds", art = "pic_mix", color = col.plum, text = "Two rare seeds and a spin of the wheel make a special turret." },
+}
+-- Shows the cards and waits. Returns the id of the card picked, or "rest" for the button below them.
+local function cards(headline: string, sub: string, list, rest: string, restColor: Color3, did): string
+	local picked, stop = nil, nil
+	did = did or {}
+	local back = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(8, 8, 12), BackgroundTransparency = 0.35, AutoButtonColor = false, ZIndex = 28, Parent = Kit.gui })
+	back:SetAttribute("Solid", true)
+	make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, -276), Size = UDim2.fromOffset(1000, 46), Font = Kit.head, TextSize = 38, Outline = 3, TextColor3 = col.gold, Text = headline, Parent = back })
+	make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, -230), Size = UDim2.fromOffset(1000, 28), TextSize = 20, Outline = 2, Text = sub, Parent = back })
+	local event = Instance.new("BindableEvent")
+	for i, w in list do
+		local c = make("Frame", { AnchorPoint = V2(0.5, 0), Position = U(0.5, (i - (#list + 1) / 2) * 268, 0.5, -190), Size = UDim2.fromOffset(258, w.id and 366 or 322), BackgroundTransparency = 1, Parent = back })
+		local s = make("UIScale", { Scale = 0.6, Parent = c })
+		Kit.tween(s, 0.3 + i * 0.08, { Scale = 1 }, Enum.EasingStyle.Back)
+		Kit.picture("tutorial_card", { Size = UDim2.fromScale(1, 1), Parent = c }, 0.6)
+		local art = Kit.picture(w.art, { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 20), Size = UDim2.fromOffset(212, 159), Parent = c })
+		make("UICorner", { CornerRadius = UDim.new(0, 6), Parent = art })
+		if did[w.id or ""] then Kit.picture("ready_tick", { Position = UDim2.fromOffset(196, 14), Size = UDim2.fromOffset(44, 44), ZIndex = 3, Parent = c }) end
+		make("TextLabel", { Position = UDim2.fromOffset(16, 184), Size = U(1, -32, 0, 30), Font = Kit.head, TextSize = 25, TextColor3 = w.color:Lerp(Color3.new(1, 1, 1), 0.3), Text = w.name, Parent = c })
+		make("TextLabel", { Position = UDim2.fromOffset(24, 216), Size = U(1, -48, 0, 82), TextSize = 17, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = w.text, Parent = c })
+		if w.id then
+			local b = Kit.button({ AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -22), Size = UDim2.fromOffset(170, 46), Name = w.id, Parent = c }, w.color, did[w.id] and "Again" or "Show me", 19)
+			b.Activated:Connect(function() picked = w.id event:Fire() end)
+		end
+	end
+	local done = Kit.button({ AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, list[1].id and 192 or 152), Size = UDim2.fromOffset(300, 54), Name = "rest", Modal = true, Parent = back }, restColor, rest, 20)
+	done.Activated:Connect(function() picked = "rest" event:Fire() end)
+	stop = Kit.State:GetAttributeChangedSignal("Phase"):Connect(function() picked = "rest" event:Fire() end)
+	Hud.busy = true
+	Hud.cover(true)
+	Kit.sound("coin", nil, 0.8)
+	if not picked then event.Event:Wait() end
+	stop:Disconnect()
+	Hud.busy = false
+	Hud.cover(false)
+	back:Destroy()
+	return picked
+end
+
+-- THE LESSON ----------------------------------------------------------------------------
+local FIELD, BENCH, MARKET, MIXER = Vector3.new(398, 2, -104), Vector3.new(384, 5, -236), Vector3.new(1195, 11, -27), Vector3.new(345, 5, -165)
+local ARENA, WRECK, FUEL, STASH, RADIO = Vector3.new(215, 3, 24), Vector3.new(406, 5, 19), Vector3.new(660, 6, 340), Vector3.new(679, 8, 354), Vector3.new(-445, 8, 690)
+local running, saves = false, true
+local function count(what: string, base): number return (Hud.steps[what] or 0) - (base[what] or 0) end
+local function over(): boolean return skipped or Kit.night() end
+local function press() pressed.Event:Wait() end
+-- waits for test() while keeping the checklist fresh. A press on the card hides it, and skipping ends the lesson.
+local function untilDone(list, test): boolean
+	local click = pressed.Event:Connect(hush)
+	while not over() do
+		Hud.checklist(list())
+		if test() then break end
+		task.wait(0.15)
+	end
+	click:Disconnect()
+	if over() then return false end
+	Hud.checklist(list())
+	Kit.sound("coin", nil, 1.1)
+	task.wait(0.7)
+	return true
+end
+local function reach(n: number) if saves then task.spawn(Kit.call, "tutorial", n) end end
+
+local function near(at: Vector3, r: number): boolean local p = root() return p ~= nil and flat(p.Position, at) < r end
+-- crops waiting for water
+local function thirsty(): number
+	local n = 0
+	for _, p in workspace.Farm.Plots:GetChildren() do if p:GetAttribute("Crop") and not p:GetAttribute("Wet") and not p:GetAttribute("Ripe") then n += 1 end end
+	return n
+end
+local function opened(id: string): boolean return Kit.profile ~= nil and Kit.profile.chests ~= nil and Kit.profile.chests[id] == true end
+
+-- A trip to a ruined place and its stash. Returns false when the lesson was ended.
+local function trip(id: string, name: string, place: Vector3, stash: Vector3): boolean
+	local before = opened(id)
+	return untilDone(function()
+		local there = near(place, 70)
+		lead(there and stash or place, there and "Stash" or name)
+		return { "Explore the ruins", { "Travel to " .. name, there or opened(id) and not before }, { before and "You already emptied its stash" or "Open the survivor's stash", opened(id) } }
+	end, function() return before and near(place, 40) or not before and opened(id) end)
+end
+
+local function lesson(at: number)
+	-- 1: the shape of a day, hello, and the walk to the field
+	if at < 1 then
+		part(1)
+		Hud.checklist({ "Getting started", { "Meet Juniper", false } })
+		cards("Farm by day. Survive by night.", "This is how every day goes.", DAY, "Got it!", col.leaf)
+		if over() then return end
+		say("You made it! I'm Juniper, and this is our farm. See the pink tree over the hedge? That is the Heart Tree, the last one alive. By night the dead come for it, and we fight them in the arena around it.", "Next")
+		press()
+		if over() then return end
+		say("Days are for farming. Our field is right behind you. Follow the glowing trail, and hold Left Shift to run.")
+		lead(FIELD, "Field")
+		if not untilDone(function() return { "Getting started", { "Meet Juniper", true }, { "Walk to the field", near(FIELD, 24) } } end, function() return near(FIELD, 24) or count("till", {}) > 0 end) then return end
+		reach(1)
+	end
+	-- 2: till, plant, water
+	if at < 2 then
+		part(2)
+		local base = table.clone(Hud.steps)
+		Hud.pick("carrot")
+		say("Click the soil to dig it. Click it again to plant a carrot, and once more to water it. Hold the button to do a whole row. Try four!")
+		if not untilDone(function()
+			lead(not near(FIELD, 50) and FIELD or nil, "Field")
+			local a, b, c = count("till", base), count("plant", base), count("water", base)
+			return { "Plant your first crops", { "Dig 4 patches of soil  " .. math.min(a, 4) .. "/4", a >= 4 }, { "Plant 4 seeds  " .. math.min(b, 4) .. "/4", b >= 4 }, { "Water them  " .. math.min(c, 4) .. "/4", c >= 4 } }
+		end, function() return count("plant", base) >= 4 and count("water", base) >= 4 end) then return end
+		reach(2)
+	end
+	-- 3: out through the gate while they grow
+	if at < 3 then
+		part(3)
+		lead(nil)
+		Hud.checklist({ "Time to explore", { "Listen to Juniper", false } })
+		say("Crops grow without you, so use the daylight! The ruins hold treasure, scrap and rare seeds, and nobody else is coming to get them.", "Next")
+		press()
+		if over() then return end
+		say("Start close by. Go out under the arch and strip the old wreck on the road. Scrap pays for upgrades in the workshop.")
+		local scrap, beside = Kit.count("scrap"), 0
+		if not untilDone(function()
+			lead(WRECK, "Wreck")
+			return { "Explore the ruins", { "Walk out under the arch", root() ~= nil and not C.inYard(root().Position) }, { "Strip a wreck for scrap", Kit.count("scrap") > scrap } }
+		end, function()
+			-- a friend may have stripped it already
+			beside = near(WRECK, 16) and beside + 0.15 or beside
+			return Kit.count("scrap") > scrap or beside > 12 or near(FUEL, 70)
+		end) then return end
+		say("Good haul! Now follow the trail to Last Stop Fuel and open the stash there. The dead hide in the ruins even by day, so press G to draw your weapon.")
+		if not trip("SiteFuel", "Last Stop Fuel", FUEL, STASH) then return end
+		say("That's exploring! There are ten places like this, and farther ones hold better loot. And you can't get caught out here: at eight everyone is taken to the arena, wherever they are. Now back to our carrots!")
+		if not untilDone(function()
+			lead(FIELD, "Farm")
+			return { "Back to the farm", { "Walk back in under the arch", root() ~= nil and C.inYard(root().Position, -6) } }
+		end, function() return root() ~= nil and C.inYard(root().Position, -6) end) then return end
+		reach(3)
+	end
+	-- 4: tend and harvest
+	if at < 4 then
+		part(4)
+		local base = table.clone(Hud.steps)
+		say("See how much they grew while you were out? Crops drink once each time they grow, so water any that turn dry. A gold outline means ripe: click to harvest!")
+		if not untilDone(function()
+			lead(not near(FIELD, 50) and FIELD or nil, "Field")
+			local b, dry = count("harvest", base), thirsty()
+			return { "Your first harvest", { dry > 0 and b < 4 and "Water the dry crops  " .. dry .. " left" or "Crops are watered", dry == 0 or b >= 4 }, { "Harvest 4 crops  " .. math.min(b, 4) .. "/4", b >= 4 } }
+		end, function() return count("harvest", base) >= 4 end) then return end
+		reach(4)
+	end
+	-- 5: a gift of two rare seeds, and what to do with a day
+	part(5)
+	lead(nil)
+	if at < 5 then
+		reach(5)
+		Hud.checklist({ "Your first harvest", { "Harvest 4 crops", true } })
+		say(saves and "Look at those carrots! Take these too: two rare seeds, on the house. The rest of the day is yours." or "Look at those carrots! The rest of the day is yours.", "Next")
+		if saves then Hud.toast("+2 rare seeds", "gold") end
+		press()
+		hush()
+	end
+	local did = {}
+	while not over() do
+		hush()
+		lead(nil)
+		-- let them finish shopping or placing first
+		while (Menus.open() or Menus.talking()) and not over() do task.wait(0.2) end
+		if over() then break end
+		Day.stop()
+		local any = next(did) ~= nil
+		local way = cards(any and "What next?" or "The day is yours", any and "Try another way, or get ready for the night." or "Pick one to try first. You can do all of them, every day.", WAYS, any and "Get ready for the night" or "I'll work it out myself", any and col.leaf or col.wood, did)
+		if way == "rest" or over() then break end
+		local base = table.clone(Hud.steps)
+		local ok
+		if way == "explore" then
+			say("The Radio Mast stands far to the southwest, on the other side of the arena. Climb it for the view and the stash. New places are named when you walk in, and the story in your Quests leads you through them.")
+			ok = trip("SiteRadio", "Radio Mast", RADIO, RADIO)
+		elseif way == "sell" then
+			say("Take the east road to Mossbrook. The market pays a quarter more than the bin beside the field. While you are there, the shops sell seeds and weapons, and friends get better prices.")
+			lead(MARKET, "Market")
+			ok = untilDone(function() return { "Sell in town", { "Follow the road to Mossbrook", near(MARKET, 60) or count("sell", base) > 0 }, { "Sell crops at the market stall", count("sell", base) > 0 } } end, function() return count("sell", base) > 0 end)
+		elseif way == "build" then
+			say("Pick the Carrot Turret at the workbench. Then carry it to the arena, just down the road, and click the ground between a gate and the tree. R turns it.")
+			ok = untilDone(function()
+				local have = Kit.count("carrot") >= C.Turrets.carrot.need or count("place_turret", base) > 0
+				local carrying, there = Day.placing(), root() ~= nil and C.inArena(root().Position)
+				if carrying then lead(not (there and near(ARENA, 60)) and ARENA or nil, "Arena") else lead(Menus.open() == nil and (have and BENCH or FIELD) or nil, have and "Workbench" or "Field") end
+				return { "Build a turret", { "Have 4 carrots", have }, { "Pick a turret at the workbench", Menus.open() == "build" or carrying or count("place_turret", base) > 0 }, { "Carry it to the arena and place it", count("place_turret", base) > 0 } }
+			end, function() return count("place_turret", base) > 0 end)
+		else
+			say("The cauldron takes two rare seeds. The first is the turret's shape, the second its power, and the wheel picks how rare it is. You always see the real odds first.")
+			ok = untilDone(function()
+				lead(Menus.open() == nil and MIXER or nil, "Cauldron")
+				return { "Mix rare seeds", { "Walk to the cauldron", near(MIXER, 16) or count("mix", base) > 0 }, { "Pick a shape and a power", count("mix", base) > 0 } }
+			end, function() return count("mix", base) > 0 end)
+			-- let the wheel finish
+			if ok then lead(nil) while Menus.talking() and not over() do task.wait(0.2) end while Day.placing() and not over() do task.wait(0.2) end end
+		end
+		if not ok then return end
+		did[way] = true
+	end
+	if over() then return end
+	-- 6: the night
+	part(6)
+	lead(nil)
+	Hud.checklist({ "Before nightfall", { "Listen to Juniper", false } })
+	say("One last thing. At eight everyone is taken to the arena and the barrier shuts. They come through the four gates. Aim for the head, nail planks back on, and spin the mystery box if you have the coins.", "Next")
+	press()
+	if over() then return end
+	say(saves and "Until then, explore! Ready early? A bed skips to nightfall and pays you for it. Here is a crate and 100 coins to start you off. Press K to open it. Good luck!" or "Until then, explore! Ready early? A bed skips to nightfall and pays you for it. Good luck out there!", "Let's go!")
+	press()
+end
+
+local function run(at: number)
+	if running then return end
+	running, skipped = true, false
+	lesson(at)
+	running = false
+	hush()
+	lead(nil)
+	Hud.checklist(nil)
+	reach(C.Tutorial.Done)
+	if saves and not Kit.night() then Hud.banner(skipped and "Good luck" or "You're ready", "The day is yours. At eight you are taken to the arena", col.gold, 3.4) end
+end
+-- From the Quests menu, for anyone who wants it again. Gives nothing and saves nothing.
+function Menus.guide()
+	if running or Kit.night() then return end
+	saves = false
+	task.spawn(run, 0)
+end
+
+-- The morning after the first night
+function I.dawn()
+	task.delay(6, function()
+		local p = Kit.profile
+		if not p or p.nights ~= 1 or I.told then return end
+		I.told = true
+		say("You did it! You are back on the farm until dark. Nights earn crates: press K to open them, and J for quests. Elder Sorrel, in the cottage right here on the farm, has a story for you.")
+		pressed.Event:Wait()
+		hush()
+	end)
+end
+
+function I.title(view)
+	local ok, err = pcall(title, view)
+	if not ok then -- never leave someone stuck on the title screen
+		warn("Title screen:", err)
+		if player.PlayerGui:FindFirstChild("Title") then player.PlayerGui.Title:Destroy() end
+		Kit.gui.Enabled = true
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+		Kit.call("play")
+	end
+end
+-- On the farm: the lesson for new players, or a welcome
+function I.farm()
+	while not Kit.profile do task.wait(0.1) end
+	while not Kit.call("play") do task.wait(0.5) end
+	if Kit.night() then return end
+	if C.learning(Kit.profile) then
+		task.wait(1)
+		run(Kit.profile.tutorial or 0)
+	else
+		Hud.banner("Welcome back", "Day " .. Kit.State:GetAttribute("Day"), col.gold, 3)
+	end
+end
+return I

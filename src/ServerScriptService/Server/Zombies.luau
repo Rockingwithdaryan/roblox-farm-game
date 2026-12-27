@@ -246,10 +246,23 @@ function Z.splash(pos: Vector3, radius: number, amount: number, plr, opt, each)
 	end
 end
 
+-- Moves a zombie by force. Bosses hardly budge, and nothing is dragged through a gate that still stands.
+function Z.shove(z, by: Vector3)
+	if z.dead then return end
+	by = flat(by) * (z.def.boss and 0.12 or z.look == "brute" and 0.5 or 1)
+	local to = z.pos + by
+	if z.gate and z.stage == "walk" then
+		local dir = C.Gates[z.gate].dir
+		local short = C.WallRadius + 2 - flat(to):Dot(dir)
+		if short > 0 then to += dir * short end
+	elseif not z.roam and flat(to).Magnitude < C.TreeRadius - 2 then return end
+	z.pos, z.place = to, nil
+end
+
 -- BRAINS --------------------------------------------------------------------------
 local alarmAt = {}
 local function hurtTree(z)
-	State:SetAttribute("TreeHP", math.max(0, State:GetAttribute("TreeHP") - z.def.damage * C.TreeHarm))
+	State:SetAttribute("TreeHP", math.max(0, State:GetAttribute("TreeHP") - z.def.damage * C.TreeHarm * (C.FirstNightsTree[State:GetAttribute("Day")] or 1)))
 	local out = flat(z.pos).Unit
 	local at = z.def.ranged and out * 22 + Vector3.new(0, 20, 0) or z.pos - out * 3 + Vector3.new(0, z.def.height * 0.6, 0)
 	Net.Fx:FireAllClients("TreeHit", at, z.look)
@@ -289,6 +302,7 @@ local function claim(z)
 end
 
 local function think(z, dt, now, people)
+	if not z.gate then return end -- not one of the night's own
 	local def = z.def
 	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
 	local speed = z.speed * (z.slowUntil > now and z.slow or 1)
@@ -496,6 +510,11 @@ function Z.runNight(day: number): boolean
 		if lost then break end
 		if wave < waves then
 			Net.Push:FireAllClients("WaveClear", wave)
+			-- new players only have a pistol, so the first nights top it up between waves
+			if C.FirstNights[day] and Z.refill then
+				Z.refill()
+				for _, plr in Players:GetPlayers() do Data.toast(plr, "Juniper tops up your ammo", "good") end
+			end
 			task.wait(7)
 		end
 	end

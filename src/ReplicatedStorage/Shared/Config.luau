@@ -16,7 +16,11 @@ C.DuskHour = 20
 C.WarnHour = 18.5
 
 -- ECONOMY ------------------------------------------------------------
-C.StartCoins = 150
+-- The depot: biggest group, seconds before a bus leaves, seconds once it is full.
+-- studio is where a Studio test begins: "Lobby", or "Farm" to skip the depot.
+C.Lobby = { size = 4, wait = 30, full = 6, studio = "Lobby" }
+
+C.StartCoins = 250
 C.StartItems = { seed_carrot = 10, seed_lettuce = 6, carrot = 6 }
 C.DownPenalty = 0.1 -- share of coins lost when knocked out
 C.DownPenaltyMax = 500
@@ -146,13 +150,41 @@ C.Weapons = {
 	husker = { name = "AK-47", price = 900, damage = 12, head = 1.7, rate = 0.1, mag = 30, reserve = 240, reload = 1.8, range = 160, spread = 2, auto = true, recoil = 0.7, color = rgb(250, 220, 90), hearts = 2, desc = "Steady automatic fire." },
 	longstalk = { name = "M24 Rifle", price = 1400, damage = 130, head = 3, rate = 0.9, mag = 6, reserve = 48, reload = 2.2, range = 400, spread = 0.1, pierce = 3, recoil = 4, color = rgb(160, 255, 190), hearts = 3, desc = "One shot pierces three zombies." },
 	gourd = { name = "Grenade Launcher", price = 2600, damage = 190, rate = 1.1, mag = 6, reserve = 18, reload = 4.2, range = 200, spread = 0.4, splash = 15, recoil = 5, color = rgb(255, 140, 40), hearts = 5, desc = "Explosive rounds." },
-	sunlance = { name = "M4 Carbine", price = 6000, damage = 34, head = 1.5, rate = 0.06, mag = 90, reserve = 360, reload = 2.8, range = 250, spread = 0.3, auto = true, pierce = 4, recoil = 0.3, color = rgb(255, 235, 130), hearts = 8, desc = "High-capacity automatic rifle. The seed crate can drop it early." },
+	sunlance = { name = "M4 Carbine", price = 6000, damage = 34, head = 1.5, rate = 0.06, mag = 90, reserve = 360, reload = 2.8, range = 250, spread = 0.3, auto = true, pierce = 4, recoil = 0.3, color = rgb(255, 235, 130), hearts = 8, desc = "High-capacity automatic rifle. The mystery box can give it early." },
 }
+-- Crate weapons (which crate rarity each has is in Loot.Relics). They can't be bought, and one at a time is carried in the last slot.
+-- act: how the weapon attacks (Client.Arcana aims it, Server.Arcana does the damage). how: the one-line hint shown when it is drawn.
+-- charge: seconds to a full charge. power: extra numbers for its swings, handled in Server.Combat. cleave: how many zombies one swing can hit.
+C.RelicOrder = {}
+for _, k in Loot.Relics do table.insert(C.RelicOrder, k.id) end
+for id, d in {
+	whiteout = { name = "Whiteout", kind = "Frost lance", act = "charge", charge = 1.1, damage = 460, head = 2.5, rate = 0.3, mag = 5, reserve = 45, reload = 2.3, range = 420, spread = 0, recoil = 4, zoom = 38, color = rgb(150, 225, 255), how = "Hold to charge, let go to fire. Hit frozen zombies to shatter them", desc = "Charge a lance of ice that goes through everyone and freezes them solid. Hit a frozen zombie to shatter it." },
+	basilisk = { name = "Basilisk", kind = "Venom lobber", act = "glob", damage = 60, rate = 0.5, mag = 8, reserve = 72, reload = 1.8, range = 150, spread = 0, recoil = 2, color = rgb(90, 235, 120), how = "Lobs venom that leaves a burning pool. Aim at their feet", desc = "Lobs venom that bursts into a pool. Zombies that walk through it slow down and melt." },
+	ripsaw = { name = "Ripsaw", kind = "Blade thrower", act = "blade", damage = 125, rate = 0.42, mag = 6, reserve = 60, reload = 2.2, range = 130, spread = 0, recoil = 1.6, color = rgb(255, 150, 60), how = "The blade jumps between zombies, then flies back into the gun", desc = "Fires a saw blade that jumps between seven zombies, then flies back into the gun." },
+	leviathan = { name = "Leviathan", kind = "Abyssal harpoon", act = "hook", damage = 260, head = 1.8, rate = 0.8, mag = 4, reserve = 40, reload = 2.2, range = 240, spread = 0, recoil = 4, color = rgb(70, 240, 210), how = "Fire to skewer a line of zombies. Fire again to reel them in", desc = "Skewers up to five zombies on one chain. Fire again to reel them all in." },
+	requiem = { name = "Requiem", kind = "Pipe organ cannon", act = "lock", damage = 190, rate = 0.5, mag = 12, reserve = 84, reload = 2.6, range = 220, spread = 0, splash = 9, recoil = 3, color = rgb(230, 130, 255), how = "Hold and sweep over zombies to mark them. Let go to play the notes", desc = "Hold to mark up to six zombies, then let go. One exploding note hunts down each of them." },
+	cindermaw = { name = "Cindermaw", kind = "Dragon breath", act = "breath", damage = 24, rate = 0.1, mag = 80, reserve = 480, reload = 2.2, range = 36, spread = 0, recoil = 0.12, color = rgb(255, 110, 40), how = "Hold to breathe fire. The ground keeps burning", desc = "Breathes a stream of dragon fire and sets the ground alight." },
+	eventide = { name = "Eventide", kind = "Gravity cannon", act = "orb", damage = 480, rate = 0.9, mag = 4, reserve = 32, reload = 2.4, range = 170, spread = 0, splash = 18, recoil = 4, color = rgb(170, 90, 255), how = "Fire a dark star. Fire again to burst it", desc = "A slow dark star drags zombies along with it. You choose the moment it bursts." },
+	sunfall = { name = "Sunfall", kind = "Phoenix bow", act = "rain", charge = 1.3, damage = 120, rate = 0.7, mag = 6, reserve = 60, reload = 1.6, range = 190, spread = 0, recoil = 1.4, color = rgb(255, 180, 60), how = "Hold to widen the circle, let go to rain fire arrows on it", desc = "Mark a circle on the ground and burning arrows rain down on it. Hold longer for more arrows." },
+	bloodmoon = { name = "Bloodmoon", kind = "Crescent scythe", act = "scythe", cool = 3, damage = 165, rate = 0.62, range = 14, melee = true, cleave = 8, color = rgb(255, 60, 70), power = { arc = 0.6, feed = 3 }, how = "Swing to heal yourself. Aim button throws the scythe out and back", desc = "Wide cuts that heal you. The aim button throws it out and back through the horde." },
+	encore = { name = "Encore", kind = "Sonic blaster", act = "beat", beat = 0.6, damage = 75, rate = 0.45, mag = 16, reserve = 128, reload = 1.8, range = 62, spread = 0, recoil = 2, color = rgb(80, 240, 255), how = "Fire when the ring closes. Four on the beat makes it huge", desc = "Fire on the beat. Every shot in time makes the next one wider, louder and stronger." },
+	hivequeen = { name = "Hivequeen", kind = "Hive launcher", act = "hive", damage = 62, rate = 0.7, mag = 3, reserve = 36, reload = 2.4, range = 140, spread = 0, recoil = 2, color = rgb(255, 200, 50), how = "Hives stick where they land and the bees do the hunting. Three at once", desc = "Plants up to three hives. Their bees hunt every zombie nearby on their own." },
+	stormbell = { name = "Stormbell", kind = "Thunder hammer", act = "hammer", cool = 4, damage = 210, rate = 0.85, range = 12, melee = true, cleave = 5, color = rgb(120, 200, 255), power = { storm = 130 }, how = "Swing for lightning. Aim button leaps and slams the ground", desc = "Every swing forks lightning. The aim button leaps into the air and crashes down on the horde." },
+} do
+	d.relic, d.rarity, d.price = true, Loot.relic[id].rarity, 0
+	C.Weapons[id] = d
+end
+-- The weapons a player can switch between: everything bought, then the one crate weapon they carry.
+function C.arsenal(p): { string }
+	local list = {}
+	if not p then return list end
+	for _, id in C.WeaponOrder do if p.weapons[id] then table.insert(list, id) end end
+	if p.carry and p.weapons[p.carry] then table.insert(list, p.carry) end
+	return list
+end
 C.WeaponUpgradeCost = { 400, 1200, 3000 }
 C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2 }
 C.AmmoCost = 120
-C.CrateCost = 600
-C.CrateOdds = { harrow = 30, husker = 26, longstalk = 22, gourd = 15, sunlance = 7 }
 
 -- TONICS (permanent perks) ---------------------------------------------
 C.PerkOrder = { "ironroot", "quickpick", "swiftsap", "greenthumb" }
@@ -240,6 +272,14 @@ C.Ruins = {
 	{ count = 9, kinds = { "shambler", "shambler", "runner", "husk", "spitter" }, hp = 1.2, crates = { "army" } },
 	{ count = 13, kinds = { "shambler", "runner", "husk", "spitter", "screamer", "bloater" }, hp = 1.4, crates = { "army", "rusty" } },
 }
+-- THE FIRST DAYS: smaller waves on nights 1 and 2, quick crops on day 1, and the sun waits for anyone still in the tutorial.
+C.FirstNights = { 0.6, 0.8 }
+C.FirstNightsTree = { 0.4, 0.7 } -- and how hard they hit the tree
+C.FirstDay = { hour = 7.5, grow = 3, waitHour = 16.5, waitMost = 600 }
+-- The tutorial, saved as profile.tutorial: 0 is new, Done is finished. Gifts are given once, when that step is reached.
+C.Tutorial = { Done = 99, gifts = { [5] = { rare_carrot = 1, rare_lettuce = 1 }, [99] = { crate_rusty = 1, coins = 100 } } }
+function C.learning(p): boolean return p ~= nil and p.nights == 0 and (p.tutorial or 0) < C.Tutorial.Done end
+C.MarketBonus = 1.25 -- the town pays this much more than the shipping bin
 C.MaxAlive = 40
 C.PlanksPerGate = 6
 C.PlankHP = 45
@@ -250,7 +290,8 @@ function C.waves(day: number): number
 	return math.min(2 + math.floor((day - 1) / 2), 7)
 end
 function C.waveSize(day: number, wave: number, players: number): number
-	return math.floor((5 + day * 1.6 + wave * 2) * (1 + (players - 1) * 0.5))
+	local gentle = C.FirstNights[day] or 1
+	return math.floor((5 + day * 1.6 + wave * 2) * (1 + (players - 1) * 0.5) * gentle)
 end
 function C.hpScale(day: number): number
 	return 1 + (day - 1) * 0.14
@@ -276,6 +317,8 @@ function C.itemName(id: string): string
 	if Loot.look[id] then return Loot.look[id].name end
 	local crate = id:match("^crate_(.+)")
 	if crate then return Loot.Crates[crate].name end
+	local weapon = id:match("^weapon_(.+)")
+	if weapon then return C.Weapons[weapon].name end
 	local seed = id:match("^seed_(.+)")
 	if seed then return C.Crops[seed].name .. " Seeds" end
 	local rare = id:match("^rare_(.+)")
@@ -287,9 +330,9 @@ function C.itemName(id: string): string
 	local d = C.Crops[id] or C.Forage[id]
 	return d and d.name or id
 end
-function C.sellPrice(id: string): number?
+function C.sellPrice(id: string, town: boolean?): number?
 	local d = C.Crops[id] or C.Forage[id]
-	return d and d.sell
+	return d and (town and math.floor(d.sell * C.MarketBonus + 0.5) or d.sell)
 end
 
 -- SLEEP, SCRAP AND THE WORKSHOP -----------------------------------------------------
@@ -311,22 +354,37 @@ function C.shed(id: string): number return (game:GetService("ReplicatedStorage")
 function C.reserve(id: string): number return math.floor(C.Weapons[id].reserve * (1 + C.shed("press"))) end
 
 -- PLACES -------------------------------------------------------------------------
+-- Two separate areas. The ARENA is everything inside the hedge, around the Heart Tree: turrets, zombies and the mystery box.
+-- The FARM is the yard beside the road outside the east gate: fields, house, shed, cauldron. Players are moved between them at dawn and dusk.
+C.Yard = { x0 = 315, x1 = 570, z0 = -335, z1 = -50, home = Vector3.new(425, 2, -186), gate = Vector3.new(425, 2, -46) }
+function C.inYard(pos: Vector3, margin: number?): boolean
+	local y, m = C.Yard, margin or 0
+	return pos.X > y.x0 - m and pos.X < y.x1 + m and pos.Z > y.z0 - m and pos.Z < y.z1 + m
+end
+function C.inArena(pos: Vector3): boolean return pos.X * pos.X + pos.Z * pos.Z < C.WallRadius * C.WallRadius end
 C.Fields = {
-	west = { x = -190, z = 76, cols = 12, rows = 9 },
-	east = { x = 94, z = 76, cols = 12, rows = 9, locked = true },
+	west = { x = 321, z = -132, cols = 12, rows = 9 },
+	east = { x = 433, z = -132, cols = 12, rows = 9, locked = true },
 }
 C.TileSize = 8
 function C.tilePos(field: string, col: number, row: number): Vector3
 	local f = C.Fields[field]
 	return Vector3.new(f.x + (col - 0.5) * C.TileSize, C.Ground, f.z + (row - 0.5) * C.TileSize)
 end
--- circles zombies steer around and nothing can be placed on: x, z, radius
+-- Circles in the arena that zombies steer around and turrets can't stand on: x, z, radius
 C.Obstacles = {
-	{ 0, 0, C.PlanterRadius - 1 }, { 0, 102, 7 }, -- the tree in its planter, and its altar
-	{ -104, 44, 9 }, -- the mixing cauldron
-	{ 132, -140, 40 }, { 86, -140, 28 }, { 178, -140, 28 }, -- the house and room for its wings
-	{ -140, -128, 38 }, { -140, -162, 38 }, { 105, 210, 26 }, -- barn, keeper's cottage
-	{ -112, -92, 9 }, { 108, -88, 9 }, { -80, -80, 6 }, { -80, 80, 5 }, -- workbench, bin, crate, ammo
+	{ 0, 0, C.PlanterRadius - 1 }, -- the tree in its planter
+	{ -80, -80, 8 }, { -80, 80, 5 }, -- mystery box, ammo
+	{ 172, 172, 10 }, { -172, 172, 10 }, { 172, -172, 10 }, { -172, -172, 10 }, -- wrecks between the four roads
+}
+-- Circles on the farm that decorations can't stand on
+C.YardObstacles = {
+	{ 425, -190, 24 }, { 345, -165, 9 }, -- the plaza, the mixing cauldron
+	{ 466, -290, 40 }, { 420, -290, 28 }, { 512, -290, 28 }, -- the house and room for its wings
+	{ 350, -275, 38 }, { 350, -309, 38 }, { 520, -185, 26 }, -- barn, keeper's cottage
+	{ 384, -236, 9 }, { 403, -144, 9 }, { 466, -160, 13 }, -- workbench, bin, notice board
+	{ 552, -78, 11 }, { 552, -100, 11 }, { 552, -124, 11 }, -- camp
+	{ 397, -204, 5 }, { 405, -215, 5 }, { 417, -221, 5 }, { 442, -213, 3 }, -- prize stands, signpost
 }
 C.Gates = {
 	{ name = "East", dir = Vector3.new(1, 0, 0) },
@@ -335,13 +393,25 @@ C.Gates = {
 	{ name = "South", dir = Vector3.new(0, 0, 1) },
 }
 
-function C.canPlace(pos: Vector3, eastOpen: boolean): (boolean, string?)
+-- Turrets stand in the arena.
+function C.canPlace(pos: Vector3): (boolean, string?)
 	local flat = Vector3.new(pos.X, 0, pos.Z)
+	if flat.Magnitude > C.WallRadius + 20 then return false, "Turrets go in the arena, around the Heart Tree" end
 	if flat.Magnitude > C.WallRadius - 8 then return false, "Too close to the hedge" end
 	if flat.Magnitude < 85 then return false, "Too close to the Heart Tree" end
 	for _, o in C.Obstacles do
 		if (flat - Vector3.new(o[1], 0, o[2])).Magnitude < o[3] + 1 then return false, "Something is in the way" end
 	end
+	return true
+end
+-- Outdoor decorations stand on the farm.
+function C.canPlaceYard(pos: Vector3): (boolean, string?)
+	if not C.inYard(pos, -4) then return false, "Decorations go on the farm" end
+	local flat = Vector3.new(pos.X, 0, pos.Z)
+	for _, o in C.YardObstacles do
+		if (flat - Vector3.new(o[1], 0, o[2])).Magnitude < o[3] + 1 then return false, "Something is in the way" end
+	end
+	if math.abs(pos.X - 425) < 9 and pos.Z > -170 then return false, "Keep the road clear" end
 	for _, f in C.Fields do
 		if pos.X > f.x - 2 and pos.X < f.x + f.cols * C.TileSize + 2 and pos.Z > f.z - 2 and pos.Z < f.z + f.rows * C.TileSize + 2 then
 			return false, "Keep the field clear"
@@ -353,7 +423,7 @@ end
 -- THE PLAYER'S HOUSE ---------------------------------------------------------------
 -- rooms are local to cf: x, z center, w, d size, y floor height. Local -Z is the front.
 C.House = {
-	cf = CFrame.new(132, C.Ground, -140) * CFrame.Angles(0, math.pi, 0),
+	cf = CFrame.new(466, C.Ground, -290) * CFrame.Angles(0, math.pi, 0),
 	ceiling = 22, maxDecor = 200, styleCost = 150,
 	costs = { 2500, 6000, 14000 }, -- to reach level 2, 3 and 4
 	names = { "Main hall", "Garden wing", "Kitchen wing", "Upper floor" },
@@ -394,7 +464,7 @@ function C.canDecorate(id: string, pos: Vector3, eastOpen: boolean, level: numbe
 	local floor = C.houseRoom(pos, level)
 	if not floor then
 		if d.indoor then return false, "That belongs inside your house" end
-		return C.canPlace(pos, eastOpen)
+		return C.canPlaceYard(pos)
 	end
 	if d.wall then
 		if pos.Y < floor + 2 then return false, "Hang it on a wall" end

@@ -9,6 +9,8 @@ local Hud = require(script.Parent.Hud)
 local Fx = require(script.Parent.Fx)
 local Puppets = require(script.Parent.Puppets)
 local GunParts = require(RS.Shared.GunParts)
+local Arcana = require(script.Parent.Arcana)
+local Glow = require(script.Parent.Glow)
 
 local Night = { held = "popper" }
 local rad = math.rad
@@ -48,7 +50,15 @@ local rackedAt = -9 -- when the slide was last let go
 local function swung(hinge: Vector3, n: number) return CF(hinge) * turn(0, 0, 78 * n) * CF(-hinge) end
 
 -- how each gun is loaded
-local style = { popper = "pistol", husker = "rifle", sunlance = "rifle", harrow = "shells", longstalk = "bolt", gourd = "drum" }
+local style = {
+	popper = "pistol", husker = "rifle", sunlance = "rifle", harrow = "shells", longstalk = "bolt", gourd = "drum",
+	-- crate weapons. Those without a loose magazine borrow the movement
+	whiteout = "bolt", basilisk = "rifle", ripsaw = "rifle", leviathan = "rifle", requiem = "rifle", cindermaw = "shells", eventide = "rifle", encore = "rifle", hivequeen = "rifle", sunfall = "bow",
+}
+-- guns with tall pieces near the eye are carried further out
+local carry = { whiteout = V(0.1, -0.35, -1.5), encore = V(0.1, -0.1, -0.5), ripsaw = V(0.1, -0.15, -0.5), requiem = V(0.1, -0.2, -0.6), cindermaw = V(0.05, -0.05, -0.2) }
+-- aiming: how far below the eye the middle of the gun sits, for guns with a scope or horns on top
+local sights = { whiteout = -0.96, cindermaw = -1.35, encore = -1.2, requiem = -1.3, ripsaw = -1.45, basilisk = -1.05, eventide = -1.05, hivequeen = -1.25, leviathan = -1.15, sunfall = -0.35 }
 local STILL = CF()
 
 -- Builds the hand and gun movement for one reload. empty: the magazine ran dry, so the gun is racked at the end.
@@ -59,7 +69,14 @@ local function makeReload(id: string, empty: boolean, shells: number)
 	local away = V(g.X - 0.35, g.Y - 2.4, g.Z + 0.5) -- down at the belt, out of sight
 	local kind = style[id]
 	local o = { gun = {}, left = {}, sounds = {} }
-	if kind == "rifle" or kind == "pistol" then
+	if kind == "bow" then
+		-- the string hand reaches back for a fresh bundle of arrows
+		local down = CF(0.1, -0.35, 0.1) * turn(-12, 0, 8)
+		o.gun = { { 0, STILL }, { 0.2, down }, { 0.7, down }, { 0.85, STILL } }
+		o.left = { { 0, rest } }
+		o.right = { { 0, right }, { 0.25, right + V(0.6, 0.5, 1.4) }, { 0.45, right + V(0.6, 0.7, 1.5) }, { 0.7, right + V(0, 0, -0.5) }, { 0.9, right } }
+		o.sounds = { { 0.24, "swing", 1.3 }, { 0.45, "click", 0.7 }, { 0.72, "click", 1.1 }, { 0.88, "swing", 0.8 } }
+	elseif kind == "rifle" or kind == "pistol" then
 		local small = kind == "pistol"
 		-- the hand wraps the lower half of the magazine
 		local m, s = at.mag or g + V(0, -0.5, small and 0.1 or -0.8), box.mag or V(0.2, 0.6, 0.4)
@@ -155,6 +172,10 @@ local chops = {
 	{ hold(V(-0.7, -0.95, -2.1), V(-0.86, 0.5, 0.15), V(0.15, 0, -1)), hold(V(0.2, -0.8, -2.5), V(-0.1, 0.16, -1), V(1, -0.1, -0.1)), hold(V(1.15, -1, -2.2), V(0.92, -0.05, -0.3), V(0.3, -0.1, 0.92)) },
 	{ hold(V(0.2, -0.25, -1.9), V(0.05, 0.75, 0.66), V(0, 0.66, -0.75)), hold(V(0.15, -0.45, -2.4), V(0, 0.5, -0.86), V(0, -0.86, -0.5)), hold(V(0.1, -0.9, -2.45), V(0, -0.22, -0.975), V(0, -0.975, 0.22)) },
 }
+-- Long crate weapons are held lower and further out. smash: only the overhead blow
+local heavy = { bloodmoon = { ready = hold(V(1.5, -2, -3.4), V(-0.28, 1, -0.3), V(-0.75, 0.1, -0.65)), far = V(0, -0.25, -0.9) }, stormbell = { ready = hold(V(2, -2.7, -4.3), V(-0.2, 1, -0.22), V(-0.35, 0, -1)), far = V(0, -0.2, -0.8), smash = true } }
+-- turns a weapon whose handle runs up and down the way the axe lies: head toward -Z, edge down
+local LAID = CFrame.fromMatrix(Vector3.zero, V(1, 0, 0), V(0, 0, 1), V(0, -1, 0))
 local axeFrom, axeNow = UPRIGHT, UPRIGHT -- the pose a swing started from, and the current one
 local function chopPose(keys, t: number)
 	if t < 0.26 then
@@ -167,7 +188,7 @@ local function chopPose(keys, t: number)
 		return keys[2]:Lerp(keys[3], u * 2 - 1)
 	elseif t < 0.62 then return keys[3] end
 	local u = (t - 0.62) / 0.38
-	return keys[3]:Lerp(UPRIGHT, u * u * (3 - 2 * u))
+	return keys[3]:Lerp(view and view.ready or UPRIGHT, u * u * (3 - 2 * u))
 end
 local CHOP = 0.58 -- seconds
 local BITE = 0.4 -- share of the swing when the blade lands
@@ -235,6 +256,8 @@ local function buildView(id)
 	local model = GunParts.clone("W_" .. id:upper())
 	Flair.paint(model, Kit.profile and Kit.profile.wear.wrap)
 	local center, size = model:GetBoundingBox()
+	local big = heavy[id]
+	if big then center *= LAID end
 	local kept = model:GetAttribute("KeepPivot") and center:PointToObjectSpace(model:GetPivot().Position)
 	local parts, offsets, groups, where, box = {}, {}, {}, {}, {}
 	local function add(p, offset, group)
@@ -261,7 +284,14 @@ local function buildView(id)
 	local melee = C.Weapons[id].melee
 	local left, right
 	local g = kept or V(0, 0, size.Z * 0.2)
-	if kept and not melee then
+	if style[id] == "bow" then
+		-- one hand on the bow, the other on the string
+		left = arm("left", g.X, g.Z + 0.05, g.Y - 0.12)
+		right = arm("right", g.X, g.Z + 1.12, g.Y - 0.1)
+	elseif big then
+		right = arm("right", g.X, g.Z - 0.35, g.Y)
+		left = arm("left", g.X, g.Z + 0.75, g.Y)
+	elseif kept and not melee then
 		right = arm("right", g.X, g.Z + 0.12, g.Y - 0.3)
 		if size.Z > 2.6 then left = arm("left", g.X - 0.1, g.Z - math.min(1.15, size.Z * 0.28), g.Y - 0.2)
 		else left = arm("left", g.X - 0.16, g.Z + 0.06, g.Y - 0.5) end -- a second hand steadies the pistol
@@ -299,8 +329,15 @@ local function buildView(id)
 		end
 	end
 	model.Name = "View"
+	-- glowing pieces light up the dark a little
+	if C.Weapons[id].relic and parts[1] then
+		local l = Instance.new("PointLight")
+		l.Color, l.Range, l.Brightness, l.Parent = C.Weapons[id].color, 9, 0.45, parts[1]
+	end
+	if C.Weapons[id].relic and parts[1] then Glow.wear(parts[1], C.Weapons[id].color, 9, 0.16) end
 	model.Parent = workspace.CurrentCamera
-	view = { model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box }
+	view = { model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box, ready = big and big.ready, held = big and g, far = big and big.far or Vector3.zero, tilt = style[id] == "bow" and turn(0, 0, -58) or STILL }
+	axeFrom, axeNow = view.ready or UPRIGHT, view.ready or UPRIGHT
 	draw = 1
 end
 
@@ -309,15 +346,14 @@ function Night.equip(id: string)
 	Night.held = id
 	reloadEnd, reload = 0, nil
 	if Kit.armed() then buildView(id) end
+	Arcana.reset(Kit.armed() and id)
 	Hud.gun(id, false)
 	Kit.sound("click")
 	task.spawn(Kit.call, "equip", id)
 end
 
 function Night.owned()
-	local list = {}
-	for _, id in C.WeaponOrder do if Kit.profile and Kit.profile.weapons[id] then table.insert(list, id) end end
-	return list
+	return C.arsenal(Kit.profile)
 end
 function Night.slot(i: number) local id = Night.owned()[i] if id and id ~= Night.held then Night.equip(id) end end
 
@@ -361,22 +397,26 @@ local function shoot()
 	local hits, tip = {}, origin + cam.LookVector * d.range
 	local headshot = false
 	if d.melee then
-		swing, combo, axeFrom = now, now - swing < 1.3 and combo % #chops + 1 or 1, axeNow
-		Kit.sound("swing", nil, 0.8)
+		local used = Night.held
+		swing, combo, axeFrom = now, heavy[used] and heavy[used].smash and 3 or now - swing < 1.3 and combo % (d.relic and 2 or #chops) + 1 or 1, axeNow
+		Kit.sound("swing", nil, d.relic and 0.6 or 0.8)
 		task.delay(CHOP * BITE, function()
-			if not Kit.armed() or not alive() or Night.held ~= "pitchfork" then return end
+			if not Kit.armed() or not alive() or Night.held ~= used then return end
 			local from = workspace.CurrentCamera.CFrame
 			local struck = {}
 			for _, z in Puppets.live do
 				if z.zombie and not z.died then
 					local to = z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.5, 0) - from.Position
-					if to.Magnitude < d.range + z.rig.size.X * 0.4 and to.Unit:Dot(from.LookVector) > 0.45 and #struck < 3 then
+					if to.Magnitude < d.range + z.rig.size.X * 0.4 and to.Unit:Dot(from.LookVector) > (d.cleave and 0.2 or 0.45) and #struck < (d.cleave or 3) then
 						table.insert(struck, { tonumber(z.root.Name), false })
 						Fx.burst(z.cf.Position + Vector3.new(0, 3, 0), Color3.fromRGB(126, 160, 96), 7, 22, 0.45)
 					end
 				end
 			end
+			if d.relic then Fx.relic(used, from.Position, from.LookVector, from.Position + from.LookVector * d.range) climb -= 1.5 end
 			if #struck > 0 then
+				Glow.shake(0.2 + math.min(0.3, #struck * 0.05))
+				if d.relic then for _, z in Puppets.live do if z.zombie then for _, h in struck do if tonumber(z.root.Name) == h[1] then Glow.hit(z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.6, 0), d.color, 0.9) end end end end end
 				Hud.hit(false)
 				Kit.sound("thud", nil, 1.5)
 				climb -= 1.2
@@ -391,8 +431,7 @@ local function shoot()
 		Hud.spread = math.min(26, Hud.spread + 5 + d.recoil * 3)
 		Kit.sound("shot", nil, d.recoil > 3 and 0.55 or d.recoil > 1 and 0.75 or 1.1)
 		local from = muzzle()
-		local flash = Fx.part(Vector3.one * (0.4 + d.recoil * 0.12), CFrame.new(from), d.color, Enum.Material.Neon, Enum.PartType.Ball)
-		task.delay(0.04, function() flash:Destroy() end)
+		Glow.shot(from, cam.LookVector, d.color, math.min(1, 0.2 + d.recoil * 0.16))
 		for _ = 1, d.pellets or 1 do
 			local s = d.spread * (1 - aim * (d.pellets and 0.3 or 0.65))
 			local dir = (cam * CFrame.Angles(rad((math.random() - 0.5) * s), rad((math.random() - 0.5) * s), 0)).LookVector
@@ -407,13 +446,14 @@ local function shoot()
 				local id = zombieOf(r.Instance)
 				if not id then
 					stop = r.Position
-					if not d.splash then Fx.burst(stop, r.Instance:IsA("Terrain") and Color3.fromRGB(110, 90, 60) or r.Instance.Color, 2, 10, 0.25) end
+					if not d.splash then Glow.hit(stop, d.color, 0.1) Fx.burst(stop, r.Instance:IsA("Terrain") and Color3.fromRGB(110, 90, 60) or r.Instance.Color, 2, 10, 0.25) end
 					break
 				end
 				local head = r.Instance:GetAttribute("Limb") == "head"
 				headshot = headshot or head
 				table.insert(hits, { id, head })
 				Fx.burst(r.Position, Color3.fromRGB(126, 160, 96), 3, 14, 0.35)
+				Glow.hit(r.Position, head and Color3.fromRGB(255, 220, 110) or d.color, head and 0.9 or 0.25)
 				left -= 1
 				if left == 0 or d.splash then stop = r.Position break end
 				local model = r.Instance
@@ -432,22 +472,79 @@ local function shoot()
 	if a and a.mag <= 0 and a.reserve > 0 then task.delay(d.rate + 0.1, Night.reload) end
 end
 
+-- What Client.Arcana needs to fire a crate weapon that has its own way of attacking.
+local act = { muzzle = muzzle }
+Fx.muzzle = muzzle
+function act.ready(): boolean return os.clock() >= nextShot and os.clock() >= reloadEnd and alive() end
+function act.ammo(): number return Kit.ammo[Night.held] and Kit.ammo[Night.held].mag or 0 end
+function act.spend(n: number, quiet: boolean?): boolean
+	local d, a = C.Weapons[Night.held], Kit.ammo[Night.held]
+	if not act.ready() or not a then return false end
+	if a.mag < n then Night.reload() return false end
+	a.mag -= n
+	nextShot, lastShot = os.clock() + d.rate, os.clock()
+	kick = math.min(kick + d.recoil * 0.4, 3)
+	climb += math.min(2.4, d.recoil * 0.4)
+	if not quiet then Glow.shot(muzzle(), workspace.CurrentCamera.CFrame.LookVector, d.color, math.min(1.6, 0.4 + d.recoil * 0.28)) end
+	if not quiet then Kit.sound("shot", nil, d.recoil > 3 and 0.55 or 0.8) end
+	Hud.gun(Night.held, false)
+	if a.mag <= 0 and a.reserve > 0 then task.delay(d.rate + 0.1, function() if Kit.ammo[Night.held] and Kit.ammo[Night.held].mag <= 0 then Night.reload() end end) end
+	return true
+end
+-- What lies along the view: the point it stops at and up to most zombies on the way.
+function act.trace(range: number, most: number)
+	local cam = workspace.CurrentCamera.CFrame
+	local skip = { Kit.player.Character, workspace.CurrentCamera, workspace:FindFirstChild("Fx") }
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = skip
+	local at, stop, hits, head = cam.Position, cam.Position + cam.LookVector * range, {}, false
+	while true do
+		local r = workspace:Raycast(at, stop - at, params)
+		if not r then break end
+		local id = zombieOf(r.Instance)
+		if not id then stop = r.Position break end
+		local up = r.Instance:GetAttribute("Limb") == "head"
+		head = head or up
+		table.insert(hits, { id, up })
+		if #hits >= most then stop = r.Position break end
+		local model = r.Instance
+		while model.Parent ~= Puppets.folder do model = model.Parent end
+		table.insert(skip, model)
+		params.FilterDescendantsInstances = skip
+		at = r.Position
+	end
+	if #hits > 0 then Hud.hit(head) end
+	return stop, hits
+end
+function act.send(tip: Vector3, hits, x: number?) Kit.Net.Shot:FireServer(workspace.CurrentCamera.CFrame.Position, tip, hits, x) end
+
 local function phase()
 	local night = Kit.armed()
 	actions.Enabled = night
 	Kit.Inputs.Day.Enabled = not night
 	Kit.player.CameraMode = night and Enum.CameraMode.LockFirstPerson or Enum.CameraMode.Classic
 	if night then
-		if not Kit.profile or not Kit.profile.weapons[Night.held] then Night.held = "popper" end
+		if Kit.profile and not table.find(Night.owned(), Night.held) then
+			-- the crate weapon that was out has been swapped for another
+			Night.held = C.Weapons[Night.held].relic and Kit.profile.carry or "popper"
+			task.spawn(Kit.call, "equip", Night.held)
+		end
 		buildView(Night.held)
+		Arcana.reset(Night.held)
 		Hud.gun(Night.held, false)
 		Kit.player.CameraMinZoomDistance = 0.5
 	else
 		clearView()
+		Arcana.reset(nil)
 		-- step the camera back out to third person
 		Kit.player.CameraMinZoomDistance = 18
 		task.delay(0.3, function() if not Kit.armed() then Kit.player.CameraMinZoomDistance = 6 end end)
 	end
+end
+
+-- a different crate weapon was chosen while the old one was in hand
+function Night.refresh()
+	if view and Kit.armed() and not table.find(Night.owned(), Night.held) then phase() end
 end
 
 function Night.start()
@@ -478,6 +575,7 @@ function Night.start()
 		Hud.spread = math.max(0, Hud.spread - dt * 50)
 		if not view then
 			queued, Night.aiming = false, false
+			Arcana.reset(nil)
 			climb, aimed, run, aim = 0, 0, 0, 0
 			return
 		end
@@ -499,11 +597,13 @@ function Night.start()
 		aim += ((aiming and 1 or 0) - aim) * math.min(1, dt * 14)
 		Night.running, Night.aiming = running, aiming
 		Hud.focus(d.melee and 1 or 1 - math.max(run, reloading and 0.75 or 0))
-		cam.FieldOfView = 70 + run * 7 - aim * (Night.held == "longstalk" and 38 or 18)
+		cam.FieldOfView = 70 + run * 7 - aim * (d.zoom or Night.held == "longstalk" and 38 or 18)
 
 		local held = actions.Fire:GetState()
 		local ready = d.melee or (not running and run < 0.3)
-		if ready and not Night.blocked and (queued or (held and (d.auto or d.melee))) then shoot() end
+		local free = ready and not Night.blocked
+		if d.act then Arcana.step(d, act, dt, free and held, free and queued, free and actions.Aim:GetState(), free) end
+		if free and not (d.act and not d.melee) and now > Arcana.gone and (queued or (held and (d.auto or d.melee))) then shoot() end
 		queued = false
 		if not view then return end
 
@@ -521,11 +621,12 @@ function Night.start()
 		bob += dt * speed * (0.55 - run * 0.14)
 		local walk = math.min(1, speed / 16) * (1 - aim * 0.85) * (1 - run)
 		local calm = 1 - aim * 0.8
-		local hip = V(0.75, -0.78 - view.low, -1.5 - view.out - view.size.Z * 0.12)
-		local sight = V(0, -view.size.Y * 0.5 - 0.06, -1.25 - view.size.Z * 0.42)
+		local hip = V(0.75, -0.78 - view.low, -1.5 - view.out - view.size.Z * 0.12) + (carry[Night.held] or Vector3.zero)
+		local sight = V(0, sights[Night.held] or -view.size.Y * 0.5 - 0.06, -1.25 - view.size.Z * 0.42)
 		local at = d.melee and Vector3.zero or hip:Lerp(sight, aim)
-		local cf = cam.CFrame * CF(at + V(math.sin(bob) * 0.05 * walk + sway.X * 2 * calm, -math.abs(math.cos(bob)) * 0.06 * walk + sway.Y * 2 * calm - draw * draw * 1.4 + math.sin(now * 1.6) * 0.012 * calm, kick * 0.16))
+		local cf = cam.CFrame * CF(at + V(math.sin(bob) * 0.05 * walk + sway.X * 2 * calm, -math.abs(math.cos(bob)) * 0.06 * walk + sway.Y * 2 * calm - draw * draw * 1.4 + math.sin(now * 1.6) * 0.012 * calm, kick * 0.16 + Arcana.pull * 0.22) + (Arcana.pull > 0.95 and V(math.random() - 0.5, math.random() - 0.5, 0) * 0.02 or Vector3.zero))
 		cf *= CFrame.Angles(rad(kick * 5 * (1 - aim * 0.6) - draw * draw * 50), rad(2) * (1 - aim) + sway.X * calm, rad(sway.X * 60 * calm + draw * 20))
+		if view.tilt ~= STILL then cf *= view.tilt:Lerp(turn(0, 0, -78), aim) end
 		if run > 0.01 and not d.melee then
 			-- tucked across the chest, swinging with each stride
 			local stride, step = math.sin(bob), math.abs(math.cos(bob))
@@ -582,6 +683,13 @@ function Night.start()
 			end
 			for _, q in reload.sounds do if t >= q[1] and reload.last < q[1] then Kit.sound(q[2], nil, q[3]) end end
 			reload.last = t
+		elseif style[Night.held] == "bow" then
+			-- the string snaps forward, then the next arrow is drawn
+			local t = since / d.rate
+			if t < 1 then
+				local n = t < 0.08 and t / 0.08 or t < 0.4 and 1 or math.max(0, 1 - (t - 0.4) / 0.45)
+				right = CF(right.Position + V(0.1 * n, -0.1 * n, -0.95 * n)) * right.Rotation
+			end
 		elseif style[Night.held] == "shells" or style[Night.held] == "bolt" then
 			-- pump the shotgun or work the bolt after each shot
 			local t = (now - lastShot - 0.14) / math.min(0.5, d.rate - 0.2)
@@ -595,13 +703,16 @@ function Night.start()
 		end
 		if d.melee then
 			local t = (now - swing) / CHOP
-			if t < 1 and chops[combo] then axeNow = chopPose(chops[combo], t)
+			local ready = view.ready or UPRIGHT
+			if t < 1 and chops[combo] then
+				axeNow = chopPose(chops[combo], t)
+				axeNow = CF(view.far * math.sin(math.min(1, t) * math.pi)) * axeNow
 			else
 				-- upright in both hands, laid back over the shoulder while running
 				local stride, step = math.sin(bob), math.abs(math.cos(bob))
-				axeNow = UPRIGHT:Lerp(hold(V(0.85 + stride * 0.08, -1.5 - step * 0.12, -2.3), V(0.42 + stride * 0.05, 0.9, 0.25), V(-0.3, 0.2, -1)), run)
+				axeNow = ready:Lerp(hold(V(0.85 + stride * 0.08, -1.5 - step * 0.12, -2.3), V(0.42 + stride * 0.05, 0.9, 0.25), V(-0.3, 0.2, -1)), run)
 			end
-			cf *= axeNow * CF(-GRIP)
+			cf *= axeNow * CF(-(view.held or GRIP))
 		end
 		-- each arm runs from the hand to its own shoulder, below the view
 		local function reach(hand: CFrame, shoulder: Vector3)
@@ -615,7 +726,7 @@ function Night.start()
 			local own = piece[g]
 			if own == nil then own = piece.drum end -- rounds sit in the drum
 			frames[i] = (whole[g] or cf * (own or STILL)) * o
-			view.parts[i].LocalTransparencyModifier = own == false and 1 or 0
+			view.parts[i].LocalTransparencyModifier = (own == false or g == "gun" and now < Arcana.gone) and 1 or 0
 		end
 		workspace:BulkMoveTo(view.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end)

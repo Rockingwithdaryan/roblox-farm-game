@@ -147,6 +147,22 @@ local function remove(root)
 	p.rig.model:Destroy()
 end
 
+-- Throws the zombies around a blast: the living hop, and those that die from it fly.
+function P.blast(pos: Vector3, r: number, power: number)
+	for _, z in P.live do
+		if z.zombie and not z.def.boss then
+			local gap = z.cf.Position - pos
+			local d = (gap * Vector3.new(1, 0, 1)).Magnitude
+			if d < r and (not z.died or os.clock() - z.died < 0.2) then
+				local n = power * (1 - 0.5 * d / r)
+				local out = d > 0.3 and (gap * Vector3.new(1, 0, 1)).Unit or Vector3.xAxis
+				z.fling = { at = os.clock(), v = out * n * 0.7 + Vector3.new(0, n * 0.75, 0), spin = (math.random() - 0.5) * n * 0.25 }
+				z.float, z.flinch = math.max(z.float or 0, math.min(2.4, n * 0.06)), 1.6
+			end
+		end
+	end
+end
+
 local function zombieAngles(z, now)
 	local def, s = z.def, math.sin(z.phase)
 	local walk = math.clamp(z.speed / 7, 0, 1.3)
@@ -246,7 +262,23 @@ function P.start()
 				local half = p.rig.size.Y / 2
 				local rise = p.zombie and math.min(0, (now - p.born) / 0.9 - 1) * p.rig.size.Y or 0
 				local base = p.cf * CFrame.new(0, bob + rise, 0) * CFrame.Angles(rad(lean), 0, 0)
-				if p.died then
+				if p.zombie then
+					-- lifted by a dark star or a blast. floatTo has to be set again every frame
+					local to = p.floatTo or 0
+					p.floatTo = nil
+					p.float = (p.float or 0) + (to - (p.float or 0)) * math.min(1, dt * (to > 0 and 6 or 9))
+					if p.float > 0.05 then
+						local k = math.min(1, p.float / 4)
+						base = p.cf * CFrame.new(0, p.float + half, 0) * CFrame.Angles(math.sin(now * 4 + p.born) * 0.7 * k, math.sin(now * 2.3 + p.born) * 1.2 * k, math.cos(now * 3.1 + p.born) * 0.7 * k) * CFrame.new(0, -half, 0)
+					end
+				end
+				if p.died and p.fling and p.died - p.fling.at < 0.5 then
+					-- blown off its feet
+					local t, f = now - p.died, p.fling
+					local y = math.max(0, f.v.Y * t - 34 * t * t)
+					local air = math.min(t, f.v.Y / 34)
+					base = CFrame.new(f.v.X * air, y + 0.5 - math.max(0, t - 1.3) * 3, f.v.Z * air) * p.cf * CFrame.Angles(math.rad(88) * math.min(1, t / 0.4), 0, 0) * CFrame.new(0, 0, 0) * CFrame.Angles(0, f.spin * air * 3, 0)
+				elseif p.died then
 					local t = now - p.died
 					local fall = math.min(1, t / 0.45)
 					base = p.cf * CFrame.new(0, 0.5 * fall - math.max(0, t - 1.1) * 3, 0) * CFrame.Angles(rad(88 * fall * fall), 0, rad(8 * fall))

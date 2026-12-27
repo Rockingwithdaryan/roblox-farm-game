@@ -46,9 +46,35 @@ local function refresh()
  T.cap=any and function() return math.max(100,originalCap()) end or originalCap
  RS.State:SetAttribute("TurretCap",T.cap())
 end
+-- a dozen zombies that walk at the player, for trying weapons by day. They go away after a minute.
+local Z=require(H.Zombies)
+local function horde(plr)
+ local char=plr.Character
+ if not char then return end
+ local at,look=char:GetPivot().Position,char:GetPivot().LookVector*Vector3.new(1,0,1)
+ local side=Vector3.new(-look.Z,0,look.X)
+ local kinds={"shambler","shambler","runner","shambler","brute","shambler"}
+ for i=0,11 do
+  local pos=at+look*(24+i//6*9)+side*((i%6-2.5)*6)-Vector3.new(0,3,0)
+  local z=Z.make(kinds[i%6+1],3,pos,-look)
+  z.roam=function() end
+  task.spawn(function()
+   local began=os.clock()
+   while not z.dead and os.clock()-began<60 and plr.Parent and plr.Character do
+    local dt=task.wait(0.1)
+    if z.burnUntil>os.clock() then Z.damage(z,z.burn*dt,nil,{dot=true}) end
+    local gap=(plr.Character:GetPivot().Position-z.pos)*Vector3.new(1,0,1)
+    if gap.Magnitude>8 then z.pos+=gap.Unit*z.speed*0.5*(z.slowUntil>os.clock() and z.slow or 1)*dt end
+    z.root.CFrame=CFrame.lookAlong(z.pos,gap.Magnitude>0.1 and gap.Unit or look)
+   end
+   if not z.dead then z.dead=true Z.alive[tostring(z.id)]=nil z.root:Destroy() end
+  end)
+ end
+end
 local event=Instance.new("RemoteEvent")
 event.Name="OrchardStudioToggle"
 event.OnServerEvent:Connect(function(plr,on)
+ if on=="horde" and Run:IsStudio() and backup[plr] then horde(plr) return end
  if not Run:IsStudio() or typeof(on)~="boolean" or (backup[plr]~=nil)==on then return end
  local p=Data.get(plr)
  if not p or not W.ammo[plr] then return end

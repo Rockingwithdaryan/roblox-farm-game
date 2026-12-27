@@ -7,11 +7,13 @@ local SoundService = game:GetService("SoundService")
 local Kit = { player = Players.LocalPlayer, profile = nil, ammo = {}, State = RS.State, Net = RS.Net, Assets = RS.Assets, Inputs = RS:WaitForChild("Inputs") }
 local rgb = Color3.fromRGB
 Kit.color = {
-	bg = rgb(38, 29, 25), panel = rgb(56, 43, 35), slot = rgb(77, 59, 46), line = rgb(128, 94, 62),
-	text = rgb(248, 238, 217), dim = rgb(196, 176, 148), gold = rgb(255, 203, 96), good = rgb(134, 200, 98), bad = rgb(238, 104, 84), heart = rgb(255, 122, 140),
-	-- wood and parchment, for frames and menus
-	wood = rgb(166, 108, 62), bark = rgb(70, 42, 28), paper = rgb(247, 233, 206), card = rgb(255, 246, 226), edge = rgb(214, 184, 138), ink = rgb(76, 48, 34), inkDim = rgb(134, 100, 72),
-	leaf = rgb(104, 158, 72), berry = rgb(204, 86, 100), honey = rgb(222, 150, 48),
+	bg = rgb(27, 31, 37), panel = rgb(38, 44, 52), slot = rgb(44, 51, 60), line = rgb(98, 110, 122),
+	text = rgb(255, 243, 220), dim = rgb(185, 195, 203), gold = rgb(255, 181, 46), good = rgb(124, 210, 100), bad = rgb(242, 96, 80), heart = rgb(255, 122, 140),
+	-- steel, for frames and menus. paper is also the marker for the big window frame
+	wood = rgb(98, 108, 120), bark = rgb(14, 17, 21), paper = rgb(255, 243, 219), card = rgb(42, 50, 59), edge = rgb(82, 94, 106), ink = rgb(255, 243, 220), inkDim = rgb(185, 195, 203),
+	leaf = rgb(82, 176, 72), berry = rgb(218, 70, 62), honey = rgb(240, 160, 44), sky = rgb(60, 142, 210), plum = rgb(142, 86, 206),
+	-- the parchment notes
+	note = rgb(234, 218, 184), pen = rgb(58, 36, 21), rust = rgb(168, 84, 24),
 }
 Kit.head = Enum.Font.FredokaOne
 Kit.body = Font.fromEnum(Enum.Font.BuilderSansMedium)
@@ -75,20 +77,24 @@ function Kit.tween(o, t, props, style, dir)
 	return tw
 end
 
--- Uploaded interface art: name = Roblox image id. Anything left out falls back to drawn shapes.
-Kit.images = {
-	panel = 121666316498628, button = 106975992158642, slot = 114218899351404, slotOn = 93791431951249,
-	coin = 94362068524622, bag = 113243978490910, weapon = 87373504968942, sun = 123336040830573, moon = 93092032551692, heart = 133784581756292,
-	tree = 120062219519248, close = 119760775059687, key = 116902606654279,
-}
-local slices = { panel = Rect.new(112, 112, 656, 339), button = Rect.new(72, 72, 440, 148), slot = Rect.new(56, 56, 200, 200), slotOn = Rect.new(56, 56, 200, 200), key = Rect.new(100, 100, 156, 156) }
+-- Interface art. Kit.picture takes a piece's name from Shared.UIArt, or one of these short names.
+local Art = require(RS.Shared.UIArt)
+Kit.Art = Art
+Kit.images = { coin = "icon_coin", bag = "icon_bag", weapon = "icon_weapon", sun = "icon_sun", moon = "icon_moon", heart = "icon_heart", tree = "icon_tree", close = "icon_close", key = "key_badge", slot = "slot", slotOn = "slot_selected" }
 function Kit.picture(name: string, props, scale: number?)
-	local id = Kit.images[name]
-	if not id then return nil end
-	props.Image, props.BackgroundTransparency = "rbxassetid://" .. id, 1
-	if slices[name] then props.ScaleType, props.SliceCenter, props.SliceScale = Enum.ScaleType.Slice, slices[name], scale or 0.4
-	else props.ScaleType = Enum.ScaleType.Fit end
-	return Kit.make("ImageLabel", props)
+	name = Kit.images[name] or name
+	if not Art.ITEMS[name] then return nil end
+	props.BackgroundTransparency = 1
+	local parent = props.Parent
+	props.Parent = nil
+	local o = Art.apply(Kit.make("ImageLabel", props), name, scale)
+	o.Parent = parent
+	return o
+end
+-- A bar with a coloured filling. Returns the filling (set its Size and ImageColor3) and the track.
+function Kit.bar(props, color: Color3)
+	local track = Kit.picture("bar_track", props, 0.5)
+	return Kit.picture("bar_fill", { Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), ImageColor3 = color, Parent = Kit.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = track }) }, 0.5), track
 end
 
 -- Darkens an object toward its bottom edge.
@@ -97,45 +103,38 @@ function Kit.shade(o, amount: number?)
 	return Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(255, 255, 255), rgb(v, v, v)), Parent = o })
 end
 
--- A wooden frame around an inner panel. Returns both; put contents in the inner one.
+-- A steel frame. Returns the frame and an inner one to put contents in.
+-- inside = color.paper gives the big window, color.note gives parchment, anything else the small plate.
 function Kit.board(props, inside: Color3?, edge: number?)
-	local e = edge or 7
-	if inside == Kit.color.paper and Kit.images.panel then
-		props.BackgroundTransparency, props.Round = 1, nil
-		local outer = Kit.make("Frame", props)
-		Kit.picture("panel", { Size = UDim2.fromScale(1, 1), Parent = outer }, 0.5)
-		return outer, Kit.make("Frame", { Name = "Inside", Position = UDim2.fromOffset(18, 18), Size = UDim2.new(1, -36, 1, -36), BackgroundTransparency = 1, Parent = outer })
-	end
-	props.BackgroundColor3, props.Round, props.Line = Kit.color.wood, props.Round or 18, Kit.color.bark
+	local kind = inside == Kit.color.paper and "panel" or inside == Kit.color.note and "note" or "hud_plate"
+	local e = kind == "hud_plate" and (edge or 7) or 18
+	props.BackgroundTransparency, props.Round = 1, nil
 	local outer = Kit.make("Frame", props)
-	Kit.shade(outer, 0.35)
-	local inner = Kit.make("Frame", { Name = "Inside", Position = UDim2.fromOffset(e, e), Size = UDim2.new(1, -e * 2, 1, -e * 2), BackgroundColor3 = inside or Kit.color.bg, Round = props.Round and math.max(6, props.Round - e + 2), Line = Kit.color.bark, Parent = outer })
-	return outer, inner
+	Kit.picture(kind, { Name = "Art", Size = UDim2.fromScale(1, 1), Parent = outer }, kind == "panel" and 0.6 or 0.5)
+	return outer, Kit.make("Frame", { Name = "Inside", Position = UDim2.fromOffset(e, e), Size = UDim2.new(1, -e * 2, 1, -e * 2), BackgroundTransparency = 1, Parent = outer })
 end
 
--- A chunky button with a lip along the bottom. Returns the button and its label.
+-- A chunky button. The colour picks the nearest painted one. Returns the button and its label.
+local paints = { { "btn_green", "leaf" }, { "btn_amber", "honey" }, { "btn_red", "berry" }, { "btn_blue", "sky" }, { "btn_purple", "plum" } }
 function Kit.button(props, color: Color3, text: string, size: number?)
-	if color == Kit.color.leaf and Kit.images.button then
-		props.BackgroundTransparency, props.AutoButtonColor, props.Round = 1, false, nil
-		local b = Kit.make("TextButton", props)
-		local art = Kit.picture("button", { Name = "Face", Size = UDim2.fromScale(1, 1), Parent = b }, 0.3)
-		local label = Kit.make("TextLabel", { Name = "Label", Size = UDim2.new(1, -14, 1, 0), Position = UDim2.fromOffset(7, 0), Font = Kit.head, TextSize = size or 18, Text = text, TextWrapped = true, Parent = b })
-		b.MouseEnter:Connect(function() art.ImageColor3 = rgb(255, 255, 255) b.ZIndex += 1 Kit.tween(art, 0.1, { Size = UDim2.new(1, 6, 1, 6), Position = UDim2.fromOffset(-3, -3) }) end)
-		b.MouseLeave:Connect(function() art.ImageColor3 = rgb(255, 255, 255) b.ZIndex -= 1 Kit.tween(art, 0.12, { Size = UDim2.fromScale(1, 1), Position = UDim2.new() }) end)
-		b.MouseButton1Down:Connect(function() art.ImageColor3 = rgb(205, 205, 205) end)
-		b.MouseButton1Up:Connect(function() art.ImageColor3 = rgb(255, 255, 255) end)
-		return b, label
+	local piece = "btn_slate"
+	local hue, sat = color:ToHSV()
+	if sat > 0.3 then
+		local best = 9
+		for _, q in paints do
+			local d = math.abs(Kit.color[q[2]]:ToHSV() - hue)
+			d = math.min(d, 1 - d)
+			if d < best then best, piece = d, q[1] end
+		end
 	end
-	local round = props.Round or 12
-	props.Round, props.Line, props.BackgroundColor3, props.AutoButtonColor = round, Kit.color.bark, color:Lerp(Color3.new(), 0.38), false
+	props.BackgroundTransparency, props.AutoButtonColor, props.Round = 1, false, nil
 	local b = Kit.make("TextButton", props)
-	local top = Kit.make("Frame", { Name = "Face", Size = UDim2.new(1, 0, 1, -5), BackgroundColor3 = color, Round = round, Parent = b })
-	Kit.shade(top, 0.14)
-	local label = Kit.make("TextLabel", { Name = "Label", Size = UDim2.new(1, -8, 1, -5), Position = UDim2.fromOffset(4, 0), Font = Kit.head, TextSize = size or 18, Text = text, TextWrapped = true, Parent = b })
-	b.MouseEnter:Connect(function() Kit.tween(top, 0.1, { BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.16) }) end)
-	b.MouseLeave:Connect(function() Kit.tween(top, 0.15, { BackgroundColor3 = color, Position = UDim2.new() }) end)
-	b.MouseButton1Down:Connect(function() top.Position, label.Position = UDim2.fromOffset(0, 4), UDim2.fromOffset(4, 4) end)
-	b.MouseButton1Up:Connect(function() top.Position, label.Position = UDim2.new(), UDim2.fromOffset(4, 0) end)
+	local art = Kit.picture(piece, { Name = "Face", Size = UDim2.fromScale(1, 1), Parent = b }, 0.5)
+	local label = Kit.make("TextLabel", { Name = "Label", Size = UDim2.new(1, -14, 1, -6), Position = UDim2.fromOffset(7, 1), Font = Kit.head, TextSize = size or 18, Text = text, TextWrapped = true, Outline = 1.5, Parent = b })
+	b.MouseEnter:Connect(function() if b.Active then Kit.tween(art, 0.1, { Size = UDim2.new(1, 6, 1, 6), Position = UDim2.fromOffset(-3, -3) }) end end)
+	b.MouseLeave:Connect(function() art.ImageColor3 = rgb(255, 255, 255) Kit.tween(art, 0.12, { Size = UDim2.fromScale(1, 1), Position = UDim2.new() }) end)
+	b.MouseButton1Down:Connect(function() art.ImageColor3 = rgb(196, 196, 196) end)
+	b.MouseButton1Up:Connect(function() art.ImageColor3 = rgb(255, 255, 255) end)
 	return b, label
 end
 
@@ -144,9 +143,9 @@ local UIS = game:GetService("UserInputService")
 function Kit.key(props, key: string, pad: string)
 	props.BackgroundColor3, props.Round, props.Size, props.AutomaticSize = rgb(188, 164, 130), 7, UDim2.fromOffset(28, 30), Enum.AutomaticSize.X
 	local cap = Kit.make("Frame", props)
-	local art = Kit.picture("key", { Position = UDim2.fromOffset(-4, -4), Size = UDim2.new(1, 8, 1, 8), Parent = cap }, 0.16)
+	local art = Kit.picture("key", { Position = UDim2.fromOffset(-4, -4), Size = UDim2.new(1, 8, 1, 8), Parent = cap }, 0.4)
 	if art then cap.BackgroundTransparency = 1 end
-	local top = Kit.make("TextLabel", { Size = UDim2.fromOffset(28, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = art and 1 or 0, BackgroundColor3 = Kit.color.card, TextColor3 = Kit.color.ink, Font = Kit.head, TextSize = 17, Round = 7, Parent = cap })
+	local top = Kit.make("TextLabel", { Size = UDim2.fromOffset(28, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = art and 1 or 0, BackgroundColor3 = Kit.color.card, TextColor3 = rgb(44, 40, 38), Font = Kit.head, TextSize = 17, Round = 7, Parent = cap })
 	Kit.make("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7), Parent = top })
 	local function show()
 		cap.Visible = UIS.PreferredInput ~= Enum.PreferredInput.Touch
@@ -241,6 +240,8 @@ end
 function Kit.itemKey(id: string): string
 	if id == "scrap" then return "F_SCRAP" end
 	if id:match("^crate_") or Loot.look[id] then return id end
+	local weapon = id:match("^weapon_(.+)")
+	if weapon then return "W_" .. weapon:upper() end
 	if id:match("^mix_") then return require(RS.Shared.TurretLook).key(id) end
 	local rare = id:match("^rare_(.+)")
 	if rare then return "C_" .. rare:upper() end
@@ -285,8 +286,10 @@ function Kit.night(): boolean return Kit.State:GetAttribute("Phase") == "Night" 
 Kit.drawn = false
 Kit.armedChanged = Instance.new("BindableEvent")
 function Kit.armed(): boolean return Kit.night() or Kit.drawn end
+-- True in the depot, the lobby everyone joins before a farm.
+function Kit.hub(): boolean return Kit.State:GetAttribute("Role") == "Lobby" end
 function Kit.draw(on: boolean)
-	if Kit.drawn == on or Kit.night() then return end
+	if Kit.drawn == on or Kit.night() or Kit.hub() then return end
 	Kit.drawn = on
 	Kit.armedChanged:Fire()
 	task.spawn(Kit.call, "draw", on)
@@ -297,6 +300,7 @@ function Kit.call(...) return Kit.Net.Call:InvokeServer(...) end
 
 -- True while the pointer is on a button or panel, so clicks do not also use a tool.
 function Kit.overUi(pos: Vector2): boolean
+	pos -= game:GetService("GuiService"):GetGuiInset() -- mouse positions count from under the top bar here
 	for _, o in Kit.player.PlayerGui:GetGuiObjectsAtPosition(pos.X, pos.Y) do
 		if o:IsA("GuiButton") or o:GetAttribute("Solid") then return true end
 	end

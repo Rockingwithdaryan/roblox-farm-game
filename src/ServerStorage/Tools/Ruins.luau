@@ -419,20 +419,17 @@ function R.build()
 	op.FilterType, op.FilterDescendantsInstances = Enum.RaycastFilterType.Exclude, { workspace.Terrain }
 	local function clear(x, z, r)
 		local y, mat = ground(x, z)
-		if mat == M.Water or y < 1.5 then return false end
+		if mat == M.Water or y < 1.5 or C.inYard(V(x, 0, z), r + 8) then return false end
 		for _, s in P.Points do if s.clear and math.abs(x - s.x) < s.clear[1] + r and math.abs(z - s.z) < s.clear[2] + r then return false end end
 		return #workspace:GetPartBoundsInBox(CF(x, y + 8, z), V(r * 2, 14, r * 2), op) == 0
 	end
 
-	-- the main hub: cracked roads from the four gates to a ring around the tree, and to every door
+	-- the main hub: cracked roads from the four gates to a ring around the tree. The farm's own roads are in Homestead
 	local roads = Instance.new("Folder")
 	roads.Name, roads.Parent = "Roads", farm
 	for _, g in { V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1) } do
-		R.road(roads, g * (g.Z == 1 and 114 or 84) + V(0, 1.98, 0), g * 298 + V(0, 1.98, 0), 16)
+		R.road(roads, g * 84 + V(0, 1.98, 0), g * 298 + V(0, 1.98, 0), 16)
 	end
-	R.road(roads, V(132, 1.95, -98), V(132, 1.95, -9), 11)
-	R.road(roads, V(-140, 1.95, -104), V(-140, 1.95, -9), 13)
-	R.road(roads, V(82, 1.93, 210), V(9, 1.93, 210), 10)
 	task.wait()
 	-- defenses inside the gates, clear of the zombies' way in
 	for _, g in C.Gates do

@@ -5,6 +5,7 @@ local C = require(RS.Shared.Config)
 local Flair = require(RS.Shared.Flair)
 local Data = require(script.Parent.Data)
 local Z = require(script.Parent.Zombies)
+local Arcana = require(script.Parent.Arcana)
 local State = RS.State
 local Net = RS.Net
 
@@ -114,8 +115,40 @@ function W.reload(plr)
 	return true
 end
 
+-- What the crate scythe and hammer do on each swing. hit: the zombies struck. mult: the weapon's upgrades and the bonus for sleeping.
+local function flat(v) return Vector3.new(v.X, 0, v.Z) end
+local function nearest(pos, radius, skip, most)
+	local list = {}
+	for _, z in Z.alive do
+		local d = flat(z.pos - pos).Magnitude
+		if d < radius and not skip[z] and math.abs(z.pos.Y - pos.Y) < 24 then table.insert(list, { z, d }) end
+	end
+	table.sort(list, function(a, b) return a[2] < b[2] end)
+	local out = {}
+	for i = 1, math.min(most, #list) do out[i] = list[i][1] end
+	return out
+end
+local function unleash(plr, d, from, look, hit, dmg, mult)
+	local q = d.power
+	if q.feed then for _ in hit do Arcana.feed(plr, d) end end
+	if q.arc then
+		task.delay(0.42, function()
+			if not plr.Parent then return end
+			Net.Fx:FireAllClients("Arc", from, look, d.range + 4)
+			for _, z in nearest(from + look * 7, d.range, {}, 10) do Z.damage(z, dmg * q.arc, plr, {}) end
+		end)
+	elseif q.storm then
+		local at = from + flat(look) * 6
+		local points = { at }
+		for _, z in nearest(at, 30, {}, 7) do
+			table.insert(points, z.pos + Vector3.new(0, z.def.height * 0.6, 0))
+			Z.damage(z, q.storm * mult, plr, {})
+		end
+		Net.Fx:FireAllClients("Storm", points)
+	end
+end
 function W.start()
-	Net.Shot.OnServerEvent:Connect(function(plr, origin, tip, hits)
+	Net.Shot.OnServerEvent:Connect(function(plr, origin, tip, hits, x)
 		local p, a = Data.get(plr), W.ammo[plr]
 		local char = plr.Character
 		if not p or not a or not char or not W.armed(plr) then return end
@@ -123,6 +156,15 @@ function W.start()
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if not hum or hum.Health <= 0 or (char:GetPivot().Position - origin).Magnitude > 18 then return end
 		local d = C.Weapons[a.held]
+		x = type(x) == "number" and x == x and math.clamp(x, -1, 1) or nil
+		local mult = C.WeaponUpgradeScale[p.weapons[a.held] or 0] * (plr:GetAttribute("Rested") or 1)
+		if d.act and x and (d.melee or x < 0) then
+			-- a second pull of the trigger, or the special attack of a scythe or hammer
+			if not d.melee then return Arcana.again(plr, d, d.damage * mult) end
+			if (tip - origin).Magnitude < 1 or os.clock() < (a.special or 0) then return end
+			a.special = os.clock() + d.cool - 0.3
+			return Arcana.act[d.act](plr, d, origin, tip, {}, 1, d.damage * mult)
+		end
 		-- fire-rate budget: allows small network bunching, never sustained speed-ups
 		local now = os.clock()
 		a.tokens = math.min(3, a.tokens + (now - a.last) / d.rate)
@@ -132,12 +174,23 @@ function W.start()
 		local g = a.guns[a.held]
 		if not d.melee then
 			if not g or g.mag <= 0 or a.reloading then return W.push(plr) end
-			g.mag -= 1
+			g.mag -= d.act == "lock" and math.clamp(#hits, 1, math.min(6, g.mag)) or 1
+		end
+		if d.act and not d.melee then
+			local far = tip - origin
+			if far.Magnitude < 1 then return end
+			if far.Magnitude > d.range then tip = origin + far.Unit * d.range end
+			x = math.max(0, x or 0)
+			-- a charge can't be fuller than the time since the last shot allows, and a streak grows one step at a time
+			if d.charge then x = math.min(x, (now - (a.shotAt or 0)) / d.charge * 1.25) end
+			if d.beat then x = math.min(x, (a.streak or 0) + 0.25) a.streak = x end
+			a.shotAt = now
+			return Arcana.act[d.act](plr, d, origin, tip, hits, x, d.damage * mult, g, W.push)
 		end
 		for _, other in Players:GetPlayers() do
 			if other ~= plr then Net.Fx:FireClient(other, "Shot", plr, a.held, tip) end
 		end
-		local dmg = d.damage * C.WeaponUpgradeScale[p.weapons[a.held] or 0] * (plr:GetAttribute("Rested") or 1)
+		local dmg = d.damage * mult
 		if d.splash then
 			if (tip - origin).Magnitude <= d.range + 10 then
 				Z.splash(tip, d.splash, dmg, plr, {})
@@ -145,16 +198,22 @@ function W.start()
 			end
 			return
 		end
-		local max = (d.pellets or 1) * (d.pierce or 1) + (d.melee and 2 or 0)
+		local max = d.melee and (d.cleave or 3) or (d.pellets or 1) * (d.pierce or 1)
+		local struck = {}
 		for i = 1, math.min(#hits, max) do
 			local h = hits[i]
 			if type(h) == "table" then
 				local z = Z.alive[tostring(h[1])]
 				if z and (z.pos - origin).Magnitude <= d.range + z.def.height + 8 then
 					local head = h[2] == true and d.head
+					struck[z] = true
 					Z.damage(z, dmg * (head or 1), plr, { head = head })
 				end
 			end
+		end
+		if d.power then
+			local look = tip - origin
+			unleash(plr, d, char:GetPivot().Position - Vector3.new(0, 2, 0), look.Magnitude > 0.1 and look.Unit or char:GetPivot().LookVector, struck, dmg, mult)
 		end
 	end)
 end

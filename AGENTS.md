@@ -18,9 +18,9 @@ The setting is post-apocalyptic by day, not fantasy: dust, wrecks, ruins, dead t
 
 A `.rbxl` file cannot be merged. If two copies are edited at once, one of them is lost. So only one of us edits at a time:
 
-1. Pull the branch, then open `farm to survive.rbxl`. If it is already open in Studio, check that nobody else has unsaved changes there.
+1. Open the place from Roblox (`farm to survive`, Team Create). Since the crate weapons were imported, the copy on Roblox is the newest one and `farm to survive.rbxl` is a downloaded copy of it. Check that nobody else has unsaved changes.
 2. Make the change in Edit mode. Changes made during a playtest disappear when it stops.
-3. Playtest, then save in Studio.
+3. Playtest, then save in Studio. Saving does not publish. Don't publish the game. Then use File > Download a Copy over `farm to survive.rbxl`.
 4. Run `python tools/export_scripts.py` (Windows 11). It copies every script out of the saved place into `src/`.
 5. Commit the `.rbxl` and `src/` together, say what changed, and push before the other one starts.
 
@@ -86,6 +86,52 @@ The arms are copies of the player's own character (`ownArms` in `Client.Night`),
 - `Server.Roam` puts zombies in the ruined places by day. `Config.Ruins` sets how many for danger 1 to 3, and `Places.Points` gives each place its danger.
 - `Config.Events` are the special nights (blood moon, fog, stampede, gilded), picked at dawn from day 3. Boss nights are every fifth.
 - Any part with the tag `Rainbow` cycles through every color.
+
+## The start of the game
+
+- Players spawn on the arrival plaza on the farm, between the house and the shed. `ServerStorage.Tools.Arrival` builds it (`Map.Arrival`, the spawn, the signs, the prize stands and the town's crop market). Running it alone replaces only those.
+- `Client.Intro` is the title screen (in the depot) and Juniper's six-part tutorial on the farm: the shape of a day, plant four crops, explore (strip a wreck, open the stash at Last Stop Fuel, come home), harvest, pick what to do with a day, and the night. "How to play" in the Quests menu replays it. The step reached is saved in the profile as `tutorial` (99 is finished) and the gifts for each step are in `Config.Tutorial`; the server gives each once.
+- Day 1 waits for the first player to press Play, starts at `Config.FirstDay.hour`, grows crops faster, and holds the sun in the late afternoon while someone is still learning (ten minutes at most).
+- `Config.StartCoins`, `Config.FirstNights` (zombie strength) and `Config.FirstNightsTree` (damage to the tree) keep the start gentle. Ammo is topped up between waves on those nights.
+- The town market pays `Config.MarketBonus` more than the bin on the farm.
+
+## The depot (lobby), groups and the night barrier
+
+- Everyone arrives in the Last Light Depot, not on the farm. It is the same place file: public servers run the depot (`Server.Lobby`), reserved servers run a farm (`Server.Travel` decides and teleports). Step on a bay, or press Play Now, to form a group of 1 to 4. "Back to the depot" is in Quests on the farm.
+- `ServerStorage.Tools.Depot` builds the hall into `ServerStorage.Depot`; `LB_` models are its furniture. The Robux shop only opens there. `Client.Lobby` is the group panel and travel screen.
+- `Config.Lobby.studio` is where a Studio test starts: `"Lobby"`, or `"Farm"` to skip the depot while testing. **Leave it on `"Lobby"` when saving.**
+- In Studio the ride really teleports: the test restarts as a farm server after about 15 seconds, from the last version **saved** to Roblox. Save before testing the ride.
+- `Server.Barrier` and `Client.Barrier` shut players inside the arena from dusk to dawn. Zombies pass. Everyone is taken there at nightfall. `ServerStorage.Tools.Posts` places the posts (`Farm.BarrierPosts`).
+- Not tested yet: more than one player in a group, friends only with real friends, and saves carried between published servers.
+
+## Crate weapons
+
+- Twelve weapons come only from crates. They are the relic entries in `Config`, with their odds in `Shared.Loot`. A player carries one at a time in its own slot, chosen in Crates, Weapons.
+- Their special attacks are in `Server.Combat`, drawn by `Client.Fx`.
+- The crate on screen stays the one that was opened, whatever rarity comes out.
+- `Shared.EffectArt` lists the effect pictures, `Client.Glow` draws with them (blasts, shocks, rays, cards), and `Client.ArcanaFx` is each crate weapon's own show. `FX_` models are the harpoon, phoenix, bees, crescent and sawblade.
+
+## The farm and the arena
+
+- Two areas. The **arena** is the ring around the Heart Tree (`C.inArena`), with the four gates, the planter, the ammo and the mystery box. The **farm** (`C.Yard`, `C.inYard`) lies northeast of it, through the arch: fields, house, shed, workbench, cauldron and spawn plaza. `ServerStorage.Tools.Homestead` builds the farm.
+- `Server.Main` moves everyone: to the arena at nightfall (`gather(false)`), back to the farm at dawn (`gather(true)`). Players can walk between them all day.
+- Turrets can only stand in the arena (`C.canPlace`), decorations only on the farm (`C.canPlaceYard`).
+- There is no altar. Crops and the Sunburst are given at the tree's planter (`Farm.Spots.Tree` to `Tree4`).
+
+## Mystery box
+
+- `Shared.Loot.Box` holds the price, the weapons and their odds (whole numbers out of 100,000 that must add up to it). To add a weapon, add a row there and take its share from another. The sign, the menu and the roll all read this table.
+- `Server.Box` builds the box from `Assets.MB_BOX` (parts `base`, `lid`, `glow`, `lid_glow`), rolls before the spin starts and hands out the weapon. `Client.Box` draws the spin and the card. It costs coins only, never Robux.
+
+## Effects and interface
+
+- ChatGPT's Ashfall effects are the `fx_` rows in `Shared.EffectArt`. In `Glow.emit` they are `box`, `cinder`, `swirl`, `storm`, `goo`, `bloom`, `flare` and `shard`. Give a picture that already has its own colors a white `color`.
+- `Client.Hud` puts every part of the screen in a `group`, which `fit()` makes bigger and moves on touch screens. `Menus.show` can open a free `canvas` page, used by Quests and Crates.
+
+## Interface art
+
+- `Shared.UIArt` lists every picture piece: its sheet, place and stretch margins. `Kit.picture`, `Kit.board`, `Kit.button` and `Kit.bar` use it. To replace the art, upload new sheets with the same layout and change the ids in `UIArt.SHEETS`.
+
 ## Sleeping, scrap and the workshop
 
 - There is no Dusk Bell. A bed, or the cot in the shed, skips to nightfall once every player is in bed. Earlier sleep pays more coins and more weapon damage that night (`Config.Sleep`).
@@ -119,7 +165,7 @@ Interface pictures are listed by id in `Kit.images`. Remove one and the drawn ve
 ## Testing notes
 
 - An invisible wall in the planter (`Keepout`) keeps players off the Heart Tree. Zombies ignore it.
-- Studio sometimes shows a black 3D view while the game runs fine. Saving, closing and reopening the place usually fixes it.
+- A screenshot of Studio shows a black 3D view when its window is minimized. The game still runs.
 - Sleep in a bed or the shed's cot to skip to night. The Hacks button (Studio only) gives coins, every weapon, 50 of each crate and 20,000 petals. The same panel has Fly (`Z`) and Speed (`C`), also Studio only, in `OrchardStudioTest`.
 - `G` draws or puts away a weapon in the day. It is always out at night.
 - Lines starting with `ContentId` in the Studio console are harmless.

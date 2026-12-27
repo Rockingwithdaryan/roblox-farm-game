@@ -1,4 +1,4 @@
--- Starts every system and runs the day and night cycle.
+-- Starts every system and runs the day and night cycle. On a public server it runs the depot instead.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
@@ -13,10 +13,19 @@ local Rewards = require(Server.Rewards)
 local Roam = require(Server.Roam)
 local State = RS.State
 local Net = RS.Net
+local Travel = require(Server.Travel)
+local Lobby = require(Server.Lobby)
 
 for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "Sun", EastOpen = false, Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "", HouseLevel = 1, HouseWall = 1, HouseFloor = 1 } do
-	State:SetAttribute(k, v)
+	if k ~= "Phase" then State:SetAttribute(k, v) end
 end
+Data.start()
+if Travel.role() == "Lobby" then Lobby.run() end
+State:SetAttribute("Role", "Farm")
+State:SetAttribute("Phase", "Day") -- the players' screens wait for this
+
+local Barrier = require(Server.Barrier)
+Barrier.setup()
 
 Farm.buildField("west")
 Farm.setupChests()
@@ -60,7 +69,6 @@ Farm.onSleep = function(plr)
 	local n, all = checkSleep()
 	if n < all then Data.toast(nil, plr.DisplayName .. " is resting (" .. n .. " of " .. all .. "). Night comes early once everyone sleeps") end
 end
-Data.start()
 Roam.start()
 T.start()
 W.start()
@@ -75,8 +83,14 @@ end
 local ready = Instance.new("BindableEvent")
 local started = false
 
+local arrive
 local function onCharacter(plr, char)
 	local hum = char:WaitForChild("Humanoid")
+	task.spawn(function()
+		char:WaitForChild("HumanoidRootPart", 5)
+		task.wait(0.1)
+		arrive(plr)
+	end)
 	Town.applyPerks(plr)
 	task.spawn(function()
 		if not plr:HasAppearanceLoaded() then task.wait(1.5) end
@@ -98,6 +112,13 @@ end
 local function onPlayer(plr)
 	local p = Data.load(plr)
 	if not p then return end
+	plr:SetAttribute("Moving", nil)
+	-- The farm belongs to whoever led the group. Anyone who arrives first waits for them.
+	Data.leader = Data.leader or Travel.leader(plr)
+	local waited = 0
+	while not Data.host and Data.leader and Data.leader ~= plr.UserId and waited < 30 and plr.Parent do waited += task.wait(0.25) end
+	if not plr.Parent then return end
+	if not Data.host then Data.host = plr end
 	if plr == Data.host and p.world and not started then
 		local w = p.world
 		State:SetAttribute("Day", w.day or 1)
@@ -146,10 +167,25 @@ end
 function calls.equip(plr, id) return type(id) == "string" and W.equip(plr, id) end
 function calls.draw(plr, on) return W.draw(plr, on == true) end
 function calls.reload(plr) return W.reload(plr) end
+-- the title screen has been closed
+function calls.play(plr) plr:SetAttribute("Playing", true) return true end
+function calls.tutorial(plr, n)
+	local p = Data.get(plr)
+	if type(n) ~= "number" or n ~= n or n % 1 ~= 0 or n <= p.tutorial or n > C.Tutorial.Done or not C.learning(p) then return false end
+	-- skipping ahead still pays every gift on the way, once
+	for at, gift in C.Tutorial.gifts do
+		if at > p.tutorial and at <= n then for id, k in gift do if id == "coins" then Data.coins(plr, k) else Data.give(plr, id, k) end end end
+	end
+	p.tutorial = n
+	Data.touch(plr)
+	return true
+end
+-- the bus back to the depot
+function calls.depot(plr) return Travel.lobby(plr, world()) end
 function calls.hello(plr) Data.touch(plr) W.push(plr) return true end
 Net.Call.OnServerInvoke = function(plr, name, ...)
 	local fn = type(name) == "string" and calls[name]
-	if not fn or not Data.get(plr) then return false end
+	if not fn or not Data.get(plr) or plr:GetAttribute("Moving") then return false end
 	return fn(plr, ...)
 end
 
@@ -163,21 +199,28 @@ task.spawn(function()
 	end
 end)
 
--- The cycle ----------------------------------------------------------------------
-local function gather()
-	for i, plr in Players:GetPlayers() do
-		local char = plr.Character
-		if char then
-			local a = (i - 1) / math.max(1, #Players:GetPlayers()) * math.pi * 2 + math.pi / 8 -- clear of Elder Sorrel and the workbenches
-			local pos = Vector3.new(math.cos(a), 0, math.sin(a)) * 96 + Vector3.new(0, C.Ground + 4, 0)
-			local hum = char:FindFirstChildOfClass("Humanoid")
-			if hum then hum.Sit = false end
-			pcall(function() plr:RequestStreamAroundAsync(pos, 2) end)
-			char:PivotTo(CFrame.lookAlong(pos, (pos * Vector3.new(1, 0, 1)).Unit))
-		end
-	end
+-- Moves someone to a ring around the Heart Tree at nightfall, or into the middle of the farm at dawn
+local function seat(plr, i: number, dawn: boolean)
+	local char = plr.Character
+	if not char then return end
+	local a = (i - 1) / math.max(1, #Players:GetPlayers()) * math.pi * 2 + math.pi / 8 -- clear of the mystery box
+	local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+	local pos = dawn and C.Yard.home + dir * 7 + Vector3.new(0, 4, 0) or dir * 96 + Vector3.new(0, C.Ground + 4, 0)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then hum.Sit = false end
+	pcall(function() plr:RequestStreamAroundAsync(pos, 2) end)
+	if char.Parent then char:PivotTo(CFrame.lookAlong(pos, dawn and Vector3.new(0, 0, -1) or dir)) end
+end
+local function gather(dawn: boolean)
+	for i, plr in Players:GetPlayers() do task.spawn(seat, plr, i, dawn) end
+end
+-- The spawn is on the farm, so anyone who arrives or gets back up at night is put in the arena
+function arrive(plr)
+	if State:GetAttribute("Phase") == "Night" then seat(plr, table.find(Players:GetPlayers(), plr) or 1, false) end
 end
 
+-- The cycle ----------------------------------------------------------------------
+local fought = false -- a night has just ended, so everyone is still in the arena
 local function runDay()
 	local d = State:GetAttribute("Day")
 	rushing = false
@@ -187,15 +230,30 @@ local function runDay()
 	State:SetAttribute("Weather", (d > 1 and math.random() < 0.25) and "Rain" or "Sun")
 	local kinds = C.EventOrder
 	State:SetAttribute("Event", (d >= 3 and not C.boss(d) and math.random() < C.EventChance) and kinds[math.random(#kinds)] or nil)
-	State:SetAttribute("Hour", C.DawnHour)
+	local first = State:GetAttribute("Day") == 1 and C.FirstDay.hour or C.DawnHour
+	State:SetAttribute("Hour", first)
 	State:SetAttribute("Phase", "Day")
 	for _, plr in Players:GetPlayers() do Rewards.newDay(plr) end
 	Z.setGates(0)
+	Barrier.set(false)
+	if fought then fought = false gather(true) end
 	T.refresh()
 	Town.newDay()
 	Farm.spawnForage()
 	Net.Push:FireAllClients("Dawn", d)
-	local hour, warned, last = C.DawnHour, false, os.clock()
+	local hour, warned, last = first, false, os.clock()
+	local held = 0
+	-- The first morning waits for the title screen, and the first evening for the tutorial.
+	local function hold(dt)
+		if d > 1 or rushing or held > C.FirstDay.waitMost then return false end
+		local playing, learning = false, false
+		for _, plr in Players:GetPlayers() do
+			if plr:GetAttribute("Playing") then playing = true learning = learning or C.learning(Data.get(plr)) end
+		end
+		local wait = not playing or hour >= C.FirstDay.waitHour and learning
+		if wait then held += dt end
+		return wait
+	end
 	while hour < C.DuskHour do
 		task.wait(0.2)
 		local now = os.clock()
@@ -210,11 +268,12 @@ local function runDay()
 		end
 		-- sleeping fast-forwards the sun, and crops still get those hours
 		local speed = rushing and 160 or 1
-		hour = math.min(C.DuskHour, hour + dt * speed / C.HourSeconds)
+		local held = hold(dt)
+		if not held then hour = math.min(C.DuskHour, hour + dt * speed / C.HourSeconds) end
 		State:SetAttribute("Hour", hour)
-		Farm.tick(dt * speed)
+		Farm.tick(dt * speed * (d == 1 and C.FirstDay.grow or 1))
 		Town.tick(dt)
-		Z.addSun(dt * speed / C.HourSeconds * C.Tree.sunPerHour)
+		if not held then Z.addSun(dt * speed / C.HourSeconds * C.Tree.sunPerHour) end
 		if not warned and not rushing and hour > C.WarnHour then
 			warned = true
 			Net.Push:FireAllClients("Warn")
@@ -241,7 +300,9 @@ local function runNight()
 	State:SetAttribute("Phase", "Night")
 	Z.setGates(C.PlanksPerGate)
 	T.refresh()
-	gather()
+	gather(false)
+	task.wait(0.4)
+	Barrier.set(true) -- once everyone is in the arena
 	for _, plr in Players:GetPlayers() do
 		W.refill(plr)
 		if W.ammo[plr] then W.hold(plr, W.ammo[plr].held) end
@@ -279,6 +340,9 @@ local function runNight()
 	for _, plr in Players:GetPlayers() do W.draw(plr, false) W.hold(plr, nil) end
 	local w = world()
 	for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr, w) end
+	fought = true
+	Net.Push:FireAllClients("Homeward")
+	task.wait(1.4) -- the screen fades while everyone is taken to the farm
 end
 
 if not started then ready.Event:Wait() end

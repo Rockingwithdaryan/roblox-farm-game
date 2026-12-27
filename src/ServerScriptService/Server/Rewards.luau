@@ -27,6 +27,13 @@ local function listed(items): string
 	return table.concat(t, ", ")
 end
 
+-- Less shaking and flashing, for players who want it.
+function calls.calm(plr, on)
+	Data.get(plr).calm = on == true
+	Data.touch(plr)
+	return true
+end
+
 -- CRATES ---------------------------------------------------------------------------
 function calls.open(plr, id)
 	local p = Data.get(plr)
@@ -38,6 +45,14 @@ function calls.open(plr, id)
 			out.petals = L.Rarity[rarity].petals
 			p.petals += out.petals
 		else p.looks[item.id] = true end
+	elseif item.weapon then
+		if p.weapons[item.weapon] then
+			out.petals = L.Rarity[rarity].petals
+			p.petals += out.petals
+		else
+			W.grant(plr, item.weapon)
+			calls.carry(plr, item.weapon)
+		end
 	else give(plr, item.id, item.n) end
 	p.opened += 1
 	Data.touch(plr)
@@ -50,9 +65,30 @@ function calls.open(plr, id)
 	return true, out
 end
 
--- Any look from the crates can also be bought outright with petals, which come from duplicates.
+-- Chooses which crate weapon to carry.
+function calls.carry(plr, id)
+	local p, a = Data.get(plr), W.ammo[plr]
+	if type(id) ~= "string" or not L.relic[id] or not p.weapons[id] then return false end
+	p.carry = id
+	if a and L.relic[a.held] then a.held = id end
+	if a and W.armed(plr) then W.hold(plr, a.held) end
+	Data.touch(plr)
+	return true
+end
+
+-- Any look or weapon from the crates can also be bought outright with petals, which come from duplicates.
 function calls.unlock(plr, id)
 	local p, k = Data.get(plr), type(id) == "string" and L.look[id]
+	local relic = type(id) == "string" and L.relic[id:match("^weapon_(.+)") or ""]
+	if relic then
+		local price = L.cost(relic)
+		if p.weapons[relic.id] then return false end
+		if p.petals < price then return false, "You need " .. price .. " petals" end
+		p.petals -= price
+		W.grant(plr, relic.id)
+		calls.carry(plr, relic.id)
+		return true, C.Weapons[relic.id].name .. " is yours"
+	end
 	if not k or k.shop or p.looks[id] then return false end
 	local cost = L.cost(k)
 	if p.petals < cost then return false, "You need " .. cost .. " petals" end
@@ -287,12 +323,13 @@ function calls.tryPack(plr, key)
 	return true
 end
 
-function R.join(plr)
+function R.join(plr, lobby: boolean?)
 	local p = Data.get(plr)
 	if not p then return end
-	R.newDay(plr)
+	if not lobby then R.newDay(plr) end -- jobs follow the farm's own days
 	catchUp(p)
 	plr:SetAttribute("Gift", p.daily.last < today())
+	if plr:FindFirstChild("leaderstats") then return end
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, q in { { "Nights", "nights" }, { "Kills", "kills" } } do

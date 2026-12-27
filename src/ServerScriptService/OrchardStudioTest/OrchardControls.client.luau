@@ -43,6 +43,7 @@ end
 local toggle=button(90,"Hacks • OFF")
 local build=button(133,"Test turrets")
 local mix=button(176,"Mix seeds")
+local horde=button(305,"12 zombies • V")
 -- Flight and super speed, for looking around the map in Studio. Z flies, C is super speed.
 local UIS=game:GetService("UserInputService")
 local FLY,FLY_FAST,RUN=140,340,130
@@ -71,12 +72,13 @@ local function setFly(on)
  elseif hum then hum:ChangeState(Enum.HumanoidStateType.Freefall) end
  show()
 end
+horde.Activated:Connect(function() event:FireServer("horde") end)
 local function setFast(on) running=on show() end
 fly.Activated:Connect(function() setFly(not flying) end)
 fast.Activated:Connect(function() setFast(not running) end)
 UIS.InputBegan:Connect(function(input,used)
  if used or UIS:GetFocusedTextBox() then return end
- if input.KeyCode==Enum.KeyCode.Z then setFly(not flying) elseif input.KeyCode==Enum.KeyCode.C then setFast(not running) end
+ if input.KeyCode==Enum.KeyCode.Z then setFly(not flying) elseif input.KeyCode==Enum.KeyCode.C then setFast(not running) elseif input.KeyCode==Enum.KeyCode.V and p:GetAttribute("OrchardTesting") then event:FireServer("horde") end
 end)
 p.CharacterRemoving:Connect(function() flying=false push=nil turn=nil show() end)
 Run.PreSimulation:Connect(function()
@@ -110,7 +112,7 @@ local function update(on)
  skins(on)
  toggle.Text=on and "Hacks • ON" or "Hacks • OFF"
  toggle.BackgroundColor3=on and Color3.fromRGB(29,113,76) or Color3.fromRGB(45,36,33)
- build.Visible=on mix.Visible=on place(on)
+ build.Visible=on mix.Visible=on horde.Visible=on place(on)
 end
 local d=p:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local kit=require(d.Kit)

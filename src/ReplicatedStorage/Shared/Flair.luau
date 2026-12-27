@@ -8,7 +8,8 @@ local moving = { mag = true, slide = true, pump = true, drum = true }
 -- Paints a weapon model. Pieces that move get the trim color.
 function F.paint(model, id: string?)
 	local k = id and L.look[id]
-	if not k or k.kind ~= "wrap" then return end
+	-- crate weapons keep their own colors
+	if not k or k.kind ~= "wrap" or model:GetAttribute("Ashfall") then return end
 	for _, d in model:GetDescendants() do
 		if d:IsA("MeshPart") or d:IsA("PartOperation") then
 			local trim = moving[d.Name]
@@ -70,7 +71,7 @@ function F.aura(char, id: string?)
 	m.Parent = char
 end
 
--- The box a prize comes in, one look for each rarity (Assets.CR_COMMON to CR_LEGENDARY). nil until those are imported.
+-- One of the five crate models (Assets.CR_COMMON to CR_LEGENDARY). nil until those are imported.
 function F.box(rarity: number): Model?
 	local made = RS.Assets:FindFirstChild("CR_" .. ({ "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "LEGENDARY" })[rarity])
 	return made and made:Clone() or nil

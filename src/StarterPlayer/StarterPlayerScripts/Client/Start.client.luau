@@ -14,6 +14,10 @@ local Day = require(Client:WaitForChild("Day"))
 local Night = require(Client:WaitForChild("Night"))
 local Menus = require(Client:WaitForChild("Menus"))
 local Rewards = require(Client:WaitForChild("Rewards"))
+local Intro = require(Client:WaitForChild("Intro"))
+local Lobby = require(Client:WaitForChild("Lobby"))
+local Barrier = require(Client:WaitForChild("Barrier"))
+require(Client:WaitForChild("Box"))
 local make, col = Kit.make, Kit.color
 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
@@ -23,10 +27,12 @@ local push = {}
 function push.Profile(p)
 	local gained = Kit.profile and p.coins - Kit.profile.coins or 0
 	Kit.profile = p
+	require(Client.Glow).calm = p.calm == true
 	if gained > 0 and not Kit.night() then Kit.sound("coin") end
 	Hud.refresh()
 	Menus.refresh()
 	Rewards.refresh()
+	Night.refresh()
 	Puppets.refreshHearts()
 end
 function push.Ammo(a)
@@ -37,7 +43,7 @@ function push.Toast(text, kind) Hud.toast(text, kind) end
 function push.Gain(id, n, pos) Hud.gain("+" .. n .. " " .. C.itemName(id), pos) end
 function push.Rare(crop, pos)
 	local r = C.RareSeeds[crop]
-	Hud.banner(r.name .. "!", "A rare seed. Mix two at the cauldron west of the Heart Tree", r.color, 4)
+	Hud.banner(r.name .. "!", "A rare seed. Mix two at the cauldron on the farm", r.color, 4)
 	Hud.gain("+1 " .. r.name, pos + Vector3.new(0, 2, 0), r.color)
 	Fx.ring(pos + Vector3.new(0, 0.6, 0), 10, r.color, 0.9)
 	Fx.burst(pos + Vector3.new(0, 2, 0), r.color, 22, 30, 0.6)
@@ -55,9 +61,17 @@ function push.Coins(n)
 	chain, chainAt = chain + n, os.clock()
 	Hud.toastCoins(chain)
 end
+push.Travel = Lobby.travel
 function push.Warn()
-	Hud.banner("Dusk is near", "The Heart Tree is running out of sunlight", Color3.fromRGB(255, 160, 90))
+	Hud.banner("Dusk is near", "At eight everyone is taken to the arena. Place your turrets there now", Color3.fromRGB(255, 160, 90))
 	Kit.sound("bell")
+end
+function push.Homeward()
+	Hud.fade(2.8)
+end
+-- a weapon from the mystery box goes straight into your hands during a fight
+function push.BoxTaken(id)
+	task.delay(0.1, function() if Kit.armed() and Kit.profile and table.find(Night.owned(), id) and Night.held ~= id then Night.equip(id) end end)
 end
 function push.Slept()
 	Hud.fade(3.6)
@@ -73,10 +87,12 @@ end
 function push.Dusk(day)
 	Kit.sound("bell")
 	Hud.fade(3.2)
-	task.delay(0.7, function() Hud.banner("Night " .. day, "The barrier is down. Protect the Heart Tree", col.bad, 4) end)
+	task.delay(0.7, function() Hud.banner("Night " .. day, "They are coming. Protect the Heart Tree", col.bad, 4) end)
+	task.delay(6, Hud.stay)
 end
 function push.Dawn(day)
-	Hud.banner("Day " .. day, State:GetAttribute("Weather") == "Rain" and "Rain waters every crop today" or "The barrier shines again", col.gold)
+	Intro.dawn()
+	Hud.banner("Day " .. day, State:GetAttribute("Weather") == "Rain" and "Back on the farm, and rain waters every crop" or "Back on the farm. Grow, trade, explore or build up the arena", col.gold)
 	Kit.sound("coin", nil, 0.6)
 	local e = C.Events[State:GetAttribute("Event") or ""]
 	if e then task.delay(4, function() Hud.banner("Tonight: " .. e.name, e.desc, e.color, 3.6) end) end
@@ -85,7 +101,7 @@ function push.Wave(w, total, names, boss)
 	Hud.banner(boss or "Wave " .. w, "From the " .. table.concat(names, ", "):lower() .. (#names > 1 and " gates" or " gate"), boss and col.bad or col.text)
 	Kit.sound("groan", nil, 0.8)
 end
-function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Repair the gates and restock", col.good, 2.2) end
+function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Repair the gates, restock or try the mystery box", col.good, 2.2) end
 function push.NightOver(won, day, n)
 	if won then Hud.banner("You survived night " .. day, "+" .. n .. " coins", col.gold, 4)
 	else Hud.banner("The Heart Tree fell dark", n .. " crops withered. It will recover by morning", col.bad, 4) end
@@ -111,6 +127,7 @@ Kit.Net.Push.OnClientEvent:Connect(function(name, ...)
 end)
 Hud.equip = Night.equip
 Hud.start()
+require(Client:WaitForChild("Glow")).start()
 Fx.start()
 Puppets.start()
 Night.start()
@@ -118,7 +135,21 @@ Day.start()
 Menus.start()
 Rewards.start()
 Rewards.refresh()
-task.spawn(function() while not Kit.call("hello") do task.wait(0.5) end end)
+Barrier.start()
+local function hello() task.spawn(function() while not Kit.call("hello") do task.wait(0.5) end end) end
+hello()
+Lobby.arrive()
+task.spawn(function()
+	if Kit.hub() then
+		Lobby.start()
+		Intro.title(Lobby.view)
+		-- a real ride ends in another server. Only a Studio test goes on from here
+		while Kit.hub() do State:GetAttributeChangedSignal("Role"):Wait() end
+		Lobby.stop()
+		hello()
+	end
+	Intro.farm()
+end)
 
 -- Shared keys
 local common = Kit.Inputs:WaitForChild("Common")
@@ -141,20 +172,23 @@ common.Draw.Pressed:Connect(function() Kit.draw(not Kit.drawn) end)
 
 -- Touch buttons, shown only while touch is the preferred input
 local touch = make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -170), Size = UDim2.fromOffset(250, 170), BackgroundTransparency = 1, Parent = Kit.gui })
-local function pad(text, x, y, size, context, action)
-	local b = make("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(size, size), Text = text, Font = Kit.head, TextSize = 18, BackgroundColor3 = col.bg, BackgroundTransparency = 0.3, Round = size / 2, Line = col.line, Parent = touch })
+local function pad(art, x, y, size, context, action)
+	local b = make("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(size, size), BackgroundColor3 = col.bg, BackgroundTransparency = 0.45, Round = size / 2, Parent = touch })
+	Kit.picture("touch_button", { Size = UDim2.fromScale(1, 1), Parent = b })
+	Kit.picture(art, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.6), Parent = b })
 	Kit.Inputs[context][action].Touch.UIButton = b
 	return b
 end
-local nightPads = { pad("Fire", 150, 60, 96, "Night", "Fire"), pad("Reload", 66, 86, 70, "Night", "Reload"), pad("Swap", 166, 0, 58, "Night", "Swap"), pad("Aim", 92, 18, 58, "Night", "Aim") }
-local dayPads = { pad("Turn", 166, 0, 58, "Day", "Rotate"), pad("Stop", 98, 0, 58, "Day", "Cancel") }
-pad("Run", 0, 100, 60, "Common", "Sprint")
+local nightPads = { pad("icon_target", 150, 60, 96, "Night", "Fire"), pad("icon_reload", 66, 86, 70, "Night", "Reload"), pad("icon_swap", 166, 0, 58, "Night", "Swap"), pad("crosshair", 92, 18, 58, "Night", "Aim") }
+local dayPads = { pad("icon_turn", 166, 0, 58, "Day", "Rotate"), pad("icon_close", 98, 0, 58, "Day", "Cancel") }
+pad("icon_run", 0, 100, 60, "Common", "Sprint")
 local function pads()
-	touch.Visible = UIS.PreferredInput == Enum.PreferredInput.Touch
+	touch.Visible = UIS.PreferredInput == Enum.PreferredInput.Touch and not Kit.hub()
 	for _, b in nightPads do b.Visible = Kit.armed() end
 	for _, b in dayPads do b.Visible = not Kit.armed() end
 end
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(pads)
 State:GetAttributeChangedSignal("Phase"):Connect(pads)
+State:GetAttributeChangedSignal("Role"):Connect(pads)
 Kit.armedChanged.Event:Connect(pads)
 pads()

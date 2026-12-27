@@ -236,32 +236,30 @@ return function()
 	end
 	local spots = folder(farm, "Spots")
 	local function spot(n, x, z, reach, y) part(spots, n, V(1, 1, 1), CF(x, y or 5, z), nil, nil, nil, ghost):SetAttribute("Reach", reach) end
-	put(farm, "P_BIN", 108, -88, facing(108, -88, 40, -40), 1.5, true, 0, 2) spot("Bin", 108, -88, 15)
-	put(farm, "P_WORKBENCH", -112, -92, facing(-112, -92, -40, -40), 1.5, true, 0, 2) spot("Bench", -112, -92, 15)
-	put(farm, "P_CRATE", -80, -80, facing(-80, -80, -100, -100), 1.3, true, 0, 2) spot("Crate", -80, -80, 12)
+	-- the farm: these stand in the yard, everything after them in the arena
+	put(farm, "P_BIN", 403, -144, facing(403, -144, 425, -186), 1.5, true, 0, 2) spot("Bin", 403, -144, 15)
+	put(farm, "P_WORKBENCH", 384, -236, facing(384, -236, 425, -186), 1.5, true, 0, 2) spot("Bench", 384, -236, 15)
+	spot("Crate", -80, -80, 12) -- Server.Box builds the mystery box here
 	put(farm, "P_AMMO", -80, 80, 0, 1.3, true, 0, 2) spot("Ammo", -80, 80, 12)
 	-- inside the shed: the workshop bench, and a cot to sleep in
 	local bench, cot = P.inside("barn", 0, 27), P.inside("barn", -23, -24)
 	spot("Shed", bench.X, bench.Z, 15, bench.Y + 3)
 	spot("Cot", cot.X, cot.Z, 9, cot.Y + 1.5)
-	-- the altar: offerings by day, the Sunburst by night
-	part(farm, "AltarBase", V(1.4, 13, 13), CF(0, 2.6, 102) * CFrame.Angles(0, 0, rad(90)), rgb(132, 128, 138), M.Slate, "Cylinder")
-	part(farm, "Altar", V(3.4, 6, 6), CF(0, 5, 102) * CFrame.Angles(0, 0, rad(90)), rgb(158, 152, 160), M.Cobblestone, "Cylinder")
-	B.light(part(farm, "AltarFire", V(3, 3, 3), CF(0, 7.4, 102), rgb(52, 38, 34), M.Slate, "Ball"), rgb(255, 140, 70), 30, 0.9)
-	spot("Tree", 0, 102, 14, 6)
-	-- small fires on the altar and the planter's coals
+	-- the planter's rim, on all four sides: offerings by day, the Sunburst by night
+	for i, q in { { 0, 73 }, { 73, 0 }, { 0, -73 }, { -73, 0 } } do spot(i == 1 and "Tree" or "Tree" .. i, q[1], q[2], 14, 6) end
+	-- small fires on the planter's coals
 	for _, d in farm:GetDescendants() do
-		if d.Name == "AltarFire" or d.Name == "Orb" and d:IsA("BasePart") then
+		if d.Name == "Orb" and d:IsA("BasePart") then
 			local f = Instance.new("Fire")
-			f.Size, f.Heat, f.Color, f.SecondaryColor, f.Parent = d.Name == "Orb" and 3 or 5, 5, rgb(236, 128, 52), rgb(120, 48, 24), d
+			f.Size, f.Heat, f.Color, f.SecondaryColor, f.Parent = 3, 5, rgb(236, 128, 52), rgb(120, 48, 24), d
 		end
 	end
 	-- the mixing cauldron: a pot of light on a stone ring, under an arch hung with the five tier colours
 	do
-		local mx, mz = -104, 44
+		local mx, mz = 345, -165
 		local mo = Instance.new("Model")
 		mo.Name = "Mixer"
-		local cf = CF(mx, 2, mz) * CFrame.Angles(0, facing(mx, mz, 0, 0), 0)
+		local cf = CF(mx, 2, mz) * CFrame.Angles(0, facing(mx, mz, 425, -186), 0)
 		local flat, iron = CFrame.Angles(0, 0, rad(90)), rgb(62, 58, 74)
 		local noHit = { CanCollide = false, CanQuery = false, CanTouch = false }
 		part(mo, "Step", V(0.8, 17, 17), cf * CF(0, 0.3, 0) * flat, rgb(132, 128, 138), M.Slate, "Cylinder")
@@ -432,6 +430,7 @@ return function()
 	local nat = folder(map, "Nature")
 	local clear = { { 0, 0, 345 }, { P.Town.X, 0, 372 }, { 0, 1270, 200 }, { 0, -1270, 190 }, { -1270, 0, 100 }, { 430, -760, 50 }, { 385, 965, 125 }, { -850, 850, 85 } }
 	local function free(x, z)
+		if x > 299 and x < 586 and z > -351 and z < -34 then return false end -- the farm
 		for _, c in clear do if (x - c[1]) ^ 2 + (z - c[2]) ^ 2 < c[3] ^ 2 then return false end end
 		local y, mat, nrm = ground(x, z)
 		if y < 2.2 or y > 190 or nrm.Y < 0.72 or mat == M.Water or mat == M.Sand then return false end
@@ -515,6 +514,8 @@ return function()
 	local ruins = require(SS.Tools.Ruins:Clone())
 	ruins.age()
 	ruins.build()
+	require(SS.Tools.Arrival:Clone()).build()
+	require(SS.Tools.Homestead:Clone()).build()
 	local n = 0
 	for _, d in workspace:GetDescendants() do if d:IsA("BasePart") then n += 1 end end
 	return "parts " .. n .. ", nature " .. placed .. ", blossom clusters " .. #tips

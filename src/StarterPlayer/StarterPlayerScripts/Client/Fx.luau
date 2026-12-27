@@ -4,12 +4,22 @@ local Lighting = game:GetService("Lighting")
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Kit = require(script.Parent.Kit)
+local G = require(script.Parent.Glow)
 local rgb = Color3.fromRGB
 
 local Fx = {}
+local Puppets = require(script.Parent.Puppets)
 local bin = Instance.new("Folder")
 bin.Name = "Fx"
 bin.Parent = workspace
+Fx.bin = bin
+local groundOnly = RaycastParams.new()
+groundOnly.FilterDescendantsInstances = { bin }
+-- what a ray that looks for the floor should skip
+function Fx.ground(): RaycastParams
+	groundOnly.FilterDescendantsInstances = { bin, workspace:FindFirstChild("Puppets"), workspace:FindFirstChild("Glow"), Kit.player.Character, workspace.CurrentCamera }
+	return groundOnly
+end
 
 function Fx.part(size, cf, color, mat, shape)
 	local p = Instance.new("Part")
@@ -57,8 +67,9 @@ end
 function Fx.boom(pos: Vector3, radius: number, color: Color3)
 	local p = Fx.part(Vector3.one * 2, CFrame.new(pos), color, Enum.Material.Neon, BALL)
 	Kit.tween(p, 0.35, { Size = Vector3.one * radius * 1.5, Transparency = 1 }).Completed:Once(function() p:Destroy() end)
-	Fx.burst(pos, color, 10, 32, 1)
-	Fx.ring(pos, radius, color, 0.4)
+	Fx.burst(pos, color, 7, 32, 1)
+	G.blast(pos, radius, color, math.clamp(radius / 14, 0.4, 1.2))
+	Puppets.blast(pos, radius, 22)
 	Kit.sound("boom", pos, 1.2)
 end
 
@@ -74,6 +85,19 @@ local function fly(from: Vector3, to: Vector3, time: number, arc: number, size: 
 		p:Destroy()
 		if done then done() end
 	end)
+	return p
+end
+
+Fx.fly = fly
+-- One of the moving pictures, worn by a part for as long as it lives
+function Fx.film(part: BasePart, tex: string, size: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.FlipbookLayout, e.FlipbookMode, e.FlipbookFramerate = G.tex[tex], Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.Loop, NumberRange.new(16)
+	e.Lifetime, e.Speed, e.Rate, e.LockedToPart, e.Size = NumberRange.new(2), NumberRange.new(0), 0.5, true, NumberSequence.new(size)
+	e.LightEmission, e.LightInfluence, e.Brightness = 0.65, 0, 1.2
+	e.Parent = part
+	e:Emit(1)
+	return e
 end
 
 -- TURRETS: heads turn, recoil and settle ------------------------------------------
@@ -134,7 +158,13 @@ function on.Turret(model, id, at)
 end
 function on.Boom(pos, r, color) Fx.boom(pos, r, color) end
 function on.Plank(pos) Fx.burst(pos, rgb(160, 110, 70), 10, 26, 1) Kit.sound("thud", pos) end
-function on.Spit(from, to) fly(from, to, 0.45, 6, 1.2, rgb(150, 230, 80), function() Fx.burst(to, rgb(150, 230, 80), 5, 14, 0.4) end) end
+function on.Spit(from, to)
+	local p = fly(from, to, 0.45, 6, 0.7, rgb(150, 230, 80), function()
+		Fx.burst(to, rgb(150, 230, 80), 5, 14, 0.4)
+		G.emit(to, 1, { tex = "goo", color = Color3.new(1, 1, 1), size = { 2, 4 }, life = { 0.35, 0.4 }, speed = { 0, 0.1 } })
+	end)
+	Fx.film(p, "goo", 2.6)
+end
 -- bark and petals fly off where a zombie hits the Heart Tree
 local PETAL, BARK = rgb(255, 170, 214), rgb(120, 62, 50)
 function on.TreeHit(at, kind)
@@ -204,7 +234,11 @@ function on.Opened(pos, rarity)
 		local c = RARITY[rarity].color
 		Fx.ring(pos - Vector3.new(0, 2, 0), 6 + rarity * 4, c, 0.8)
 		Fx.burst(pos + Vector3.new(0, 3, 0), c, 8 + rarity * 5, 22 + rarity * 5, 0.6)
-		if rarity >= 4 then Fx.beam(pos, pos + Vector3.new(0, 120, 0), c, 3, 1.4) end
+		G.emit(pos + Vector3.new(0, 4, 0), 3 + rarity * 2, { tex = "flare", color = c:Lerp(Color3.new(1, 1, 1), 0.3), to = c, size = { 1.6, 0 }, life = { 0.6, 1.2 }, speed = { 5, 14 }, fall = 5 })
+		if rarity >= 4 then
+			G.emit(pos + Vector3.new(0, 5, 0), 1, { tex = "box", color = Color3.new(1, 1, 1), size = { 10, 15 }, life = { 0.66, 0.66 }, speed = { 0, 0.1 }, still = true })
+			Fx.beam(pos, pos + Vector3.new(0, 120, 0), c, 3, 1.4)
+		end
 	end)
 end
 function on.Drop(pos, id)
@@ -212,6 +246,7 @@ function on.Drop(pos, id)
 	Fx.beam(pos, pos + Vector3.new(0, 90, 0), c, 2.2, 3)
 	Fx.ring(pos + Vector3.new(0, 0.5, 0), 9, c, 0.7)
 	Fx.burst(pos + Vector3.new(0, 2, 0), c, 14, 28, 0.6)
+	G.emit(pos + Vector3.new(0, 3, 0), 8, { tex = "flare", color = Color3.new(1, 1, 1), to = c, size = { 1.8, 0 }, life = { 0.7, 1.6 }, speed = { 3, 10 }, fall = -2 })
 	Kit.sound("coin", pos, 0.6)
 end
 function on.Scream(pos)
@@ -224,11 +259,15 @@ function on.LevelUp(pos)
 	Fx.burst(pos + Vector3.new(0, 3, 0), Kit.color.gold, 12, 24, 0.5)
 	Kit.sound("coin", pos)
 end
+-- Crate weapons are drawn by Client.ArcanaFx, which adds to this table.
+function Fx.muzzle(): Vector3 return workspace.CurrentCamera.CFrame.Position end -- set by Night
+function Fx.relic(_id: string, _from: Vector3, _dir: Vector3) end -- set by ArcanaFx
 function on.Shot(plr, id, tip)
 	local held = plr.Character and plr.Character:FindFirstChild("HeldWeapon")
 	if not held or C.Weapons[id].melee then return end
 	local from = held:GetPivot().Position
 	Fx.beam(from, tip, C.Weapons[id].color, 0.14, 0.12)
+	G.shot(from, (tip - from).Unit, C.Weapons[id].color, 0.4)
 	Kit.sound("shot", from)
 end
 function on.Crate(pos, got)
@@ -251,6 +290,11 @@ function Fx.sunburst()
 	local wave = Fx.part(Vector3.one * 20, CFrame.new(0, 20, 0), rgb(255, 225, 130), Enum.Material.ForceField, BALL)
 	Kit.tween(wave, 1.1, { Size = Vector3.one * (C.WallRadius * 2 + 80) }, Enum.EasingStyle.Quad).Completed:Once(function() wave:Destroy() end)
 	Fx.ring(Vector3.new(0, 3, 0), C.WallRadius, rgb(255, 214, 100), 1.1)
+	-- flowers of green light open around the tree
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2
+		G.emit(Vector3.new(math.cos(a) * 34, 15, math.sin(a) * 34), 1, { tex = "bloom", color = Color3.new(1, 1, 1), size = { 8, 15 }, life = { 1.4, 1.4 }, speed = { 3, 4 }, spread = 0, still = true })
+	end
 	Kit.sound("boom", nil, 0.5)
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Brightness, cc.TintColor, cc.Parent = 0.6, rgb(255, 230, 170), Lighting
@@ -311,7 +355,8 @@ function Fx.start()
 		if grade then Kit.tween(grade, 2.5, { Saturation = night and -0.15 or -0.28, Contrast = night and 0.08 or 0.12, TintColor = night and rgb(236, 242, 255) or rgb(250, 236, 214) }) end
 		if clouds then Kit.tween(clouds, 2.5, { Cover = night and 0.5 or 0.74, Color = night and rgb(84, 88, 120) or rgb(186, 166, 140) }) end
 		if night then
-			Kit.tween(dome, 1.6, { Size = Vector3.new(12, 0.1, 12), Transparency = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			-- the barrier rises over the farm for the night. Up close Client.Barrier draws it
+			Kit.tween(dome, 3, { Size = Vector3.one * (C.WallRadius * 2 + 12), Transparency = 0.82 }, Enum.EasingStyle.Quart)
 			Kit.tween(Lighting, 2.5, { Ambient = rgb(74, 82, 100), OutdoorAmbient = rgb(88, 98, 122), Brightness = 1.9, ExposureCompensation = 0.4 })
 			Kit.tween(atmos, 2.5, { Density = 0.36, Haze = 1.4, Color = rgb(78, 88, 108), Decay = rgb(28, 32, 44) })
 			Kit.tween(glow, 2, { Brightness = 0.2, Color = rgb(150, 170, 200) })
@@ -323,7 +368,7 @@ function Fx.start()
 				Kit.tween(atmos, 4, { Color = rgb(150, 52, 50), Decay = rgb(70, 16, 18) })
 			elseif event == "gilded" then Kit.tween(Lighting, 4, { OutdoorAmbient = rgb(124, 112, 88) }) end
 		else
-			Kit.tween(dome, 2.2, { Size = Vector3.one * (C.WallRadius * 2 + 12), Transparency = 0.6 }, Enum.EasingStyle.Quart)
+			Kit.tween(dome, 2.2, { Size = Vector3.new(12, 0.1, 12), Transparency = 1 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
 			local rain = Kit.State:GetAttribute("Weather") == "Rain"
 			Kit.tween(Lighting, 2.5, { Ambient = rgb(80, 75, 68), OutdoorAmbient = rgb(116, 107, 94), Brightness = rain and 1.3 or 1.9, ExposureCompensation = 0 })
 			Kit.tween(atmos, 2.5, { Density = rain and 0.44 or 0.36, Haze = rain and 2.8 or 2.2, Color = rgb(206, 182, 148), Decay = rgb(130, 104, 78) })
@@ -334,7 +379,8 @@ function Fx.start()
 		for _, l in blossom do Kit.tween(l, 2.5, { Brightness = night and 0.12 or 0.1 }) end
 	end
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
-	phase()
+	Kit.State:GetAttributeChangedSignal("Role"):Connect(function() if not Kit.hub() then phase() end end)
+	if not Kit.hub() then phase() end
 
 	local drops = Fx.part(Vector3.new(90, 1, 90), CFrame.new(), Color3.new(), nil)
 	drops.Transparency = 1
@@ -362,10 +408,11 @@ function Fx.start()
 		local target = night and 24 or (Kit.State:GetAttribute("Hour") or 6)
 		if math.abs(target - hour) > 12 then hour = target end
 		hour += (target - hour) * math.min(1, dt * 2)
-		Lighting.ClockTime = hour % 24
-		local wet = not night and Kit.State:GetAttribute("Weather") == "Rain"
+		local hub = Kit.hub() -- the depot has its own light and a roof
+		Lighting.ClockTime = hub and 17.6 or hour % 24
+		local wet = not hub and not night and Kit.State:GetAttribute("Weather") == "Rain"
 		rain.Enabled = wet
-		ash.Enabled = not night and not wet
+		ash.Enabled = not hub and not night and not wet
 		if not night then drops.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, wet and 34 or 22, 0)) end
 		for model, h in heads do
 			if not model.Parent then

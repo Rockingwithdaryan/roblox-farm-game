@@ -64,7 +64,7 @@ local function work(plot)
 	busy = false
 	if ok then
 		gesture.t, gesture.kind = os.clock(), what
-		Hud.steps[what] = true
+		Hud.did(what)
 		effects[what](plot.Position + Vector3.new(0, 0.5, 0))
 	elseif what then
 		Hud.toast(what)
@@ -76,6 +76,7 @@ function Day.stop()
 	if ghost then ghost.model:Destroy() ghost = nil end
 	placing = nil
 end
+function Day.placing(): boolean return placing ~= nil end
 function Day.place(kind: string, id: string)
 	Day.stop()
 	if Kit.night() then return Hud.toast("You can only build in the day", "bad") end
@@ -127,6 +128,7 @@ local function confirm(at: Vector2?)
 	busy = false
 	if why then Hud.toast(why, ok and "good" or "bad") end
 	if ok then
+		Hud.did("place_" .. placing.kind)
 		Kit.sound("thud", pos)
 		Fx.ring(pos + Vector3.new(0, 0.4, 0), 6, Kit.color.good, 0.5)
 		local more

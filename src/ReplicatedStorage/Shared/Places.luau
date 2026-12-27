@@ -27,8 +27,8 @@ P.Buildings = {
 	town("cottage7", "cottage", 90, 290, 46, 38, 18, { roof = "brown" }),
 	town("cottage8", "cottage", 285, -150, 46, 38, 18, { roof = "green" }),
 	-- on the farm
-	{ id = "keeper", kind = "keeper", x = 105, z = 210, y = 2, fx = 0, fz = 210, w = 40, d = 34, h = 18, sign = "Keeper's Cottage", roof = "purple" },
-	{ id = "barn", kind = "barn", x = -140, z = -145, y = 2, fx = -140, fz = 0, w = 62, d = 74, h = 26, roof = "slate", wall = "red", doorW = 20, doorH = 20 },
+	{ id = "keeper", kind = "keeper", x = 520, z = -185, y = 2, fx = 0, fz = -185, w = 40, d = 34, h = 18, sign = "Keeper's Cottage", roof = "purple" },
+	{ id = "barn", kind = "barn", x = 350, z = -292, y = 2, fx = 350, fz = 0, w = 62, d = 74, h = 26, roof = "slate", wall = "red", doorW = 20, doorH = 20 },
 	-- Reedwater, the lakeside hamlet
 	{ id = "reed1", kind = "cottage", x = 345, z = 900, y = 8, fx = 410, fz = 960, w = 44, d = 38, h = 18, roof = "blue" },
 	{ id = "reed2", kind = "cottage", x = 335, z = 1010, y = 8, fx = 410, fz = 960, w = 46, d = 38, h = 18, roof = "brown" },

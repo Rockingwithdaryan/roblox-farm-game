@@ -7,6 +7,7 @@ local Farm = require(script.Parent.Farm)
 local Z = require(script.Parent.Zombies)
 local T = require(script.Parent.Turrets)
 local W = require(script.Parent.Combat)
+local Box = require(script.Parent.Box)
 local State = RS.State
 local Net = RS.Net
 
@@ -138,6 +139,7 @@ function calls.buy(plr, id, item, amount)
 			Data.touch(plr)
 			return true, d.name .. " is now level " .. level + 1
 		end
+		if d.relic then return false, "That one only comes from crates" end
 		if h < (d.hearts or 0) then return false, "Needs " .. d.hearts .. " hearts" end
 		if not Data.spend(plr, C.price(d.price, h)) then return false, "Not enough coins" end
 		W.grant(plr, item)
@@ -189,8 +191,9 @@ end
 local spots = workspace.Farm.Spots
 
 function calls.sell(plr, item, amount)
-	if not nearPart(plr, spots.Bin) then return false end
-	local price = type(item) == "string" and C.sellPrice(item)
+	local town = spots:FindFirstChild("Market") ~= nil and nearPart(plr, spots.Market)
+	if not town and not nearPart(plr, spots.Bin) then return false end
+	local price = type(item) == "string" and C.sellPrice(item, town)
 	if not price then return false end
 	local n = math.min(whole(amount), Data.count(plr, item))
 	if n < 1 or not Data.take(plr, item, n) then return false, "None left" end
@@ -200,7 +203,8 @@ function calls.sell(plr, item, amount)
 end
 
 function calls.feed(plr, item, amount)
-	if not nearPart(plr, spots.Tree) then return false end
+	local at = plr.Character and plr.Character:GetPivot().Position * Vector3.new(1, 0, 1)
+	if not at or at.Magnitude > 96 or at.Magnitude < 1 then return false end
 	local price = type(item) == "string" and C.sellPrice(item)
 	if not price then return false end
 	if State:GetAttribute("Sun") >= C.Tree.pulseNeed and State:GetAttribute("TreeHP") >= Z.treeMax() then return false, "The tree is full of light" end
@@ -208,7 +212,7 @@ function calls.feed(plr, item, amount)
 	if n < 1 or not Data.take(plr, item, n) then return false, "None left" end
 	Z.healTree(price * n * C.Tree.feedHeal)
 	Z.addSun(price * n * C.Tree.feedSun)
-	Net.Fx:FireAllClients("LevelUp", spots.Tree.Position - Vector3.new(0, 3, 0))
+	Net.Fx:FireAllClients("LevelUp", at.Unit * 71 + Vector3.new(0, 3, 0))
 	return true, "The tree drinks it in"
 end
 
@@ -301,45 +305,32 @@ end
 
 function Town.setupSpots()
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
+	if spots:FindFirstChild("Market") then prompt(spots.Market, "Sell your crops", "Town Market", 0, function(plr) Net.Push:FireClient(plr, "Open", "market") end) end
 	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
 	prompt(spots.Bench, "Build turrets", "Workbench", 0, function(plr) Net.Push:FireClient(plr, "Open", "build") end)
 	prompt(spots.Mixer, "Mix rare seeds", "Mixing Cauldron", 0, function(plr)
 		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "The cauldron sleeps at night", "bad") end
 	end)
-	local tree = prompt(spots.Tree, "Offer crops", "Heart Tree Altar", 0, function(plr)
-		if State:GetAttribute("Phase") == "Night" then
-			local ok, why = Z.pulse(plr)
-			if not ok then Data.toast(plr, why, "bad") end
-		else
-			Net.Push:FireClient(plr, "Open", "feed")
+	-- the Heart Tree itself, from any side of its planter
+	for _, spot in spots:GetChildren() do
+		if spot.Name:sub(1, 4) == "Tree" then
+			local tree = prompt(spot, "Offer crops", "Heart Tree", 0, function(plr)
+				if State:GetAttribute("Phase") == "Night" then
+					local ok, why = Z.pulse(plr)
+					if not ok then Data.toast(plr, why, "bad") end
+				else
+					Net.Push:FireClient(plr, "Open", "feed")
+				end
+			end)
+			State:GetAttributeChangedSignal("Phase"):Connect(function() tree.ActionText = State:GetAttribute("Phase") == "Night" and "Release Sunburst" or "Offer crops" end)
 		end
-	end)
-	local function label() tree.ActionText = State:GetAttribute("Phase") == "Night" and "Release Sunburst" or "Offer crops" end
-	State:GetAttributeChangedSignal("Phase"):Connect(label)
+	end
 	prompt(spots.Shed, "Use the workshop", "Salvage Workshop", 0, function(plr) Net.Push:FireClient(plr, "Open", "shed") end)
 	prompt(spots.Ammo, "Refill ammo (" .. C.AmmoCost .. "c)", "Ammo Barrel", 0.3, function(plr)
 		if Data.spend(plr, C.AmmoCost) then W.refill(plr) Data.toast(plr, "Ammo refilled", "good")
 		else Data.toast(plr, "Not enough coins", "bad") end
 	end)
-	prompt(spots.Crate, "See the odds", "Mystery Weapon Crate", 0, function(plr) Net.Push:FireClient(plr, "Open", "mystery") end)
-	local busy = false
-	function calls.mystery(plr)
-		if busy or not nearPart(plr, spots.Crate) then return false end
-		local p = Data.get(plr)
-		local pool, total = {}, 0
-		for id, w in C.CrateOdds do if not p.weapons[id] then pool[id] = w total += w end end
-		if total == 0 then return false, "You already own every weapon" end
-		if not Data.spend(plr, C.CrateCost) then return false, "Not enough coins" end
-		busy = true
-		local roll, got = math.random() * total, nil
-		for id, w in pool do roll -= w got = id if roll <= 0 then break end end
-		Net.Fx:FireAllClients("Crate", spots.Crate.Position, got)
-		task.delay(2.6, function()
-			if plr.Parent then W.grant(plr, got) Data.toast(plr, "The crate gave you the " .. C.Weapons[got].name .. "!", "good") end
-			busy = false
-		end)
-		return true
-	end
+	Box.setup(prompt)
 	local east
 	east = prompt(spots.EastField, "Clear the field (" .. C.EastFieldCost .. "c)", "Overgrown Field", 1, function(plr)
 		if Farm.eastOpen then return end

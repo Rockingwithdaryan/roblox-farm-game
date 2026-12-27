@@ -63,8 +63,17 @@ L.Looks = {
 L.look = {}
 for _, k in L.Looks do L.look[k.id] = k end
 
+-- CRATE WEAPONS -------------------------------------------------------------------
+-- Twelve weapons that only come from crates. Their numbers are in Config.Weapons, their models are Assets.W_<ID>.
+L.Relics = {
+	{ id = "whiteout", rarity = 4 }, { id = "basilisk", rarity = 4 }, { id = "ripsaw", rarity = 4 }, { id = "leviathan", rarity = 4 }, { id = "requiem", rarity = 4 },
+	{ id = "cindermaw", rarity = 5 }, { id = "eventide", rarity = 5 }, { id = "sunfall", rarity = 5 }, { id = "bloodmoon", rarity = 5 }, { id = "encore", rarity = 5 }, { id = "hivequeen", rarity = 5 }, { id = "stormbell", rarity = 5 },
+}
+L.relic = {}
+for _, k in L.Relics do L.relic[k.id] = k end
+
 -- WHAT CRATES HOLD ------------------------------------------------------------------
--- Inside a rarity every entry is equally likely. Looks that aren't in the shop join their rarity's list by themselves.
+-- Inside a rarity every entry is equally likely. Crate weapons, and looks that aren't in the shop, join their rarity's list by themselves.
 L.Pool = {
 	{ { id = "coins", n = 120 }, { id = "scrap", n = 6 }, { id = "seed_tomato", n = 4 }, { id = "seed_corn", n = 3 }, { id = "glowcap", n = 3 } },
 	{ { id = "coins", n = 300 }, { id = "scrap", n = 14 }, { id = "seed_chili", n = 5 }, { id = "sunstone", n = 3 } },
@@ -73,6 +82,7 @@ L.Pool = {
 	{ { id = "coins", n = 4000 }, { id = "mix_pumpkin_sunflower_4", n = 1 } },
 	{ { id = "mix_pumpkin_sunflower_6", n = 1 } },
 }
+for _, k in L.Relics do table.insert(L.Pool[k.rarity], { id = "weapon_" .. k.id, n = 1, weapon = k.id }) end
 for _, k in L.Looks do if not k.shop then table.insert(L.Pool[k.rarity], { id = k.id, n = 1, look = true }) end end
 for id, c in L.Crates do
 	local sum = 0
@@ -93,13 +103,45 @@ end
 function L.chance(crate: string, rarity: number, single: boolean?): number
 	return L.Crates[crate].odds[rarity] / L.Total * 100 / (single and #L.Pool[rarity] or 1)
 end
--- What a look costs in petals, for players who would sooner choose than open crates.
+-- What a look or a crate weapon costs in petals, for players who would sooner choose than open crates.
 function L.cost(k): number return L.Rarity[k.rarity].petals * 6 end
 function L.percent(n: number): string
 	if n == 0 then return "0%" end
 	local digits = math.clamp(math.ceil(-math.log10(n)) + 4, 3, 9)
 	return (string.format("%." .. digits .. "f", n):gsub("0+$", ""):gsub("%.$", "")) .. "%"
 end
+
+-- THE MYSTERY BOX ------------------------------------------------------------------
+-- Stands in the arena. Hold E, it spins, and it gives one weapon.
+-- TO ADD A WEAPON: put it in Config.Weapons, add a line here, and take its share from the others so all the shares add up to L.Total.
+-- share: chances out of L.Total (100000), so 1000 is 1%. The server rolls with this list, and the sign and the menu print it.
+-- Shares never change with what a player owns. A weapon they already have pays back `back` coins and fills their ammo.
+L.Box = {
+	cost = 600, back = 300, spin = 4.6, keep = 12, -- keep: seconds it waits to be taken. After that it is handed over anyway
+	weapons = {
+		{ id = "harrow", rarity = 1, share = 30000 },
+		{ id = "husker", rarity = 2, share = 27000 },
+		{ id = "longstalk", rarity = 2, share = 22000 },
+		{ id = "gourd", rarity = 3, share = 14000 },
+		{ id = "sunlance", rarity = 3, share = 6900 },
+	},
+	relics = { [4] = 13, [5] = 5 }, -- each crate weapon's share, by rarity: 0.1% for all twelve together
+}
+for _, k in L.Relics do table.insert(L.Box.weapons, { id = k.id, rarity = k.rarity, share = L.Box.relics[k.rarity], relic = true }) end
+do
+	local sum = 0
+	for _, w in L.Box.weapons do sum += w.share end
+	assert(sum == L.Total, "The mystery box's shares add up to " .. sum .. ", not " .. L.Total)
+end
+function L.rollBox(rng: Random)
+	local r, at = rng:NextInteger(1, L.Total), 0
+	for _, w in L.Box.weapons do
+		at += w.share
+		if r <= at then return w end
+	end
+	error("odds")
+end
+function L.boxChance(w): number return w.share / L.Total * 100 end
 
 -- A gift for coming back on a new calendar day. Missing days never resets it.
 L.Daily = {
