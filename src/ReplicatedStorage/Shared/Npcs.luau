@@ -1,0 +1,99 @@
+-- The people of Mossbrook. home/stroll are world positions; lines unlock with hearts.
+local T = Vector3.new(560, 8, 0) -- town center
+local N = {}
+
+N.TownCenter = T
+N.Order = { "marla", "bram", "juniper", "osric", "pell", "sorrel" }
+N.List = {
+	marla = {
+		name = "Marla Fennick", role = "Seed seller", asset = "NPC_MARLA", shop = "seeds",
+		home = T + Vector3.new(0, 0, -46), stroll = T + Vector3.new(-14, 0, -14),
+		love = { "sunflower", "moonpetal" }, like = { "carrot", "lettuce", "tomato", "berry" }, dislike = { "chili" },
+		reward = { [3] = { "seed_corn", 6 }, [6] = { "seed_sunflower", 6 }, [9] = { "seed_pumpkin", 8 } },
+		lines = {
+			[0] = { "New hands on the old farm! Water every sprout once per stage and it will do right by you.", "Carrots first. Quick to grow, and the turret they make is no joke.", "I only sell the fancy seeds to people I trust. Come say hello more often." },
+			[3] = { "I saw your field from the ridge. Neat rows! My gran would have liked you.", "Between us, corn turrets saved this town one winter." },
+			[6] = { "I named a seedling after you. It is stubborn and it will not stop growing.", "When the barrier drops I leave a candle in the window for you." },
+			[9] = { "Whatever grows here from now on, half of it is thanks to you." },
+		},
+	},
+	bram = {
+		name = "Bram Ironwood", role = "Weaponsmith", asset = "NPC_BRAM", shop = "weapons",
+		home = T + Vector3.new(44, 0, -40), stroll = T + Vector3.new(16, 0, -16),
+		love = { "chili", "sunstone" }, like = { "corn", "pumpkin", "cabbage" }, dislike = { "moonpetal", "lettuce" },
+		reward = { [3] = { "chili", 6 }, [6] = { "sunstone", 4 }, [9] = { "sunstone", 10 } },
+		lines = {
+			[0] = { "Hm. You the one sleeping under that tree? Aim for the head.", "Shotgun for the gates. Rifle for the lanes. Pitchfork for when you forgot both.", "I hammer. You shoot. Good arrangement." },
+			[3] = { "You came back alive again. I am starting to expect it.", "Brutes are slow. Do not let that comfort you." },
+			[6] = { "I used to hold the south gate, you know. Before my knee.", "Bring me sunstone sometime. It rings like a bell on the anvil." },
+			[9] = { "I have made blades for soldiers. I would rather make them for you." },
+		},
+	},
+	juniper = {
+		name = "Juniper Vale", role = "Carpenter", asset = "NPC_JUNIPER", shop = "decor",
+		home = T + Vector3.new(0, 0, 48), stroll = T + Vector3.new(-12, 0, 16),
+		love = { "pumpkin", "glowcap" }, like = { "tomato", "sunflower", "berry" }, dislike = { "cabbage" },
+		reward = { [3] = { "decor_lantern", 2 }, [6] = { "decor_gnome", 1 }, [9] = { "decor_fountain", 1 } },
+		lines = {
+			[0] = { "Zombies are no excuse for an ugly yard.", "Those gate planks? Mine. Hold the prompt at a gate to nail them back up.", "Buy a bench. Sit on it. Radical idea, I know." },
+			[3] = { "I sketched your farm yesterday. I left the zombies out.", "Measure twice, cut once, run if it groans." },
+			[6] = { "I am building something for the plaza. You will be on it. Do not argue." },
+			[9] = { "You make this place feel worth repairing." },
+		},
+	},
+	osric = {
+		name = "Doc Osric", role = "Apothecary", asset = "NPC_OSRIC", shop = "tonics",
+		home = T + Vector3.new(42, 0, 44), stroll = T + Vector3.new(14, 0, 14),
+		love = { "glowcap", "lettuce" }, like = { "moonpetal", "cabbage", "carrot" }, dislike = { "pumpkin" },
+		reward = { [3] = { "glowcap", 6 }, [6] = { "moonpetal", 6 }, [9] = { "seed_sunflower", 10 } },
+		lines = {
+			[0] = { "My tonics are permanent and only slightly alarming.", "The risen avoid sunlight. The tree stores it. Draw your own conclusions.", "Glowcaps grow in the crystal hollow, north of you. Bring gloves." },
+			[3] = { "Your pulse is excellent for someone chased nightly.", "I have a theory the blight began in the south graves." },
+			[6] = { "I tested a cure on a turnip. The turnip is thriving. Progress!" },
+			[9] = { "If I ever do cure this, your name goes in the book beside mine." },
+		},
+	},
+	pell = {
+		name = "Pell Harrow", role = "Innkeeper", asset = "NPC_PELL", shop = "orders",
+		home = T + Vector3.new(56, 0, 4), stroll = T + Vector3.new(20, 0, 0),
+		love = { "corn", "berry" }, like = { "tomato", "pumpkin", "lettuce", "carrot" }, dislike = { "sunstone" },
+		reward = { [3] = { "seed_tomato", 8 }, [6] = { "seed_chili", 8 }, [9] = { "seed_pumpkin", 6 } },
+		lines = {
+			[0] = { "Welcome to the Lantern! I pay double for whatever is on today's menu.", "Bring me my order and I will put in a good word around town.", "Soup solves most things. Not zombies. Most things." },
+			[3] = { "Your usual table is ready. Yes, you have a usual table now.", "Everyone feels safer on the nights they hear your turrets." },
+			[6] = { "I wrote a song about you. It has eleven verses. Sit down." },
+			[9] = { "Family eats free. That means you." },
+		},
+	},
+	sorrel = {
+		name = "Elder Sorrel", role = "Keeper of the Heart Tree", asset = "NPC_SORREL", shop = "tree",
+		home = Vector3.new(24, 2, 24), stroll = Vector3.new(24, 2, 24),
+		love = { "moonpetal", "sunstone" }, like = { "sunflower", "glowcap", "cabbage" }, dislike = { "corn" },
+		reward = { [3] = { "moonpetal", 5 }, [6] = { "sunstone", 5 }, [9] = { "seed_sunflower", 12 } },
+		lines = {
+			[0] = { "The Heart Tree drinks sunlight and breathes it out as the barrier. At night, it must rest.", "Offer it your harvest. It mends its bark and stores light for the Sunburst.", "When its light is full, touch the tree at night. The dead will not enjoy it." },
+			[3] = { "It leans toward you when you pass. You had not noticed?", "Every fifth night the Harvest King walks. Save the Sunburst for him." },
+			[6] = { "I planted nothing here. The tree chose this place, and then it chose you." },
+			[9] = { "I can rest now. The tree has a better keeper." },
+		},
+	},
+}
+
+function N.lineFor(id: string, hearts: number, day: number): string
+	local best = 0
+	for tier in N.List[id].lines do
+		if tier <= hearts and tier > best then best = tier end
+	end
+	local pool = N.List[id].lines[best]
+	return pool[(day - 1) % #pool + 1]
+end
+
+function N.taste(id: string, item: string): string
+	local d = N.List[id]
+	if table.find(d.love, item) then return "love" end
+	if table.find(d.like, item) then return "like" end
+	if table.find(d.dislike, item) then return "dislike" end
+	return "neutral"
+end
+
+return N

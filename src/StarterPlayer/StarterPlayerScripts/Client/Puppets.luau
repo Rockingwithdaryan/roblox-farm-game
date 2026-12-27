@@ -1,0 +1,211 @@
+-- Draws and animates zombies and townsfolk. Every motion here is procedural.
+local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+local C = require(RS.Shared.Config)
+local N = require(RS.Shared.Npcs)
+local Kit = require(script.Parent.Kit)
+
+local P = { live = {} }
+local folder = Instance.new("Folder")
+folder.Name = "Puppets"
+folder.Parent = workspace
+P.folder = folder
+local rad = math.rad
+
+local function build(key: string)
+	local model = Kit.Assets[key]:Clone()
+	local center, size = model:GetBoundingBox()
+	local inv = center:Inverse()
+	local rig = { model = model, size = size, limbs = {}, parts = {}, offsets = {}, limbOf = {} }
+	for _, limb in model:GetChildren() do
+		limb.WorldPivot = CFrame.new()
+		local cf, s = limb:GetBoundingBox()
+		local c = (inv * cf).Position
+		local kind = limb.Name
+		local joint
+		if kind:find("arm") or kind:find("leg") then
+			-- meshes disagree about which side is left, so go by position
+			kind = (kind:find("arm") and "arm" or "leg") .. (c.X < 0 and "L" or "R")
+			joint = c + Vector3.new(0, s.Y * 0.4, 0)
+		elseif kind == "head" then
+			joint = c - Vector3.new(0, s.Y * 0.4, 0)
+		else
+			kind, joint = "torso", c - Vector3.new(0, s.Y * 0.5, 0)
+		end
+		rig.limbs[kind] = { joint = CFrame.new(joint), back = CFrame.new(-joint) }
+		for _, d in limb:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, true
+				d:SetAttribute("Limb", kind)
+				table.insert(rig.parts, d)
+				table.insert(rig.offsets, inv * d.CFrame)
+				table.insert(rig.limbOf, kind)
+			end
+		end
+	end
+	return rig
+end
+
+local function pose(rig, base: CFrame, angles, parts, frames)
+	local at = {}
+	for kind, limb in rig.limbs do
+		local a = angles[kind]
+		at[kind] = a and base * limb.joint * a * limb.back or base
+	end
+	for i, p in rig.parts do
+		table.insert(parts, p)
+		table.insert(frames, at[rig.limbOf[i]] * rig.offsets[i])
+	end
+end
+
+local function tag(rig, text, color)
+	local b = Kit.make("BillboardGui", { Size = UDim2.fromOffset(200, 44), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y / 2 + 1, 0), MaxDistance = 70, Parent = rig.model, Adornee = rig.parts[1] })
+	local name = Kit.make("TextLabel", { Size = UDim2.new(1, 0, 0, 22), Font = Kit.head, TextSize = 18, Text = text, TextColor3 = color, Outline = 2, Parent = b })
+	local sub = Kit.make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 21), TextSize = 14, Outline = 1.5, Parent = b })
+	return b, name, sub
+end
+
+local function addZombie(root)
+	local kind = root:GetAttribute("Kind")
+	local rig = build("Z_" .. kind:upper())
+	local z = { root = root, rig = rig, kind = kind, def = C.Zombies[kind], cf = root.CFrame, phase = math.random() * 6, born = os.clock(), swing = -9, flinch = 0, speed = 0, zombie = true }
+	rig.model:SetAttribute("Id", tonumber(root.Name))
+	rig.model.Name = root.Name
+	local bar = Kit.make("BillboardGui", { Size = UDim2.fromScale(z.def.boss and 9 or 3.4, z.def.boss and 0.7 or 0.36), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y / 2 + 1.4, 0), MaxDistance = 160, Enabled = false, Parent = rig.model, Adornee = rig.parts[1] })
+	local back = Kit.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Kit.color.bg, Parent = bar })
+	local fill = Kit.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Kit.color.bad, Parent = back })
+	root:GetAttributeChangedSignal("HP"):Connect(function()
+		local hp = root:GetAttribute("HP")
+		bar.Enabled = hp > 0
+		fill.Size = UDim2.fromScale(hp, 1)
+		z.flinch = 1
+	end)
+	root:GetAttributeChangedSignal("Swing"):Connect(function()
+		z.swing = os.clock()
+		if math.random() < 0.3 then Kit.sound("groan", root.Position, z.def.boss and 0.6 or 1) end
+	end)
+	root:GetAttributeChangedSignal("Dead"):Connect(function()
+		z.died = os.clock()
+		bar.Enabled = false
+		for _, p in rig.parts do p.CanQuery = false end
+		Kit.sound("thud", root.Position, z.def.boss and 0.5 or 1.2)
+	end)
+	rig.model.Parent = folder
+	P.live[root] = z
+end
+
+local function addNpc(root)
+	local id = root:GetAttribute("Npc")
+	local d = N.List[id]
+	local rig = build(d.asset)
+	rig.model.Name = id
+	local b, _, sub = tag(rig, d.name, Kit.color.gold)
+	local function hearts()
+		local h = C.hearts(Kit.profile and Kit.profile.friends[id] or 0)
+		sub.Text = d.role .. (h > 0 and "  \u{2665}" .. h or "")
+	end
+	hearts()
+	P.live[root] = { root = root, rig = rig, cf = root.CFrame, phase = math.random() * 6, speed = 0, born = 0, npc = id, tag = b, hearts = hearts, look = 0, wave = -9 }
+	rig.model.Parent = folder
+end
+
+function P.refreshHearts() for _, p in P.live do if p.hearts then p.hearts() end end end
+
+local function remove(root)
+	local p = P.live[root]
+	if not p then return end
+	P.live[root] = nil
+	p.rig.model:Destroy()
+end
+
+local function zombieAngles(z, now)
+	local def, s = z.def, math.sin(z.phase)
+	local walk = math.clamp(z.speed / 7, 0, 1.3)
+	local t = (now - z.swing) / 0.6
+	local arm = z.kind == "runner" and 35 or z.kind == "brute" and 12 or z.kind == "king" and 15 or 78
+	local L, R = arm + s * 14 * walk, arm - s * 14 * walk
+	local lean = z.kind == "runner" and -24 or -8
+	if t < 1 then
+		-- wind up over the head, then slam down
+		local lift = t < 0.45 and t / 0.45 or 1 - (t - 0.45) / 0.55
+		local up = t < 0.45 and arm + (150 - arm) * lift or 30 + 120 * lift
+		L, R = up, z.kind == "shambler" and arm or up
+		lean -= (t > 0.45 and 16 or -8) * lift
+	end
+	lean += z.flinch * 16
+	return {
+		torso = CFrame.Angles(0, 0, rad(s * 4 * walk)),
+		head = CFrame.Angles(rad(math.sin(z.phase * 0.5) * 8 + z.flinch * 20), 0, rad(math.sin(z.phase * 0.7) * 12)),
+		armL = CFrame.Angles(rad(L), 0, rad(-4)), armR = CFrame.Angles(rad(R), 0, rad(4)),
+		legL = CFrame.Angles(rad(-s * 34 * walk), 0, 0), legR = CFrame.Angles(rad(s * 34 * walk), 0, 0),
+	}, lean, math.abs(s) * 0.22 * walk
+end
+
+local function npcAngles(n, now, camPos)
+	local s = math.sin(n.phase)
+	local walk = math.clamp(n.speed / 6, 0, 1)
+	local breathe = math.sin(now * 1.8 + n.phase)
+	local to = n.cf:PointToObjectSpace(camPos)
+	local close = to.Magnitude < 18
+	local yaw = close and math.clamp(math.atan2(-to.X, -to.Z), -1.1, 1.1) or 0
+	n.look += (yaw - n.look) * 0.12
+	if close and not n.greeted then n.greeted, n.wave = true, now elseif to.Magnitude > 40 then n.greeted = false end
+	local wt = now - n.wave
+	local wave = wt < 1.8 and CFrame.Angles(0, 0, rad(-150 + math.sin(wt * 14) * 18) * math.min(1, wt * 5, (1.8 - wt) * 5)) or nil
+	return {
+		head = CFrame.Angles(rad(breathe * 2), n.look, 0),
+		torso = CFrame.Angles(0, 0, rad(breathe * 0.8)),
+		armL = CFrame.Angles(rad(s * 30 * walk), 0, rad(-3 - breathe * 2)),
+		armR = wave and wave:Inverse() or CFrame.Angles(rad(-s * 30 * walk), 0, rad(3 + breathe * 2)),
+		legL = CFrame.Angles(rad(-s * 30 * walk), 0, 0), legR = CFrame.Angles(rad(s * 30 * walk), 0, 0),
+	}, 0, math.abs(s) * 0.12 * walk
+end
+
+function P.start()
+	local zf, nf = workspace:WaitForChild("Zombies"), workspace:WaitForChild("Npcs")
+	zf.ChildAdded:Connect(addZombie)
+	zf.ChildRemoved:Connect(remove)
+	nf.ChildAdded:Connect(addNpc)
+	nf.ChildRemoved:Connect(remove)
+	for _, r in zf:GetChildren() do addZombie(r) end
+	for _, r in nf:GetChildren() do addNpc(r) end
+	RunService.PreRender:Connect(function(dt)
+		local now = os.clock()
+		local cam = workspace.CurrentCamera.CFrame.Position
+		local parts, frames = {}, {}
+		local night = Kit.night()
+		for root, p in P.live do
+			local target = root.CFrame
+			local far = (target.Position - cam).Magnitude
+			local old = p.cf.Position
+			local jump = (target.Position - old).Magnitude > 25
+			p.cf = jump and target or p.cf:Lerp(target, 1 - math.exp(-dt * 10))
+			local v = ((p.cf.Position - old) * Vector3.new(1, 0, 1)).Magnitude / math.max(dt, 1e-3)
+			if not jump then p.speed += (v - p.speed) * 0.15 end
+			p.phase += dt * (1.5 + p.speed * (p.zombie and 7 / p.rig.size.Y or 1) * 0.9)
+			if p.zombie then p.flinch = math.max(0, p.flinch - dt * 6) end
+			local hidden = p.npc and night
+			if p.npc and p.hidden ~= hidden then
+				p.hidden = hidden
+				p.rig.model.Parent = hidden and nil or folder
+			end
+			if (far < 260 or not p.placed) and not hidden then
+				p.placed = true -- pose everyone once, even far away, so nobody is left at the model's origin
+				local angles, lean, bob
+				if p.zombie then angles, lean, bob = zombieAngles(p, now) else angles, lean, bob = npcAngles(p, now, cam) end
+				local half = p.rig.size.Y / 2
+				local rise = p.zombie and math.min(0, (now - p.born) / 0.9 - 1) * p.rig.size.Y or 0
+				local base = p.cf * CFrame.new(0, bob + rise, 0) * CFrame.Angles(rad(lean), 0, 0)
+				if p.died then
+					local t = now - p.died
+					local fall = math.min(1, t / 0.45)
+					base = p.cf * CFrame.new(0, 0.5 * fall - math.max(0, t - 1.1) * 3, 0) * CFrame.Angles(rad(88 * fall * fall), 0, rad(8 * fall))
+				end
+				pose(p.rig, base * CFrame.new(0, half, 0), angles, parts, frames)
+			end
+		end
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end)
+end
+
+return P
