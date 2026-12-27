@@ -12,7 +12,7 @@ Farm by day, fight zombies in first person by night, protect the Heart Tree. The
 
 The project owner's word beats this table.
 
-The setting is post-apocalyptic by day, not fantasy: dust, wrecks, ruins, dead trees. The glowing Heart Tree is the one bright thing in it. Open-world quests and tasks are planned for later.
+The setting is post-apocalyptic by day, not fantasy: dust, wrecks, ruins, dead trees. The glowing Heart Tree is the one bright thing in it. A story in chapters leads players through the ruins.
 
 ## The one rule that prevents lost work
 
@@ -74,8 +74,18 @@ The arms are copies of the player's own character (`ownArms` in `Client.Night`),
 
 ## Ruined places
 
-`ServerStorage.Tools.Sites` builds Ashfall City (with Skyline Tower, which can be climbed), Flight 209, Camp Halden, Sunny Acres Funfair, Last Stop Fuel, Northline Freight Yard, the Radio Mast and more broken skyscrapers. `Sites.build()` can be run alone: it only replaces `Map.Sites` and the chests named `Site...`, and clears trees inside the places. Names, positions and sizes are in `Places.Points`, and the chest rewards are in the `loot` list in `Server.Farm`. The game shows a place's name the first time a player walks in.
+`ServerStorage.Tools.Sites` builds Ashfall City (with Skyline Tower, which can be climbed), Flight 209, Camp Halden, Sunny Acres Funfair, Last Stop Fuel, Northline Freight Yard, the Radio Mast, the Starlite Drive-In, Mercy Field Hospital, the Hollow Twin and more broken skyscrapers. `Sites.build()` can be run alone: it only replaces `Map.Sites` and the chests named `Site...`, and clears trees inside the places. Names, positions and sizes are in `Places.Points`, and the chest rewards are in the `loot` list in `Server.Farm`. The game shows a place's name the first time a player walks in.
 
+## Crates, looks, quests and the shop
+
+- `Shared.Loot` holds the three crates, their odds, what is inside, the looks, the daily gifts and the shop packs. **The odds on screen and the server's roll read the same table.** Keep it that way: never show one number and roll another, and if anything ever changes a player's odds, show the changed odds. Each crate's odds are whole numbers out of 100,000 and must add up to it. 5 million simulated openings per crate matched on 2026-12-27.
+- Crates are earned by playing (nights, bosses, jobs, story, clearing ruins). Don't sell crates, coins or luck for Robux, and add no betting, fake countdowns or penalties for missed days.
+- `Client.Rewards` has the opening animation and the Quests (J), Crates (K), Looks and Shop (L) menus. `Server.Rewards` rolls, pays and saves. `Shared.Flair` paints weapon wraps and builds auras and crates.
+- Shop packs are game passes that give looks only, plus a few items in the starter pack. Every `pass` in `Loot.Shop` is 0 until the game is published and the passes exist. While it is 0, players see "Coming soon", and Studio shows "Try (Studio)", which doesn't save.
+- `Shared.Quests` holds the story chapters, the daily jobs and the notes found in the ruins. `Server.Data.note` is how the game reports progress to them.
+- `Server.Roam` puts zombies in the ruined places by day. `Config.Ruins` sets how many for danger 1 to 3, and `Places.Points` gives each place its danger.
+- `Config.Events` are the special nights (blood moon, fog, stampede, gilded), picked at dawn from day 3. Boss nights are every fifth.
+- Any part with the tag `Rainbow` cycles through every color.
 ## Sleeping, scrap and the workshop
 
 - There is no Dusk Bell. A bed, or the cot in the shed, skips to nightfall once every player is in bed. Earlier sleep pays more coins and more weapon damage that night (`Config.Sleep`).
@@ -97,6 +107,7 @@ Put a Model in `ReplicatedStorage.Assets` with the right name and the game uses 
 | `H_` | House pieces: door, window, chimney, dormer, porch post, ivy, lantern | none; `Builder` puts them on every building, so run `BuildMap` to see changes |
 | `AC_`, `LS_`, `WR_`, `RD_`, `PR_` | Ashfall towers, fuel stop, wrecks, road and paving tiles, wasteland props | one part named `Look`; run `Ruins.build()` to see changes |
 | `MT_` | Ashfall storefronts for the six Mossbrook buildings | one part named `Look`, with an open doorway; `Builder.front` fits it |
+| `CR_` | Loot crates: COMMON, UNCOMMON, RARE, EPIC, LEGENDARY (and KEY, not used yet) | child model `lid` with its pivot on the hinge; glowing parts have `glow` in their name |
 | `N_`, `P_`, `HT_` | Nature, props, Heart Tree pieces | none; run `BuildMap` to see changes |
 
 A brand new turret, weapon or decoration also needs an entry in `Config`.
@@ -109,8 +120,8 @@ Interface pictures are listed by id in `Kit.images`. Remove one and the drawn ve
 
 - An invisible wall in the planter (`Keepout`) keeps players off the Heart Tree. Zombies ignore it.
 - Studio sometimes shows a black 3D view while the game runs fine. Saving, closing and reopening the place usually fixes it.
-- Sleep in a bed or the shed's cot to skip to night. The Hacks button (Studio only) gives coins and every weapon. The same panel has Fly (`Z`) and Speed (`C`), also Studio only, in `OrchardStudioTest`.
+- Sleep in a bed or the shed's cot to skip to night. The Hacks button (Studio only) gives coins, every weapon, 50 of each crate and 20,000 petals. The same panel has Fly (`Z`) and Speed (`C`), also Studio only, in `OrchardStudioTest`.
 - `G` draws or puts away a weapon in the day. It is always out at night.
 - Lines starting with `ContentId` in the Studio console are harmless.
 - Simulated mouse clicks in Studio ignore the 58 pixel top bar, so subtract 58 from a screenshot's y.
-- Not tested yet: multiplayer, phones and gamepads, saved progress (needs a published game), running `BuildTerrain` again.
+- Not tested yet: multiplayer, phones and gamepads, saved progress and real purchases (both need a published game), running `BuildTerrain` again.

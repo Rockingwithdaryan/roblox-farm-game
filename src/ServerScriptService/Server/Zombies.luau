@@ -7,7 +7,7 @@ local Data = require(script.Parent.Data)
 local State = RS.State
 local Net = RS.Net
 
-local Z = { alive = {}, count = 0, gates = {}, insta = 0, double = 0, turrets = nil, tide = {} }
+local Z = { alive = {}, count = 0, gates = {}, insta = 0, double = 0, turrets = nil, tide = {}, tally = {}, payRate = 1 }
 local folder = workspace:WaitForChild("Zombies")
 local nextId = 0
 local rayParams = RaycastParams.new()
@@ -52,6 +52,7 @@ function Z.setupGates()
 		prompt.Triggered:Connect(function(plr)
 			if State:GetAttribute("Phase") ~= "Night" or gate.planks >= C.PlanksPerGate then return end
 			gate.planks += 1
+			Data.note(plr, "plank")
 			gate.hp = C.PlankHP * (1 + C.shed("gates"))
 			Z.drawGate(gate)
 			gate.repairs[plr] = (gate.repairs[plr] or 0) + 1
@@ -91,7 +92,10 @@ end
 -- PAY AND POWER-UPS -----------------------------------------------------------
 function Z.pay(plr, coins)
 	if os.clock() < Z.double then coins *= 2 end
+	coins = math.floor(coins * Z.payRate + 0.5)
 	Data.coins(plr, coins)
+	local t = Z.tally[plr]
+	if t then t.coins += coins end
 	Net.Push:FireClient(plr, "Coins", coins)
 end
 
@@ -138,13 +142,12 @@ local function dropPower(pos)
 	end)
 end
 function Z.refill() end -- set by Combat
+function Z.drop(_pos: Vector3, _crate: string) end -- set by Rewards: leaves a crate for everyone
 
 -- SPAWN, DAMAGE, DEATH ---------------------------------------------------------
-function Z.spawn(kind: string, day: number, gateIndex: number)
+-- Makes a zombie anywhere. Z.spawn sends one at a gate, and Roam puts them in the ruins.
+function Z.make(kind: string, day: number, pos: Vector3, face: Vector3, tough: number?)
 	local def = C.Zombies[kind]
-	local dir = C.Gates[gateIndex].dir
-	local side = Vector3.new(-dir.Z, 0, dir.X)
-	local pos = dir * (C.WallRadius + math.random(70, 95)) + side * math.random(-26, 26)
 	nextId += 1
 	local root = Instance.new("Part")
 	root.Name = tostring(nextId)
@@ -153,35 +156,66 @@ function Z.spawn(kind: string, day: number, gateIndex: number)
 	root.CanCollide, root.CanQuery, root.CanTouch = false, false, false
 	root:SetAttribute("Kind", kind)
 	root:SetAttribute("HP", 1)
-	root.CFrame = CFrame.lookAlong(pos + Vector3.new(0, C.Ground, 0), -dir)
-	local hp = def.hp * C.hpScale(day) * (def.boss and (1 + (#Players:GetPlayers() - 1) * 0.6) or 1)
+	root.CFrame = CFrame.lookAlong(pos, face)
+	local hp = def.hp * C.hpScale(day) * (tough or 1) * (def.boss and (1 + (#Players:GetPlayers() - 1) * 0.6) or 1)
 	local z = {
-		id = nextId, kind = kind, def = def, hp = hp, max = hp, pos = pos + Vector3.new(0, C.Ground, 0), root = root, face = -dir,
-		gate = gateIndex, lane = math.random(-10, 10), stage = "walk", next = 0, slow = 1, slowUntil = 0, burnUntil = 0, burn = 0,
+		id = nextId, kind = kind, def = def, hp = hp, max = hp, pos = pos, root = root, face = face, look = def.look or kind,
+		lane = math.random(-10, 10), stage = "walk", next = 0, slow = 1, slowUntil = 0, burnUntil = 0, burn = 0,
 		speed = def.speed * (0.9 + math.random() * 0.25) * (1 + math.min(day, 15) * 0.015), summon = os.clock() + 12,
 	}
 	Z.alive[tostring(nextId)] = z
-	Z.count += 1
 	root.Parent = folder
 	return z
+end
+function Z.spawn(kind: string, day: number, gateIndex: number)
+	local dir = C.Gates[gateIndex].dir
+	local side = Vector3.new(-dir.Z, 0, dir.X)
+	local z = Z.make(kind, day, dir * (C.WallRadius + math.random(70, 95)) + side * math.random(-26, 26) + Vector3.new(0, C.Ground, 0), -dir)
+	z.gate = gateIndex
+	local event = C.Events[State:GetAttribute("Event") or ""]
+	if event and event.speed then z.speed *= event.speed end
+	Z.count += 1
+	return z
+end
+-- A bloater goes off like a grenade when it dies.
+local function blast(z, plr)
+	Net.Fx:FireAllClients("Boom", z.pos + Vector3.new(0, 4, 0), z.def.blast, z.def.tint)
+	for _, p in Z.people() do
+		if (p.pos - z.pos).Magnitude < z.def.blast * 0.8 then
+			p.hum:TakeDamage(z.def.damage)
+			p.plr:SetAttribute("HitAt", os.clock())
+			Net.Fx:FireClient(p.plr, "Hurt", z.pos)
+		end
+	end
+	Z.splash(z.pos, z.def.blast, 140, plr, {})
 end
 
 function Z.damage(z, amount: number, plr, opt)
 	if z.dead then return end
 	if os.clock() < Z.insta and not z.def.boss and not opt.dot then amount = 1e6 end
+	if z.def.armor and not opt.head then amount *= 0.6 end -- helmets off: headshots do full damage
 	z.hp -= amount
 	if plr then z.madUntil = os.clock() + 5 end -- being shot pulls a zombie off the tree
 	z.root:SetAttribute("HP", math.max(0, z.hp / z.max))
 	if z.hp > 0 then return end
 	z.dead = true
 	Z.alive[tostring(z.id)] = nil
-	Z.count -= 1
-	State:SetAttribute("Left", (State:GetAttribute("Left") or 1) - 1)
+	if not z.roam then
+		Z.count -= 1
+		State:SetAttribute("Left", (State:GetAttribute("Left") or 1) - 1)
+	end
 	z.root:SetAttribute("Dead", true)
 	game:GetService("Debris"):AddItem(z.root, 2.5)
 	if plr and plr.Parent then
 		local p = Data.get(plr)
-		if p then p.kills += 1 end
+		if p then
+			p.kills += 1
+			local t = Z.tally[plr]
+			if t then t.kills += 1 if opt.head then t.heads += 1 end end
+			Data.note(plr, "kill", z.kind)
+			if opt.head then Data.note(plr, "head", z.kind) end
+			if p.wear.kill then Net.Fx:FireAllClients("Kill", z.pos, p.wear.kill, z.def.height) end
+		end
 		Z.pay(plr, z.def.coins * (opt.head and 1.5 or 1))
 		if math.random() < C.Scrap.zombie then
 			Data.give(plr, "scrap", 1)
@@ -190,9 +224,13 @@ function Z.damage(z, amount: number, plr, opt)
 	else
 		for _, other in Players:GetPlayers() do Data.coins(other, math.ceil(z.def.coins * 0.5)) end
 	end
+	if z.def.blast then task.delay(0.15, blast, z, plr) end
+	if z.kind == "gilded" then Z.drop(z.pos, "rusty") end
+	if z.roam then return z.roam(z, plr) end
 	if z.def.boss then
-		for _, other in Players:GetPlayers() do Data.give(other, "sunstone", 5) end
-		Data.toast(nil, "The Harvest King falls! Everyone found 5 Sunstones", "good")
+		for _, other in Players:GetPlayers() do Data.give(other, "sunstone", 5) Data.note(other, "boss", z.kind) end
+		Data.toast(nil, z.def.name .. " falls! Everyone found 5 Sunstones", "good")
+		Z.drop(z.pos, "king")
 	elseif math.random() < 0.035 and flat(z.pos).Magnitude < C.WallRadius - 5 then
 		dropPower(z.pos)
 	end
@@ -214,7 +252,7 @@ local function hurtTree(z)
 	State:SetAttribute("TreeHP", math.max(0, State:GetAttribute("TreeHP") - z.def.damage * C.TreeHarm))
 	local out = flat(z.pos).Unit
 	local at = z.def.ranged and out * 22 + Vector3.new(0, 20, 0) or z.pos - out * 3 + Vector3.new(0, z.def.height * 0.6, 0)
-	Net.Fx:FireAllClients("TreeHit", at, z.kind)
+	Net.Fx:FireAllClients("TreeHit", at, z.look)
 	local best, side = -1, nil
 	for _, g in C.Gates do if g.dir:Dot(out) > best then best, side = g.dir:Dot(out), g.name end end
 	if os.clock() > (alarmAt[side] or 0) then
@@ -230,7 +268,7 @@ local places = {
 	runner = { row = "roots", r = -8.5, w = 4.2 }, spitter = { row = "back", r = 17, w = 7 },
 }
 local function claim(z)
-	local p = places[z.kind]
+	local p = places[z.look]
 	local r = C.TreeRadius + p.r
 	local start = math.atan2(z.pos.Z, z.pos.X) + (math.random() - 0.5) * 0.7
 	for i = 0, 60 do
@@ -262,7 +300,7 @@ local function think(z, dt, now, people)
 		local gate = Z.gates[z.gate]
 		goal = dir * (C.WallRadius + 1) + side * z.lane
 		if gate.planks > 0 then
-			reach, strike = 4, function() hitGate(gate, def.damage * (z.kind == "brute" and 2 or 1)) end
+			reach, strike = 4, function() hitGate(gate, def.damage * (z.look == "brute" and 2 or 1)) end
 		elseif here:Dot(dir) < C.WallRadius + 3 then
 			z.stage = "in"
 		end
@@ -310,8 +348,18 @@ local function think(z, dt, now, people)
 		z.summon = now + 14
 		Net.Fx:FireAllClients("Slam", z.pos, 18)
 		for _ = 1, 3 do
-			local m = Z.spawn("shambler", State:GetAttribute("Day"), z.gate)
+			local m = Z.spawn(def.brings or "shambler", State:GetAttribute("Day"), z.gate)
 			m.pos = z.pos + Vector3.new(math.random(-8, 8), 0, math.random(-8, 8))
+			m.stage = "in"
+			State:SetAttribute("Left", State:GetAttribute("Left") + 1)
+		end
+	end
+	if z.kind == "screamer" and not z.screamed and z.stage == "in" then
+		z.screamed = true
+		Net.Fx:FireAllClients("Scream", z.pos)
+		for _ = 1, 3 do
+			local m = Z.spawn("runner", State:GetAttribute("Day"), z.gate)
+			m.pos = z.pos + Vector3.new(math.random(-9, 9), 0, math.random(-9, 9))
 			m.stage = "in"
 			State:SetAttribute("Left", State:GetAttribute("Left") + 1)
 		end
@@ -382,8 +430,8 @@ end
 local function pick(day, wave)
 	local pool = {}
 	for kind, d in C.Zombies do
-		if not d.boss and day >= (d.from or 1) then
-			local w = ({ shambler = 10, runner = 3 + day * 0.3, spitter = 2 + day * 0.15, brute = 0.6 + day * 0.12 })[kind]
+		if not d.boss and not d.rare and day >= (d.from or 1) then
+			local w = ({ shambler = 10, runner = 3 + day * 0.3, spitter = 2 + day * 0.15, brute = 0.6 + day * 0.12, husk = 1 + day * 0.2, screamer = 0.8 + day * 0.05, bloater = 0.5 + day * 0.08 })[kind]
 			for _ = 1, math.ceil(w) do table.insert(pool, kind) end
 		end
 	end
@@ -394,6 +442,9 @@ end
 function Z.runNight(day: number): boolean
 	local waves = C.waves(day)
 	State:SetAttribute("Waves", waves)
+	local event = C.Events[State:GetAttribute("Event") or ""] or {}
+	Z.payRate, Z.tally = event.pay or 1, {}
+	for _, plr in Players:GetPlayers() do Z.tally[plr] = { kills = 0, heads = 0, coins = 0 } end
 	local lost = false
 	local running = true
 	task.spawn(function()
@@ -415,23 +466,24 @@ function Z.runNight(day: number): boolean
 	for wave = 1, waves do
 		State:SetAttribute("Wave", wave)
 		local total = C.waveSize(day, wave, math.max(1, #Players:GetPlayers()))
-		local boss = day % C.BossEvery == 0 and wave == waves
+		total = math.floor(total * (event.count or 1))
+		local boss = wave == waves and C.boss(day) or nil
 		State:SetAttribute("Left", total + (boss and 1 or 0))
 		-- early nights open one or two lanes, later nights open all four
 		local lanes = { 1, 2, 3, 4 }
 		for i = 4, 2, -1 do local j = math.random(i) lanes[i], lanes[j] = lanes[j], lanes[i] end
-		local open = math.clamp(1 + math.floor(day / 2) + (wave > 2 and 1 or 0), 1, 4)
+		local open = math.clamp(1 + math.floor(day / 2) + (wave > 2 and 1 or 0), 1, event.oneGate and 1 or 4)
 		local names = {}
 		for i = 1, open do table.insert(names, C.Gates[lanes[i]].name) end
 		State:SetAttribute("Lanes", table.concat(names, ", "))
 		for _, g in Z.gates do g.repairs = {} end
-		Net.Push:FireAllClients("Wave", wave, waves, names, boss)
+		Net.Push:FireAllClients("Wave", wave, waves, names, boss and C.Zombies[boss].name)
 		task.wait(4)
-		if boss then Z.spawn("king", day, lanes[1]) end
+		if boss then Z.spawn(boss, day, lanes[1]) end
 		local left = total
 		while left > 0 and not lost do
 			if Z.count < C.MaxAlive then
-				Z.spawn(pick(day, wave), day, lanes[math.random(open)])
+				Z.spawn(math.random() < C.GildedChance * (event.golden or 1) and "gilded" or pick(day, wave), day, lanes[math.random(open)])
 				left -= 1
 			end
 			task.wait(math.max(0.35, 1.5 - day * 0.07))
@@ -453,7 +505,7 @@ function Z.runNight(day: number): boolean
 		z.root:SetAttribute("Dead", true)
 		game:GetService("Debris"):AddItem(z.root, 2.5)
 	end
-	Z.alive, Z.count = {}, 0
+	Z.alive, Z.count, Z.payRate = {}, 0, 1
 	return not lost
 end
 

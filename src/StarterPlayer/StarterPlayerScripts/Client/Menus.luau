@@ -2,6 +2,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local N = require(RS.Shared.Npcs)
+local Loot = require(RS.Shared.Loot)
 local Look = require(RS.Shared.TurretLook)
 local Kit = require(script.Parent.Kit)
 local Fx = require(script.Parent.Fx)
@@ -11,6 +12,7 @@ local make, col = Kit.make, Kit.color
 
 local Menus = {}
 local current, redraw, anchor = nil, nil, nil
+local roaming = { bag = true, quests = true, crates = true, looks = true, robux = true } -- menus that stay open while walking
 
 local frame, page = Kit.board({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 530), Round = 24, Visible = false, Active = true, ZIndex = 20, Parent = Kit.gui }, col.paper, 12)
 frame:SetAttribute("Solid", true)
@@ -70,7 +72,7 @@ local function row(icon: string, name: string, desc: string, buttons)
 	n += 1
 	local r = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 80), BackgroundColor3 = col.card, Round = 14, Line = col.edge, Parent = list })
 	local box = make("Frame", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(64, 64), BackgroundColor3 = col.slot, Round = 12, Line = col.wood, Parent = r })
-	if Kit.Assets:FindFirstChild(icon) then Kit.icon(icon, { Size = UDim2.fromScale(1, 1), Parent = box })
+	if Kit.Assets:FindFirstChild(icon) or icon:match("^crate_") or Loot.look[icon] then Kit.icon(icon, { Size = UDim2.fromScale(1, 1), Parent = box })
 	else make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = icon, Font = Kit.head, TextSize = 34, TextColor3 = col.gold, Parent = box }) end
 	local space = 100
 	for _, b in buttons do space += (b.w or 96) + 8 end
@@ -109,6 +111,24 @@ local function goods()
 	for _, id in C.CropOrder do if Kit.count(id) > 0 then table.insert(out, id) end end
 	for id in C.Forage do if Kit.count(id) > 0 then table.insert(out, id) end end
 	return out
+end
+
+-- for Client.Rewards
+Menus.show, Menus.row, Menus.ask, Menus.list = show, row, ask, list
+function Menus.open(): string? return current end
+function Menus.order(): number n += 1 return n end
+
+-- The weapon crate by the shops: the real odds, before paying.
+function Menus.mystery()
+	show("mystery", "Mystery Weapon Crate", "Gives one weapon you don't own yet. These are your exact odds right now.", function()
+		local total, left = 0, {}
+		for id, w in C.CrateOdds do if not Kit.profile.weapons[id] then total += w table.insert(left, { id, w }) end end
+		table.sort(left, function(a, b) return a[2] == b[2] and a[1] < b[1] or a[2] > b[2] end)
+		row("P_CRATE", total == 0 and "You own every weapon" or "Open the crate", "Costs " .. C.CrateCost .. " coins", {
+			{ text = "Open", off = total == 0 or Kit.profile.coins < C.CrateCost, color = col.honey, fn = function() if ask("mystery") then Menus.close() end end },
+		})
+		for _, q in left do row("W_" .. q[1]:upper(), C.Weapons[q[1]].name .. "  " .. Loot.percent(q[2] / total * 100), C.Weapons[q[1]].desc, {}) end
+	end)
 end
 
 function Menus.sell()
@@ -151,6 +171,7 @@ local function mixes()
 	return out
 end
 local function tint(r, color) r:FindFirstChildOfClass("Frame").BackgroundColor3 = color:Lerp(col.slot, 0.35) end
+Menus.tint = tint
 local function mixRow(id)
 	local d = C.turret(id)
 	tint(row(Look.key(id), d.name .. (Kit.count(id) > 1 and "  x" .. Kit.count(id) or ""), string.format("%s. %d damage, %d health, %d range", d.powerText, d.damage, d.hp, d.range), {
@@ -372,7 +393,8 @@ function Menus.house()
 		for _, set in { { "wall", H.walls, "HouseWall", "walls" }, { "floor", H.floors, "HouseFloor", "floors" } } do
 			for i, s in set[2] do
 				local on = Kit.State:GetAttribute(set[3]) == i
-				local r = row(" ", s.name .. " " .. set[4], on and "In use now" or "Changes every room", { { text = on and "In use" or "Use " .. style, w = 110, off = on or p.coins < style, fn = function() if ask("house", set[1], i) then Menus.refresh() end end } })
+				local locked = s.shop and not p.bought[s.shop]
+				local r = row(" ", s.name .. " " .. set[4], on and "In use now" or locked and "Comes with the " .. Loot.Shop[s.shop].name .. " pack" or "Changes every room", { { text = on and "In use" or locked and "Locked" or "Use " .. style, w = 110, off = on or locked or p.coins < style, fn = function() if ask("house", set[1], i) then Menus.refresh() end end } })
 				r:FindFirstChildOfClass("Frame").BackgroundColor3 = s.color
 			end
 		end
@@ -508,7 +530,8 @@ function Menus.start()
 	Kit.State.AttributeChanged:Connect(function(name) if current == "shed" and name:match("^Shed_") then Menus.refresh() end end)
 	-- a labelled button with its key beside the name
 	local function corner(x, w, text, key, pad, color, art, fn)
-		local b = Kit.button({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, x, 1, -18), Size = UDim2.fromOffset(w, 54), Round = 14, Parent = Kit.gui }, color, "", 21)
+		local b = Kit.button({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, x, 1, -14), Size = UDim2.fromOffset(w, 54), Round = 14, Parent = Kit.gui }, color, "", 21)
+		make("UIScale", { Scale = 0.74, Parent = b })
 		local holder = make("Frame", { Size = UDim2.new(1, 0, 1, -5), BackgroundTransparency = 1, Parent = b }, { Kit.list(Enum.FillDirection.Horizontal, 8, Enum.HorizontalAlignment.Center) })
 		Kit.key({ LayoutOrder = 1, Parent = holder }, key, pad)
 		make("TextLabel", { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Font = Kit.head, TextSize = 20, Text = text, Outline = 1.5, Parent = holder })
@@ -518,10 +541,17 @@ function Menus.start()
 	end
 	local bag = corner(-20, Kit.images.bag and 146 or 112, "Bag", "B", "Up", col.wood, "bag", Menus.bag)
 	local weapon = corner(-20, Kit.images.weapon and 184 or 150, "Weapon", "G", "Down", col.honey, "weapon", function() Kit.draw(true) end)
-	weapon.Position = UDim2.new(1, -20, 1, -80)
+	weapon.Position = UDim2.new(1, -20, 1, -60)
+	local extra = {}
+	for i, q in Menus.extra or {} do
+		extra[i] = corner(-20, 150, q[1], q[2], "", q[3], "", q[4])
+		extra[i].Position = UDim2.new(1, -20, 1, -60 - i * 46)
+		extra[i].Name = q[1]
+	end
 	Kit.Inputs.Common.Bag.Pressed:Connect(Menus.bag)
 	local function phase()
 		bag.Visible, weapon.Visible = not Kit.armed(), not Kit.armed()
+		for _, b in extra do b.Visible = not Kit.armed() end
 		if Kit.armed() or Kit.night() then Menus.close() endTalk() wheel.Visible = false end
 	end
 	Kit.armedChanged.Event:Connect(phase)
@@ -533,7 +563,7 @@ function Menus.start()
 			task.wait(0.3)
 			local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 			if root then
-				if current and current ~= "bag" and anchor and (root.Position - anchor).Magnitude > 9 then Menus.close() end
+				if current and not roaming[current] and anchor and (root.Position - anchor).Magnitude > 9 then Menus.close() end
 				if talkId and talkFrom and (root.Position - talkFrom).Magnitude > 9 then endTalk() end
 			end
 		end

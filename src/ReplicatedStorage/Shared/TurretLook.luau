@@ -44,7 +44,13 @@ function Look.make(id: string): (Model, Vector3)
 		return p
 	end
 	local rim = ring("TierRing", wide * 0.62, -0.05, d.tier.color, 0.1)
-	ring("PowerRing", wide * 0.5, 0.08, d.glow, 0.25)
+	local core = ring("PowerRing", wide * 0.5, 0.08, d.glow, 0.25)
+	if d.tier.rainbow then
+		core:SetAttribute("Hue", 0.4)
+		rim:AddTag("Rainbow")
+		core:AddTag("Rainbow")
+		for _, petal in m:GetDescendants() do if petal.Name == "CrownLeaf" or petal.Name == "Dew" then petal:AddTag("Rainbow") end end
+	end
 	local at = Instance.new("Attachment")
 	at.CFrame = CFrame.Angles(0, 0, math.rad(-90))
 	at.Parent = rim

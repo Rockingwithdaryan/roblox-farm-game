@@ -1,0 +1,175 @@
+-- Zombies that haunt the ruined places by day. Clear a place and it leaves a crate. They come back the next morning.
+local RS = game:GetService("ReplicatedStorage")
+local C = require(RS.Shared.Config)
+local P = require(RS.Shared.Places)
+local Data = require(script.Parent.Data)
+local Z = require(script.Parent.Zombies)
+local W = require(script.Parent.Combat)
+local State, Net = RS.State, RS.Net
+local V = Vector3.new
+
+local Roam = { packs = {} }
+local solid = RaycastParams.new()
+solid.FilterType, solid.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { workspace.Map, workspace.Terrain }
+local land = RaycastParams.new()
+land.FilterType, land.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { workspace.Terrain }
+local around = OverlapParams.new()
+around.FilterType, around.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { workspace.Map }
+local function flat(v: Vector3) return V(v.X, 0, v.Z) end
+
+-- Somewhere open on the ground inside a place.
+local function spot(p): Vector3?
+	for _ = 1, 30 do
+		local a, d = math.random() * math.pi * 2, math.sqrt(math.random()) * math.min(p.r, 120) * 0.85
+		local x, z = p.x + math.cos(a) * d, p.z + math.sin(a) * d
+		local r = workspace:Raycast(V(x, 400, z), V(0, -500, 0), land)
+		if r and r.Material ~= Enum.Material.Water and #workspace:GetPartBoundsInBox(CFrame.new(r.Position + V(0, 5.5, 0)), V(5, 7, 5), around) == 0 then
+			local floor = workspace:Raycast(r.Position + V(0, 3, 0), V(0, -6, 0), solid)
+			return floor and floor.Position or r.Position
+		end
+	end
+	return nil
+end
+
+local function wake(p)
+	local day, d = State:GetAttribute("Day"), C.Ruins[p.danger]
+	local pack = { place = p, left = 0, list = {} }
+	Roam.packs[p.id] = pack
+	local kinds = {}
+	for _, k in d.kinds do if day + 2 >= (C.Zombies[k].from or 1) then table.insert(kinds, k) end end
+	for _ = 1, d.count do
+		local at = spot(p)
+		if at then
+			local z = Z.make(kinds[math.random(#kinds)], day, at, CFrame.Angles(0, math.random() * 6, 0).LookVector, d.hp)
+			z.home, z.stage, z.wait = at, "roam", 0
+			pack.left += 1
+			table.insert(pack.list, z)
+			z.roam = function(_, plr)
+				pack.left -= 1
+				if plr and math.random() < 0.3 then W.scavenge(plr) end
+				if pack.left > 0 then return end
+				pack.clear = true
+				for _, q in Z.people() do
+					if (flat(q.pos) - V(p.x, 0, p.z)).Magnitude < p.r + 80 then
+						Data.note(q.plr, "clear", p.id)
+						Net.Push:FireClient(q.plr, "Cleared", p.name)
+					end
+				end
+				for i, id in d.crates do Z.drop(z.pos + V((i - 1) * 6, 0, 0), id) end
+			end
+		end
+	end
+end
+
+local function step(z, dt, now, people)
+	local def = z.def
+	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
+	local best, prey = (z.madUntil or 0) > now and 110 or 52, nil
+	local roof = z.pos.Y
+	for _, q in people do
+		local d = (q.pos - z.pos).Magnitude
+		if d < best and math.abs(q.pos.Y - roof) < 14 and (flat(q.pos) - flat(z.home)).Magnitude < 120 then best, prey = d, q end
+	end
+	local goal, speed = nil, z.speed
+	if prey then
+		goal = flat(prey.pos)
+		if z.kind == "screamer" and not z.screamed then
+			z.screamed = true
+			Net.Fx:FireAllClients("Scream", z.pos)
+			for _, o in Z.alive do if o.roam and (o.pos - z.pos).Magnitude < 140 then o.madUntil = now + 12 end end
+		end
+		if best < def.reach + 1 or def.ranged and best < 34 then
+			z.face = (goal - flat(z.pos)).Magnitude > 0.1 and (goal - flat(z.pos)).Unit or z.face
+			if now >= z.next then
+				z.next = now + def.rate
+				z.root:SetAttribute("Swing", (z.root:GetAttribute("Swing") or 0) + 1)
+				task.delay(0.3, function()
+					-- stepping back in time dodges the blow
+					if z.dead or prey.hum.Health <= 0 or not prey.hum.RootPart then return end
+					if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + V(0, 4, 0), prey.pos) elseif (prey.hum.RootPart.Position - z.pos).Magnitude > def.reach + 5 then return end
+					prey.hum:TakeDamage(def.damage)
+					prey.plr:SetAttribute("HitAt", now)
+					Net.Fx:FireClient(prey.plr, "Hurt", z.pos)
+				end)
+			end
+			z.root.CFrame = CFrame.lookAlong(z.pos, z.face)
+			return
+		end
+	else
+		-- shuffle about near home
+		speed *= 0.35
+		if now > z.wait then
+			z.wait = now + math.random(4, 9)
+			local a = math.random() * math.pi * 2
+			z.aim = flat(z.home) + V(math.cos(a), 0, math.sin(a)) * math.random(4, 22)
+		end
+		goal = z.aim
+	end
+	if not goal then return end
+	local to = goal - flat(z.pos)
+	if to.Magnitude < 1 then return end
+	local move = to.Unit
+	for _, o in Z.alive do
+		if o ~= z and o.roam then
+			local gap = flat(z.pos) - flat(o.pos)
+			if gap.Magnitude < 3.4 and gap.Magnitude > 0.05 then move += gap.Unit * (3.4 - gap.Magnitude) * 0.35 end
+		end
+	end
+	move = move.Magnitude > 0.05 and move.Unit or to.Unit
+	-- feel for a way round walls: straight on, then further and further to each side
+	local eye, open = z.pos + V(0, 3, 0), nil
+	for _, turn in { 0, 40, -40, 80, -80, 120, -120 } do
+		local dir = CFrame.Angles(0, math.rad(turn * (z.id % 2 == 0 and 1 or -1)), 0) * move
+		if not workspace:Raycast(eye, dir * 3.4, solid) then open = dir break end
+	end
+	if not open then z.wait = 0 return end
+	local new = z.pos + open * math.min(speed * dt, to.Magnitude)
+	local floor = workspace:Raycast(new + V(0, 4.5, 0), V(0, -14, 0), solid)
+	if not floor or floor.Material == Enum.Material.Water or floor.Position.Y - z.pos.Y > 3.2 then z.wait = 0 return end
+	z.pos = V(new.X, floor.Position.Y, new.Z)
+	z.face = z.face:Lerp(open, 0.4)
+	z.root.CFrame = CFrame.lookAlong(z.pos, z.face.Magnitude > 0.05 and z.face.Unit or open)
+end
+
+function Roam.clear()
+	for _, pack in Roam.packs do
+		for _, z in pack.list do
+			if not z.dead then
+				z.dead = true
+				Z.alive[tostring(z.id)] = nil
+				z.root:Destroy()
+			end
+		end
+	end
+	Roam.packs = {}
+end
+
+function Roam.start()
+	task.spawn(function()
+		local last = os.clock()
+		while true do
+			task.wait(0.1)
+			local now = os.clock()
+			local dt = math.min(now - last, 0.3)
+			last = now
+			if State:GetAttribute("Phase") == "Day" and State:GetAttribute("Hour") < C.DuskHour - 0.05 then
+				local people = Z.people()
+				for _, p in P.Points do
+					local near = math.huge
+					for _, q in people do near = math.min(near, (flat(q.pos) - V(p.x, 0, p.z)).Magnitude) end
+					if near < p.r + 110 and not Roam.packs[p.id] then wake(p) end
+					local pack = Roam.packs[p.id]
+					if pack and not pack.clear and near < p.r + 200 then
+						for _, z in pack.list do
+							if not z.dead then
+								local ok, err = pcall(step, z, dt, now, people)
+								if not ok then warn("ruin zombie error", err) end
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+return Roam

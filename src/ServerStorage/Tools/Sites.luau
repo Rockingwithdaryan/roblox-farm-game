@@ -452,6 +452,165 @@ function S.radio(p, c)
 	c.chest("Radio", (s * CF(-5, 0.2, 3)).Position, 13, s)
 end
 
+-- An outdoor cinema: the torn screen stands at the +Z end and the cars still face it.
+function S.drivein(p, c)
+	local x, z = -1075, -1250
+	local cf = CF(x, c.ground(x, z), z)
+	part(p, V(112, 0.6, 96), cf * CF(0, -0.05, 0), rgb(96, 90, 82), M.Asphalt)
+	local m = persist(model(p, "Screen"))
+	for _, a in { -30, -10, 10, 30 } do
+		beam(m, (cf * CF(a, 0, 50)).Position, (cf * CF(a, 44, 50)).Position, 1.6, RUST)
+		beam(m, (cf * CF(a, 0, 62)).Position, (cf * CF(a, 36, 50.6)).Position, 1.1, RUST)
+	end
+	-- panels, some of them gone or hanging
+	for i = 0, 6 do for j = 0, 3 do
+		local n = rng:NextNumber()
+		if n > 0.14 then
+			local hang = n < 0.26
+			part(m, V(9.6, 7.6, 0.5), cf * CF((i - 3) * 10, 13 + j * 8 - (hang and 2.4 or 0), 49) * A(hang and rad(-9) or 0, 0, hang and rad(rng:NextNumber(-16, 16)) or 0), WHITE:Lerp(rgb(150, 134, 112), rng:NextNumber() * 0.6), M.Metal)
+		end
+	end end
+	for row = 0, 2 do
+		for i = -2, 2 do
+			local at = cf * CF(i * 18 + (row % 2) * 6 - 3, 0.25, 22 - row * 24)
+			part(p, V(0.5, 4.4, 0.5), at * CF(6, 2.2, 0), IRON, M.CorrodedMetal)
+			part(p, V(1.3, 1.6, 0.9), at * CF(6, 4.6, 0), DARK, M.Metal)
+			if rng:NextNumber() < 0.62 then R.car(p, at * A(0, math.pi + rng:NextNumber(-0.14, 0.14), 0), ({ "Family Wagon", "Rusted Sedan", "Taxi", "Old Pickup", "Camper Van" })[rng:NextInteger(1, 5)]) end
+		end
+	end
+	-- the projector hut. Its doorway faces the back of the lot
+	local s = cf * CF(0, 0.25, -42) * A(0, 0, 0)
+	part(p, V(18, 0.6, 14), s, CONCRETE, M.Concrete)
+	part(p, V(18, 10, 0.8), s * CF(0, 5, 6.6), rgb(128, 74, 66), M.Brick)
+	for _, a in { -8.6, 8.6 } do part(p, V(0.8, 10, 14), s * CF(a, 5, 0), rgb(128, 74, 66), M.Brick) end
+	for _, a in { -6, 6 } do part(p, V(6, 10, 0.8), s * CF(a, 5, -6.6), rgb(128, 74, 66), M.Brick) end
+	part(p, V(20, 0.8, 16), s * CF(0, 10.4, 0) * A(0, 0, rad(2)), RUST, M.CorrodedMetal)
+	part(p, V(2.4, 3, 4), s * CF(-4, 3.6, 3.6), DARK, M.Metal)
+	part(p, V(2, 2, 2), s * CF(-4, 4, 5.4), rgb(255, 236, 190), M.Neon, "Ball")
+	glow(part(p, V(5, 0.3, 0.5), s * CF(0, 9.8, 0), rgb(255, 214, 150), M.Neon), rgb(255, 206, 140), 26, 1.4)
+	-- the beam still reaches the screen
+	local a, b = (s * CF(-4, 6, 8)).Position, (cf * CF(0, 24, 48)).Position
+	part(p, V(5, 5, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), rgb(255, 240, 200), M.Neon, nil, { Transparency = 0.93, CanCollide = false, CanQuery = false, CastShadow = false })
+	R.sign(p, cf * CF(44, 0.2, -52), "STARLITE DRIVE-IN\nTONIGHT: LAUGH AGAIN", rgb(120, 40, 52), 24)
+	R.drum(p, cf * CF(16, 0.25, -36), true)
+	R.rubble(p, cf * CF(-38, 0.3, 42), 8)
+	c.chest("Drive", (s * CF(4, 0.3, 2)).Position, 14, s)
+end
+
+-- Army tents where the first patients were brought.
+function S.hospital(p, c)
+	local x, z = 1525, -455
+	local cf = CF(x, c.ground(x, z), z)
+	local green, cross = rgb(196, 200, 180), rgb(54, 134, 92)
+	local function tent(at, long, torn)
+		local m = model(p, "Tent")
+		part(m, V(24, 0.5, long), at * CF(0, 0.1, 0), WOOD, M.WoodPlanks)
+		for _, s in { -1, 1 } do
+			part(m, V(0.5, 8, long), at * CF(s * 12, 4, 0), green, M.Fabric)
+			local n = math.floor(long / 8)
+			for i = 0, n - 1 do
+				if not (torn and s == 1 and i == 1) then
+					part(m, V(14, 0.5, long / n), at * CF(s * 6, 10.6, (i + 0.5 - n / 2) * long / n) * A(0, 0, rad(-s * 27)), green:Lerp(rgb(150, 140, 112), rng:NextNumber() * 0.5), M.Fabric)
+				end
+			end
+		end
+		for i = 0, 1 do for _, s in { -11.4, 0, 11.4 } do if s ~= 0 then part(m, V(0.6, 8, 0.6), at * CF(s, 4, (i - 0.5) * (long - 1)), IRON, M.Metal) end end end
+		local board = part(m, V(6, 6, 0.4), at * CF(0, 12, -long / 2 - 0.2), WHITE, M.Metal)
+		part(m, V(4.4, 1.3, 0.2), board.CFrame * CF(0, 0, -0.25), cross, M.SmoothPlastic)
+		part(m, V(1.3, 4.4, 0.2), board.CFrame * CF(0, 0, -0.25), cross, M.SmoothPlastic)
+		for i = 0, math.floor(long / 9) - 1 do
+			for _, s in { -8, 8 } do
+				local bed = at * CF(s, 0.3, -long / 2 + 6 + i * 9) * A(0, rad(rng:NextNumber(-8, 8)), 0)
+				if rng:NextNumber() < 0.8 then
+					part(m, V(6.4, 0.6, 3), bed * CF(0, 1.9, 0), rgb(214, 208, 190), M.Fabric)
+					for _, u in { -2.8, 2.8 } do part(m, V(0.3, 1.7, 2.8), bed * CF(u, 0.85, 0), IRON, M.Metal) end
+					part(m, V(1.6, 0.6, 2.2), bed * CF(s < 0 and -2.2 or 2.2, 2.4, 0), WHITE, M.Fabric)
+				end
+			end
+		end
+		glow(part(m, V(0.8, 0.8, 0.8), at * CF(0, 11, 0), rgb(220, 255, 220), M.Neon, "Ball"), rgb(206, 255, 214), 26, 1.1)
+	end
+	tent(cf * CF(-30, 0, 14), 40, true)
+	tent(cf * CF(4, 0, 18), 48, false)
+	tent(cf * CF(38, 0, 12) * A(0, rad(12), 0), 32, true)
+	-- the gate, where the line stopped
+	for i, a in { -44, -30, 30, 44 } do R.barrier(p, cf * CF(a, 0, -44) * A(0, rad(i * 5), 0)) end
+	R.sandbags(p, cf * CF(-16, 0, -44), 5, 3) R.sandbags(p, cf * CF(16, 0, -44), 5, 3)
+	R.sign(p, cf * CF(22, 0, -50), "MERCY FIELD HOSPITAL\nWAIT TO BE CALLED", rgb(52, 104, 80), 24)
+	R.car(p, cf * CF(-6, 0, -26) * A(0, rad(70), 0), "Ambulance Van")
+	R.car(p, cf * CF(-46, 0, -18) * A(0, rad(20), 0), "Halden Truck")
+	S.container(p, cf * CF(46, 0, -20) * A(0, rad(8), 0), OLIVE)
+	R.drum(p, cf * CF(18, 0, -30), true) R.drum(p, cf * CF(-20, 0, -34), true)
+	for i = 0, 5 do -- the ones who were not called in time
+		part(p, V(2.6, 0.9, 6.4), cf * CF(26 + (i % 3) * 5, 0.4, -14 + math.floor(i / 3) * 9), rgb(70, 74, 62), M.Fabric)
+	end
+	c.chest("Hospital", (cf * CF(4, 0.4, 36)).Position, 15, cf)
+end
+
+-- The Heart Tree's twin: cut down, black, and still bleeding light.
+function S.twin(p, c)
+	local x, z = -500, 1500
+	local low = math.huge
+	for _, a in { -24, 0, 24 } do for _, b in { -24, 0, 24 } do low = math.min(low, (c.ground(x + a, z + b))) end end
+	local cf = CF(x, low, z)
+	local BLACK, BLOOD = rgb(34, 26, 30), rgb(255, 40, 46)
+	local t = persist(RS.Assets.HT_TRUNK:Clone())
+	t.Name = "HollowTwin"
+	t:ScaleTo(t:GetScale() * 0.5)
+	local box, size = t:GetBoundingBox()
+	t:PivotTo(t:GetPivot() + cf.Position + V(0, size.Y / 2 - 3, 0) - box.Position)
+	for _, d in t:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.Color, d.Material = true, false, false, BLACK, M.Slate
+			if d:IsA("MeshPart") then d.TextureID = "" end
+			for _, s in d:GetChildren() do if s:IsA("SurfaceAppearance") then s:Destroy() end end
+		end
+	end
+	t.Parent = p
+	local trunk = part(p, V(40, 24, 24), cf * CF(0, 18, 0) * side, BLACK, M.Slate, "Cylinder", { Transparency = 1, CastShadow = false }) -- what players bump into
+	trunk.Name = "TwinTrunk"
+	-- light runs out of the cuts and away through the ground
+	for i = 0, 8 do
+		local a = i / 9 * math.pi * 2
+		local last = V(x + math.cos(a) * 12, low + 9, z + math.sin(a) * 12)
+		for k = 1, 5 do
+			local r, b = 12 + k * (i == 6 and 13 or 8), a + math.sin(k * 1.7 + i) * 0.16
+			local nx, nz = x + math.cos(b) * r, z + math.sin(b) * r
+			local q = V(nx, c.ground(nx, nz) + 0.15, nz)
+			local v = beam(p, last, q, 0.9 - k * 0.12, BLOOD, M.Neon)
+			v.CanCollide, v.CastShadow = false, false
+			last = q
+		end
+	end
+	for _, a in { 40, 160, 280 } do
+		local q = cf * A(0, rad(a), 0) * CF(0, 9, -17)
+		glow(part(p, V(1, 1, 1), q, BLOOD, M.Neon, "Ball", PASS), BLOOD, 60, 2.2)
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Color, e.LightEmission = "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(rgb(255, 60, 60), rgb(90, 0, 20)), 0.7
+	e.Size, e.Transparency = NumberSequence.new(0.6, 0), NumberSequence.new(0.2, 1)
+	e.Rate, e.Lifetime, e.Speed, e.SpreadAngle = 24, NumberRange.new(5, 8), NumberRange.new(2, 6), Vector2.new(40, 40)
+	e.Parent = part(p, V(70, 1, 70), cf * CF(0, 2, 0), BLACK, nil, nil, { Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false })
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
+		local r = rng:NextNumber(58, 88)
+		local gx, gz = x + math.cos(a) * r, z + math.sin(a) * r
+		local key = i % 3 == 0 and "N_DEADTREE" or "P_GRAVE"
+		if not (key == "N_DEADTREE" and math.abs(gx - x) < 16) then
+			local g = RS.Assets[key]:Clone()
+			g:PivotTo(CF(gx, 0, gz) * A(0, rng:NextNumber() * 6, 0))
+			local b, s = g:GetBoundingBox()
+			g:PivotTo(g:GetPivot() + V(0, c.ground(gx, gz) + s.Y / 2 - b.Y - 0.2, 0))
+			for _, d in g:GetDescendants() do if d:IsA("BasePart") then d.Anchored = true end end
+			g.Name = "TwinGuard"
+			g.Parent = p
+		end
+	end
+	local cy = c.ground(x, z - 38)
+	part(p, V(12, 0.8, 9), CF(x, cy + 0.2, z - 38), rgb(70, 62, 66), M.Slate)
+	c.chest("Twin", V(x, cy + 0.6, z - 38), 16, CF())
+end
+
 -- PLACING -------------------------------------------------------------------------
 function S.build()
 	rng = Random.new(209)
@@ -511,7 +670,7 @@ function S.build()
 			end
 		end
 	end
-	for _, name in { "city", "crash", "camp", "fair", "fuel", "freight", "radio" } do
+	for _, name in { "city", "crash", "camp", "fair", "fuel", "freight", "radio", "drivein", "hospital", "twin" } do
 		local f = Instance.new("Folder")
 		f.Name = name
 		S[name](f, c)

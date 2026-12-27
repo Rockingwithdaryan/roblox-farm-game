@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
+local Flair = require(RS.Shared.Flair)
 local Data = require(script.Parent.Data)
 local Z = require(script.Parent.Zombies)
 local State = RS.State
@@ -30,6 +31,15 @@ function W.refill(plr)
 end
 Z.refill = function() for _, plr in Players:GetPlayers() do W.refill(plr) end end
 
+-- Zombies in the ruins sometimes carry spare rounds, because ammo only refills by itself at night.
+function W.scavenge(plr)
+	local a = W.ammo[plr]
+	local g = a and a.guns[a.held]
+	if not g then return end
+	g.reserve = math.min(C.reserve(a.held), g.reserve + C.Weapons[a.held].mag)
+	W.push(plr)
+end
+
 function W.grant(plr, id)
 	local p = Data.get(plr)
 	if not p.weapons[id] then p.weapons[id] = 0 end
@@ -50,6 +60,8 @@ function W.hold(plr, id)
 	if not hand then return end
 	local m = RS.Assets["W_" .. id:upper()]:Clone()
 	m.Name = "HeldWeapon"
+	local p = Data.get(plr)
+	Flair.paint(m, p and p.wear.wrap)
 	-- new models keep their pivot at the grip
 	local grip = m:GetAttribute("KeepPivot")
 	if not grip then m.WorldPivot = m:GetBoundingBox() end

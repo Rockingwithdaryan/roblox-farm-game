@@ -162,6 +162,62 @@ function on.Mix(pos, tier)
 		Kit.sound("boom", pos, 1.5)
 	end)
 end
+-- FINISHERS: what happens when a player wearing one drops a zombie
+local kills = {}
+function kills.kill_petals(at) Fx.burst(at, rgb(255, 170, 214), 16, 26, 0.7) Fx.burst(at, rgb(255, 236, 246), 8, 18, 0.5) end
+function kills.kill_gold(at) Fx.burst(at, rgb(255, 206, 60), 20, 38, 0.6) Fx.ring(at - Vector3.new(0, 2, 0), 7, rgb(255, 206, 60), 0.4) Kit.sound("coin", at, 1.2) end
+function kills.kill_bolt(at)
+	local from = at + Vector3.new(math.random(-6, 6), 70, math.random(-6, 6))
+	for i = 1, 6 do
+		local to = i == 6 and at or from:Lerp(at, i / 6 * 0.5 + 0.2) + Vector3.new(math.random(-5, 5), 0, math.random(-5, 5))
+		Fx.beam(from, to, rgb(150, 220, 255), 0.9, 0.35)
+		from = to
+	end
+	Fx.ring(at - Vector3.new(0, 2, 0), 9, rgb(130, 210, 255), 0.4)
+	Kit.sound("shot", at, 0.5)
+end
+function kills.kill_nova(at)
+	local p = Fx.part(Vector3.one, CFrame.new(at), rgb(200, 90, 255), Enum.Material.Neon, BALL)
+	Kit.tween(p, 0.4, { Size = Vector3.one * 11, Transparency = 1 }).Completed:Once(function() p:Destroy() end)
+	for i, c in { rgb(255, 90, 200), rgb(120, 90, 255), rgb(90, 220, 255) } do Fx.ring(at + Vector3.new(0, i - 2, 0), 6 + i * 3, c, 0.35 + i * 0.12) end
+	Fx.burst(at, rgb(255, 220, 255), 14, 40, 0.5)
+	Kit.sound("boom", at, 1.8)
+end
+function kills.kill_pow(at)
+	local holder = Instance.new("Attachment")
+	holder.WorldPosition, holder.Parent = at + Vector3.new(0, 2, 0), workspace.Terrain
+	local b = Kit.make("BillboardGui", { Size = UDim2.fromScale(9, 5), AlwaysOnTop = false, Parent = holder })
+	local words = { "POW!", "BAM!", "SPLAT!", "WHACK!", "BONK!" }
+	for i = 0, 3 do Kit.make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), Rotation = i * 45 + 10, BackgroundColor3 = i % 2 == 0 and rgb(255, 225, 40) or rgb(255, 120, 40), Parent = b }) end
+	Kit.make("TextLabel", { Size = UDim2.fromScale(1, 0.5), Position = UDim2.fromScale(0, 0.25), Rotation = math.random(-12, 12), TextScaled = true, Font = Kit.head, TextColor3 = rgb(225, 36, 48), Outline = 3, ZIndex = 3, Text = words[math.random(#words)], Parent = b })
+	Kit.tween(b, 0.6, { StudsOffset = Vector3.new(0, 3, 0) })
+	Fx.burst(at, rgb(255, 225, 40), 8, 26, 0.6)
+	task.delay(0.6, function() holder:Destroy() end)
+end
+function on.Kill(pos, id, height)
+	if kills[id] and (pos - workspace.CurrentCamera.CFrame.Position).Magnitude < 260 then kills[id](pos + Vector3.new(0, (height or 6) * 0.5, 0)) end
+end
+-- someone opened a crate: the color of what they got
+local RARITY = require(RS.Shared.Loot).Rarity
+function on.Opened(pos, rarity)
+	task.delay(1.2 + rarity * 0.45, function()
+		local c = RARITY[rarity].color
+		Fx.ring(pos - Vector3.new(0, 2, 0), 6 + rarity * 4, c, 0.8)
+		Fx.burst(pos + Vector3.new(0, 3, 0), c, 8 + rarity * 5, 22 + rarity * 5, 0.6)
+		if rarity >= 4 then Fx.beam(pos, pos + Vector3.new(0, 120, 0), c, 3, 1.4) end
+	end)
+end
+function on.Drop(pos, id)
+	local c = require(RS.Shared.Loot).Crates[id].band
+	Fx.beam(pos, pos + Vector3.new(0, 90, 0), c, 2.2, 3)
+	Fx.ring(pos + Vector3.new(0, 0.5, 0), 9, c, 0.7)
+	Fx.burst(pos + Vector3.new(0, 2, 0), c, 14, 28, 0.6)
+	Kit.sound("coin", pos, 0.6)
+end
+function on.Scream(pos)
+	for i = 1, 3 do task.delay(i * 0.14, function() Fx.ring(pos + Vector3.new(0, 4, 0), 10 + i * 8, rgb(190, 120, 255), 0.5) end) end
+	Kit.sound("groan", pos, 3)
+end
 function on.Slam(pos, r) Fx.ring(pos + Vector3.new(0, 1, 0), r, rgb(255, 120, 40), 0.7) Kit.sound("boom", pos, 0.6) end
 function on.LevelUp(pos)
 	Fx.ring(pos + Vector3.new(0, 0.6, 0), 9, Kit.color.gold, 0.8)
@@ -259,6 +315,13 @@ function Fx.start()
 			Kit.tween(Lighting, 2.5, { Ambient = rgb(74, 82, 100), OutdoorAmbient = rgb(88, 98, 122), Brightness = 1.9, ExposureCompensation = 0.4 })
 			Kit.tween(atmos, 2.5, { Density = 0.36, Haze = 1.4, Color = rgb(78, 88, 108), Decay = rgb(28, 32, 44) })
 			Kit.tween(glow, 2, { Brightness = 0.2, Color = rgb(150, 170, 200) })
+			-- special nights look different
+			local event = Kit.State:GetAttribute("Event")
+			if event == "fog" then Kit.tween(atmos, 4, { Density = 0.66, Haze = 6, Color = rgb(112, 124, 118), Decay = rgb(60, 70, 66) })
+			elseif event == "blood" then
+				Kit.tween(Lighting, 4, { Ambient = rgb(112, 58, 60), OutdoorAmbient = rgb(136, 66, 68) })
+				Kit.tween(atmos, 4, { Color = rgb(150, 52, 50), Decay = rgb(70, 16, 18) })
+			elseif event == "gilded" then Kit.tween(Lighting, 4, { OutdoorAmbient = rgb(124, 112, 88) }) end
 		else
 			Kit.tween(dome, 2.2, { Size = Vector3.one * (C.WallRadius * 2 + 12), Transparency = 0.6 }, Enum.EasingStyle.Quart)
 			local rain = Kit.State:GetAttribute("Weather") == "Rain"

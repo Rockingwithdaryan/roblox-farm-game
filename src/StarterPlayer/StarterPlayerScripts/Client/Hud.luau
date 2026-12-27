@@ -10,9 +10,12 @@ local State = Kit.State
 
 local Hud = { seed = "carrot", steps = {} }
 local gui = Kit.gui
+-- shrinks one piece of the screen, so the hands and weapon stay in view
+local function small(o, n: number) make("UIScale", { Scale = n, Parent = o }) return o end
 
 -- top left: day, time and coins
-local _, info = Kit.board({ Size = UDim2.fromOffset(268, 108), Position = UDim2.fromOffset(18, 58), Parent = gui })
+local clockBoard, info = Kit.board({ Size = UDim2.fromOffset(268, 108), Position = UDim2.fromOffset(14, 58), Parent = gui })
+small(clockBoard, 0.76)
 local badge = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Color3.fromRGB(120, 188, 226), Round = 30, Line = col.wood, ClipsDescendants = true, Parent = info })
 Kit.shade(badge, 0.2)
 local orb = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = col.gold, Round = 15, Parent = badge })
@@ -28,12 +31,14 @@ local sunDot = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = U
 Kit.coin({ Position = UDim2.fromOffset(82, 58), Parent = info }, 24)
 local coins = make("TextLabel", { Position = UDim2.fromOffset(114, 55), Size = UDim2.new(1, -124, 0, 30), Font = Kit.head, TextSize = 25, TextColor3 = col.gold, TextXAlignment = Enum.TextXAlignment.Left, Parent = info })
 
-local goalBox = make("Frame", { Position = UDim2.fromOffset(18, 176), Size = UDim2.fromOffset(268, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = col.paper, Round = 12, Line = col.wood, Pad = 12, Visible = false, Parent = gui })
+local goalBox = make("Frame", { Position = UDim2.fromOffset(14, 148), Size = UDim2.fromOffset(268, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = col.paper, Round = 12, Line = col.wood, Pad = 12, Visible = false, Parent = gui })
+small(goalBox, 0.76)
 make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), Font = Kit.head, TextSize = 16, TextColor3 = Color3.fromRGB(176, 100, 30), Text = "Next step", TextXAlignment = Enum.TextXAlignment.Left, Parent = goalBox })
-local goal = make("TextLabel", { Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 18, TextColor3 = col.ink, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = goalBox })
+local goal = make("TextLabel", { Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 18, TextColor3 = col.ink, TextWrapped = true, RichText = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = goalBox })
 
 -- top center: the Heart Tree
-local _, tree = Kit.board({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(460, 78), Parent = gui })
+local treeBoard, tree = Kit.board({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(460, 78), Parent = gui })
+small(treeBoard, 0.72)
 local _ = Kit.picture("tree", { Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(56, 56), Parent = tree }) or Kit.icon("HEARTTREE", { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(60, 60), Parent = tree })
 local treeLabel = make("TextLabel", { Position = UDim2.fromOffset(70, 5), Size = UDim2.new(1, -84, 0, 22), Font = Kit.head, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, Parent = tree })
 local sunLabel = make("TextLabel", { Position = UDim2.fromOffset(70, 5), Size = UDim2.new(1, -84, 0, 22), TextSize = 16, TextColor3 = col.gold, TextXAlignment = Enum.TextXAlignment.Right, Parent = tree })
@@ -47,13 +52,14 @@ local hpFill, hpBar = bar(29, 18, col.good)
 local hpText = make("TextLabel", { Size = UDim2.fromScale(1, 1), Font = Kit.head, TextSize = 14, Outline = 1.5, ZIndex = 2, Parent = hpBar })
 local sunFill = bar(51, 7, col.gold)
 
-local wave = make("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 58), Size = UDim2.fromOffset(300, 84), Font = Kit.head, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top, Outline = 2.5, RichText = true, Visible = false, Parent = gui })
+local wave = make("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 58), Size = UDim2.fromOffset(300, 84), Font = Kit.head, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top, Outline = 2.5, RichText = true, Visible = false, Parent = gui })
 
 -- bottom: a tray of seeds, or of weapons while one is drawn
 local function tray(count: number)
 	local w = count * 74 + 22
 	local outer, inner = Kit.board({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(w, 98), Parent = gui }, col.bg, 7)
 	Kit.list(Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Center).Parent = inner
+	small(outer, 0.7)
 	return outer, inner
 end
 local function slot(parent, i: number, key: string, fn)
@@ -77,7 +83,7 @@ end
 local seeds, seedRow = tray(#C.CropOrder)
 local slots = {}
 for i, id in C.CropOrder do slots[id] = slot(seedRow, i, "C_" .. id:upper(), function() Hud.pick(id) end) end
-local seedName = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -118), Size = UDim2.fromOffset(500, 24), Font = Kit.head, TextSize = 20, Outline = 2, Parent = gui })
+local seedName = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -86), Size = UDim2.fromOffset(500, 20), Font = Kit.head, TextSize = 16, Outline = 2, Parent = gui })
 
 local arms, armRow, armSlots, armCount = nil, nil, {}, 0
 function Hud.equip(_id: string) end -- set by Start
@@ -88,6 +94,8 @@ local function drawArms()
 		armCount = #owned
 		if arms then arms:Destroy() end
 		arms, armRow = tray(#owned)
+		-- weapons sit in the left corner, clear of the hands
+		arms.UIScale.Scale, arms.AnchorPoint, arms.Position = 0.56, Vector2.new(0, 1), UDim2.new(0, 14, 1, -50)
 		armSlots = {}
 		for i, id in owned do armSlots[id] = slot(armRow, i, "W_" .. id:upper(), function() Hud.equip(id) end) end
 	end
@@ -101,7 +109,8 @@ local function drawArms()
 end
 
 -- How to get back to farming. The mouse is locked in first person, so the key matters most.
-local away = Kit.button({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -122), Size = UDim2.fromOffset(300, 48), Visible = false, Parent = gui }, col.honey, "", 19)
+local away = Kit.button({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -112), Size = UDim2.fromOffset(250, 48), Visible = false, Parent = gui }, col.honey, "", 19)
+small(away, 0.62)
 do
 	local holder = make("Frame", { Size = UDim2.new(1, 0, 1, -5), BackgroundTransparency = 1, Parent = away }, { Kit.list(Enum.FillDirection.Horizontal, 9, Enum.HorizontalAlignment.Center) })
 	Kit.key({ LayoutOrder = 1, Parent = holder }, "G", "D-pad down")
@@ -109,16 +118,17 @@ do
 end
 away.Activated:Connect(function() Kit.draw(false) end)
 
-local ammo = make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -24), Size = UDim2.fromOffset(280, 92), BackgroundTransparency = 1, Visible = false, Parent = gui })
+local ammo = small(make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -14), Size = UDim2.fromOffset(280, 92), BackgroundTransparency = 1, Visible = false, Parent = gui }), 0.7)
 local gunName = make("TextLabel", { Size = UDim2.new(1, 0, 0, 26), TextSize = 20, TextColor3 = col.dim, TextXAlignment = Enum.TextXAlignment.Right, Outline = 2, Parent = ammo })
 local magText = make("TextLabel", { Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 60), Font = Kit.head, TextSize = 52, RichText = true, TextXAlignment = Enum.TextXAlignment.Right, Outline = 3, Parent = ammo })
-local health = make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -26), Size = UDim2.fromOffset(280, 32), BackgroundColor3 = col.bg, Round = 16, Visible = false, ClipsDescendants = true, Parent = gui })
+local health = make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -18), Size = UDim2.fromOffset(280, 32), BackgroundColor3 = col.bg, Round = 16, Visible = false, ClipsDescendants = true, Parent = gui })
+small(health, 0.72)
 make("UIStroke", { Color = col.wood, Thickness = 4, Parent = health })
 local healthFill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = col.bad, Round = 16, Parent = health })
 Kit.shade(healthFill, 0.25)
 local healthText = make("TextLabel", { Size = UDim2.fromScale(1, 1), Font = Kit.head, TextSize = 18, Outline = 1.5, ZIndex = 2, Parent = health })
 
-local heartArt = Kit.picture("heart", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -18), Size = UDim2.fromOffset(48, 48), ZIndex = 3, Parent = gui })
+local heartArt = Kit.picture("heart", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -12), Size = UDim2.fromOffset(34, 34), ZIndex = 3, Parent = gui })
 local cross = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1, Visible = false, Parent = gui })
 local ticks = {}
 for i, d in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
@@ -135,9 +145,10 @@ local banner = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position
 local bannerLine = make("UIStroke", { Thickness = 4, Color = col.bg, Transparency = 1, Parent = banner })
 local under = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 38), Size = UDim2.fromOffset(900, 30), TextSize = 24, TextTransparency = 1, ZIndex = 51, Parent = gui })
 
-local toasts = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -180), Size = UDim2.fromOffset(560, 200), BackgroundTransparency = 1, ZIndex = 40, Parent = gui })
+local toasts = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(560, 200), BackgroundTransparency = 1, ZIndex = 40, Parent = gui })
+small(toasts, 0.8)
 local tl = Kit.list(nil, 6, Enum.HorizontalAlignment.Center)
-tl.VerticalAlignment = Enum.VerticalAlignment.Bottom
+tl.VerticalAlignment = Enum.VerticalAlignment.Top
 tl.Parent = toasts
 local order = 0
 
@@ -218,6 +229,7 @@ function Hud.refresh()
 	Hud.goals()
 end
 
+function Hud.story(): string return "" end -- set by Rewards
 -- A short guided path for the first days.
 function Hud.goals()
 	local p, s = Kit.profile, Hud.steps
@@ -239,7 +251,15 @@ function Hud.goals()
 		elseif (s.shed or 0) == 0 and Kit.count("scrap") >= C.ShedCosts[1].scrap then text = "You have enough scrap for a project. Visit the workshop in the shed"
 		else text = "Night is close. Sleep in your bed to skip to nightfall. The earlier you sleep, the bigger the bonus" end
 	elseif State:GetAttribute("Day") % C.BossEvery == 0 then
-		text = "The Harvest King walks tonight. Fill the tree with sunlight"
+		text = C.Zombies[C.boss(State:GetAttribute("Day"))].name .. " comes tonight. Fill the tree with sunlight"
+	elseif C.Events[State:GetAttribute("Event") or ""] then
+		local e = C.Events[State:GetAttribute("Event")]
+		text = "Tonight: " .. e.name .. ". " .. e.desc
+	end
+	-- after the first day the mystery takes over
+	if State:GetAttribute("Day") >= 2 then
+		local story = Hud.story()
+		if story ~= "" then text = text ~= "" and text .. "\n\n" .. story or story end
 	end
 	goal.Text = text
 	goalBox.Visible = text ~= ""
@@ -248,6 +268,7 @@ end
 -- The seed tray steps aside while a menu or conversation is open.
 local covered = false
 function Hud.cover(on: boolean)
+	on = on or Hud.busy == true -- a crate is being opened
 	covered = on
 	seeds.Visible, seedName.Visible = not on and not Kit.armed(), not on and not Kit.armed()
 end
@@ -261,8 +282,8 @@ local function phase()
 	-- weapons cannot be put away at night, so the prompt is for the day only
 	away.Visible = Kit.drawn and not night
 	if away.Visible then
-		away.Position = UDim2.new(0.5, 0, 1, -100)
-		Kit.tween(away, 0.35, { Position = UDim2.new(0.5, 0, 1, -122) }, Enum.EasingStyle.Back)
+		away.Position = UDim2.new(0, -40, 1, -112)
+		Kit.tween(away, 0.35, { Position = UDim2.new(0, 14, 1, -112) }, Enum.EasingStyle.Back)
 	end
 	Hud.goals()
 end
@@ -333,7 +354,7 @@ function Hud.start()
 		sunLabel.Text = sun >= C.Tree.pulseNeed and "Sunburst ready" or string.format("Sunlight %d%%", sun)
 		if night then
 			local w = State:GetAttribute("Wave") or 0
-			wave.Text = w == 0 and "They are coming" or string.format('Wave %d of %d\n<font size="20" color="rgb(196,176,148)">%d left  ·  %s</font>', w, State:GetAttribute("Waves"), math.max(0, State:GetAttribute("Left")), State:GetAttribute("Lanes"))
+			wave.Text = w == 0 and "They are coming" or string.format('Wave %d of %d\n<font size="16" color="rgb(196,176,148)">%d left  ·  %s</font>', w, State:GetAttribute("Waves"), math.max(0, State:GetAttribute("Left")), State:GetAttribute("Lanes"))
 		end
 		Hud.goals()
 	end)

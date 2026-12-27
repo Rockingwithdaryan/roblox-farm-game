@@ -55,13 +55,17 @@ P.Signs = {
 	{ x = 24, z = 330, text = "Graveyard and Reedwater", to = Vector3.new(0, 0, 1) },
 }
 -- Ruined places to explore, built by ServerStorage.Tools.Sites. r: how close counts as arriving. clear: half the width and depth kept free of trees.
+-- id: its note in Shared.Quests. danger: 1 to 3, how many zombies wait there by day and how good the crate is (Config.Ruins). chest: the note floats above it.
 P.Points = {
-	{ name = "Ashfall City", sub = "Climb Skyline Tower for the view", x = -915, z = -325, r = 270, clear = { 290, 150 } },
-	{ name = "Flight 209", sub = "Something is still inside the tail", x = 500, z = -1095, r = 100, clear = { 80, 85 } },
-	{ name = "Camp Halden", sub = "The army left in a hurry", x = 1470, z = -1290, r = 95, clear = { 72, 78 } },
-	{ name = "Sunny Acres Funfair", sub = "Closed until further notice", x = -1140, z = 1325, r = 115, clear = { 110, 100 } },
-	{ name = "Last Stop Fuel", sub = "Out of fuel, not out of loot", x = 660, z = 340, r = 70, clear = { 48, 48 } },
-	{ name = "Northline Freight Yard", sub = "Check the open boxcar", x = 1090, z = 1375, r = 130, clear = { 125, 60 } },
-	{ name = "Radio Mast", sub = "Still broadcasting to no one", x = -445, z = 690, r = 60, clear = { 42, 28 } },
+	{ id = "city", danger = 3, chest = "SiteCity", name = "Ashfall City", sub = "Climb Skyline Tower for the view", x = -915, z = -325, r = 270, clear = { 290, 150 } },
+	{ id = "crash", danger = 2, chest = "SiteCrash", name = "Flight 209", sub = "Something is still inside the tail", x = 500, z = -1095, r = 100, clear = { 80, 85 } },
+	{ id = "camp", danger = 3, chest = "SiteCamp", name = "Camp Halden", sub = "The army left in a hurry", x = 1470, z = -1290, r = 95, clear = { 72, 78 } },
+	{ id = "fair", danger = 2, chest = "SiteFair", name = "Sunny Acres Funfair", sub = "Closed until further notice", x = -1140, z = 1325, r = 115, clear = { 110, 100 } },
+	{ id = "fuel", danger = 1, chest = "SiteFuel", name = "Last Stop Fuel", sub = "Out of fuel, not out of loot", x = 660, z = 340, r = 70, clear = { 48, 48 } },
+	{ id = "freight", danger = 2, chest = "SiteFreight", name = "Northline Freight Yard", sub = "Check the open boxcar", x = 1090, z = 1375, r = 130, clear = { 125, 60 } },
+	{ id = "radio", danger = 1, chest = "SiteRadio", name = "Radio Mast", sub = "Still broadcasting to no one", x = -445, z = 690, r = 60, clear = { 42, 28 } },
+	{ id = "drivein", danger = 1, chest = "SiteDrive", name = "Starlite Drive-In", sub = "The last film is still in the projector", x = -1075, z = -1250, r = 85, clear = { 70, 70 } },
+	{ id = "hospital", danger = 2, chest = "SiteHospital", name = "Mercy Field Hospital", sub = "They came here to be cured", x = 1525, z = -455, r = 85, clear = { 66, 60 } },
+	{ id = "twin", danger = 3, chest = "SiteTwin", name = "The Hollow Twin", sub = "Something here remembers being loved", x = -500, z = 1500, r = 110, clear = { 90, 60 } },
 }
 return P

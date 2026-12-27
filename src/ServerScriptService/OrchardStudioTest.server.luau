@@ -66,6 +66,9 @@ event.OnServerEvent:Connect(function(plr,on)
    for tier=1,#C.Tiers do temp.items[C.mixId(id,C.CropOrder[i%#C.CropOrder+1],tier)]=10 end
   end
   for id in previews do temp.items[id]=10 end
+  -- crates to open, petals to spend and one of the rarest plant, so every look can be tried
+  for _,id in require(RS.Shared.Loot).CrateOrder do temp.items["crate_"..id]=50 end
+  temp.items.mix_pumpkin_sunflower_6=1 temp.items.scrap=200 temp.petals=20000
   W.setup(plr)
   for _,g in W.ammo[plr].guns do g.reserve=9999 end
  else

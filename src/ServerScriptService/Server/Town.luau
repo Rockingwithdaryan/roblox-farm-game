@@ -40,6 +40,7 @@ local function near(plr, id)
 	return root and char and (char:GetPivot().Position - root.Position).Magnitude < 24
 end
 
+function Town.onTalk(_plr, _id: string): string? return nil end -- set by Rewards: the story comes first
 function Town.setup()
 	for id, d in N.List do
 		local root = Instance.new("Part")
@@ -55,7 +56,7 @@ function Town.setup()
 		prompt.Triggered:Connect(function(plr)
 			local p = Data.get(plr)
 			if not p or State:GetAttribute("Phase") ~= "Day" then return end
-			local line = N.lineFor(id, hearts(plr, id), day())
+			local line = Town.onTalk(plr, id) or N.lineFor(id, hearts(plr, id), day())
 			if p.talked[id] ~= day() then
 				p.talked[id] = day()
 				befriend(plr, id, C.TalkPoints)
@@ -109,6 +110,7 @@ function calls.gift(plr, id, item)
 	p.gifted[id] = day()
 	local taste = N.taste(id, item)
 	befriend(plr, id, C.GiftPoints[taste])
+	Data.note(plr, "gift", id)
 	return true, ({ love = "I love this! How did you know?", like = "Oh, how kind. Thank you!", neutral = "Thank you. I'll find a use for it.", dislike = "Oh. You shouldn't have. Really." })[taste], taste
 end
 
@@ -176,6 +178,7 @@ function calls.order(plr)
 	if not Data.take(plr, o.item, o.count) then return false, "Needs " .. o.count .. " " .. C.Crops[o.item].name end
 	o.done[plr.UserId] = true
 	Data.coins(plr, o.coins)
+	Data.note(plr, "order")
 	for id in N.List do befriend(plr, id, id == "pell" and 50 or 10) end
 	return true, "Delicious! +" .. o.coins .. " coins"
 end
@@ -192,6 +195,7 @@ function calls.sell(plr, item, amount)
 	local n = math.min(whole(amount), Data.count(plr, item))
 	if n < 1 or not Data.take(plr, item, n) then return false, "None left" end
 	Data.coins(plr, price * n)
+	Data.note(plr, "sell", item, price * n)
 	return true, "+" .. price * n .. " coins"
 end
 
@@ -224,6 +228,7 @@ function calls.mix(plr, body, power)
 	end
 	local id = C.mixId(body, power, tier)
 	Data.give(plr, id, 1)
+	Data.note(plr, "mix")
 	Net.Fx:FireAllClients("Mix", spots.Mixer.Position, tier)
 	if tier >= 4 then
 		task.delay(6.5, function() Data.toast(nil, plr.DisplayName .. " mixed a " .. C.turret(id).name .. "!", "gold") end)
@@ -246,6 +251,7 @@ function calls.house(plr, action, value)
 	local list = action == "wall" and C.House.walls or action == "floor" and C.House.floors
 	if not list or type(value) ~= "number" or not list[value] then return false end
 	if State:GetAttribute(action == "wall" and "HouseWall" or "HouseFloor") == value then return false end
+	if list[value].shop and not Data.get(plr).bought[list[value].shop] then return false, "That comes with the Starlit Home pack" end
 	if not Data.spend(plr, C.price(C.House.styleCost, h)) then return false, "Not enough coins" end
 	Farm.setHouse(level, action == "wall" and value or nil, action == "floor" and value or nil)
 	return true, list[value].name .. " it is"
@@ -315,22 +321,25 @@ function Town.setupSpots()
 		if Data.spend(plr, C.AmmoCost) then W.refill(plr) Data.toast(plr, "Ammo refilled", "good")
 		else Data.toast(plr, "Not enough coins", "bad") end
 	end)
+	prompt(spots.Crate, "See the odds", "Mystery Weapon Crate", 0, function(plr) Net.Push:FireClient(plr, "Open", "mystery") end)
 	local busy = false
-	prompt(spots.Crate, "Open (" .. C.CrateCost .. "c)", "Mystery Seed Crate", 0.4, function(plr)
-		if busy then return end
+	function calls.mystery(plr)
+		if busy or not nearPart(plr, spots.Crate) then return false end
 		local p = Data.get(plr)
 		local pool, total = {}, 0
 		for id, w in C.CrateOdds do if not p.weapons[id] then pool[id] = w total += w end end
-		if total == 0 then return Data.toast(plr, "You already own every weapon") end
-		if not Data.spend(plr, C.CrateCost) then return Data.toast(plr, "Not enough coins", "bad") end
+		if total == 0 then return false, "You already own every weapon" end
+		if not Data.spend(plr, C.CrateCost) then return false, "Not enough coins" end
 		busy = true
 		local roll, got = math.random() * total, nil
 		for id, w in pool do roll -= w got = id if roll <= 0 then break end end
 		Net.Fx:FireAllClients("Crate", spots.Crate.Position, got)
-		task.wait(2.6)
-		if plr.Parent then W.grant(plr, got) Data.toast(plr, "The crate gave you the " .. C.Weapons[got].name .. "!", "good") end
-		busy = false
-	end)
+		task.delay(2.6, function()
+			if plr.Parent then W.grant(plr, got) Data.toast(plr, "The crate gave you the " .. C.Weapons[got].name .. "!", "good") end
+			busy = false
+		end)
+		return true
+	end
 	local east
 	east = prompt(spots.EastField, "Clear the field (" .. C.EastFieldCost .. "c)", "Overgrown Field", 1, function(plr)
 		if Farm.eastOpen then return end

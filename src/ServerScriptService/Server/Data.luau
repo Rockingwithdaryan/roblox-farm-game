@@ -19,6 +19,8 @@ local function fresh()
 		weapons = { pitchfork = 0, popper = 0 }, loadout = { "popper" },
 		perks = {}, friends = {}, talked = {}, gifted = {}, rewards = {}, chests = {},
 		kills = 0, nights = 0, tips = {}, world = nil,
+		looks = {}, wear = {}, petals = 0, opened = 0, bought = {}, notes = {}, best = 0,
+		story = { at = 1, n = 0 }, jobs = { day = 0, list = {} }, daily = { last = 0, step = 0 },
 	}
 end
 
@@ -68,6 +70,9 @@ function Data.take(plr, id: string, n: number): boolean
 	dirty[plr] = true
 	return true
 end
+
+-- Tells the quests that a player did something. Rewards fills this in.
+function Data.note(_plr, _what: string, _detail: string?, _n: number?) end
 
 function Data.toast(plr, text: string, kind: string?)
 	if plr then Net.Push:FireClient(plr, "Toast", text, kind) else Net.Push:FireAllClients("Toast", text, kind) end

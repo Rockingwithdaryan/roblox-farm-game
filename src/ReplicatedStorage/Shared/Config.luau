@@ -1,6 +1,7 @@
 -- All tunable game data lives here. Change numbers here to rebalance the game.
 local C = {}
 local rgb = Color3.fromRGB
+local Loot = require(game:GetService("ReplicatedStorage").Shared.Loot)
 
 C.Ground = 2 -- height of the flat farm ground
 C.WallRadius = 300 -- hedge ring and barrier radius
@@ -73,6 +74,8 @@ C.Tiers = {
 	{ name = "Mythic", weight = 6.5, luck = 3, stat = 4, range = 1.2, power = 2.2, size = 1.2, color = rgb(255, 180, 50), both = true },
 	{ name = "Worldroot", weight = 1.5, luck = 5, stat = 6, range = 1.35, power = 3, size = 1.32, color = rgb(255, 90, 170), both = true },
 }
+-- Tier 6 never comes out of the cauldron. It is the Prismatic plant, the rarest prize in the crates.
+C.Prismatic = { name = "Prismatic", stat = 9, range = 1.5, power = 4, size = 1.4, color = rgb(255, 110, 200), both = true, rainbow = true }
 C.Powers = { -- numbers at power 1
 	twin = 0.6, -- share of damage the second shot does
 	slow = 0.65, slowTime = 1.5, blast = 0.35, blastRadius = 7, venom = 0.5,
@@ -102,14 +105,14 @@ C.Blooms = {
 }
 function C.bloom(id: string): any
 	local a, b, n = id:match("^mix_(%a+)_(%a+)_(%d)$")
-	return tonumber(n) == #C.Tiers and C.Blooms[a < b and a .. "_" .. b or b .. "_" .. a] or nil
+	return (tonumber(n) or 0) >= #C.Tiers and C.Blooms[a < b and a .. "_" .. b or b .. "_" .. a] or nil
 end
 local mixed = {}
 function C.turret(id: string): any
 	if C.Turrets[id] then return C.Turrets[id] end
 	if mixed[id] then return mixed[id] end
 	local body, power, n = id:match("^mix_(%a+)_(%a+)_(%d)$")
-	local tier = C.Tiers[tonumber(n)]
+	local tier = C.Tiers[tonumber(n)] or tonumber(n) == 6 and C.Prismatic
 	if not tier or not C.Turrets[body] or not C.RareSeeds[power] then return nil end
 	local d = table.clone(C.Turrets[body])
 	d.mix, d.tier, d.tierIndex = true, tier, tonumber(n)
@@ -211,7 +214,31 @@ C.Zombies = {
 	runner = { name = "Weedrunner", hp = 50, speed = 19, damage = 9, rate = 0.8, coins = 14, scale = 0.9, reach = 5, height = 5.4, from = 2 },
 	spitter = { name = "Rot Spitter", hp = 90, speed = 10, damage = 14, rate = 2.4, coins = 20, scale = 1, reach = 42, ranged = true, height = 6, from = 4 },
 	brute = { name = "Stump Brute", hp = 480, speed = 8, damage = 40, rate = 1.9, coins = 60, scale = 1, reach = 8, height = 10, from = 3 },
+	-- look: borrows another zombie's body and habits. tint: washes it in a color
+	husk = { name = "Halden Husk", look = "shambler", tint = rgb(108, 124, 92), hp = 230, speed = 9, damage = 16, rate = 1.3, coins = 32, scale = 1, reach = 5, height = 6, from = 5, armor = true },
+	screamer = { name = "Screamer", look = "runner", tint = rgb(190, 120, 255), hp = 80, speed = 13, damage = 8, rate = 1, coins = 34, scale = 1, reach = 5, height = 5.4, from = 6 },
+	bloater = { name = "Bloater", look = "brute", tint = rgb(150, 220, 90), hp = 300, speed = 9, damage = 24, rate = 1.8, coins = 48, scale = 1, reach = 7, height = 10, from = 7, blast = 16 },
+	gilded = { name = "Gilded Shambler", look = "shambler", tint = rgb(255, 200, 50), hp = 160, speed = 15, damage = 6, rate = 1.4, coins = 120, scale = 1, reach = 5, height = 6, rare = true },
 	king = { name = "The Harvest King", hp = 3200, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true },
+	warden = { name = "The Rootbound Warden", look = "king", tint = rgb(120, 200, 255), hp = 3000, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "runner" },
+}
+C.GildedChance = 0.012 -- of each zombie in a night. It drops a crate
+-- Bosses take turns, one every fifth night.
+function C.boss(day: number): string? return day % C.BossEvery == 0 and (day / C.BossEvery % 2 == 1 and "king" or "warden") or nil end
+-- SPECIAL NIGHTS: announced at dawn. speed and pay multiply, count multiplies the size of each wave.
+C.EventChance = 0.45
+C.EventOrder = { "blood", "fog", "stampede", "gilded" }
+C.Events = {
+	blood = { name = "Blood Moon", desc = "Zombies are faster, and every kill pays double.", speed = 1.18, pay = 2, color = rgb(255, 70, 60) },
+	fog = { name = "Dead Fog", desc = "You can't see far. Kills pay 50% more.", pay = 1.5, color = rgb(170, 190, 180) },
+	stampede = { name = "Stampede", desc = "Everything comes through one gate.", count = 1.35, oneGate = true, pay = 1.2, color = rgb(255, 170, 80) },
+	gilded = { name = "Gilded Night", desc = "Golden zombies carry crates. Catch them.", golden = 5, color = rgb(255, 210, 70) },
+}
+-- RUINS BY DAY: zombies wait in the ruined places. danger is set for each place in Places.Points.
+C.Ruins = {
+	{ count = 4, kinds = { "shambler", "shambler", "shambler", "runner" }, hp = 1, crates = { "rusty" } },
+	{ count = 9, kinds = { "shambler", "shambler", "runner", "husk", "spitter" }, hp = 1.2, crates = { "army" } },
+	{ count = 13, kinds = { "shambler", "runner", "husk", "spitter", "screamer", "bloater" }, hp = 1.4, crates = { "army", "rusty" } },
 }
 C.MaxAlive = 40
 C.PlanksPerGate = 6
@@ -245,6 +272,10 @@ end
 
 -- ITEMS -------------------------------------------------------------------------
 function C.itemName(id: string): string
+	if id == "coins" then return "Coins" end
+	if Loot.look[id] then return Loot.look[id].name end
+	local crate = id:match("^crate_(.+)")
+	if crate then return Loot.Crates[crate].name end
 	local seed = id:match("^seed_(.+)")
 	if seed then return C.Crops[seed].name .. " Seeds" end
 	local rare = id:match("^rare_(.+)")
@@ -332,14 +363,17 @@ C.House = {
 		{ level = 3, x = 50.5, z = 0, w = 36, d = 44, y = 1, h = 16 },
 		{ level = 4, x = 0, z = 0, w = 64, d = 52, y = 24, h = 18 },
 	},
+	-- the last wall and floor come with the Starlit Home pack
 	stairs = { x0 = -16, x1 = 18, z0 = 17, z1 = 26 }, -- kept clear on both floors from level 4
 	walls = {
 		{ name = "Cream", color = rgb(238, 224, 196) }, { name = "Sage", color = rgb(168, 190, 152) }, { name = "Blossom", color = rgb(240, 196, 206) },
 		{ name = "Sky", color = rgb(170, 200, 220) }, { name = "Plum", color = rgb(126, 92, 130) }, { name = "Pine", color = rgb(170, 122, 80), wood = true },
+		{ name = "Starlit", color = rgb(44, 52, 104), shop = "house" },
 	},
 	floors = {
 		{ name = "Oak", color = rgb(168, 118, 74), mat = Enum.Material.WoodPlanks }, { name = "Walnut", color = rgb(100, 66, 44), mat = Enum.Material.WoodPlanks }, { name = "Birch", color = rgb(216, 192, 152), mat = Enum.Material.WoodPlanks },
 		{ name = "Marble", color = rgb(226, 222, 220), mat = Enum.Material.Marble }, { name = "Brick", color = rgb(160, 92, 74), mat = Enum.Material.Brick }, { name = "Slate", color = rgb(92, 98, 110), mat = Enum.Material.Slate },
+		{ name = "Golden Glow", color = rgb(236, 178, 70), mat = Enum.Material.Marble, shop = "house" },
 	},
 }
 

@@ -67,8 +67,37 @@ end
 
 local function addZombie(root)
 	local kind = root:GetAttribute("Kind")
-	local rig = build("Z_" .. kind:upper())
-	local z = { root = root, rig = rig, kind = kind, def = C.Zombies[kind], cf = root.CFrame, phase = math.random() * 6, born = os.clock(), swing = -9, flinch = 0, speed = 0, zombie = true }
+	local def = C.Zombies[kind]
+	local look = def.look or kind
+	local rig = build("Z_" .. look:upper())
+	if def.tint then
+		local glow = Instance.new("Highlight")
+		glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency = def.tint, def.tint, def.rare and 0.35 or 0.62, def.rare and 0 or 0.7
+		glow.DepthMode = Enum.HighlightDepthMode.Occluded
+		glow.Parent = rig.model
+	end
+	if def.armor then
+		-- a soldier's helmet and vest, which move with the body
+		local function wear(limb, size, cf, shape)
+			local p = Instance.new("Part")
+			p.Size, p.Color, p.Material = size, Color3.fromRGB(74, 84, 58), Enum.Material.Metal
+			if shape then p.Shape = shape end
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, true
+			p:SetAttribute("Limb", limb)
+			p.Parent = rig.model
+			table.insert(rig.parts, p)
+			table.insert(rig.offsets, cf)
+			table.insert(rig.limbOf, limb)
+		end
+		local hw, ht = Vector3.one, Vector3.one
+		for i, limb in rig.limbOf do
+			if limb == "head" then hw = rig.parts[i].Size wear("head", Vector3.one * math.max(hw.X, hw.Z) * 1.12, rig.offsets[i] * CFrame.new(0, hw.Y * 0.24, 0), Enum.PartType.Ball) break end
+		end
+		for i, limb in rig.limbOf do
+			if limb == "torso" then ht = rig.parts[i].Size wear("torso", ht * Vector3.new(1.06, 0.62, 1.1), rig.offsets[i] * CFrame.new(0, ht.Y * 0.08, 0)) break end
+		end
+	end
+	local z = { root = root, rig = rig, kind = look, def = def, cf = root.CFrame, phase = math.random() * 6, born = os.clock(), swing = -9, flinch = 0, speed = 0, zombie = true }
 	rig.model:SetAttribute("Id", tonumber(root.Name))
 	rig.model.Name = root.Name
 	local bar = Kit.make("BillboardGui", { Size = UDim2.fromScale(z.def.boss and 9 or 3.4, z.def.boss and 0.7 or 0.36), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y / 2 + 1.4, 0), MaxDistance = 240, Enabled = false, Parent = rig.model, Adornee = rig.parts[1] })

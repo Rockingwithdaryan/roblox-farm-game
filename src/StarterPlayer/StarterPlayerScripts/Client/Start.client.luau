@@ -13,6 +13,7 @@ local Puppets = require(Client:WaitForChild("Puppets"))
 local Day = require(Client:WaitForChild("Day"))
 local Night = require(Client:WaitForChild("Night"))
 local Menus = require(Client:WaitForChild("Menus"))
+local Rewards = require(Client:WaitForChild("Rewards"))
 local make, col = Kit.make, Kit.color
 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
@@ -25,6 +26,7 @@ function push.Profile(p)
 	if gained > 0 and not Kit.night() then Kit.sound("coin") end
 	Hud.refresh()
 	Menus.refresh()
+	Rewards.refresh()
 	Puppets.refreshHearts()
 end
 function push.Ammo(a)
@@ -76,9 +78,11 @@ end
 function push.Dawn(day)
 	Hud.banner("Day " .. day, State:GetAttribute("Weather") == "Rain" and "Rain waters every crop today" or "The barrier shines again", col.gold)
 	Kit.sound("coin", nil, 0.6)
+	local e = C.Events[State:GetAttribute("Event") or ""]
+	if e then task.delay(4, function() Hud.banner("Tonight: " .. e.name, e.desc, e.color, 3.6) end) end
 end
 function push.Wave(w, total, names, boss)
-	Hud.banner(boss and "The Harvest King" or "Wave " .. w, "From the " .. table.concat(names, ", "):lower() .. (#names > 1 and " gates" or " gate"), boss and col.bad or col.text)
+	Hud.banner(boss or "Wave " .. w, "From the " .. table.concat(names, ", "):lower() .. (#names > 1 and " gates" or " gate"), boss and col.bad or col.text)
 	Kit.sound("groan", nil, 0.8)
 end
 function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Repair the gates and restock", col.good, 2.2) end
@@ -100,8 +104,10 @@ end
 
 Fx.on.Hurt = function() Hud.hurt() Kit.sound("hurt") end
 
+Rewards.push = {}
 Kit.Net.Push.OnClientEvent:Connect(function(name, ...)
-	if push[name] then push[name](...) end
+	local fn = push[name] or Rewards.push[name]
+	if fn then fn(...) end
 end)
 Hud.equip = Night.equip
 Hud.start()
@@ -110,6 +116,8 @@ Puppets.start()
 Night.start()
 Day.start()
 Menus.start()
+Rewards.start()
+Rewards.refresh()
 task.spawn(function() while not Kit.call("hello") do task.wait(0.5) end end)
 
 -- Shared keys

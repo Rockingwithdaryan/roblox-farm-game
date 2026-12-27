@@ -9,6 +9,8 @@ local Z = require(Server.Zombies)
 local T = require(Server.Turrets)
 local W = require(Server.Combat)
 local Town = require(Server.Town)
+local Rewards = require(Server.Rewards)
+local Roam = require(Server.Roam)
 local State = RS.State
 local Net = RS.Net
 
@@ -59,6 +61,7 @@ Farm.onSleep = function(plr)
 	if n < all then Data.toast(nil, plr.DisplayName .. " is resting (" .. n .. " of " .. all .. "). Night comes early once everyone sleeps") end
 end
 Data.start()
+Roam.start()
 T.start()
 W.start()
 
@@ -75,6 +78,10 @@ local started = false
 local function onCharacter(plr, char)
 	local hum = char:WaitForChild("Humanoid")
 	Town.applyPerks(plr)
+	task.spawn(function()
+		if not plr:HasAppearanceLoaded() then task.wait(1.5) end
+		if char.Parent then Rewards.dress(plr) end
+	end)
 	if W.ammo[plr] and (State:GetAttribute("Phase") == "Night" or W.ammo[plr].drawn) then
 		task.wait(0.5)
 		W.hold(plr, W.ammo[plr].held)
@@ -105,6 +112,7 @@ local function onPlayer(plr)
 		Farm.furnish()
 	end
 	W.setup(plr)
+	Rewards.join(plr)
 	Data.touch(plr)
 	plr.CharacterAdded:Connect(function(char) onCharacter(plr, char) end)
 	if plr.Character then task.spawn(onCharacter, plr, plr.Character) end
@@ -177,8 +185,11 @@ local function runDay()
 	Farm.resetWrecks()
 	for _, plr in Players:GetPlayers() do plr:SetAttribute("Rested", nil) end
 	State:SetAttribute("Weather", (d > 1 and math.random() < 0.25) and "Rain" or "Sun")
+	local kinds = C.EventOrder
+	State:SetAttribute("Event", (d >= 3 and not C.boss(d) and math.random() < C.EventChance) and kinds[math.random(#kinds)] or nil)
 	State:SetAttribute("Hour", C.DawnHour)
 	State:SetAttribute("Phase", "Day")
+	for _, plr in Players:GetPlayers() do Rewards.newDay(plr) end
 	Z.setGates(0)
 	T.refresh()
 	Town.newDay()
@@ -225,6 +236,7 @@ end
 local function runNight()
 	local d = State:GetAttribute("Day")
 	Net.Push:FireAllClients("Dusk", d)
+	Roam.clear()
 	task.wait(1.6) -- the screen fades while everyone is brought to the tree
 	State:SetAttribute("Phase", "Night")
 	Z.setGates(C.PlanksPerGate)
@@ -241,7 +253,12 @@ local function runNight()
 		for _, plr in Players:GetPlayers() do
 			Data.coins(plr, reward)
 			local p = Data.get(plr)
-			if p then p.nights += 1 end
+			if p then
+				p.nights += 1
+				p.best = math.max(p.best, d)
+				Data.give(plr, "crate_rusty", 1)
+				Data.note(plr, "night")
+			end
 		end
 		Z.healTree(Z.treeMax() * 0.25)
 	else
@@ -254,6 +271,7 @@ local function runNight()
 		reward = lost
 	end
 	Net.Push:FireAllClients("NightOver", won, d, reward)
+	for plr, t in Z.tally do if plr.Parent then Net.Push:FireClient(plr, "Report", { won = won, day = d, kills = t.kills, heads = t.heads, coins = t.coins, reward = won and reward or 0 }) end end
 	task.wait(5)
 	State:SetAttribute("Day", d + 1)
 	State:SetAttribute("Wave", 0)

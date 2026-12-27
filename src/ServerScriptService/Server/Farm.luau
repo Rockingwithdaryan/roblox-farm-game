@@ -111,6 +111,7 @@ function Farm.interact(plr, name: string, seed: string?)
 				if other ~= plr then Data.toast(other, plr.DisplayName .. " found a " .. C.RareSeeds[p.crop].name .. "!", "gold") end
 			end
 		end
+		Data.note(plr, "harvest", p.crop)
 		p.crop, p.stage, p.grow, p.wet = nil, 0, 0, false
 		drawPlant(p)
 		paint(p)
@@ -119,6 +120,7 @@ function Farm.interact(plr, name: string, seed: string?)
 	if not p.wet then
 		p.wet = true
 		paint(p)
+		Data.note(plr, "water", p.crop)
 		return true, "water"
 	end
 	return false, "Growing nicely. Come back soon"
@@ -181,6 +183,7 @@ function Farm.setupWrecks()
 				local n = math.random(C.Scrap.least, C.Scrap.most)
 				Data.give(plr, "scrap", n)
 				Net.Push:FireClient(plr, "Gain", "scrap", n, m.PrimaryPart.Position + Vector3.new(0, 3, 0))
+				Data.note(plr, "scrap")
 				Net.Fx:FireAllClients("Plank", m.PrimaryPart.Position)
 			end)
 			table.insert(wrecks, p)
@@ -309,6 +312,7 @@ function Farm.spawnForage()
 				local n = math.random(1, 2)
 				Data.give(plr, id, n)
 				Net.Push:FireClient(plr, "Gain", id, n, part.Position)
+				Data.note(plr, "forage", id)
 				m:Destroy()
 			end)
 			m.Parent = wild
@@ -325,6 +329,7 @@ local loot = {
 	{ coins = 600, items = { scrap = 20, seed_chili = 8 } }, { coins = 550, items = { scrap = 10, rare_tomato = 1 } },
 	{ coins = 250, items = { scrap = 8, seed_tomato = 6 } }, { coins = 600, items = { scrap = 18, seed_sunflower = 6 } },
 	{ coins = 450, items = { scrap = 10, rare_corn = 1 } },
+	{ coins = 400, items = { scrap = 10, seed_corn = 8 } }, { coins = 700, items = { scrap = 16, rare_chili = 1 } }, { coins = 1500, items = { sunstone = 8, rare_sunflower = 1, crate_king = 1 } },
 }
 function Farm.setupChests()
 	for i, chest in workspace.Map.Chests:GetChildren() do

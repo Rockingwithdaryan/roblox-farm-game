@@ -169,14 +169,59 @@ function Kit.coin(props, size: number)
 	return c
 end
 
+-- The model behind a picture: an asset's name, crate_<id>, or the id of a look.
+local Flair = require(RS.Shared.Flair)
+local Loot = require(RS.Shared.Loot)
+function Kit.source(key: string): Model?
+	local src = Kit.Assets:FindFirstChild(key)
+	if src then return src:Clone() end
+	local crate = key:match("^crate_(.+)")
+	if crate then return Flair.crate(crate) end
+	local k = Loot.look[key]
+	if not k then return nil end
+	if k.kind == "wrap" then
+		local m = Kit.Assets.W_HUSKER:Clone()
+		Flair.paint(m, key)
+		return m
+	end
+	local m = Instance.new("Model")
+	local function add(size, cf, color, shape)
+		local p = Instance.new("Part")
+		p.Size, p.CFrame, p.Color, p.Material, p.Anchored = size, cf, color, Enum.Material.Neon, true
+		if shape then p.Shape = shape end
+		if k.rainbow then p:AddTag("Rainbow") end
+		p.Parent = m
+	end
+	local ball, two = Enum.PartType.Ball, k.color2 or k.color:Lerp(Color3.new(1, 1, 1), 0.5)
+	if k.kind == "aura" then
+		for i = 0, 17 do
+			local a = i / 18 * math.pi * 2
+			add(Vector3.one * (0.5 + i % 3 * 0.25), CFrame.new(math.cos(a) * 2.4, math.sin(a * 3) * 0.7, math.sin(a) * 2.4), i % 2 == 0 and k.color or two, ball)
+		end
+		add(Vector3.one * 1.8, CFrame.new(), k.color, ball)
+	elseif k.kind == "kill" then
+		for i = 0, 11 do
+			local n = i % 2 == 0 and 3 or 1.9
+			add(Vector3.new(0.45, n, 0.45), CFrame.Angles(0, 0, math.rad(i * 30)) * CFrame.new(0, n / 2 + 0.6, 0), i % 2 == 0 and k.color or two)
+		end
+		add(Vector3.one * 1.6, CFrame.new(), two, ball)
+	else
+		local t = Kit.Assets.T_CARROT:Clone()
+		local box, size = t:GetBoundingBox()
+		t:PivotTo(t:GetPivot() - box.Position)
+		t.Parent = m
+		add(Vector3.new(0.4, size.X * 1.5, size.X * 1.5), CFrame.new(0, -size.Y / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), k.color, Enum.PartType.Cylinder)
+	end
+	return m
+end
+
 -- A slowly turning 3D picture of any asset.
 function Kit.icon(key: string, props)
 	local v = Kit.make("ViewportFrame", props)
 	v.BackgroundTransparency = props.BackgroundTransparency or 1
 	v.Ambient, v.LightColor, v.LightDirection = rgb(190, 180, 170), rgb(255, 245, 225), Vector3.new(-1, -1.4, 0.8)
-	local src = Kit.Assets:FindFirstChild(key)
-	if src then
-		local m = src:Clone()
+	local m = Kit.source(key)
+	if m then
 		local _, size = m:GetBoundingBox()
 		m.WorldPivot = m:GetBoundingBox()
 		m:PivotTo(CFrame.new())
@@ -184,7 +229,7 @@ function Kit.icon(key: string, props)
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 30
 		local dist = size.Magnitude / 2 / math.tan(math.rad(15)) * 0.92
-		local from = key:sub(1, 2) == "W_" and Vector3.new(1, 0.15, -0.25) or Vector3.new(-0.5, 0.35, -1)
+		local from = (key:sub(1, 2) == "W_" or key:sub(1, 5) == "wrap_") and Vector3.new(1, 0.15, -0.25) or Vector3.new(-0.5, 0.35, -1)
 		if key == "W_PITCHFORK" then from, dist = Vector3.new(0.5, 1, -0.3), dist * 0.85 end -- show the prongs
 		cam.CFrame = CFrame.lookAt(from.Unit * dist, Vector3.zero)
 		cam.Parent = v
@@ -195,6 +240,10 @@ end
 
 function Kit.itemKey(id: string): string
 	if id == "scrap" then return "F_SCRAP" end
+	if id:match("^crate_") or Loot.look[id] then return id end
+	if id:match("^mix_") then return require(RS.Shared.TurretLook).key(id) end
+	local rare = id:match("^rare_(.+)")
+	if rare then return "C_" .. rare:upper() end
 	local seed = id:match("^seed_(.+)")
 	if seed then return "C_" .. seed:upper() end
 	local d = id:match("^decor_(.+)")
