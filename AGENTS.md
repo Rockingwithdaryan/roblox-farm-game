@@ -36,7 +36,7 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - `StarterPlayerScripts.Client`: `Day`, `Night` (first person weapon), `Puppets` (animates zombies and townsfolk), `Hud`, `Menus`, `Fx`, `Kit` (shared helpers, and the wood and parchment interface pieces: `board`, `button`, `key`, `coin`).
 - `ServerStorage.Tools`: editor scripts that generate the world. They never run in the game.
 
-**`BuildMap` deletes and rebuilds the map, and `BuildTerrain` resculpts the land.** Anything placed by hand in the generated map is lost when they run again, except `Map.MeadowArt` and `Map.Orchard` (the town art), which `BuildMap` puts back. Both scripts were changed for the post-apocalyptic look but have not been run since, so save a copy of the place first.
+**`BuildMap` deletes and rebuilds the map, and `BuildTerrain` resculpts the land.** Anything placed by hand in the generated map is lost when they run again, except `Map.MeadowArt` and `Map.Orchard` (the town art), which `BuildMap` puts back. `BuildMap` was last run on a spare copy on 2026-12-27 and brought back all the Ashfall models and chests. `BuildTerrain` was changed for the post-apocalyptic look but has not been run since. Save a copy of the place before running either.
 
 `Sites` builds the ruined places outside the farm and town (see below). `Ruins` makes the cracked roads, wrecks, ruined houses, towers, the workshop's furniture and the faded colors. `Ruins.build()` can be run alone: it only replaces `Farm.Roads` and `Map.Wasteland`, then runs `Sites`.
 
@@ -113,4 +113,4 @@ Interface pictures are listed by id in `Kit.images`. Remove one and the drawn ve
 - `G` draws or puts away a weapon in the day. It is always out at night.
 - Lines starting with `ContentId` in the Studio console are harmless.
 - Simulated mouse clicks in Studio ignore the 58 pixel top bar, so subtract 58 from a screenshot's y.
-- Not tested yet: multiplayer, phones and gamepads, saved progress (needs a published game), running `BuildMap` or `BuildTerrain` again.
+- Not tested yet: multiplayer, phones and gamepads, saved progress (needs a published game), running `BuildTerrain` again.
