@@ -251,6 +251,29 @@ function calls.house(plr, action, value)
 	return true, list[value].name .. " it is"
 end
 
+-- The salvage workshop in the shed. Projects belong to the whole farm.
+function calls.shed(plr, action, id)
+	if State:GetAttribute("Phase") ~= "Day" or not nearPart(plr, spots.Shed) then return false end
+	if action == "melt" then
+		local n = math.min(5, Data.count(plr, "scrap"))
+		if n < 1 or not Data.take(plr, "scrap", n) then return false, "No scrap left" end
+		Data.coins(plr, n * C.Scrap.coins)
+		return true
+	end
+	local d = action == "build" and type(id) == "string" and C.Shed[id]
+	if not d then return false end
+	local level = State:GetAttribute("Shed_" .. id) or 0
+	local cost = C.ShedCosts[level + 1]
+	if not cost then return false, "This project is finished" end
+	if Data.count(plr, "scrap") < cost.scrap then return false, "Not enough scrap. Strip the wrecks along the roads" end
+	if not Data.spend(plr, cost.coins) then return false, "Not enough coins" end
+	Data.take(plr, "scrap", cost.scrap)
+	State:SetAttribute("Shed_" .. id, level + 1)
+	if Town.onShed then Town.onShed(id) end
+	Data.toast(nil, d.name .. " level " .. level + 1 .. " built!", "good")
+	return true
+end
+
 Town.calls = calls
 
 function Town.applyPerks(plr)
@@ -270,7 +293,7 @@ local function prompt(part, action, object, hold, fn)
 	return p
 end
 
-function Town.setupSpots(onBell)
+function Town.setupSpots()
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
 	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
 	prompt(spots.Bench, "Build turrets", "Workbench", 0, function(plr) Net.Push:FireClient(plr, "Open", "build") end)
@@ -287,7 +310,7 @@ function Town.setupSpots(onBell)
 	end)
 	local function label() tree.ActionText = State:GetAttribute("Phase") == "Night" and "Release Sunburst" or "Offer crops" end
 	State:GetAttributeChangedSignal("Phase"):Connect(label)
-	prompt(spots.Bell, "Start the night early", "Dusk Bell", 1.5, function(plr) onBell(plr) end)
+	prompt(spots.Shed, "Use the workshop", "Salvage Workshop", 0, function(plr) Net.Push:FireClient(plr, "Open", "shed") end)
 	prompt(spots.Ammo, "Refill ammo (" .. C.AmmoCost .. "c)", "Ammo Barrel", 0.3, function(plr)
 		if Data.spend(plr, C.AmmoCost) then W.refill(plr) Data.toast(plr, "Ammo refilled", "good")
 		else Data.toast(plr, "Not enough coins", "bad") end

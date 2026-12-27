@@ -57,6 +57,17 @@ function push.Warn()
 	Hud.banner("Dusk is near", "The Heart Tree is running out of sunlight", Color3.fromRGB(255, 160, 90))
 	Kit.sound("bell")
 end
+function push.Slept()
+	Hud.fade(3.6)
+	task.delay(0.8, function() Hud.banner("Sleeping", "The day passes while you rest", Color3.fromRGB(190, 205, 255), 1.8) end)
+end
+function push.Rested(n, percent)
+	task.delay(6, function()
+		Hud.toast("You slept early: +" .. n .. " coins", "gold")
+		Hud.toast("Well rested: +" .. percent .. "% weapon damage tonight", "good")
+		Kit.sound("coin", nil, 0.8)
+	end)
+end
 function push.Dusk(day)
 	Kit.sound("bell")
 	Hud.fade(3.2)
@@ -112,6 +123,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
 	local hum = Kit.player.Character and Kit.player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
 		local speed = common.Sprint:GetState() and (Kit.armed() and 27 or 38) or 18
+		if Night.aiming then speed = 11 end
 		if Kit.profile and Kit.profile.perks.swiftsap then speed *= 1.2 end
 		if hum.WalkSpeed ~= speed then hum.WalkSpeed = speed end
 	end
@@ -126,7 +138,7 @@ local function pad(text, x, y, size, context, action)
 	Kit.Inputs[context][action].Touch.UIButton = b
 	return b
 end
-local nightPads = { pad("Fire", 150, 60, 96, "Night", "Fire"), pad("Reload", 66, 86, 70, "Night", "Reload"), pad("Swap", 166, 0, 58, "Night", "Swap") }
+local nightPads = { pad("Fire", 150, 60, 96, "Night", "Fire"), pad("Reload", 66, 86, 70, "Night", "Reload"), pad("Swap", 166, 0, 58, "Night", "Swap"), pad("Aim", 92, 18, 58, "Night", "Aim") }
 local dayPads = { pad("Turn", 166, 0, 58, "Day", "Rotate"), pad("Stop", 98, 0, 58, "Day", "Cancel") }
 pad("Run", 0, 100, 60, "Common", "Sprint")
 local function pads()

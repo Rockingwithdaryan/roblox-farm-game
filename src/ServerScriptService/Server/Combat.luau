@@ -16,7 +16,7 @@ function W.setup(plr)
 	local set = {}
 	for id in p.weapons do
 		local d = C.Weapons[id]
-		if d and not d.melee then set[id] = { mag = d.mag, reserve = d.reserve } end
+		if d and not d.melee then set[id] = { mag = d.mag, reserve = C.reserve(id) } end
 	end
 	W.ammo[plr] = { guns = set, held = "popper", tokens = 0, last = os.clock() }
 	W.push(plr)
@@ -25,7 +25,7 @@ function W.push(plr) if W.ammo[plr] then Net.Push:FireClient(plr, "Ammo", W.ammo
 function W.refill(plr)
 	local a = W.ammo[plr]
 	if not a then return end
-	for id, g in a.guns do g.mag, g.reserve = C.Weapons[id].mag, C.Weapons[id].reserve end
+	for id, g in a.guns do g.mag, g.reserve = C.Weapons[id].mag, C.reserve(id) end
 	W.push(plr)
 end
 Z.refill = function() for _, plr in Players:GetPlayers() do W.refill(plr) end end
@@ -34,7 +34,7 @@ function W.grant(plr, id)
 	local p = Data.get(plr)
 	if not p.weapons[id] then p.weapons[id] = 0 end
 	local d = C.Weapons[id]
-	if W.ammo[plr] then W.ammo[plr].guns[id] = { mag = d.mag, reserve = d.reserve } end
+	if W.ammo[plr] then W.ammo[plr].guns[id] = { mag = d.mag, reserve = C.reserve(id) } end
 	Data.touch(plr)
 	W.push(plr)
 end
@@ -91,7 +91,7 @@ function W.reload(plr)
 	if not g or g.mag >= d.mag or g.reserve <= 0 or a.reloading then return false end
 	local token = {}
 	a.reloading = token
-	task.delay(d.reload * (p.perks.quickpick and 0.6 or 1) - 0.08, function()
+	task.delay(d.reload * (p.perks.quickpick and 0.6 or 1) * (g.mag > 0 and C.QuickReload or 1) - 0.08, function()
 		if a.reloading ~= token then return end
 		a.reloading = nil
 		local n = math.min(d.mag - g.mag, g.reserve)
@@ -125,7 +125,7 @@ function W.start()
 		for _, other in Players:GetPlayers() do
 			if other ~= plr then Net.Fx:FireClient(other, "Shot", plr, a.held, tip) end
 		end
-		local dmg = d.damage * C.WeaponUpgradeScale[p.weapons[a.held] or 0]
+		local dmg = d.damage * C.WeaponUpgradeScale[p.weapons[a.held] or 0] * (plr:GetAttribute("Rested") or 1)
 		if d.splash then
 			if (tip - origin).Magnitude <= d.range + 10 then
 				Z.splash(tip, d.splash, dmg, plr, {})

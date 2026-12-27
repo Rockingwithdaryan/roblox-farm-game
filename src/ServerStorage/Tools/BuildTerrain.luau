@@ -69,7 +69,7 @@ end
 
 return function()
 	local T = workspace.Terrain
-	T:SetMaterialColor(M.LeafyGrass, Color3.fromRGB(96, 142, 58)) -- LeafyGrass has no blades. Match it to the meadows
+	require(game:GetService("ServerStorage").Tools.Ruins:Clone()).terrain() -- dry, dusty colors. LeafyGrass has no blades, so it matches the meadows
 	T.GrassLength = 0.1
 	T:Clear()
 	local CH, Y0, Y1 = 128, -32, 480

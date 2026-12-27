@@ -21,12 +21,43 @@ Farm.setupChests()
 Z.setupGates()
 Z.setGates(0)
 Town.setup()
-local bell = false
-Town.setupSpots(function(plr)
-	if State:GetAttribute("Phase") ~= "Day" then return end
-	bell = true
-	Data.toast(nil, plr.DisplayName .. " rang the dusk bell!", "bad")
-end)
+Town.setupSpots()
+Farm.setupWrecks()
+Farm.bedPrompt(workspace.Farm.Spots.Cot, "Workshop Cot")
+Town.onShed = function(id)
+	T.refresh()
+	if id == "press" then for _, plr in Players:GetPlayers() do W.refill(plr) end end
+end
+
+-- Sleeping: once everyone is in bed the day rushes by, and each sleeper is paid for the hours they gave up.
+local asleep = {} -- player = { hour, position }
+local rushing = false
+local function checkSleep()
+	local n, all = 0, 0
+	for _, plr in Players:GetPlayers() do
+		if Data.get(plr) then
+			all += 1
+			if asleep[plr] then n += 1 end
+		end
+	end
+	if n > 0 and n >= all and not rushing then
+		rushing = true
+		Net.Push:FireAllClients("Slept")
+	end
+	return n, all
+end
+Farm.onSleep = function(plr)
+	local char = plr.Character
+	if State:GetAttribute("Phase") ~= "Day" or rushing or not char or not Data.get(plr) then return end
+	if asleep[plr] then
+		asleep[plr] = nil
+		return Data.toast(plr, "You got up")
+	end
+	if State:GetAttribute("Hour") > C.Sleep.latest then return Data.toast(plr, "It is too late to sleep. Night is almost here", "bad") end
+	asleep[plr] = { hour = State:GetAttribute("Hour"), at = char:GetPivot().Position }
+	local n, all = checkSleep()
+	if n < all then Data.toast(nil, plr.DisplayName .. " is resting (" .. n .. " of " .. all .. "). Night comes early once everyone sleeps") end
+end
 Data.start()
 T.start()
 W.start()
@@ -141,7 +172,10 @@ end
 
 local function runDay()
 	local d = State:GetAttribute("Day")
-	bell = false
+	rushing = false
+	table.clear(asleep)
+	Farm.resetWrecks()
+	for _, plr in Players:GetPlayers() do plr:SetAttribute("Rested", nil) end
 	State:SetAttribute("Weather", (d > 1 and math.random() < 0.25) and "Rain" or "Sun")
 	State:SetAttribute("Hour", C.DawnHour)
 	State:SetAttribute("Phase", "Day")
@@ -156,16 +190,34 @@ local function runDay()
 		local now = os.clock()
 		local dt = now - last
 		last = now
-		-- the bell fast-forwards the sun, and crops still get those hours
-		local speed = bell and 40 or 1
+		-- anyone who walks off has got up again
+		if not rushing and next(asleep) then
+			for plr, s in asleep do
+				if not plr.Parent or not plr.Character or (plr.Character:GetPivot().Position - s.at).Magnitude > 12 then asleep[plr] = nil end
+			end
+			checkSleep()
+		end
+		-- sleeping fast-forwards the sun, and crops still get those hours
+		local speed = rushing and 160 or 1
 		hour = math.min(C.DuskHour, hour + dt * speed / C.HourSeconds)
 		State:SetAttribute("Hour", hour)
 		Farm.tick(dt * speed)
 		Town.tick(dt)
 		Z.addSun(dt * speed / C.HourSeconds * C.Tree.sunPerHour)
-		if not warned and hour > C.WarnHour then
+		if not warned and not rushing and hour > C.WarnHour then
 			warned = true
 			Net.Push:FireAllClients("Warn")
+		end
+	end
+	if rushing then
+		for plr, s in asleep do
+			if plr.Parent then
+				local hours = math.floor(C.DuskHour - s.hour + 0.5)
+				local coins = C.sleepCoins(hours, d)
+				Data.coins(plr, coins)
+				plr:SetAttribute("Rested", 1 + hours * C.Sleep.damage)
+				Net.Push:FireClient(plr, "Rested", coins, math.floor(hours * C.Sleep.damage * 100 + 0.5))
+			end
 		end
 	end
 end

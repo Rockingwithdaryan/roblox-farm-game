@@ -360,8 +360,7 @@ function inside.keeper(p, cf, b, w, d)
 	local g = B.item(p, cf, "N_CRYSTAL", -w / 2 + 5, -4, 0, 1, 0.45) B.light(g:FindFirstChildWhichIsA("BasePart", true), rgb(255, 160, 210), 22, 1.4)
 end
 function inside.barn(p, cf, b, w, d)
-	for i = 0, 2 do for _, e in { -1, 1 } do local z = -14 + i * 17 part(p, "Stall", V(16, 6, 0.8), cf * CF(e * (w / 2 - 8), 4, z - 8), WOOD, M.WoodPlanks) part(p, "Trough", V(6, 2, 2.4), cf * CF(e * (w / 2 - 5), 2, z + 3), DARK, M.Wood) end end
-	for i, q in { { -8, 30 }, { 0, 30 }, { 8, 30 }, { -4, 30, 5.4 }, { 4, 30, 5.4 }, { 24, 28 }, { -24, 28 } } do part(p, "Hay", V(7, 4.4, 5), cf * CF(q[1], 3.2 + (q[3] or 0) * 0.84, q[2]), rgb(224, 188, 92), M.Grass) end
+	require(game:GetService("ServerStorage").Tools.Ruins:Clone()).workshop(p, cf, w, d, b.h)
 end
 function inside.mill(p, cf, b, w, d)
 	part(p, "Millstone", V(2, 12, 12), cf * CF(0, 2, 4) * CFrame.Angles(0, 0, rad(90)), STONE, M.Slate, "Cylinder") part(p, "Runner", V(8, 3, 8), cf * CF(3, 7, 4) * CFrame.Angles(0, rad(90), 0), STONE, M.Slate, "Cylinder") part(p, "Shaft", V(1.4, b.h - 4, 1.4), cf * CF(0, b.h / 2, 4), DARK, M.Wood)

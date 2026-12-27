@@ -194,6 +194,7 @@ function Kit.icon(key: string, props)
 end
 
 function Kit.itemKey(id: string): string
+	if id == "scrap" then return "F_SCRAP" end
 	local seed = id:match("^seed_(.+)")
 	if seed then return "C_" .. seed:upper() end
 	local d = id:match("^decor_(.+)")

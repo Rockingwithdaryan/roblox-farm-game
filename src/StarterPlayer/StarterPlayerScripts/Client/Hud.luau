@@ -125,6 +125,8 @@ for i, d in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
 end
 local hitMark = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), Text = "\u{00D7}", TextSize = 40, Font = Kit.head, TextTransparency = 1, Parent = gui })
 Hud.spread = 0
+-- fades the crosshair while the gun is not ready to fire
+function Hud.focus(n: number) for _, t in ticks do t[1].BackgroundTransparency = 1 - n end end
 
 local vignette = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(150, 20, 16), BackgroundTransparency = 1, ZIndex = -1, Parent = gui })
 local fade = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(12, 9, 14), BackgroundTransparency = 1, ZIndex = 50, Parent = gui })
@@ -233,7 +235,8 @@ function Hud.goals()
 		elseif State:GetAttribute("Turrets") == 0 then text = "Build a Carrot Turret at the workbench by the barn, and guard a gate with it"
 		elseif not s.harvest then text = "Harvest ripe crops, then sell them at the bin by your house or keep them for turrets"
 		elseif hour < 17 then text = "Follow the east road to Mossbrook. The shopkeepers are inside their shops"
-		else text = "Night is close. Ring the Dusk Bell near your house when you are ready" end
+		elseif (s.shed or 0) == 0 and Kit.count("scrap") >= C.ShedCosts[1].scrap then text = "You have enough scrap for a project. Visit the workshop in the shed"
+		else text = "Night is close. Sleep in your bed to skip to nightfall. The earlier you sleep, the bigger the bonus" end
 	elseif State:GetAttribute("Day") % C.BossEvery == 0 then
 		text = "The Harvest King walks tonight. Fill the tree with sunlight"
 	end

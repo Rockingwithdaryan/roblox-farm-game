@@ -23,7 +23,14 @@ return function()
 	end
 	B.makeFurniture()
 	for _, a in A:GetChildren() do if not a:GetAttribute("KeepPivot") then a.WorldPivot = CFrame.new() a.WorldPivot = (a:GetBoundingBox()) end end
+	-- town art that was placed by hand is kept and put back
+	local kept = {}
+	for _, n in { "MeadowArt", "Orchard" } do
+		local f = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild(n)
+		if f then f.Parent = nil table.insert(kept, f) end
+	end
 	local farm, map = folder(workspace, "Farm"), folder(workspace, "Map")
+	for _, f in kept do f.Parent = map end
 	folder(workspace, "Zombies")
 	folder(workspace, "Npcs")
 	local rp = RaycastParams.new()
@@ -189,7 +196,6 @@ return function()
 		pl.Parent = farm
 		-- the paths carry on to the paving
 		for _, g in { { 1, 0 }, { -1, 0 }, { 0, -1 } } do
-			for d = 86, 114, 7 do for _, s in { -5, 0, 5 } do part(farm, "PathStone", V(5 + r2:NextNumber(), 0.4, 5), CF(g[1] * d + g[2] * s, 2.05, g[2] * d + g[1] * s) * CFrame.Angles(0, r2:NextNumber() * 6, 0), rgb(158, 150, 140), M.Cobblestone) end end
 		end
 	end
 	task.wait()
@@ -234,14 +240,10 @@ return function()
 	put(farm, "P_WORKBENCH", -112, -92, facing(-112, -92, -40, -40), 1.5, true, 0, 2) spot("Bench", -112, -92, 15)
 	put(farm, "P_CRATE", -80, -80, facing(-80, -80, -100, -100), 1.3, true, 0, 2) spot("Crate", -80, -80, 12)
 	put(farm, "P_AMMO", -80, 80, 0, 1.3, true, 0, 2) spot("Ammo", -80, 80, 12)
-	local bell = Instance.new("Model")
-	bell.Name = "DuskBell"
-	for _, x in { -3.4, 3.4 } do part(bell, "Post", V(1, 14, 1), CF(80 + x, 9, -80), rgb(98, 64, 42), M.Wood) end
-	part(bell, "Top", V(9, 1.2, 1.8), CF(80, 16, -80), rgb(98, 64, 42), M.Wood)
-	part(bell, "Bell", V(4.2, 4, 4), CF(80, 12.6, -80) * CFrame.Angles(0, 0, rad(90)), rgb(214, 166, 72), M.Metal, "Cylinder")
-	part(bell, "Lip", V(0.6, 5.2, 5.2), CF(80, 10.4, -80) * CFrame.Angles(0, 0, rad(90)), rgb(190, 140, 56), M.Metal, "Cylinder")
-	bell.Parent = farm
-	spot("Bell", 80, -80, 12)
+	-- inside the shed: the workshop bench, and a cot to sleep in
+	local bench, cot = P.inside("barn", 0, 27), P.inside("barn", -23, -24)
+	spot("Shed", bench.X, bench.Z, 15, bench.Y + 3)
+	spot("Cot", cot.X, cot.Z, 9, cot.Y + 1.5)
 	-- the altar: offerings by day, the Sunburst by night
 	part(farm, "AltarBase", V(1.4, 13, 13), CF(0, 2.6, 102) * CFrame.Angles(0, 0, rad(90)), rgb(132, 128, 138), M.Slate, "Cylinder")
 	part(farm, "Altar", V(3.4, 6, 6), CF(0, 5, 102) * CFrame.Angles(0, 0, rad(90)), rgb(158, 152, 160), M.Cobblestone, "Cylinder")
@@ -299,7 +301,6 @@ return function()
 	for i = 1, 40 do put(weeds, i % 4 == 0 and "N_ROCK" or "N_BUSH", ex + rng:NextNumber(-44, 44), ez + rng:NextNumber(-32, 32), rng:NextNumber() * 6, 0.7 + rng:NextNumber() * 0.7, true, 0.3, 2) end
 	for _, g in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		for d = 120, 280, 56 do for _, s in { -17, 17 } do lamp(farm, g[1] * d + g[2] * s, g[2] * d + g[1] * s, 2) end end
-		for d = 118, 296, 7 do for _, s in { -5, 0, 5 } do part(farm, "PathStone", V(5 + rng:NextNumber(), 0.4, 5), CF(g[1] * d + g[2] * s + rng:NextNumber(-0.8, 0.8), 2.05, g[2] * d + g[1] * s + rng:NextNumber(-0.8, 0.8)) * CFrame.Angles(0, rng:NextNumber() * 6, 0), rgb(158, 150, 140), M.Cobblestone) end end
 	end
 	-- the player's house: later levels wait in ServerStorage
 	local old = SS:FindFirstChild("HouseLevels")
@@ -309,7 +310,6 @@ return function()
 	local house = B.house(farm, C)
 	T:FillBlock(C.House.cf * CF(0, -6, 0), V(142, 8, 56), M.Ground)
 	for i = 2, 4 do house["Level" .. i].Parent = levels end
-	streak(farm, V(132, 0, -98), V(132, 0, -14), 10, 2.02)
 	task.wait()
 
 	-- BUILDINGS
@@ -505,6 +505,9 @@ return function()
 	sp.Anchored, sp.Transparency, sp.CanCollide, sp.Neutral, sp.Duration = true, 1, false, true, 0
 	for _, d in sp:GetChildren() do d:Destroy() end
 	sp.Parent = workspace
+	local ruins = require(SS.Tools.Ruins:Clone())
+	ruins.age()
+	ruins.build()
 	local n = 0
 	for _, d in workspace:GetDescendants() do if d:IsA("BasePart") then n += 1 end end
 	return "parts " .. n .. ", nature " .. placed .. ", blossom clusters " .. #tips

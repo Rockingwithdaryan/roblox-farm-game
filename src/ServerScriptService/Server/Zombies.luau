@@ -52,7 +52,7 @@ function Z.setupGates()
 		prompt.Triggered:Connect(function(plr)
 			if State:GetAttribute("Phase") ~= "Night" or gate.planks >= C.PlanksPerGate then return end
 			gate.planks += 1
-			gate.hp = C.PlankHP
+			gate.hp = C.PlankHP * (1 + C.shed("gates"))
 			Z.drawGate(gate)
 			gate.repairs[plr] = (gate.repairs[plr] or 0) + 1
 			if gate.repairs[plr] <= 10 then Z.pay(plr, C.RepairCoins) end
@@ -72,7 +72,7 @@ end
 
 function Z.setGates(planks: number)
 	for _, g in Z.gates do
-		g.planks, g.hp, g.repairs = planks, C.PlankHP, {}
+		g.planks, g.hp, g.repairs = planks, C.PlankHP * (1 + C.shed("gates")), {}
 		Z.drawGate(g)
 	end
 end
@@ -81,7 +81,7 @@ local function hitGate(gate, dmg)
 	gate.hp -= dmg
 	if gate.hp <= 0 and gate.planks > 0 then
 		gate.planks -= 1
-		gate.hp = C.PlankHP
+		gate.hp = C.PlankHP * (1 + C.shed("gates"))
 		Z.drawGate(gate)
 		Net.Fx:FireAllClients("Plank", gate.model.Blocker.Position)
 		if gate.planks == 0 then Data.toast(nil, C.Gates[gate.index].name .. " gate is down!", "bad") end
@@ -183,6 +183,10 @@ function Z.damage(z, amount: number, plr, opt)
 		local p = Data.get(plr)
 		if p then p.kills += 1 end
 		Z.pay(plr, z.def.coins * (opt.head and 1.5 or 1))
+		if math.random() < C.Scrap.zombie then
+			Data.give(plr, "scrap", 1)
+			Net.Push:FireClient(plr, "Gain", "scrap", 1, z.pos + Vector3.new(0, 4, 0))
+		end
 	else
 		for _, other in Players:GetPlayers() do Data.coins(other, math.ceil(z.def.coins * 0.5)) end
 	end

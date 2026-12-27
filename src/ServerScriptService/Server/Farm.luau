@@ -134,7 +134,7 @@ function Farm.tick(dt)
 				local stage = math.min(3, math.floor(p.grow / C.Crops[p.crop].hours * 3 + 1e-4))
 				if stage > p.stage then
 					p.stage = p.stage + 1
-					p.wet = false
+					p.wet = math.random() < C.shed("pipes")
 					drawPlant(p)
 					paint(p)
 				end
@@ -155,6 +155,40 @@ function Farm.wither(share: number)
 	end
 	return lost
 end
+
+-- Beds skip the day. Main sets Farm.onSleep.
+function Farm.onSleep(_plr) end
+function Farm.bedPrompt(part, name)
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText, p.ObjectText, p.HoldDuration = "Sleep until nightfall", name, 0.8
+	p.MaxActivationDistance, p.RequiresLineOfSight = 10, false
+	p.Parent = part
+	p.Triggered:Connect(function(plr) Farm.onSleep(plr) end)
+end
+
+-- Wrecks: each one can be stripped for scrap once a day.
+local wrecks = {}
+function Farm.setupWrecks()
+	local ruins = workspace.Map:FindFirstChild("Wasteland")
+	for _, m in ruins and ruins:GetDescendants() or {} do
+		if m:IsA("Model") and m:GetAttribute("Wreck") then
+			local p = Instance.new("ProximityPrompt")
+			p.ActionText, p.ObjectText, p.HoldDuration = "Strip for scrap", m:GetAttribute("Wreck"), 1.2
+			p.MaxActivationDistance, p.RequiresLineOfSight = 14, false
+			p.Parent = m.PrimaryPart
+			p.Triggered:Connect(function(plr)
+				if not p.Enabled then return end
+				p.Enabled = false
+				local n = math.random(C.Scrap.least, C.Scrap.most)
+				Data.give(plr, "scrap", n)
+				Net.Push:FireClient(plr, "Gain", "scrap", n, m.PrimaryPart.Position + Vector3.new(0, 3, 0))
+				Net.Fx:FireAllClients("Plank", m.PrimaryPart.Position)
+			end)
+			table.insert(wrecks, p)
+		end
+	end
+end
+function Farm.resetWrecks() for _, p in wrecks do p.Enabled = true end end
 
 -- Decorations -----------------------------------------------------------
 function Farm.addDecor(id: string, pos: Vector3, yaw: number)
@@ -177,6 +211,10 @@ function Farm.addDecor(id: string, pos: Vector3, yaw: number)
 	prompt.HoldDuration, prompt.MaxActivationDistance = 0.8, 7
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = m:FindFirstChildWhichIsA("BasePart", true)
+	if id == "bed" then
+		prompt.KeyboardKeyCode, prompt.GamepadKeyCode, prompt.UIOffset = Enum.KeyCode.F, Enum.KeyCode.ButtonY, Vector2.new(0, -75)
+		Farm.bedPrompt(prompt.Parent, C.Decor[id].name)
+	end
 	prompt.Triggered:Connect(function(plr)
 		if rec.gone or State:GetAttribute("Phase") ~= "Day" then return end
 		rec.gone = true
@@ -317,11 +355,14 @@ function Farm.export(w)
 		if p.state ~= "wild" then w.plots[name] = { p.crop or "", p.stage, math.floor(p.grow * 100) / 100, p.wet } end
 	end
 	for _, d in Farm.decor do table.insert(w.decor, { d.id, math.floor(d.pos.X * 10) / 10, math.floor(d.pos.Z * 10) / 10, d.yaw, math.floor(d.pos.Y * 10) / 10 }) end
+	w.shed = {}
+	for _, id in C.ShedOrder do w.shed[id] = State:GetAttribute("Shed_" .. id) or 0 end
 	w.house = { State:GetAttribute("HouseLevel"), State:GetAttribute("HouseWall"), State:GetAttribute("HouseFloor") }
 end
 
 function Farm.import(w)
 	if w.east then Farm.openEast() end
+	for id, n in w.shed or {} do if C.Shed[id] then State:SetAttribute("Shed_" .. id, n) end end
 	if w.house then Farm.setHouse(w.house[1], w.house[2], w.house[3]) end
 	for name, s in w.plots or {} do
 		local p = Farm.plots[name]

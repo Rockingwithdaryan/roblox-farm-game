@@ -47,6 +47,7 @@ C.Turrets = {
 }
 for id, d in C.Turrets do d.crop = id end
 C.TurretMaxLevel = 3
+C.TurretRank = { "", " Mk II", " Mk III" }
 C.TurretLevelScale = { 1, 1.6, 2.5 }
 C.TurretSpacing = 6
 
@@ -94,6 +95,15 @@ end
 function C.mixId(body: string, power: string, tier: number): string return "mix_" .. body .. "_" .. power .. "_" .. tier end
 
 -- Stats of any turret: a plain crop id, or a mixed one such as mix_corn_chili_4.
+-- Five pairs bloom into something special on the top tier, whichever seed goes in first: { model, name }
+C.Blooms = {
+	chili_tomato = { "TR_DRAGONFRUIT", "Dragonfruit" }, cabbage_lettuce = { "TR_FROSTLOTUS", "Frost Lotus" }, chili_corn = { "TR_THUNDERORCHID", "Thunder Orchid" },
+	corn_sunflower = { "TR_SOLARBLOOM", "Solar Bloom" }, pumpkin_sunflower = { "TR_VOIDROSE", "Void Rose" },
+}
+function C.bloom(id: string): any
+	local a, b, n = id:match("^mix_(%a+)_(%a+)_(%d)$")
+	return tonumber(n) == #C.Tiers and C.Blooms[a < b and a .. "_" .. b or b .. "_" .. a] or nil
+end
 local mixed = {}
 function C.turret(id: string): any
 	if C.Turrets[id] then return C.Turrets[id] end
@@ -106,6 +116,7 @@ function C.turret(id: string): any
 	d.powers = { [power] = true }
 	if tier.both then d.powers[body] = true end
 	d.name = tier.name .. " " .. C.Crops[body].name .. " Turret"
+	if C.bloom(id) then d.name = tier.name .. " " .. C.bloom(id)[2] end
 	d.damage *= tier.stat
 	d.hp *= tier.stat * (d.powers.pumpkin and 2 or 1)
 	d.range *= tier.range
@@ -123,12 +134,13 @@ end
 function C.turretCrop(id: string): string return C.turret(id).crop end
 
 -- WEAPONS --------------------------------------------------------------
+C.QuickReload = 0.8 -- share of the reload time when a round is still loaded
 C.WeaponOrder = { "pitchfork", "popper", "harrow", "husker", "longstalk", "gourd", "sunlance" }
 C.Weapons = {
 	pitchfork = { name = "Field Axe", slot = "melee", price = 0, damage = 45, rate = 0.6, range = 9, melee = true, desc = "Never runs dry." },
 	popper = { name = "Service Pistol", price = 0, damage = 22, head = 2, rate = 0.17, mag = 12, reserve = 96, reload = 1.3, range = 220, spread = 0.8, recoil = 1, color = rgb(150, 230, 90), desc = "A trusty sidearm." },
 	harrow = { name = "Pump Shotgun", price = 450, damage = 17, head = 1.5, rate = 0.8, mag = 6, reserve = 42, reload = 2, range = 80, spread = 4.5, pellets = 8, recoil = 3.5, color = rgb(255, 190, 90), hearts = 0, desc = "Clears a gate in one blast." },
-	husker = { name = "AK-47", price = 900, damage = 17, head = 1.7, rate = 0.075, mag = 36, reserve = 252, reload = 1.8, range = 160, spread = 2, auto = true, recoil = 0.7, color = rgb(250, 220, 90), hearts = 2, desc = "Rapid automatic fire." },
+	husker = { name = "AK-47", price = 900, damage = 12, head = 1.7, rate = 0.1, mag = 30, reserve = 240, reload = 1.8, range = 160, spread = 2, auto = true, recoil = 0.7, color = rgb(250, 220, 90), hearts = 2, desc = "Steady automatic fire." },
 	longstalk = { name = "M24 Rifle", price = 1400, damage = 130, head = 3, rate = 0.9, mag = 6, reserve = 48, reload = 2.2, range = 400, spread = 0.1, pierce = 3, recoil = 4, color = rgb(160, 255, 190), hearts = 3, desc = "One shot pierces three zombies." },
 	gourd = { name = "Grenade Launcher", price = 2600, damage = 190, rate = 1.1, mag = 2, reserve = 16, reload = 2.6, range = 200, spread = 0.4, splash = 15, recoil = 5, color = rgb(255, 140, 40), hearts = 5, desc = "Explosive rounds." },
 	sunlance = { name = "M4 Carbine", price = 6000, damage = 34, head = 1.5, rate = 0.06, mag = 90, reserve = 360, reload = 2.8, range = 250, spread = 0.3, auto = true, pierce = 4, recoil = 0.3, color = rgb(255, 235, 130), hearts = 8, desc = "High-capacity automatic rifle. The seed crate can drop it early." },
@@ -237,6 +249,7 @@ function C.itemName(id: string): string
 	if seed then return C.Crops[seed].name .. " Seeds" end
 	local rare = id:match("^rare_(.+)")
 	if rare then return C.RareSeeds[rare].name end
+	if id == "scrap" then return "Scrap" end
 	if id:match("^mix_") then return C.turret(id).name end
 	local decor = id:match("^decor_(.+)")
 	if decor then return C.Decor[decor].name end
@@ -247,6 +260,24 @@ function C.sellPrice(id: string): number?
 	local d = C.Crops[id] or C.Forage[id]
 	return d and d.sell
 end
+
+-- SLEEP, SCRAP AND THE WORKSHOP -----------------------------------------------------
+-- Sleeping skips to nightfall. Every hour slept pays coins and adds weapon damage for that night.
+C.Sleep = { coins = 5, perDay = 2, damage = 0.02, latest = 19 }
+function C.sleepCoins(hours: number, day: number): number return math.floor(hours * (C.Sleep.coins + C.Sleep.perDay * day)) end
+-- Scrap comes from wrecks (each can be stripped once a day) and now and then from zombies.
+C.Scrap = { least = 2, most = 4, zombie = 0.12, coins = 12 }
+-- Workshop projects are shared by the whole farm. step is the gain for each level.
+C.ShedOrder = { "gates", "plating", "pipes", "press" }
+C.Shed = {
+	gates = { name = "Reinforced Gates", icon = "P_CRATE", step = 0.35, desc = "Gate planks take %d%% more punishment" },
+	plating = { name = "Turret Plating", icon = "T_CABBAGE", step = 0.25, desc = "Every turret has %d%% more health" },
+	pipes = { name = "Irrigation Pipes", icon = "C_LETTUCE", step = 0.25, desc = "Thirsty crops water themselves %d%% of the time" },
+	press = { name = "Ammo Press", icon = "P_AMMO", step = 0.3, desc = "Carry %d%% more spare ammo" },
+}
+C.ShedCosts = { { scrap = 8, coins = 150 }, { scrap = 18, coins = 450 }, { scrap = 32, coins = 1100 } }
+function C.shed(id: string): number return (game:GetService("ReplicatedStorage").State:GetAttribute("Shed_" .. id) or 0) * C.Shed[id].step end
+function C.reserve(id: string): number return math.floor(C.Weapons[id].reserve * (1 + C.shed("press"))) end
 
 -- PLACES -------------------------------------------------------------------------
 C.Fields = {
@@ -264,7 +295,7 @@ C.Obstacles = {
 	{ -104, 44, 9 }, -- the mixing cauldron
 	{ 132, -140, 40 }, { 86, -140, 28 }, { 178, -140, 28 }, -- the house and room for its wings
 	{ -140, -128, 38 }, { -140, -162, 38 }, { 105, 210, 26 }, -- barn, keeper's cottage
-	{ -112, -92, 9 }, { 108, -88, 9 }, { -80, -80, 6 }, { -80, 80, 5 }, { 80, -80, 6 }, -- workbench, bin, crate, ammo, bell
+	{ -112, -92, 9 }, { 108, -88, 9 }, { -80, -80, 6 }, { -80, 80, 5 }, -- workbench, bin, crate, ammo
 }
 C.Gates = {
 	{ name = "East", dir = Vector3.new(1, 0, 0) },

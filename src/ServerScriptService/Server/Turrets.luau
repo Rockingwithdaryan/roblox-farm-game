@@ -14,12 +14,14 @@ folder.Name = "Turrets"
 folder.Parent = workspace
 
 function T.cap() return C.Tree.turretCap + (State:GetAttribute("TreeLevel") - 1) * C.Tree.capPerLevel end
-function T.maxHP(t) return t.def.hp * C.TurretLevelScale[t.level] end
+function T.maxHP(t) return t.def.hp * C.TurretLevelScale[t.level] * (1 + C.shed("plating")) end
 
 local function show(t)
 	t.model:SetAttribute("HP", t.hp / T.maxHP(t))
 	t.model:SetAttribute("Level", t.level)
 	local day = State:GetAttribute("Phase") == "Day"
+	t.up.ObjectText = t.def.name .. C.TurretRank[t.level]
+	t.fix.ObjectText = t.up.ObjectText
 	if t.level < C.TurretMaxLevel then
 		t.up.ActionText = "Upgrade: " .. t.def.need .. " " .. C.Crops[t.def.crop].name .. " + " .. t.def.coins * t.level .. "c"
 	end
@@ -47,6 +49,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 	m:PivotTo(CFrame.new(pos.X, C.Ground + size.Y / 2, pos.Z) * CFrame.Angles(0, yaw, 0))
 	m.Name = id
 	m:SetAttribute("Id", id)
+	Look.gear(m, id, level)
 	local t = { id = id, def = def, pos = Vector3.new(pos.X, C.Ground, pos.Z), yaw = yaw, level = level, model = m, next = 0, height = size.Y }
 	t.hp = hp or T.maxHP(t)
 	local base = m:FindFirstChild("base") and m.base:FindFirstChildWhichIsA("BasePart", true) or m:FindFirstChildWhichIsA("BasePart", true)
@@ -74,7 +77,9 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 		Data.spend(plr, coins)
 		t.level += 1
 		t.hp = T.maxHP(t)
+		Look.gear(t.model, id, t.level)
 		show(t)
+		Data.toast(plr, def.name .. " is now" .. C.TurretRank[t.level], "good")
 		Net.Fx:FireAllClients("LevelUp", t.pos)
 	end)
 	t.fix.Triggered:Connect(function(plr)

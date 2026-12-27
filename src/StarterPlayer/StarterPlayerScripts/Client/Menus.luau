@@ -172,6 +172,26 @@ function Menus.build()
 	end)
 end
 
+-- The workshop in the shed: scrap projects for the whole farm.
+function Menus.shed()
+	show("shed", "Salvage Workshop", "Strip wrecks along the roads for scrap. Every project helps the whole farm.", function()
+		local have = Kit.count("scrap")
+		for _, id in C.ShedOrder do
+			local d, level = C.Shed[id], Kit.State:GetAttribute("Shed_" .. id) or 0
+			local cost = C.ShedCosts[level + 1]
+			local text = d.desc:format(math.floor(d.step * math.min(level + 1, #C.ShedCosts) * 100 + 0.5))
+			if cost then text ..= "\n" .. have .. "/" .. cost.scrap .. " scrap and " .. cost.coins .. " coins" end
+			local ok = cost and have >= cost.scrap and Kit.profile.coins >= cost.coins
+			row(d.icon, d.name .. (level > 0 and "  Lv " .. level or ""), text, {
+				{ text = not cost and "Finished" or ok and "Build" or "Need more", w = 110, off = not ok, fn = function() ask("shed", "build", id) end },
+			})
+		end
+		row("F_SCRAP", "Scrap  x" .. have, "Melt down what you don't need for " .. C.Scrap.coins .. " coins each", {
+			{ text = "Melt 5", off = have < 1, fn = function() ask("shed", "melt") end },
+		})
+	end)
+end
+
 function Menus.bag()
 	if current == "bag" then return Menus.close() end
 	if wheel.Visible then return end
@@ -185,6 +205,10 @@ function Menus.bag()
 				any = true
 				tint(row("C_" .. id:upper(), r.name .. "  x" .. have, "Rare. " .. r.power .. ": " .. r.desc .. " Mix it at the cauldron", {}), r.color)
 			end
+		end
+		if Kit.count("scrap") > 0 then
+			any = true
+			row("F_SCRAP", "Scrap  x" .. Kit.count("scrap"), "Spend it on projects at the workshop in the shed", {})
 		end
 		for _, id in C.DecorOrder do
 			if Kit.count("decor_" .. id) > 0 then
@@ -481,6 +505,7 @@ function Menus.refresh()
 end
 
 function Menus.start()
+	Kit.State.AttributeChanged:Connect(function(name) if current == "shed" and name:match("^Shed_") then Menus.refresh() end end)
 	-- a labelled button with its key beside the name
 	local function corner(x, w, text, key, pad, color, art, fn)
 		local b = Kit.button({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, x, 1, -18), Size = UDim2.fromOffset(w, 54), Round = 14, Parent = Kit.gui }, color, "", 21)

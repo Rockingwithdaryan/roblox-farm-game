@@ -93,6 +93,13 @@ local function headOf(model)
 	local look = model:GetPivot().LookVector
 	h = { base = model:GetPivot(), parts = parts, offsets = offsets, yaw = math.atan2(-look.X, -look.Z), kick = 0 }
 	h.goal = h.yaw
+	-- armor and guns bolted on by an upgrade turn with the rest
+	head.DescendantAdded:Connect(function(d)
+		if not d:IsA("BasePart") then return end
+		table.insert(h.parts, d)
+		table.insert(h.offsets, h.base:ToObjectSpace(d.CFrame))
+		h.rest = nil
+	end)
 	heads[model] = h
 	return h
 end
@@ -216,20 +223,43 @@ function Fx.start()
 	sicken()
 	Kit.Net.Fx.OnClientEvent:Connect(function(name, ...) if on[name] then on[name](...) end end)
 
+	local grade, clouds = Lighting:FindFirstChild("Grade"), workspace.Terrain:FindFirstChildOfClass("Clouds")
+	-- outdoor lamps burn low by day. They stream in as the player moves, so new ones are caught too
+	local lamps = {}
+	local function dimLamp(l, t)
+		Kit.tween(l, t, { Brightness = lamps[l] * (Kit.night() and 1 or 0.15) })
+	end
+	local function lamp(l)
+		if not l:IsA("PointLight") or lamps[l] then return end
+		local n, m = l.Parent.Name, l.Parent.Parent
+		if n == "H_LANTERN_glow" or n == "Flame" or n == "Glow" and m and m.Name == "D_LANTERN" then
+			lamps[l] = l.Brightness
+			dimLamp(l, 0.1)
+		end
+	end
+	workspace.DescendantAdded:Connect(lamp)
+	workspace.DescendantRemoving:Connect(function(l)
+		if lamps[l] then l.Brightness = lamps[l] lamps[l] = nil end
+	end)
+	for _, l in workspace:GetDescendants() do lamp(l) end
 	local function phase()
 		local night = Kit.night()
+		-- days are dusty and washed out, nights keep their color
+		if grade then Kit.tween(grade, 2.5, { Saturation = night and 0 or -0.2, Contrast = night and 0.02 or 0.06, TintColor = night and rgb(255, 255, 255) or rgb(255, 240, 216) }) end
+		if clouds then Kit.tween(clouds, 2.5, { Cover = night and 0.5 or 0.74, Color = night and rgb(84, 88, 120) or rgb(186, 166, 140) }) end
 		if night then
 			Kit.tween(dome, 1.6, { Size = Vector3.new(12, 0.1, 12), Transparency = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 			Kit.tween(Lighting, 2.5, { Ambient = rgb(74, 84, 122), OutdoorAmbient = rgb(84, 96, 140), Brightness = 1.6, ExposureCompensation = 0.25 })
 			Kit.tween(atmos, 2.5, { Density = 0.36, Haze = 1.4, Color = rgb(112, 126, 176), Decay = rgb(44, 48, 88) })
 			Kit.tween(glow, 2, { Brightness = 0.7, Color = rgb(150, 190, 255) })
 		else
-			Kit.tween(dome, 2.2, { Size = Vector3.one * (C.WallRadius * 2 + 12), Transparency = 0.3 }, Enum.EasingStyle.Quart)
+			Kit.tween(dome, 2.2, { Size = Vector3.one * (C.WallRadius * 2 + 12), Transparency = 0.6 }, Enum.EasingStyle.Quart)
 			local rain = Kit.State:GetAttribute("Weather") == "Rain"
-			Kit.tween(Lighting, 2.5, { Ambient = rgb(112, 108, 104), OutdoorAmbient = rgb(142, 140, 136), Brightness = rain and 1.6 or 2.6, ExposureCompensation = 0 })
-			Kit.tween(atmos, 2.5, { Density = rain and 0.4 or 0.28, Haze = rain and 2.2 or 1, Color = rgb(206, 214, 220), Decay = rgb(120, 130, 146) })
+			Kit.tween(Lighting, 2.5, { Ambient = rgb(106, 98, 88), OutdoorAmbient = rgb(156, 144, 126), Brightness = rain and 1.7 or 2.6, ExposureCompensation = 0.25 })
+			Kit.tween(atmos, 2.5, { Density = rain and 0.44 or 0.36, Haze = rain and 2.8 or 2.2, Color = rgb(206, 182, 148), Decay = rgb(130, 104, 78) })
 			Kit.tween(glow, 2, { Brightness = 1.5, Color = rgb(255, 180, 215) })
 		end
+		for l in lamps do dimLamp(l, 2.5) end
 		-- the blossom dims while the tree sleeps
 		for _, l in blossom do Kit.tween(l, 2.5, { Brightness = night and 0.6 or 1.5 }) end
 	end
@@ -246,6 +276,14 @@ function Fx.start()
 	rain.EmissionDirection, rain.Speed, rain.Lifetime, rain.Rate = Enum.NormalId.Bottom, NumberRange.new(80), NumberRange.new(0.8), 500
 	rain.Transparency = NumberSequence.new(0.4)
 	rain.Enabled, rain.Parent = false, drops
+	-- ash drifts through the air on dry days
+	local ash = Instance.new("ParticleEmitter")
+	ash.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	ash.Color, ash.Size = ColorSequence.new(rgb(120, 112, 104)), NumberSequence.new(0.16, 0.1)
+	ash.EmissionDirection, ash.Speed, ash.Lifetime, ash.Rate = Enum.NormalId.Bottom, NumberRange.new(2, 5), NumberRange.new(7, 10), 60
+	ash.Acceleration, ash.SpreadAngle, ash.RotSpeed = Vector3.new(1.5, 0, 0.6), Vector2.new(60, 60), NumberRange.new(-90, 90)
+	ash.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.25), NumberSequenceKeypoint.new(0.85, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	ash.Parent = drops
 
 	local blades = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Landmarks")
 	local hour = Kit.State:GetAttribute("Hour") or 6
@@ -257,7 +295,8 @@ function Fx.start()
 		Lighting.ClockTime = hour % 24
 		local wet = not night and Kit.State:GetAttribute("Weather") == "Rain"
 		rain.Enabled = wet
-		if wet then drops.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 34, 0)) end
+		ash.Enabled = not night and not wet
+		if not night then drops.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, wet and 34 or 22, 0)) end
 		for model, h in heads do
 			if not model.Parent then
 				heads[model] = nil
