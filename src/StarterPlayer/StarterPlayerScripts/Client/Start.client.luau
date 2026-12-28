@@ -80,6 +80,8 @@ push.Travel = Lobby.travel
 function push.Warn()
 	Hud.banner("It is getting late", "Night falls at " .. C.clock(C.DuskHour) .. ". Water your crops and place turrets in the arena", Color3.fromRGB(255, 160, 90), 4)
 	Kit.sound("bell")
+	local have, cap = State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0
+	if have < cap then task.delay(4.4, Hud.toast, "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more", have == 0 and "bad" or nil) end
 end
 function push.LastWarn()
 	Hud.banner("One hour until night", "At " .. C.clock(C.DuskHour) .. " everyone is taken to the arena to defend the Heart Tree", Color3.fromRGB(255, 104, 72), 5)
@@ -251,12 +253,10 @@ UIS.InputEnded:Connect(function(input) if input == thumb then thumb, Night.thumb
 local function pads()
 	touch.Visible = UIS.PreferredInput == Enum.PreferredInput.Touch and not Kit.hub()
 	for _, b in nightPads do b.Visible = Kit.armed() end
-	local placing = Kit.gui:GetAttribute("Placing") == true
-	for _, b in dayPads do b.Visible = placing and not Kit.armed() end
-	local building = Kit.gui:GetAttribute("Building") == true
+	for _, b in dayPads do b.Visible = false end -- the bar in Client.Day has these buttons now
 	-- by day it sits beside the jump button, clear of the side buttons and the talk box
-	runPad.Position = (Kit.armed() or placing or building) and UDim2.fromOffset(0, 100) or UDim2.fromOffset(70, 166)
-	touch.Position = UDim2.new(1, (placing or building) and -332 or -24, 1, building and -60 or -170)
+	runPad.Position = Kit.armed() and UDim2.fromOffset(0, 100) or UDim2.fromOffset(70, 166)
+	touch.Position = UDim2.new(1, -24, 1, -170)
 end
 Kit.gui:GetAttributeChangedSignal("Placing"):Connect(pads)
 Kit.gui:GetAttributeChangedSignal("Building"):Connect(pads)

@@ -198,6 +198,7 @@ end
 
 function Z.damage(z, amount: number, plr, opt)
 	if z.dead then return end
+	opt = opt or {}
 	if os.clock() < Z.insta and not z.def.boss and not opt.dot then amount = 1e6 end
 	if z.def.armor and not opt.head then amount *= 0.6 end -- helmets off: headshots do full damage
 	if z.guard then amount = z.guard(z, amount) end
@@ -233,7 +234,15 @@ function Z.damage(z, amount: number, plr, opt)
 			Net.Push:FireClient(plr, "Gain", "scrap", 1, z.pos + Vector3.new(0, 4, 0))
 		end
 	else
-		for _, other in Players:GetPlayers() do Data.coins(other, math.ceil(z.def.coins * z.pay * 0.5)) end
+		for _, other in Players:GetPlayers() do
+			local coins = math.ceil(z.def.coins * z.pay * (opt.turret and C.TurretPay or 0.5))
+			Data.coins(other, coins)
+			if opt.turret then
+				local t = Z.tally[other]
+				if t then t.turrets += 1 t.coins += coins end
+				Data.note(other, "turretkill", z.kind)
+			end
+		end
 	end
 	if z.def.blast then task.delay(0.15, blast, z, plr) end
 	if z.kind == "gilded" then Z.drop(z.pos, "rusty") end
@@ -517,7 +526,7 @@ function Z.runNight(day: number): boolean
 	State:SetAttribute("Waves", waves)
 	local event = C.Events[State:GetAttribute("Event") or ""] or {}
 	Z.payRate, Z.tally = event.pay or 1, {}
-	for _, plr in Players:GetPlayers() do Z.tally[plr] = { kills = 0, heads = 0, coins = 0 } end
+	for _, plr in Players:GetPlayers() do Z.tally[plr] = { kills = 0, heads = 0, coins = 0, turrets = 0 } end
 	local lost = false
 	local running = true
 	task.spawn(function()

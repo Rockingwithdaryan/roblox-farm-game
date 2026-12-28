@@ -8,7 +8,8 @@ N.TownCenter = T
 N.Order = { "marla", "bram", "wren", "osric", "pell", "sorrel" }
 N.List = {
 	marla = {
-		name = "Marla Fennick", role = "Seed seller", asset = "NPC_MARLA", shop = "seeds",
+		name = "Marla Fennick", role = "Seed seller", asset = "NPC_MARLA", shop = "seeds", sells = "seeds",
+		hello = "So you're the new farmer! I'm Marla, and I sell seeds. Get to know me and I'll bring out the rare packets.",
 		at = "seedshop", home = P.inside("seedshop", 0, 13), stroll = P.inside("seedshop", 12, 15),
 		love = { "sunflower", "moonpetal" }, like = { "carrot", "lettuce", "tomato", "berry" }, dislike = { "chili" },
 		reward = { [3] = { "seed_corn", 6 }, [6] = { "seed_sunflower", 6 }, [9] = { "seed_pumpkin", 8 } },
@@ -20,12 +21,13 @@ N.List = {
 		},
 	},
 	bram = {
-		name = "Bram Ironwood", role = "Weaponsmith", asset = "NPC_BRAM", shop = "weapons",
+		name = "Bram Ironwood", role = "Upgrades weapons", asset = "NPC_BRAM", shop = "weapons", sells = "weapon upgrades",
+		hello = "Bram. I don't sell guns. Bring me the ones you find and I'll make them hit harder.",
 		at = "smithy", home = P.inside("smithy", -10, 12), stroll = P.inside("smithy", 13, 12),
 		love = { "chili", "sunstone" }, like = { "corn", "pumpkin", "cabbage" }, dislike = { "moonpetal", "lettuce" },
 		reward = { [3] = { "chili", 6 }, [6] = { "sunstone", 4 }, [9] = { "sunstone", 10 } },
 		lines = {
-			[0] = { "Hm. You the one sleeping under that tree? Aim for the head.", "Shotgun for the gates. Rifle for the lanes. Pitchfork for when you forgot both.", "I hammer. You shoot. Good arrangement." },
+			[0] = { "Hm. You the one sleeping under that tree? Aim for the head.", "Found a gun in a crate? Bring it here. I'll make it bite.", "Shotgun for the gates. Rifle for the lanes. Pitchfork for when you forgot both.", "I hammer. You shoot. Good arrangement." },
 			[3] = { "You came back alive again. I am starting to expect it.", "Brutes are slow. Do not let that comfort you." },
 			[6] = { "I used to hold the south gate, you know. Before my knee.", "Bring me sunstone sometime. It rings like a bell on the anvil." },
 			[9] = { "I have made blades for soldiers. I would rather make them for you." },
@@ -36,7 +38,8 @@ N.List = {
 		home = Vector3.new(433, 2.2, -200), stroll = Vector3.new(433, 2.2, -200), face = Vector3.new(-0.5, 0, 0.87).Unit,
 	},
 	wren = {
-		name = "Wren Vale", role = "Carpenter", asset = "NPC_WREN", shop = "decor",
+		name = "Wren Vale", role = "Carpenter", asset = "NPC_WREN", shop = "decor", sells = "furniture",
+		hello = "You must be the one with the farm! I'm Wren, the carpenter. Furniture, decorations, a bigger house: that's me.",
 		at = "workshop", home = P.inside("workshop", 0, 14.5), stroll = P.inside("workshop", 15, 16),
 		love = { "pumpkin", "glowcap" }, like = { "tomato", "sunflower", "berry" }, dislike = { "cabbage" },
 		reward = { [3] = { "decor_lantern", 2 }, [6] = { "decor_gnome", 1 }, [9] = { "decor_fountain", 1 } },
@@ -48,7 +51,8 @@ N.List = {
 		},
 	},
 	osric = {
-		name = "Doc Osric", role = "Apothecary", asset = "NPC_OSRIC", shop = "tonics",
+		name = "Doc Osric", role = "Apothecary", asset = "NPC_OSRIC", shop = "tonics", sells = "tonics",
+		hello = "A new face, and a healthy one! I'm Doc Osric. I brew tonics. Drink one and it helps you forever.",
 		at = "tonics", home = P.inside("tonics", 0, 13), stroll = P.inside("tonics", 11, 14),
 		love = { "glowcap", "lettuce" }, like = { "moonpetal", "cabbage", "carrot" }, dislike = { "pumpkin" },
 		reward = { [3] = { "glowcap", 6 }, [6] = { "moonpetal", 6 }, [9] = { "seed_sunflower", 10 } },
@@ -60,7 +64,8 @@ N.List = {
 		},
 	},
 	pell = {
-		name = "Pell Harrow", role = "Innkeeper", asset = "NPC_PELL", shop = "orders",
+		name = "Pell Harrow", role = "Innkeeper", asset = "NPC_PELL", shop = "orders", sells = "buys crops",
+		hello = "Welcome to the Lantern! I'm Pell. Every day I need one kind of crop for the kitchen, and I pay double for it.",
 		at = "inn", home = P.inside("inn", -18, 9), stroll = P.inside("inn", -28, 9),
 		love = { "corn", "berry" }, like = { "tomato", "pumpkin", "lettuce", "carrot" }, dislike = { "sunstone" },
 		reward = { [3] = { "seed_tomato", 8 }, [6] = { "seed_chili", 8 }, [9] = { "seed_pumpkin", 6 } },
@@ -72,7 +77,8 @@ N.List = {
 		},
 	},
 	sorrel = {
-		name = "Elder Sorrel", role = "Keeper of the Heart Tree", asset = "NPC_SORREL", shop = "tree",
+		name = "Elder Sorrel", role = "Keeper of the Heart Tree", asset = "NPC_SORREL", shop = "tree", sells = "tree growth",
+		hello = "So the tree has a new keeper. I am Sorrel. I can help it grow, and a bigger tree makes room for more turrets.",
 		at = "hall", home = P.inside("hall", 5, 23) + Vector3.new(0, 1.1, 0), stroll = P.inside("hall", -6, 23) + Vector3.new(0, 1.1, 0),
 		love = { "moonpetal", "sunstone" }, like = { "sunflower", "glowcap", "cabbage" }, dislike = { "corn" },
 		reward = { [3] = { "moonpetal", 5 }, [6] = { "sunstone", 5 }, [9] = { "seed_sunflower", 12 } },
@@ -94,7 +100,10 @@ N.Tips = {
 	"You carry the axe and two weapons. Press I for your inventory and pick them there.",
 	"Press M for the map. Track any place on it and the compass at the top shows you the way.",
 	"At night the compass shows the four gates. Red means zombies are at that one.",
-	"Press B to build. Click a turret, click the ground, and keep going. Click one that stands to move or upgrade it.",
+	"Press B to build. Pick a turret, choose a spot, then press E to place it. Click one that stands to move or upgrade it.",
+	"Turrets are your best friends at night. Every zombie they stop pays you coins too.",
+	"Four gates, four roads in. Try to have a few turrets behind every one of them.",
+	"Bram doesn't sell weapons, he upgrades them. New ones come from crates and the mystery box in the arena.",
 	"Every night is harder than the last. Weapons go up to +6 and turrets to Mark Five, so keep upgrading.",
 	"A zombie that glows red is hardened. It has twice the health and pays double.",
 	"A shotgun for the gates and a rifle for the lanes. Two weapons that do different jobs beat two that do the same.",

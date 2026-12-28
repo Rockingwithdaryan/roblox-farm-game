@@ -13,6 +13,7 @@ local actions = Kit.Inputs:WaitForChild("Day")
 local ghost, placing, yaw = nil, nil, 0
 local gesture = { t = -9, kind = "till" }
 local busy, lastPlot = false, nil
+local dragging = false -- the mouse is held while a spot is being chosen
 local pickParams = RaycastParams.new()
 pickParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -34,7 +35,7 @@ function Day.turretAt(at: Vector2?): Model?
 	if o then return o end
 	-- a near miss counts too: the closest one to the spot on the ground
 	local g = cast({ workspace.Terrain }, at)
-	local best, near = nil, 6
+	local best, near = nil, 7.5
 	if g then
 		for _, m in workspace.Turrets:GetChildren() do
 			local d = (m:GetPivot().Position - g.Position) * Vector3.new(1, 0, 1)
@@ -173,12 +174,24 @@ local function work(plot, sweeping: boolean?)
 end
 
 -- PLACEMENT ------------------------------------------------------------------
+-- The see-through copy follows the pointer until a spot is chosen (placing.spot). Nothing is built before "Place it" is pressed.
+-- On a phone it can be dragged with a finger, or sent somewhere with a tap.
+local function touch(): boolean return UIS.PreferredInput == Enum.PreferredInput.Touch end
+local bar = Kit.make("Frame", { Name = "PlaceBar", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(436, 98), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 14, Parent = Kit.gui })
+bar:SetAttribute("Solid", true)
+Kit.picture("card", { Size = UDim2.fromScale(1, 1), Parent = bar }, 0.5)
+local barText = Kit.make("TextLabel", { Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -28, 0, 36), TextSize = 16, TextWrapped = true, ZIndex = 4, Parent = bar })
+local placeB = Kit.button({ Position = UDim2.fromOffset(12, 43), Size = UDim2.fromOffset(180, 46), ZIndex = 5, Parent = bar }, Kit.color.leaf, "Place it", 20)
+local turnB = Kit.button({ Position = UDim2.fromOffset(200, 43), Size = UDim2.fromOffset(108, 46), ZIndex = 5, Parent = bar }, Kit.color.sky, "Turn", 18)
+local cancelB = Kit.button({ Position = UDim2.fromOffset(316, 43), Size = UDim2.fromOffset(108, 46), ZIndex = 5, Parent = bar }, Kit.color.berry, "Cancel", 18)
 function Day.stop()
 	if ghost then ghost.model:Destroy() ghost = nil end
 	if placing and placing.move and placing.move.Parent then
 		for _, d in placing.move:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
 	end
 	placing = nil
+	bar.Visible = false
+	game:GetService("ProximityPromptService").Enabled = true
 	Kit.gui:SetAttribute("Placing",false)
 	Day.changed()
 end
@@ -221,8 +234,8 @@ function Day.place(kind: string, id: string)
 	model.Parent = workspace
 	ghost = { model = model, size = size, glow = glow, range = range }
 	placing = { kind = kind, id = id }
+	game:GetService("ProximityPromptService").Enabled = false -- E means "Place it" for now
 	Kit.gui:SetAttribute("Placing",true)
-	Hud.toast(UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap the ground to place it" or "Click to place, R to turn, X to stop")
 end
 -- Where the held item would go: position, turn, and whether it fits there.
 local function target(at: Vector2?)
@@ -230,19 +243,51 @@ local function target(at: Vector2?)
 	local r = cast(decor and { workspace.Terrain, workspace.Farm.House } or { workspace.Terrain }, at)
 	if not r then return nil end
 	local east, pos, turn = Kit.State:GetAttribute("EastOpen"), r.Position, yaw
-	if not decor then return pos, turn, C.canPlace(pos, east) end
+	if not decor then return pos, turn end
 	if C.Decor[placing.id].wall then
 		local n = r.Normal
-		if math.abs(n.Y) > 0.3 then return pos, turn, false end
+		if math.abs(n.Y) > 0.3 then return pos, turn, "This hangs on a wall" end
 		pos += n * ghost.size.Z / 2
 		turn = math.atan2(-n.X, -n.Z)
 	end
-	return pos, turn, C.canDecorate(placing.id, pos, east, Kit.State:GetAttribute("HouseLevel"))
+	return pos, turn
 end
-local function confirm(at: Vector2?)
-	if busy then return end
-	local pos, turn = target(at)
+-- the same rules the server checks: does it fit there, and if not, why?
+local function fits(pos: Vector3): (boolean, string?)
+	local east = Kit.State:GetAttribute("EastOpen")
+	if placing.kind == "decor" then
+		local ok, why = C.canDecorate(placing.id, pos, east, Kit.State:GetAttribute("HouseLevel"))
+		return ok, why
+	end
+	local ok, why = C.canPlace(pos)
+	if not ok then return false, why end
+	for _, m in workspace.Turrets:GetChildren() do
+		if m ~= placing.move and ((m:GetPivot().Position - pos) * Vector3.new(1, 0, 1)).Magnitude < C.TurretSpacing then return false, "Too close to another turret" end
+	end
+	return true
+end
+-- without a pointer, the copy floats a little ahead of the player
+local function ahead(): Vector2? return touch() and workspace.CurrentCamera.ViewportSize * Vector2.new(0.42, 0.42) or nil end
+local function choose(at: Vector2?)
+	local pos, turn, why = target(at)
 	if not pos then return end
+	placing.spot, placing.turn, placing.why = pos, turn, why
+end
+-- where the copy is now
+local function where()
+	if not placing.spot then return target(ahead()) end
+	local wall = placing.kind == "decor" and C.Decor[placing.id].wall
+	return placing.spot, wall and placing.turn or yaw, placing.why
+end
+local function confirm()
+	if busy or not placing then return end
+	local pos, turn, bad = where()
+	if not pos then return end
+	local fine, reason = fits(pos)
+	if bad or not fine then
+		Kit.sound("click", nil, 0.7)
+		return Hud.toast(bad or reason or "It doesn't fit there", "bad")
+	end
 	busy = true
 	local ok, why
 	if placing.move then ok, why = Kit.call("turret", placing.move, "move", pos, turn)
@@ -254,7 +299,15 @@ local function confirm(at: Vector2?)
 		Kit.sound("thud", pos)
 		Fx.ring(pos + Vector3.new(0, 0.4, 0), 6, Kit.color.good, 0.5)
 		-- keep the same thing in hand while there is enough for another
-		if placing and placing.move then return Day.stop() end
+		if not placing or placing.move then return Day.stop() end
+		placing.spot = nil
+		-- on a phone the next one waits beside it
+		if touch() and placing.kind == "turret" then
+			for i = 0, 7 do
+				local next = pos + CFrame.Angles(0, math.rad(i * 45), 0) * Vector3.new(C.TurretSpacing + 1.5, 0, 0)
+				if fits(next) then placing.spot = next break end
+			end
+		end
 		busy = true
 		task.wait(0.12) -- what was spent arrives a moment later
 		busy = false
@@ -291,10 +344,24 @@ end
 function Day.start()
 	actions.Use.Pressed:Connect(function()
 		if Kit.armed() or Kit.overUi(UIS:GetMouseLocation()) then return end
-		if placing then confirm() elseif not Day.touched() then work(plotAt()) end
+		if placing then
+			if touch() then return end
+			-- a gamepad has no pointer for the button: the second press confirms
+			if placing.spot and UIS.PreferredInput == Enum.PreferredInput.Gamepad then return confirm() end
+			choose()
+			dragging = true
+			Kit.sound("click")
+		elseif not Day.touched() then work(plotAt()) end
+	end)
+	placeB.Activated:Connect(function() if placing and (placing.spot or touch()) then confirm() end end)
+	turnB.Activated:Connect(function() Kit.sound("click") yaw += math.rad(45) end)
+	cancelB.Activated:Connect(function() Kit.sound("click") Day.stop() end)
+	UIS.InputBegan:Connect(function(i, used)
+		if not used and placing and placing.spot and (i.KeyCode == Enum.KeyCode.E or i.KeyCode == Enum.KeyCode.Return) then confirm() end
 	end)
 	actions.Rotate.Pressed:Connect(function() if Kit.armed() then return end yaw += math.rad(45) end)
-	actions.Cancel.Pressed:Connect(Day.stop)
+	-- the first press lifts it off the chosen spot, the second puts it away
+	actions.Cancel.Pressed:Connect(function() if placing and placing.spot and not touch() then placing.spot = nil else Day.stop() end end)
 	actions.Can.Pressed:Connect(function()
 		if Kit.armed() or Kit.hub() or Kit.gui:GetAttribute("Building") then return end
 		Day.stop()
@@ -302,26 +369,46 @@ function Day.start()
 	end)
 	task.spawn(function() while true do thirst() holdCan() task.wait(0.25) end end)
 	-- a finger dragged over the field waters as it goes, and the view holds still while it does
-	local sweep, held
+	local sweep, held, grip
+	local function inset() return game:GetService("GuiService"):GetGuiInset() end
 	UIS.TouchStarted:Connect(function(input, used)
+		if not used and placing and ghost and not sweep then
+			-- a finger on the see-through copy picks it up. The view holds still while it is dragged
+			local cam = workspace.CurrentCamera
+			local finger = Vector2.new(input.Position.X, input.Position.Y) + inset()
+			local foot = where()
+			if not foot then return end
+			local mid, seen = cam:WorldToViewportPoint(foot + Vector3.new(0, ghost.size.Y / 2, 0))
+			local top = cam:WorldToViewportPoint(foot + Vector3.new(0, ghost.size.Y, 0))
+			local r = math.max(56, math.abs(top.Y - mid.Y) * 1.6)
+			if seen and (Vector2.new(mid.X, mid.Y) - finger).Magnitude < r then
+				local base = cam:WorldToViewportPoint(foot)
+				sweep, held, grip = input, cam.CFrame - cam.Focus.Position, Vector2.new(base.X, base.Y) - finger
+			end
+			return
+		end
 		if used or not Hud.can or Kit.armed() or placing then return end
 		if plotAt(Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset()) then
 			local cam = workspace.CurrentCamera
 			sweep, held = input, cam.CFrame - cam.Focus.Position
 		end
 	end)
-	UIS.InputEnded:Connect(function(input) if input == sweep then sweep = nil end end)
+	UIS.InputEnded:Connect(function(input) if input == sweep then sweep, grip = nil, nil end end)
 	RunService:BindToRenderStep("HoldView", Enum.RenderPriority.Camera.Value + 1, function()
 		if sweep then workspace.CurrentCamera.CFrame = held + workspace.CurrentCamera.Focus.Position end
 	end)
 	UIS.TouchMoved:Connect(function(input, used)
+		if grip and input == sweep then
+			if placing then choose(Vector2.new(input.Position.X, input.Position.Y) + inset() + grip) end
+			return
+		end
 		if used or not Hud.can or Kit.armed() or placing then return end
 		local plot = plotAt(Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset())
 		if plot and plot ~= lastPlot and not plot:GetAttribute("Ripe") then task.spawn(work, plot, true) end
 	end)
 	UIS.TouchTapInWorld:Connect(function(pos, used)
 		if used or Kit.armed() then return end
-		if placing then confirm(pos) elseif not Day.touched(pos) then work(plotAt(pos)) end
+		if placing then choose(pos) Kit.sound("click") elseif not Day.touched(pos) then work(plotAt(pos)) end
 	end)
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(Day.stop)
 	Kit.armedChanged.Event:Connect(function() if Kit.drawn then Day.stop() end end)
@@ -333,7 +420,26 @@ function Day.start()
 		if Kit.armed() then outline.Adornee = nil return end
 		if ghost then
 			outline.Adornee = nil
-			local pos, turn, ok = target()
+			if dragging then
+				if actions.Use:GetState() and not touch() then choose() else dragging = false end
+			end
+			local me = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+			-- walked far away, or taken to the arena: it comes along
+			if placing.spot and me and (me.Position - placing.spot).Magnitude > (placing.kind == "turret" and 220 or 60) then placing.spot = nil end
+			local pos, turn, bad = where()
+			local ok, why = false, bad
+			if pos and not bad then ok, why = fits(pos) end
+			local set = placing.spot ~= nil or touch()
+			barText.Text = pos and not ok and (why or "It doesn't fit there")
+				or touch() and "Drag it, or tap the ground to move it. Then press Place it."
+				or placing.spot and "Good spot? Press E to place it, or click somewhere else."
+				or "Click the ground to choose a spot. R turns it, X puts it away."
+			barText.TextColor3 = pos and not ok and Kit.color.bad or Kit.color.text
+			placeB.Label.Text = placing.move and "Move it here" or "Place it"
+			placeB.Label.TextColor3 = set and ok and Kit.color.text or Kit.color.dim
+			placeB.Face.ImageTransparency = set and ok and 0 or 0.55
+			bar.Position = UDim2.new(0.5, touch() and Kit.gui:GetAttribute("Building") and -150 or 0, 1, (touch() or Kit.gui:GetAttribute("Building")) and -14 or -118)
+			bar.Visible = true
 			if pos then
 				local wall = placing.kind == "decor" and C.Decor[placing.id].wall
 				ghost.model:PivotTo(CFrame.new(pos + Vector3.new(0, wall and 0 or ghost.size.Y / 2, 0)) * CFrame.Angles(0, turn, 0))

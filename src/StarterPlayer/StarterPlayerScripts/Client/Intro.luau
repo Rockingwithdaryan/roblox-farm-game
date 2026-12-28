@@ -184,9 +184,9 @@ local DAY = {
 	{ name = "Survive", art = "pic_turret", color = col.berry, text = "Keep the Heart Tree standing until dawn. Then you wake up back on the farm." },
 }
 local WAYS = {
+	{ id = "build", name = "Build turrets", art = "pic_turret", color = col.sky, text = "Your turrets do most of the fighting. Four carrots and 40 coins make one, and there is room for plenty." },
 	{ id = "explore", name = "Explore", art = "pic_explore", color = col.honey, text = "Eighteen ruined places wait outside. Every one has a stash, a note and trouble." },
-	{ id = "sell", name = "Sell in town", art = "pic_sell", color = col.leaf, text = "Follow the road east. Mossbrook pays more for crops and sells seeds and weapons. Gifts get you better prices." },
-	{ id = "build", name = "Build a turret", art = "pic_turret", color = col.sky, text = "Four carrots and 40 coins make a turret for the arena. It shoots all night, and zombies leave it alone." },
+	{ id = "sell", name = "Visit the town", art = "pic_sell", color = col.leaf, text = "Follow the road east. Mossbrook pays more for crops, and every building has someone to meet." },
 }
 -- Shows the cards and waits. Returns the id of the card picked, or "rest" for the button below them.
 local function cards(headline: string, sub: string, list, rest: string, restColor: Color3, did): string
@@ -395,14 +395,14 @@ local function lesson(at: number)
 		return false
 	end
 	if count("place_turret", planted) == 0 and (mixed() or Kit.count("carrot") >= C.Turrets.carrot.need and Kit.profile.coins >= C.Turrets.carrot.coins) then
-		say(TOUCH() and "Turrets shoot zombies all night, and zombies never attack them. Tap Build, then Go to the arena. Pick your turret on the right and tap the ground near a gate." or "Turrets shoot zombies all night, and zombies never attack them. Press B to build, then Go to the arena. Pick your turret on the left and click the ground near a gate.")
+		say(TOUCH() and "Turrets shoot zombies all night, and zombies never attack them. Tap Build, then Go to the arena. Pick your turret on the right, drag it near a gate and press Place it." or "Turrets shoot zombies all night, and zombies never attack them. Press B to build, then Go to the arena. Pick your turret on the left, click a spot near a gate, then press E to place it.")
 		if not untilDone(function()
 			local there = root() ~= nil and C.inArena(root().Position)
 			lead(not there and ARENA or nil, "Arena")
 			local done = count("place_turret", planted) > 0
 			return { "Plant a turret", { "Go to the arena", there or done }, { TOUCH() and "Tap Build and pick a turret" or "Press B and pick a turret", Day.placing() or done }, { "Place it near a gate", done } }
 		end, function() return count("place_turret", planted) > 0 end) then return end
-		say("That one is on guard now! You can plant more whenever you have the crops and coins.", "Next")
+		say("That one is on guard now! Turrets are how you win here. There are four gates, so keep adding more behind each one. Every zombie they stop pays you coins too.", "Next")
 		press()
 		if over() then return end
 	end
@@ -424,11 +424,33 @@ local function lesson(at: number)
 			say("The Radio Mast stands far to the southwest, on the other side of the arena. Climb it for the view and the stash. New places are named when you walk in, and the story in your Quests leads you through them.")
 			ok = trip("SiteRadio", "Radio Mast", RADIO, RADIO)
 		elseif way == "sell" then
-			say("Take the east road to Mossbrook. The market pays a quarter more than the bin beside the field. While you are there, the shops sell seeds and weapons, and friends get better prices.")
+			say("Take the east road to Mossbrook. The market pays a quarter more than the bin beside the field. Sell something there, then I'll show you who lives in town.")
 			lead(MARKET, "Market")
-			ok = untilDone(function() return { "Sell in town", { "Follow the road to Mossbrook", near(MARKET, 60) or count("sell", base) > 0 }, { "Sell crops at the market stall", count("sell", base) > 0 } } end, function() return count("sell", base) > 0 end)
+			ok = untilDone(function() return { "Sell in town", { "Follow the road to Mossbrook", near(MARKET, 60) or count("sell", base) > 0 }, { "Sell crops at the market stall", count("sell", base) > 0 } } end, function() return count("sell", base) > 0 or near(MARKET, 60) and #Menus.goods() == 0 end)
+			if ok then
+				local function met(id) return count("talk_" .. id, base) > 0 end
+				say("Every building here belongs to someone, and each of them does something different. Go inside, talk to them and introduce yourself. Follow the arrow to the nearest one.")
+				ok = untilDone(function()
+					local me, best, name = root(), nil, nil
+					local rows = { "Meet the town" }
+					for _, id in N.Order do
+						local d = N.List[id]
+						table.insert(rows, { d.name .. ": " .. d.sells, met(id) })
+						local at = workspace.Npcs:FindFirstChild(id)
+						at = at and at.Position or d.home
+						if me and not met(id) and (not best or flat(me.Position, at) < flat(me.Position, best)) then best, name = at, d.name end
+					end
+					lead(best, name)
+					return rows
+				end, function() for _, id in N.Order do if not met(id) then return false end end return not Menus.talking() and Menus.open() == nil end)
+				lead(nil)
+				if ok then
+					say("Now everyone knows you! Say hello each day and bring gifts they like, and their prices drop. Bram upgrades weapons but doesn't sell them. New ones come from crates and the mystery box in the arena.", "Next")
+					press()
+				end
+			end
 		elseif way == "build" then
-			say(UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Build, then Go to the arena. Pick the Carrot Turret on the right and tap the ground between a gate and the tree." or "Press B to open build mode, then press Go to the arena. Pick the Carrot Turret on the left and click the ground between a gate and the tree. R turns it.")
+			say(UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Build, then Go to the arena. Pick the Carrot Turret on the right, drag it between a gate and the tree, and press Place it." or "Press B to open build mode, then press Go to the arena. Pick the Carrot Turret on the left, click a spot between a gate and the tree, then press E to place it. R turns it.")
 			ok = untilDone(function()
 				local have = Kit.count("carrot") >= C.Turrets.carrot.need or count("place_turret", base) > 0
 				local carrying, there = Day.placing(), root() ~= nil and C.inArena(root().Position)

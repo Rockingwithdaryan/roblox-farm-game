@@ -405,6 +405,12 @@ local function goals()
 		local e = C.Events[State:GetAttribute("Event")]
 		text = "Tonight: " .. e.name .. ". " .. e.desc
 	end
+	-- the nights keep growing, so the arena should too
+	local day, have, cap = State:GetAttribute("Day"), State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0
+	if day >= 3 and hour <= C.WarnHour and have < math.min(cap, 2 + day * 2) then
+		text = (text ~= "" and text .. "\n\n" or "") .. "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more. Press B to build"
+		text = Kit.say(text)
+	end
 	-- after the first day the mystery takes over
 	if State:GetAttribute("Day") >= 2 then
 		local story = Hud.story()

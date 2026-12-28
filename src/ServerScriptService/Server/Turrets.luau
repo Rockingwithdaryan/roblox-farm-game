@@ -9,6 +9,7 @@ local State = RS.State
 local Net = RS.Net
 
 local T = { list = {} }
+local BY = { turret = true } -- marks damage done by a turret
 local folder = Instance.new("Folder")
 folder.Name = "Turrets"
 folder.Parent = workspace
@@ -78,6 +79,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number)
 		Look.gear(t.model, id, t.level)
 		show(t)
 		Data.toast(plr, def.name .. " is now" .. C.TurretRank[t.level], "good")
+		Data.note(plr, "turretup", id)
 		Net.Fx:FireAllClients("LevelUp", t.pos)
 		return true
 	end
@@ -119,12 +121,14 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	if def.mix then
 		if not Data.take(plr, id, 1) then return false, "You don't have one" end
 		T.add(id, pos, yaw, 1)
+		Data.note(plr, "turret", id)
 		return true, def.name .. " planted"
 	end
 	if Data.count(plr, id) < def.need then return false, "Needs " .. def.need .. " " .. C.Crops[id].name end
 	if not Data.spend(plr, def.coins) then return false, "Needs " .. def.coins .. " coins" end
 	Data.take(plr, id, def.need)
 	T.add(id, pos, yaw, 1)
+	Data.note(plr, "turret", id)
 	return true, def.name .. " planted"
 end
 
@@ -153,7 +157,7 @@ local function has(t, power) return t.def.powers and t.def.powers[power] end
 local function strike(t, z, dmg, near)
 	if z.dead then return end
 	local def, P = t.def, C.Powers
-	if not def.mix then return Z.damage(z, dmg, nil, {}) end
+	if not def.mix then return Z.damage(z, dmg, nil, BY) end
 	local n = def.tier.power
 	if has(t, "lettuce") and not (z.slowUntil > os.clock() and z.slow < P.slow) then z.slow, z.slowUntil = P.slow, os.clock() + P.slowTime * n end
 	if has(t, "tomato") then
@@ -163,15 +167,15 @@ local function strike(t, z, dmg, near)
 	end
 	-- slow guns grip more often, so every body gets the same use out of it
 	if has(t, "pumpkin") and not z.def.boss and not z.def.treeOnly and math.random() < P.grip * n * math.clamp(def.rate, 0.2, 2) then z.rootUntil = os.clock() + P.gripTime end
-	Z.damage(z, dmg, nil, {})
+	Z.damage(z, dmg, nil, BY)
 	if has(t, "cabbage") and not near then
 		for _, o in table.clone(Z.alive) do
-			if o ~= z and (o.pos - z.pos).Magnitude < P.blastRadius then Z.damage(o, dmg * P.blast * n, nil, {}) end
+			if o ~= z and (o.pos - z.pos).Magnitude < P.blastRadius then Z.damage(o, dmg * P.blast * n, nil, BY) end
 		end
 	end
 	if z.dead and has(t, "chili") then
 		Net.Fx:FireAllClients("Boom", z.pos + Vector3.new(0, 3, 0), P.wildfireRadius, C.RareSeeds.chili.color)
-		Z.splash(z.pos, P.wildfireRadius, z.max * P.wildfire * n, nil, {})
+		Z.splash(z.pos, P.wildfireRadius, z.max * P.wildfire * n, nil, BY)
 	end
 end
 local function burst(t, at, radius, dmg, each)
@@ -191,7 +195,7 @@ local function wildAttack(t,target,dmg)
 	local aim=target.pos
 	local function hit(z,n)
 		table.insert(points,z.pos+Vector3.yAxis*z.def.height*0.5)
-		Z.damage(z,n,nil,{})
+		Z.damage(z,n,nil, BY)
 	end
 	local function ordinary(z) return not z.def.treeOnly and not z.def.boss end
 	local function control(z)
@@ -201,7 +205,7 @@ local function wildAttack(t,target,dmg)
 	end
 	if name=="Brassbloom" then
 		table.insert(points,aim+Vector3.yAxis*target.def.height*0.5)
-		task.delay((aim-t.pos).Magnitude/160,function() if not target.dead then Z.damage(target,dmg,nil,{}) end end)
+		task.delay((aim-t.pos).Magnitude/160,function() if not target.dead then Z.damage(target,dmg,nil, BY) end end)
 	elseif name=="Haymaker" then
 		t.right=not t.right
 		local v=aim-t.pos
@@ -239,7 +243,7 @@ local function wildAttack(t,target,dmg)
 			if name=="Pyrodrake" then
 				if delta.Magnitude<=t.def.range+1 and delta:Dot(dir)>=delta.Magnitude*0.88 then
 					if z.burnUntil<now or z.burn<=dmg then z.burn,z.burnUntil=dmg,now+2 end
-					Z.damage(z,dmg,nil,{})
+					Z.damage(z,dmg,nil, BY)
 				end
 			elseif dist<=10+t.level then
 				if name=="Briarlock" and control(z) then

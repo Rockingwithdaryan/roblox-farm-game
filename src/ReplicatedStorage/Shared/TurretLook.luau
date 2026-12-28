@@ -17,7 +17,8 @@ end
 function Look.make(id: string): (Model, Vector3)
 	local d = C.turret(id)
 	local m = RS.Assets[Look.key(id)]:Clone()
-	if d.mix then m:ScaleTo(m:GetScale() * d.tier.size) end
+	-- the Wildbloom models are small, so they grow a little more
+	m:ScaleTo(m:GetScale() * C.TurretSize * (d.wild and 1.15 or d.mix and d.tier.size or 1))
 	if d.mix then
 		for _, petal in m:GetDescendants() do
 			if petal.Name == "CrownLeaf" then
@@ -105,8 +106,8 @@ function Look.gear(m: Model, id: string, level: number)
 	local bc, bs = bounds(base)
 	local hc, hs = bounds(head)
 	local foot = CF(bc.X, bc.Y - bs.Y / 2, bc.Z)
-	local r = math.clamp(math.min(bs.X, bs.Z) / 2, 1.3, 3.2)
-	local k = math.clamp(hs.X / 4, 0.7, 1.5)
+	local r = math.clamp(math.min(bs.X, bs.Z) / 2, 1.3, 4.4)
+	local k = math.clamp(hs.X / 4, 0.7, 1.9)
 	if done < 2 then
 		-- Mk II: an iron collar, armor plates and a gun on each side
 		add(base, "Cylinder", V(0.5, r * 2.3, r * 2.3), foot * CF(0, 0.3, 0) * side, IRON, M.DiamondPlate)

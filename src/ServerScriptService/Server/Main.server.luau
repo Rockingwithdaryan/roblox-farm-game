@@ -390,7 +390,7 @@ local function runNight()
 		reward = lost
 	end
 	Net.Push:FireAllClients("NightOver", won, d, reward)
-	for plr, t in Z.tally do if plr.Parent then Net.Push:FireClient(plr, "Report", { won = won, day = d, kills = t.kills, heads = t.heads, coins = t.coins, reward = won and reward or 0 }) end end
+	for plr, t in Z.tally do if plr.Parent then Net.Push:FireClient(plr, "Report", { won = won, day = d, kills = t.kills, turrets = t.turrets, heads = t.heads, coins = t.coins, reward = won and reward or 0 }) end end
 	task.wait(5)
 	State:SetAttribute("Day", d + 1)
 	State:SetAttribute("Ripe", Farm.dawn())

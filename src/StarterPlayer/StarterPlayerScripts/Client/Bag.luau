@@ -100,7 +100,6 @@ end
 local function source(id: string): string
 	local d = C.Weapons[id]
 	local from = {}
-	if d.price > 0 then table.insert(from, "Bram sells it in Mossbrook for " .. d.price .. " coins.") end
 	if d.relic then table.insert(from, "It comes out of crates.") end
 	for _, w in L.Box.weapons do if w.id == id then table.insert(from, (d.relic and "Very rarely, it" or "It") .. " is in the mystery box in the arena.") break end end
 	return table.concat(from, " ")

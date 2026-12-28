@@ -88,8 +88,8 @@ local function drawFoot()
 	local arena = r ~= nil and C.inArena(r.Position)
 	local touch = UIS.PreferredInput == Enum.PreferredInput.Touch
 	local tip = not room() and "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it."
-		or Day.placing() and (touch and "Tap the arena to place it." or "Click the arena to place it. R turns, X puts it back.")
-		or arena and "Pick a turret, then " .. (touch and "tap" or "click") .. " the ground. " .. (touch and "Tap" or "Click") .. " one that stands to move or upgrade it."
+		or Day.placing() and (touch and "Drag it into place, then press Place it." or "Click a spot, then press E or Place it.")
+		or arena and "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to move or upgrade it."
 		or "Turrets stand in the arena. Go there first."
 	words(foot, tip, 6, 2, 278, 46, 15, col.text, LEFT, true)
 	press(0, 52, 288, arena and col.wood or col.leaf, arena and "Back to the farm" or "Go to the arena", false, function()

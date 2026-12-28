@@ -478,22 +478,22 @@ local function shop(id: string)
 				})
 			end
 		elseif d.shop == "weapons" then
-			local stock = table.clone(C.WeaponOrder)
+			-- Bram sells nothing: he upgrades whatever the player owns
+			local stock = {}
+			for _, item in C.WeaponOrder do if p.weapons[item] then table.insert(stock, item) end end
 			for _, item in C.BoxOrder do if p.weapons[item] then table.insert(stock, item) end end
-			for _, item in C.RelicOrder do if p.weapons[item] then table.insert(stock, item) end end -- Bram will work on anything
+			for _, item in C.RelicOrder do if p.weapons[item] then table.insert(stock, item) end end
 			for _, item in stock do
 				local w, level = C.Weapons[item], p.weapons[item]
-				if level then
+				do
 					local cost = C.WeaponUpgradeCost[level + 1]
 					local price = cost and C.price(cost, hearts)
 					row("W_" .. item:upper(), w.name .. (level > 0 and " +" .. level or ""), "Damage " .. math.floor(w.damage * C.WeaponUpgradeScale[level]) .. (cost and " to " .. math.floor(w.damage * C.WeaponUpgradeScale[level + 1]) or ". Fully upgraded"), {
 						{ text = cost and "Upgrade" or "Max", w = 130, cost = price, off = not cost or p.coins < price, color = col.honey, fn = function() ask("buy", id, item) end },
 					})
-				else
-					local price, need = C.price(w.price, hearts), w.hearts or 0
-					row("W_" .. item:upper(), w.name, w.desc .. (hearts < need and " Needs " .. need .. " hearts." or ""), { { text = "Buy", w = 130, cost = price, off = hearts < need or p.coins < price, fn = function() ask("buy", id, item) end } })
 				end
 			end
+			row("icon_target", "Looking for a new weapon?", "I don't sell them, I make yours better. Spin the mystery box in the arena, or open crates", {})
 		elseif d.shop == "decor" then
 			for _, item in C.DecorOrder do
 				local price = C.price(C.Decor[item].price, hearts)
@@ -578,6 +578,7 @@ function Menus.talk(id: string, line: string)
 	Kit.draw(false)
 	local d = N.List[id]
 	talkId = id
+	Hud.did("talk_" .. id)
 	line = Kit.say(line)
 	for _, c in face:GetChildren() do if c:IsA("ViewportFrame") then c:Destroy() end end
 	local v = Kit.icon(d.asset, { Size = UDim2.fromScale(1, 1), Parent = face })
@@ -599,7 +600,7 @@ function Menus.talk(id: string, line: string)
 		end)
 		choice("How to play", col.sky, function() endTalk() if Menus.guide then Menus.guide() end end)
 	else
-		choice(({ orders = "See the order", tree = "Grow the tree" })[d.shop] or "Shop", col.leaf, function() endTalk() shop(id) end)
+		choice(({ weapons = "Upgrade weapons", orders = "See the order", tree = "Grow the tree" })[d.shop] or "Shop", col.leaf, function() endTalk() shop(id) end)
 		choice("Give a gift", col.berry, function() endTalk() gifts(id) end)
 	end
 	choice("Goodbye", col.wood, endTalk)

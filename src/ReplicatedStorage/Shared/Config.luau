@@ -66,7 +66,9 @@ C.TurretReach = 400 -- how far from the player a turret can be put down, so the 
 function C.turretUpgrade(def, level: number): (number, number)
 	return def.need * (level >= 3 and 2 or 1), def.coins * level * (level >= 3 and 2 or 1)
 end
-C.TurretSpacing = 6
+C.TurretSize = 1.25 -- every turret model is made this much bigger, on the ground and in the hand
+C.TurretSpacing = 7.5
+C.TurretPay = 0.8 -- the share of a zombie's coins that everyone gets when a turret stops it
 
 -- ESSENCES AND MIXED TURRETS ---------------------------------------
 -- Any harvest can drop the crop's Essence, a glowing jar (rare_<crop> in the code; players used to call it a rare seed and tried to plant it).
@@ -346,7 +348,7 @@ C.Forage = {
 C.Tree = {
 	baseHP = 1000, hpPerLevel = 500, maxLevel = 7,
 	upgradeCost = { 500, 1200, 2600, 5000, 9000, 15000 },
-	turretCap = 8, capPerLevel = 4,
+	turretCap = 10, capPerLevel = 4,
 	pulseNeed = 100, pulseDamage = 150, pulsePerLevel = 120,
 	sunPerHour = 5, -- sunlight stored per daylight hour
 	feedHeal = 1.2, feedSun = 0.35, -- per coin of crop value

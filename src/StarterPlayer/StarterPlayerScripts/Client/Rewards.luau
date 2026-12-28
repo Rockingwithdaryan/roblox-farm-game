@@ -564,10 +564,10 @@ end
 
 -- The morning report slides in from the left, and leaves by itself.
 function R.report(t)
-	local b, inside = Kit.board({ AnchorPoint = V2(0, 0.5), Position = U(0, -340, 0.6, 0), Size = UDim2.fromOffset(310, 232), ZIndex = 35, Parent = Kit.gui })
+	local b, inside = Kit.board({ AnchorPoint = V2(0, 0.5), Position = U(0, -340, 0.6, 0), Size = UDim2.fromOffset(310, 264), ZIndex = 35, Parent = Kit.gui })
 	make("UIScale", { Scale = 0.86, Parent = b })
 	make("TextLabel", { Position = UDim2.fromOffset(18, 10), Size = U(1, -36, 0, 30), Font = Kit.head, TextSize = 23, TextColor3 = t.won and col.gold or col.bad, TextXAlignment = Enum.TextXAlignment.Left, Text = "Night " .. t.day .. (t.won and " survived" or " lost"), Parent = inside })
-	local lines = { { "Zombies", t.kills }, { "Headshots", t.heads }, { "Coins from kills", t.coins }, { "Night bonus", t.reward }, { "Crates", t.won and "+1 Salvage" or "None" } }
+	local lines = { { "Zombies", t.kills }, { "Headshots", t.heads }, { "Stopped by turrets", t.turrets or 0 }, { "Coins from kills", t.coins }, { "Night bonus", t.reward }, { "Crates", t.won and "+1 Salvage" or "None" } }
 	for i, q in lines do
 		make("TextLabel", { Position = UDim2.fromOffset(18, 16 + i * 32), Size = U(1, -36, 0, 28), TextSize = 19, TextColor3 = col.dim, TextXAlignment = Enum.TextXAlignment.Left, Text = q[1], Parent = inside })
 		local v = make("TextLabel", { Position = UDim2.fromOffset(18, 16 + i * 32), Size = U(1, -36, 0, 28), Font = Kit.head, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Right, Text = "", Parent = inside })

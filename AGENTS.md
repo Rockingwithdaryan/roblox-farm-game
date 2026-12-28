@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-27 (Claude)
 
-The place saved on Roblox is version 118 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 122 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -45,6 +45,14 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 **`BuildMap` deletes and rebuilds the map, and `BuildTerrain` resculpts the land.** Anything placed by hand in the generated map is lost when they run again, except `Map.MeadowArt` and `Map.Orchard` (the town art), which `BuildMap` puts back. `BuildMap` was last run on a spare copy on 2026-12-27 and brought back all the Ashfall models and chests. `BuildTerrain` was changed for the post-apocalyptic look but has not been run since. Save a copy of the place before running either.
 
 `Sites` builds the ruined places outside the farm and town (see below). `Ruins` makes the cracked roads, wrecks, ruined houses, towers, the workshop's furniture and the faded colors. `Ruins.build()` can be run alone: it only replaces `Farm.Roads` and `Map.Wasteland`, then runs `Sites`.
+
+## Turrets come first (2026-12-28, on the owner's wish)
+
+- Nothing is placed with one click. `Client.Day` keeps a see-through copy at `placing.spot` until "Place it" (or E) is pressed. On a phone the copy can be dragged. The bar under it says why a spot doesn't fit. Moving a turret and placing decorations work the same way.
+- `C.TurretSize` makes every turret model bigger (`TurretLook.make`), and `C.TurretSpacing` keeps them apart.
+- Turret kills pay everyone `C.TurretPay` of a zombie's coins and count in the night report. `turret`, `turretup` and `turretkill` are daily jobs. New jobs go at the end of `Q.Jobs`, because saves remember a job by its place.
+- Bram only upgrades weapons. New ones come from the mystery box and crates. Don't sell weapons in a shop again.
+- In `Npcs`, `hello` is what someone says the first time they meet a player, and `sells` is their line in the tutorial's "Meet the town" list.
 
 ## Essences and mixing
 

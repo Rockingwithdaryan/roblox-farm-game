@@ -57,7 +57,8 @@ function Town.setup()
 		prompt.Triggered:Connect(function(plr)
 			local p = Data.get(plr)
 			if not p or State:GetAttribute("Phase") ~= "Day" then return end
-			local line = Town.onTalk(plr, id) or d.guide and N.Tips[math.random(#N.Tips)] or N.lineFor(id, hearts(plr, id), day())
+			-- the first meeting is an introduction
+			local line = not d.guide and p.talked[id] == nil and d.hello or Town.onTalk(plr, id) or d.guide and N.Tips[math.random(#N.Tips)] or N.lineFor(id, hearts(plr, id), day())
 			if not d.guide and p.talked[id] ~= day() then
 				p.talked[id] = day()
 				befriend(plr, id, C.TalkPoints)
@@ -139,12 +140,7 @@ function calls.buy(plr, id, item, amount)
 			Data.touch(plr)
 			return true, d.name .. " is now level " .. level + 1
 		end
-		if d.relic then return false, "That one only comes from crates" end
-		if d.box then return false, "That one only comes from the mystery box" end
-		if h < (d.hearts or 0) then return false, "Needs " .. d.hearts .. " hearts" end
-		if not Data.spend(plr, C.price(d.price, h)) then return false, "Not enough coins" end
-		W.grant(plr, item)
-		return true, d.name .. (C.slotOf(p, item) and " is yours and in your loadout" or " is yours. Equip it in your inventory")
+		return false, "Bram only upgrades weapons. New ones come from crates and the mystery box"
 	elseif shop == "decor" then
 		local d = C.Decor[item]
 		if not d then return false end
