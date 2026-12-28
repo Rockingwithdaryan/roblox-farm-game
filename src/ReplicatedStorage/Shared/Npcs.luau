@@ -13,7 +13,7 @@ N.List = {
 		love = { "sunflower", "moonpetal" }, like = { "carrot", "lettuce", "tomato", "berry" }, dislike = { "chili" },
 		reward = { [3] = { "seed_corn", 6 }, [6] = { "seed_sunflower", 6 }, [9] = { "seed_pumpkin", 8 } },
 		lines = {
-			[0] = { "New hands on the old farm! Water every sprout once per stage and it will do right by you.", "Carrots first. Quick to grow, and the turret they make is no joke.", "I only sell the fancy seeds to people I trust. Come say hello more often." },
+			[0] = { "New hands on the old farm! Water every sprout once a day and it will do right by you.", "Carrots first. Quick to grow, and the turret they make is no joke.", "I only sell the fancy seeds to people I trust. Come say hello more often." },
 			[3] = { "I saw your field from the ridge. Neat rows! My gran would have liked you.", "Between us, corn turrets saved this town one winter." },
 			[6] = { "I named a seedling after you. It is stubborn and it will not stop growing.", "When the barrier drops I leave a candle in the window for you." },
 			[9] = { "Whatever grows here from now on, half of it is thanks to you." },
@@ -89,7 +89,7 @@ for _, d in N.List do if d.at then d.face = P.cf(P.byId[d.at]).LookVector end en
 
 -- What Juniper says on the farm, one at a time in a random order.
 N.Tips = {
-	"Tired of waiting? Sleep in the bed in your house and the day skips to nightfall. The earlier you sleep, the more coins and damage you get.",
+	"Done for today? Sleep in the bed in your house and the day skips to nightfall. The earlier you sleep, the more coins and damage you get.",
 	"Only the bed in your house skips the day. In a group, everyone has to be in bed.",
 	"You carry the axe and two weapons. Press I for your inventory and pick them there.",
 	"Press M for the map. Track any place on it and the compass at the top shows you the way.",
@@ -99,7 +99,10 @@ N.Tips = {
 	"A zombie that glows red is hardened. It has twice the health and pays double.",
 	"A shotgun for the gates and a rifle for the lanes. Two weapons that do different jobs beat two that do the same.",
 	"Headshots do far more damage. Aim high.",
-	"Crops drink once each time they grow. Dry soil stops them, so water in the morning.",
+	"Crops grow overnight, but only if you watered them that day. Press Q for your watering can.",
+	"Zombies never touch your crops or turrets. They want you and the tree.",
+	"Every ruined place has a stash and a letter. Letters sparkle, so look for the glitter.",
+	"Press H for your decorations. Wren in Mossbrook sells more.",
 	"The market in Mossbrook pays a quarter more than the bin by the field.",
 	"Gold outlines mean ripe. Any harvest can also drop that crop's rare seed.",
 	"Turrets only stand in the arena. Put them between a gate and the tree.",
@@ -113,7 +116,7 @@ N.Tips = {
 	"Weapon skins never change damage. They only make you look good doing it.",
 	"Friends in town give you better prices. Say hello once a day, and bring a gift they like.",
 	"Elder Sorrel moved into Mossbrook Hall. Visit to grow the Heart Tree.",
-	"Every fifth night a boss comes. Repair your turrets the day before.",
+	"Every fifth night a boss comes. Plant a few more turrets the day before.",
 	"Bloaters burst when they get close. Shoot them first, from far away.",
 }
 

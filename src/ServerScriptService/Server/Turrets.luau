@@ -14,10 +14,8 @@ folder.Name = "Turrets"
 folder.Parent = workspace
 
 function T.cap() return C.Tree.turretCap + (State:GetAttribute("TreeLevel") - 1) * C.Tree.capPerLevel end
-function T.maxHP(t) return t.def.hp * C.TurretLevelScale[t.level] * (1 + C.shed("plating")) end
 
 local function show(t)
-	t.model:SetAttribute("HP", t.hp / T.maxHP(t))
 	t.model:SetAttribute("Level", t.level)
 	local day = State:GetAttribute("Phase") == "Day"
 	t.up.ObjectText = t.def.name .. C.TurretRank[t.level]
@@ -27,8 +25,7 @@ local function show(t)
 		t.up.ActionText = "Upgrade: " .. need .. " " .. C.Crops[t.def.crop].name .. " + " .. coins .. "c"
 	end
 	t.up.Enabled = t.level < C.TurretMaxLevel
-	t.fix.ActionText = t.hp < T.maxHP(t) - 1 and "Repair (1 " .. C.Crops[t.def.crop].name .. ")" or "Pack up"
-	t.fix.Enabled = day or t.hp < T.maxHP(t) - 1
+	t.fix.ActionText, t.fix.Enabled = "Pack up", day
 end
 function T.refresh() State:SetAttribute("Turrets", #T.list) State:SetAttribute("TurretCap", T.cap()) for _, t in T.list do show(t) end end
 
@@ -40,7 +37,7 @@ local function remove(t)
 	State:SetAttribute("Turrets", #T.list)
 end
 
-function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?)
+function T.add(id: string, pos: Vector3, yaw: number, level: number)
 	local def = C.turret(id)
 	if not def then return warn("Unknown turret", id) end
 	local crop = def.crop
@@ -52,7 +49,6 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 	m:SetAttribute("Id", id)
 	Look.gear(m, id, level)
 	local t = { id = id, def = def, pos = Vector3.new(pos.X, C.Ground, pos.Z), yaw = yaw, level = level, model = m, next = 0, height = size.Y }
-	t.hp = hp or T.maxHP(t)
 	local base = m:FindFirstChild("base") and m.base:FindFirstChildWhichIsA("BasePart", true) or m:FindFirstChildWhichIsA("BasePart", true)
 	local acts = {}
 	t.acts = acts
@@ -79,20 +75,15 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 		Data.take(plr, crop, need)
 		Data.spend(plr, coins)
 		t.level += 1
-		t.hp = T.maxHP(t)
 		Look.gear(t.model, id, t.level)
 		show(t)
 		Data.toast(plr, def.name .. " is now" .. C.TurretRank[t.level], "good")
 		Net.Fx:FireAllClients("LevelUp", t.pos)
 		return true
 	end
-	function acts.fix(plr, pack)
+	function acts.pack(plr)
 		if t.gone then return end
-		if t.hp < T.maxHP(t) - 1 and not pack then
-			if not Data.take(plr, crop, 1) then return Data.toast(plr, "Needs 1 " .. C.Crops[crop].name, "bad") end
-			t.hp = math.min(T.maxHP(t), t.hp + T.maxHP(t) * 0.5)
-			show(t)
-		elseif State:GetAttribute("Phase") == "Day" then
+		if State:GetAttribute("Phase") == "Day" then
 			remove(t)
 			if def.mix then
 				Data.give(plr, id, 1)
@@ -107,7 +98,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 		return true
 	end
 	t.up.Triggered:Connect(function(plr) acts.up(plr) end)
-	t.fix.Triggered:Connect(function(plr) acts.fix(plr) end)
+	t.fix.Triggered:Connect(function(plr) acts.pack(plr) end)
 	m.Parent = folder
 	table.insert(T.list, t)
 	show(t)
@@ -137,14 +128,13 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	return true, def.name .. " planted"
 end
 
--- Build mode: what can be done to a turret that stands already. what: up, fix, pack or move
+-- Build mode: what can be done to a turret that stands already. what: up, pack or move
 function T.manage(plr, model, what: string, pos: Vector3?, yaw: number?)
 	local t = nil
 	for _, o in T.list do if o.model == model then t = o end end
 	if not t or State:GetAttribute("Phase") ~= "Day" then return false end
 	if what == "up" then return t.acts.up(plr) == true end
-	if what == "fix" then return t.hp < T.maxHP(t) - 1 and t.acts.fix(plr) == true end
-	if what == "pack" then return t.acts.fix(plr, true) == true end
+	if what == "pack" then return t.acts.pack(plr) == true end
 	if what ~= "move" or typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or yaw ~= yaw then return false end
 	local ok, why = C.canPlace(pos)
 	if not ok then return false, why end
@@ -152,34 +142,12 @@ function T.manage(plr, model, what: string, pos: Vector3?, yaw: number?)
 		if o ~= t and (Vector3.new(pos.X, C.Ground, pos.Z) - o.pos).Magnitude < C.TurretSpacing then return false, "Too close to another turret" end
 	end
 	remove(t)
-	T.add(t.id, pos, yaw, t.level, t.hp)
+	T.add(t.id, pos, yaw, t.level)
 	return true, t.def.name .. " moved"
-end
-
-function T.nearest(pos, radius)
-	local best, found = radius, nil
-	for _, t in T.list do
-		local d = (t.pos - Vector3.new(pos.X, C.Ground, pos.Z)).Magnitude
-		if d < best then best, found = d, t end
-	end
-	return found
 end
 
 local function has(t, power) return t.def.powers and t.def.powers[power] end
 
-function T.hurt(t, n, by)
-	if t.gone then return end
-	t.hp -= n
-	if by and has(t, "pumpkin") then Z.damage(by, C.Powers.thorns * t.def.tier.power * C.TurretLevelScale[t.level], nil, {}) end
-	if t.hp <= 0 then
-		Net.Fx:FireAllClients("Boom", t.pos, 6, t.def.glow or C.Crops[t.def.crop].color)
-		Data.toast(nil, "A " .. t.def.name .. " was destroyed!", "bad")
-		remove(t)
-	else
-		show(t)
-	end
-end
-Z.turrets = T
 
 -- Damages one zombie, then adds whatever powers a mixed turret has.
 local function strike(t, z, dmg, near)
@@ -193,6 +161,8 @@ local function strike(t, z, dmg, near)
 		local burn = dmg * P.venom * n / 4 / math.max(def.rate, 0.25)
 		if z.burnUntil < os.clock() or burn >= z.burn then z.burn, z.burnUntil = burn, os.clock() + 4 end
 	end
+	-- slow guns grip more often, so every body gets the same use out of it
+	if has(t, "pumpkin") and not z.def.boss and not z.def.treeOnly and math.random() < P.grip * n * math.clamp(def.rate, 0.2, 2) then z.rootUntil = os.clock() + P.gripTime end
 	Z.damage(z, dmg, nil, {})
 	if has(t, "cabbage") and not near then
 		for _, o in table.clone(Z.alive) do
@@ -291,7 +261,7 @@ end
 
 local function fire(t, target, dist, share)
 	local def = t.def
-	local dmg = def.damage * C.TurretLevelScale[t.level] * (share or 1)
+	local dmg = def.damage * C.TurretLevelScale[t.level] * (1 + C.shed("plating")) * (share or 1)
 	if def.wild then return wildAttack(t,target,dmg) end
 	local at = target.pos
 	Net.Fx:FireAllClients("Turret", t.model, t.id, at + Vector3.new(0, target.def.height * 0.55, 0))
@@ -322,14 +292,7 @@ local function fire(t, target, dist, share)
 				strike(t, z, dmg, true)
 			end
 		end
-		if def.heal then
-			for _, o in T.list do
-				if o.hp < T.maxHP(o) and (o.pos - t.pos).Magnitude < 30 then
-					o.hp = math.min(T.maxHP(o), o.hp + def.heal * t.level)
-					show(o)
-				end
-			end
-		end
+		if def.heal then Z.healTree(def.heal * t.level) end
 	end
 end
 
@@ -361,12 +324,6 @@ function T.start()
 							if has(t, "sunflower") then
 								local n = t.def.tier.power * t.def.rate
 								Z.healTree(C.Powers.treeHeal * n)
-								for _, o in T.list do
-									if o.hp < T.maxHP(o) and (o.pos - t.pos).Magnitude < 30 then
-										o.hp = math.min(T.maxHP(o), o.hp + C.Powers.turretHeal * n)
-										show(o)
-									end
-								end
 							end
 						end
 					end
@@ -378,10 +335,10 @@ end
 
 function T.export(w)
 	w.turrets = {}
-	for _, t in T.list do table.insert(w.turrets, { t.id, math.floor(t.pos.X * 10) / 10, math.floor(t.pos.Z * 10) / 10, t.yaw, t.level, math.floor(t.hp) }) end
+	for _, t in T.list do table.insert(w.turrets, { t.id, math.floor(t.pos.X * 10) / 10, math.floor(t.pos.Z * 10) / 10, t.yaw, t.level }) end
 end
 function T.import(w)
-	for _, s in w.turrets or {} do T.add(s[1], Vector3.new(s[2], C.Ground, s[3]), s[4], s[5], s[6]) end
+	for _, s in w.turrets or {} do T.add(s[1], Vector3.new(s[2], C.Ground, s[3]), s[4], s[5]) end
 end
 
 return T

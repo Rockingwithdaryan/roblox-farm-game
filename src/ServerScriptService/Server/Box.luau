@@ -146,13 +146,12 @@ function Box.setup(prompt)
 		if had then
 			Data.coins(plr, L.Box.back)
 			W.refill(plr)
-			Data.toast(plr, "You already own the " .. C.Weapons[w.id].name .. ". " .. L.Box.back .. " coins back and full ammo", "good")
 		else
 			W.grant(plr, w.id)
 			local was = inHand and W.take(plr, w.id)
-			Data.toast(plr, "The " .. C.Weapons[w.id].name .. " is yours to keep" .. (was and ". Your " .. C.Weapons[was].name .. " is in your inventory" or not C.slotOf(p, w.id) and ". It is in your inventory" or ""), "good")
+			if was then Data.toast(plr, "Your " .. C.Weapons[was].name .. " is in your inventory (I)") end
 		end
-		Net.Push:FireClient(plr, "BoxTaken", w.id)
+		Net.Push:FireClient(plr, "BoxTaken", w.id, C.slotOf(p, w.id) and "hand" or "bag", had)
 	end
 	spin = prompt(spot, "", "Mystery Box", 0.8, function(plr)
 		if state == "ready" then

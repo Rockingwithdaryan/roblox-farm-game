@@ -254,13 +254,36 @@ local function placeNotes()
 		if chest and Q.Notes[q.id] then
 			local box, size = chest:GetBoundingBox()
 			local part = Instance.new("Part")
-			part.Name, part.Size, part.Color, part.Material = "Note", Vector3.new(1.5, 2, 0.1), Color3.fromRGB(255, 240, 200), Enum.Material.Neon
+			part.Name, part.Size, part.Color, part.Material = "Note", Vector3.new(1.7, 2.2, 0.08), Color3.fromRGB(226, 208, 170), Enum.Material.SmoothPlastic
 			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
 			part.CFrame = CFrame.new(box.Position + Vector3.new(0, size.Y / 2 + 1.7, 0)) * CFrame.Angles(0, 0.6, math.rad(8))
-			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness, light.Parent = Color3.fromRGB(255, 226, 150), 16, 1.6, part
+			-- written on both sides, with a wax seal and glitter around it, so it reads as a letter
+			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+				local g = Instance.new("SurfaceGui")
+				g.Face, g.SizingMode, g.PixelsPerStud = face, Enum.SurfaceGuiSizingMode.PixelsPerStud, 60
+				for i = 1, 7 do
+					local ink = Instance.new("Frame")
+					ink.BorderSizePixel, ink.BackgroundColor3 = 0, Color3.fromRGB(84, 62, 48)
+					ink.Position, ink.Size = UDim2.fromScale(0.14, 0.1 + i * 0.09), UDim2.fromScale(i == 7 and 0.4 or 0.62 + (i * 37 % 10) / 100, 0.022)
+					ink.Parent = g
+				end
+				local seal = Instance.new("Frame")
+				seal.BackgroundColor3, seal.BorderSizePixel = Color3.fromRGB(170, 34, 34), 0
+				seal.AnchorPoint, seal.Position, seal.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.74, 0.84), UDim2.fromOffset(20, 20)
+				local round = Instance.new("UICorner")
+				round.CornerRadius, round.Parent = UDim.new(1, 0), seal
+				seal.Parent = g
+				g.Parent = part
+			end
+			local glitter = Instance.new("ParticleEmitter")
+			glitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			glitter.Color = ColorSequence.new(Color3.fromRGB(255, 236, 160), Color3.fromRGB(255, 190, 90))
+			glitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.55), NumberSequenceKeypoint.new(1, 0) })
+			glitter.Rate, glitter.Lifetime, glitter.Speed = 16, NumberRange.new(0.8, 1.7), NumberRange.new(0.6, 2)
+			glitter.SpreadAngle, glitter.LightEmission, glitter.Rotation = Vector2.new(180, 180), 1, NumberRange.new(0, 360)
+			glitter.Parent = part
 			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText, prompt.ObjectText, prompt.HoldDuration = "Read", "A note", 0.3
+			prompt.ActionText, prompt.ObjectText, prompt.HoldDuration = "Read", "Letter", 0.3
 			prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.F, Enum.KeyCode.ButtonY
 			prompt.MaxActivationDistance, prompt.RequiresLineOfSight, prompt.UIOffset = 11, false, Vector2.new(0, -80)
 			prompt.Parent = part

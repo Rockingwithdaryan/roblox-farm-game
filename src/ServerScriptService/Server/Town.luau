@@ -150,7 +150,7 @@ function calls.buy(plr, id, item, amount)
 		if not d then return false end
 		if not Data.spend(plr, C.price(d.price, h)) then return false, "Not enough coins" end
 		Data.give(plr, "decor_" .. item, 1)
-		return true, "+1 " .. d.name .. ". Place it from your bag"
+		return true, "+1 " .. d.name .. ". Press H to place it"
 	elseif shop == "tonics" then
 		local d = C.Perks[item]
 		if not d then return false end
@@ -311,6 +311,17 @@ local function prompt(part, action, object, hold, fn)
 end
 
 function Town.setupSpots()
+	-- the blocked doorways in the house open the plans for the room behind them
+	for i = 2, 3 do
+		local cap = workspace.Farm.House:FindFirstChild("Cap" .. i)
+		local plaque = cap and cap:FindFirstChild("Plaque")
+		if plaque then
+			local q = Instance.new("ProximityPrompt")
+			q.ActionText, q.ObjectText = "Build this room", C.House.names[i]
+			q.MaxActivationDistance, q.RequiresLineOfSight, q.Parent = 11, false, plaque
+			q.Triggered:Connect(function(plr) Net.Push:FireClient(plr, "Open", "house") end)
+		end
+	end
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
 	if spots:FindFirstChild("Market") then prompt(spots.Market, "Sell your crops", "Town Market", 0, function(plr) Net.Push:FireClient(plr, "Open", "market") end) end
 	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
@@ -329,7 +340,7 @@ function Town.setupSpots()
 					Net.Push:FireClient(plr, "Open", "feed")
 				end
 			end)
-			State:GetAttributeChangedSignal("Phase"):Connect(function() tree.ActionText = State:GetAttribute("Phase") == "Night" and "Release Sunburst" or "Offer crops" end)
+			State:GetAttributeChangedSignal("Phase"):Connect(function() tree.ActionText = State:GetAttribute("Phase") == "Night" and "Release Sunburst (burns all zombies)" or "Offer crops" end)
 		end
 	end
 	prompt(spots.Shed, "Use the workshop", "Salvage Workshop", 0, function(plr) Net.Push:FireClient(plr, "Open", "shed") end)

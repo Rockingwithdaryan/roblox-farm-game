@@ -25,7 +25,11 @@ Written by Claude on 2026-12-28. Read `AGENTS.md` first: it explains the whole g
 - After the old models were put back: all 31 guns get their moving pieces, reloads of the AK and the Deputy, all five mini bosses attacking, a test horde, ten turrets and wild plants, the crate menu, Marla's wave and the shop displays.
 - Night 5 through to dawn with the Harvest King, and night 10 until the Rootbound Warden was beaten, both shortened to two waves for the test. About 41 frames a second with 42 zombies, 54 with 27.
 
+- 2026-12-28, after the playtest fixes: the whole tutorial, night one to dawn, overnight growth, both dusk warnings, the sleep question, the cards, the Harvest King (night 5) and the Rootbound Warden (night 10) appearing and attacking in their new bodies, and the ride from the depot to the farm.
+
 ## Not checked yet
+
+- Beating the two night bosses in their new bodies. The mystery box card after a real spin (it was shown by a test message). Mini bosses walking past turrets.
 
 
 1. Taking a box weapon in hand with E when both primary slots are full. Loading a real older save. Mini bosses against placed turrets, and with several players. Balance of the mini bosses and new guns for a normal player.

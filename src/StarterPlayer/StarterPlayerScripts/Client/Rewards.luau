@@ -246,6 +246,7 @@ end
 local chosen
 function Menus.crates()
 	if Menus.open() == "crates" then return Menus.close() end
+	if Kit.night() then return Hud.toast("Crates can be opened by day, after the fight", "bad") end
 	if Kit.night() or opening then return end
 	Menus.crateMenu()
 end
@@ -536,6 +537,7 @@ local function questPage(page)
 end
 function Menus.quests()
 	if Menus.open() == "quests" then return Menus.close() end
+	if Kit.night() then return Hud.toast("Quests can be read by day, after the fight", "bad") end
 	if Kit.night() or opening then return end
 	Menus.show("quests", "Quests", "", questPage, V2(900, 556))
 end
@@ -609,20 +611,25 @@ function R.start()
 	function push.Note(id) R.note(id) end
 	function push.Report(t) task.delay(4.4, R.report, t) end
 	function push.Found(id)
-		Hud.banner(L.Crates[id].name .. "!", "Press K to open it by day", L.Crates[id].band, 2.4)
-		Kit.sound("coin", nil, 0.8)
+		Hud.got({ head = "You got a crate!", icon = "crate_" .. id, name = L.Crates[id].name, color = L.Crates[id].band, hold = Kit.night() and 2.6 or 4.6,
+			text = Kit.night() and "Open it in the morning: press K for your crates." or "Press K to open it. Weapons, skins and rare seeds can be inside." })
 	end
 	-- news waits until the note has been read
 	local function read() local t = os.clock() while sheet.Visible and os.clock() - t < 60 do task.wait(0.2) end end
-	function push.Step(title, sub) read() Hud.banner(title, sub, col.good, 3) Kit.sound("coin", nil, 0.65) end
+	function push.Step(title, sub)
+		read()
+		local job = title == "Job done"
+		Hud.got({ head = job and "Daily job done!" or "Quest step done!", icon = "icon_quests", name = job and "Collect your reward" or title, color = col.good, hold = Kit.night() and 2.6 or 5,
+			text = sub .. (job and " (press J)" or " for your reward") })
+	end
 	function push.Chapter(title, reward, nextAt)
 		read()
-		Hud.banner(title, "Chapter complete: " .. reward, col.gold, 4.5)
+		Hud.got({ head = "Quest complete!", icon = "icon_story", name = title, text = "Your reward: " .. reward, color = col.gold, hold = 5 })
 		Kit.sound("bell", nil, 1.6)
 		local s = Q.Story[nextAt]
 		if s then task.delay(5.5, function() Hud.banner(s.title, s.goal, rgb(240, 206, 140), 4) end) end
 	end
-	function push.Cleared(name) Hud.banner(name .. " is clear", "They'll be back tomorrow. So will the loot", col.good, 3.4) Kit.sound("bell", nil, 1.8) end
+	function push.Cleared(name) Hud.clear[name] = true Hud.banner(name .. " is clear", "They'll be back tomorrow. So will the loot", col.good, 3.4) Kit.sound("bell", nil, 1.8) end
 	function push.Bought(key) Hud.banner(L.Shop[key].name, "Thank you! Everything in it is yours", L.Shop[key].color, 3.6) Kit.sound("coin", nil, 0.6) end
 
 	-- anything tagged Rainbow slides through every color

@@ -27,7 +27,7 @@ local function hurt(q, n: number, from: Vector3)
 	q.plr:SetAttribute("HitAt", os.clock())
 	Net.Fx:FireClient(q.plr, "Hurt", from)
 end
--- Everyone and every plant inside a shape. test is given the way from the place the attack started. Returns how many players were hit
+-- Everyone inside a shape. Plants are never hit. test is given the way from the place the attack started. Returns how many players were hit
 local function sweep(z, from: Vector3, n: number, test: (Vector3) -> boolean, done: { [any]: boolean }?): number
 	local hits = 0
 	for _, q in Z.people() do
@@ -35,14 +35,6 @@ local function sweep(z, from: Vector3, n: number, test: (Vector3) -> boolean, do
 			if done then done[q.plr] = true end
 			hurt(q, n, from)
 			hits += 1
-		end
-	end
-	if not z.roam and Z.turrets then
-		for _, t in table.clone(Z.turrets.list) do
-			if test(flat(t.pos - from)) and not (done and done[t]) then
-				if done then done[t] = true end
-				Z.turrets.hurt(t, n * 1.3 * C.hurtScale(State:GetAttribute("Day")), z)
-			end
 		end
 	end
 	return hits
@@ -130,9 +122,6 @@ function sig.Sporefall(z, turn, dir, at)
 						q.plr:SetAttribute("SlowUntil", workspace:GetServerTimeNow() + 0.9)
 					end
 				end
-				if i == 0 and not z.roam and Z.turrets then
-					for _, t in table.clone(Z.turrets.list) do if flat(t.pos - s).Magnitude < 10 then Z.turrets.hurt(t, z.def.hurt, nil) end end
-				end
 				task.wait(0.5)
 			end
 		end)
@@ -152,13 +141,6 @@ function sig.Blackout(z, turn, dir)
 		if not hold(z, turn, i == 1 and 1.05 or 0.6) then return end
 		tell("Ring", from + V(0, 1, 0), 46, 1)
 		if i == 1 and again then tell("Quiet", from, second, half, 46, 2.7) end
-		if i == 1 and not z.roam and Z.turrets then
-			local t = Z.turrets.nearest(z.pos, 46)
-			if t then
-				t.next = math.max(t.next, os.clock() + 4)
-				tell("Jam", t.pos, 4)
-			end
-		end
 		local quiet, done = safe(i == 1 and first or second), {}
 		for step = 1, 10 do
 			if not hold(z, turn, 0.1) then return end
@@ -250,10 +232,6 @@ end
 local function marks(z, reach: number): { Vector3 }
 	local out = {}
 	for _, q in Z.people() do if flat(q.pos - z.pos).Magnitude < reach and math.abs(q.pos.Y - z.pos.Y) < 16 then table.insert(out, q.pos) end end
-	if #out == 0 and not z.roam and Z.turrets then
-		local t = Z.turrets.nearest(z.pos, reach)
-		if t then out[1] = t.pos end
-	end
 	return out
 end
 
@@ -465,10 +443,6 @@ function T.step(z, now: number, people): boolean
 	for _, q in people do
 		local d = flat(q.pos - z.pos).Magnitude
 		if d < best and math.abs(q.pos.Y - z.pos.Y) < 14 then best, at = d, q.pos end
-	end
-	if not at and not z.roam and Z.turrets then
-		local t = Z.turrets.nearest(z.pos, most * 0.7)
-		at = t and t.pos
 	end
 	if not at then return false end
 	local dir = flat(at - z.pos)

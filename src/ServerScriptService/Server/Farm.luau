@@ -35,6 +35,8 @@ local function paint(p)
 	p.part:SetAttribute("Wet", p.wet)
 	p.part:SetAttribute("Crop", p.crop)
 	p.part:SetAttribute("Ripe", p.crop ~= nil and p.stage >= 3)
+	p.part:SetAttribute("Left", p.crop and math.max(1, math.ceil(C.Crops[p.crop].days - p.grow)) or nil)
+	p.part:SetAttribute("Quick", p.crop and p.quick or nil)
 end
 
 local function drawPlant(p)
@@ -95,6 +97,7 @@ function Farm.interact(plr, name: string, seed: string?)
 		if not crop then return false, "Pick a seed first" end
 		if not Data.take(plr, "seed_" .. crop, 1) then return false, "No " .. C.Crops[crop].name .. " seeds left" end
 		p.crop, p.stage, p.grow = crop, 0, 0
+		p.quick = C.Crops[crop].days == 1 and C.learning(Data.get(plr))
 		drawPlant(p)
 		paint(p)
 		return true, "plant"
@@ -123,7 +126,33 @@ function Farm.interact(plr, name: string, seed: string?)
 		Data.note(plr, "water", p.crop)
 		return true, "water"
 	end
-	return false, "Growing nicely. Come back soon"
+	if p.quick then return false, "Watered. These first ones ripen in about a minute" end
+	local left = C.Crops[p.crop].days - p.grow
+	return false, left <= 1 and "Watered for today. It is ripe tomorrow morning" or "Watered for today. Water it again tomorrow"
+end
+
+-- The watering can: wets every dry crop around the plot pointed at.
+function Farm.water(plr, name: string)
+	if State:GetAttribute("Phase") ~= "Day" then return false, "The soil sleeps at night" end
+	local p = type(name) == "string" and Farm.plots[name]
+	local char = plr.Character
+	if not p or not char then return false end
+	if (char:GetPivot().Position - p.part.Position).Magnitude > 30 then return false, "Too far away" end
+	local field, col, row = name:match("^(%a+)_(%d+)_(%d+)$")
+	local wet = {}
+	for c = col - C.CanReach, col + C.CanReach do
+		for r = row - C.CanReach, row + C.CanReach do
+			local q = Farm.plots[string.format("%s_%d_%d", field, c, r)]
+			if q and q.crop and q.stage < 3 and not q.wet then
+				q.wet = true
+				paint(q)
+				Data.note(plr, "water", q.crop)
+				table.insert(wet, q.part.Position)
+			end
+		end
+	end
+	if #wet == 0 then return false, p.crop and "These have had their water today" or "Nothing here needs water" end
+	return true, "water", wet
 end
 
 function Farm.tick(dt)
@@ -131,18 +160,36 @@ function Farm.tick(dt)
 	for _, p in Farm.plots do
 		if p.crop and p.stage < 3 then
 			if rain and not p.wet then p.wet = true paint(p) end
-			if p.wet then
-				p.grow += dt / C.HourSeconds
-				local stage = math.min(3, math.floor(p.grow / C.Crops[p.crop].hours * 3 + 1e-4))
+			-- only a new player's first crops grow while you watch
+			if p.wet and p.quick then
+				p.grow += dt / C.HourSeconds / C.FirstDay.quick
+				local stage = math.min(3, math.floor(p.grow * 3 + 1e-4))
 				if stage > p.stage then
-					p.stage = p.stage + 1
-					p.wet = math.random() < C.shed("pipes")
+					p.stage = stage
 					drawPlant(p)
 					paint(p)
 				end
 			end
 		end
 	end
+end
+
+-- Every dawn, crops that were watered grow by a day. The rest wait. Returns how many are ripe.
+function Farm.dawn(): number
+	local ripe = 0
+	for _, p in Farm.plots do
+		if p.crop and p.stage < 3 then
+			if p.wet then
+				p.grow = math.floor(p.grow + 1e-4) + 1
+				p.stage = math.clamp(math.floor(p.grow / C.Crops[p.crop].days * 3 + 1e-4), 1, 3)
+				p.wet = p.stage < 3 and math.random() < C.shed("pipes")
+				drawPlant(p)
+			end
+			paint(p)
+		end
+		if p.crop and p.stage >= 3 then ripe += 1 end
+	end
+	return ripe
 end
 
 function Farm.wither(share: number)
@@ -160,12 +207,13 @@ end
 
 -- Beds skip the day. Main sets Farm.onSleep.
 function Farm.onSleep(_plr) end
+function Farm.askSleep(_plr) end
 function Farm.bedPrompt(part, name)
 	local p = Instance.new("ProximityPrompt")
-	p.ActionText, p.ObjectText, p.HoldDuration = "Sleep until nightfall", name, 0.8
+	p.ActionText, p.ObjectText, p.HoldDuration = "Sleep", name, 0.3
 	p.MaxActivationDistance, p.RequiresLineOfSight = 10, false
 	p.Parent = part
-	p.Triggered:Connect(function(plr) Farm.onSleep(plr) end)
+	p.Triggered:Connect(function(plr) Farm.askSleep(plr) end)
 end
 
 -- Wrecks: each one can be stripped for scrap once a day.
@@ -352,12 +400,13 @@ function Farm.setupChests()
 			p.chests[key] = true
 			local l = loot[chest:GetAttribute("Loot") or (i - 1) % 6 + 1]
 			Data.coins(plr, l.coins)
-			local text = "+" .. l.coins .. " coins"
+			local found, rare = {}, false
 			for id, n in l.items do
 				Data.give(plr, id, n)
-				text ..= ", " .. n .. " " .. C.itemName(id)
+				table.insert(found, { id, n })
+				rare = rare or id:match("^rare_") ~= nil
 			end
-			Data.toast(plr, "Treasure! " .. text, "good")
+			Net.Push:FireClient(plr, "Stash", l.coins, found, rare)
 		end)
 	end
 end
@@ -365,8 +414,9 @@ end
 -- Saving --------------------------------------------------------------------
 function Farm.export(w)
 	w.plots, w.decor, w.east = {}, {}, Farm.eastOpen
+	w.byDay = true -- plots saved before crops grew by the day don't have this
 	for name, p in Farm.plots do
-		if p.state ~= "wild" then w.plots[name] = { p.crop or "", p.stage, math.floor(p.grow * 100) / 100, p.wet } end
+		if p.state ~= "wild" then w.plots[name] = { p.crop or "", p.stage, math.floor(p.grow * 100) / 100, p.wet, p.quick or nil } end
 	end
 	for _, d in Farm.decor do table.insert(w.decor, { d.id, math.floor(d.pos.X * 10) / 10, math.floor(d.pos.Z * 10) / 10, d.yaw, math.floor(d.pos.Y * 10) / 10 }) end
 	w.shed = {}
@@ -382,6 +432,8 @@ function Farm.import(w)
 		local p = Farm.plots[name]
 		if p then
 			p.state, p.crop, p.stage, p.grow, p.wet = "tilled", s[1] ~= "" and s[1] or nil, s[2], s[3], s[4]
+			p.quick = s[5]
+			if p.crop and not w.byDay then p.grow = p.stage / 3 * C.Crops[p.crop].days end
 			drawPlant(p)
 			paint(p)
 		end

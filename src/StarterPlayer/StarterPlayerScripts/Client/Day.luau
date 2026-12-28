@@ -72,19 +72,101 @@ local effects = {
 	harvest = function(p) Fx.burst(p + Vector3.new(0, 1, 0), Color3.fromRGB(130, 200, 90), 8, 20, 0.45) Kit.sound("pop", p, 1.3) end,
 }
 
-local function work(plot)
+-- what the soil under the pointer needs, in words
+local function describe(plot): string
+	local crop = plot:GetAttribute("Crop")
+	local click = UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap" or "Click"
+	if not crop then
+		if plot:GetAttribute("State") == "wild" then return click .. " to dig" end
+		if Hud.can then return "Empty. Pick a seed to plant here" end
+		return click .. " to plant " .. C.Crops[Hud.seed].name:lower()
+	end
+	local name = C.Crops[crop].name
+	if plot:GetAttribute("Ripe") then return name .. " is ripe! " .. click .. " to harvest" end
+	if not plot:GetAttribute("Wet") then return name .. " is thirsty. " .. (Hud.can and "Hold to water" or "Use the watering can (Q)") end
+	if plot:GetAttribute("Quick") then return name .. ": ripe in about a minute" end
+	local left = plot:GetAttribute("Left") or 1
+	return name .. (left <= 1 and ": ripe tomorrow morning" or ": ripe in " .. left .. " days")
+end
+local tag = Kit.make("BillboardGui", { Size = UDim2.fromOffset(280, 30), StudsOffsetWorldSpace = Vector3.new(0, 5.5, 0), AlwaysOnTop = true, Enabled = false, ResetOnSpawn = false, Parent = Kit.player:WaitForChild("PlayerGui") })
+local tagText = Kit.make("TextLabel", { Size = UDim2.fromScale(1, 1), Font = Kit.head, TextSize = 17, Outline = 2, Parent = tag })
+
+-- drops float over thirsty crops nearby
+local drops = {}
+local function thirst()
+	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+	local n = 0
+	if root and not Kit.armed() and not Kit.hub() then
+		for _, p in workspace.Farm.Plots:GetChildren() do
+			if n < 60 and p:GetAttribute("Crop") and not p:GetAttribute("Wet") and not p:GetAttribute("Ripe") and (p.Position - root.Position).Magnitude < 60 then
+				n += 1
+				local d = drops[n]
+				if not d then
+					d = Kit.make("BillboardGui", { Size = UDim2.fromScale(2, 2), StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0), LightInfluence = 0, ResetOnSpawn = false, Parent = Kit.player.PlayerGui })
+					Kit.picture("icon_water", { Size = UDim2.fromScale(1, 1), Parent = d })
+					drops[n] = d
+				end
+				d.Adornee, d.Enabled = p, true
+			end
+		end
+	end
+	for i = n + 1, #drops do drops[i].Enabled = false end
+end
+
+-- the can itself, in the right hand
+local can
+local function holdCan()
+	local char = Kit.player.Character
+	local hand = char and (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"))
+	local want = Hud.can and hand and not Kit.armed() and not Kit.hub() and not placing
+	if can and (not want or can.Parent ~= char) then can:Destroy() can = nil end
+	if not want or can then return end
+	can = Instance.new("Model")
+	can.Name = "WateringCan"
+	local tin, dark = Color3.fromRGB(104, 142, 150), Color3.fromRGB(74, 98, 104)
+	local at = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - 0.85, -0.25)
+	local function piece(size, cf, color, shape)
+		local p = Instance.new("Part")
+		p.Size, p.CFrame, p.Color, p.Material = size, at * cf, color, Enum.Material.Metal
+		p.Shape = shape or Enum.PartType.Block
+		p.CanCollide, p.CanQuery, p.CanTouch, p.Massless, p.CastShadow = false, false, false, true, false
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1, w.Parent = hand, p, p
+		p.Parent = can
+		return p
+	end
+	local up = CFrame.Angles(0, 0, math.rad(90))
+	piece(Vector3.new(1.3, 1.25, 1.25), up, tin, Enum.PartType.Cylinder)
+	piece(Vector3.new(0.16, 1.35, 1.35), CFrame.new(0, 0.62, 0) * up, dark, Enum.PartType.Cylinder)
+	piece(Vector3.new(0.16, 1.35, 1.35), CFrame.new(0, -0.6, 0) * up, dark, Enum.PartType.Cylinder)
+	piece(Vector3.new(0.2, 0.2, 1.7), CFrame.new(0, 0.2, -1.1) * CFrame.Angles(math.rad(38), 0, 0), dark)
+	piece(Vector3.new(0.18, 0.62, 0.62), CFrame.new(0, 0.78, -1.8) * CFrame.Angles(math.rad(38), 0, 0) * CFrame.Angles(0, math.rad(90), 0), tin, Enum.PartType.Cylinder)
+	piece(Vector3.new(0.14, 0.14, 1.3), CFrame.new(0, 1.05, 0.05), dark)
+	piece(Vector3.new(0.14, 0.5, 0.14), CFrame.new(0, 0.84, -0.55), dark)
+	piece(Vector3.new(0.14, 0.5, 0.14), CFrame.new(0, 0.84, 0.65), dark)
+	can.Parent = char
+end
+
+local function work(plot, sweeping: boolean?)
 	if busy or not plot then return end
 	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	if (root.Position - plot.Position).Magnitude > 25 then return Hud.toast("Walk a little closer") end
 	busy = true
 	lastPlot = plot
-	local ok, what = Kit.call("plot", plot.Name, Hud.seed)
+	local ok, what, wet
+	if Hud.can and not plot:GetAttribute("Ripe") then
+		if sweeping and plot:GetAttribute("Wet") then busy = false return end
+		ok, what, wet = Kit.call("water", plot.Name)
+		if sweeping and not ok then what = nil end
+	else
+		ok, what = Kit.call("plot", plot.Name, Hud.seed)
+	end
 	busy = false
 	if ok then
 		gesture.t, gesture.kind = os.clock(), what
 		Hud.did(what)
-		effects[what](plot.Position + Vector3.new(0, 0.5, 0))
+		for _, at in wet or { plot.Position } do effects[what](at + Vector3.new(0, 0.5, 0)) end
 	elseif what then
 		Hud.toast(what)
 	end
@@ -212,6 +294,18 @@ function Day.start()
 	end)
 	actions.Rotate.Pressed:Connect(function() if Kit.armed() then return end yaw += math.rad(45) end)
 	actions.Cancel.Pressed:Connect(Day.stop)
+	actions.Can.Pressed:Connect(function()
+		if Kit.armed() or Kit.hub() or Kit.gui:GetAttribute("Building") then return end
+		Day.stop()
+		Hud.takeCan()
+	end)
+	task.spawn(function() while true do thirst() holdCan() task.wait(0.25) end end)
+	-- a finger dragged over the field waters as it goes
+	UIS.TouchMoved:Connect(function(input, used)
+		if used or not Hud.can or Kit.armed() or placing then return end
+		local plot = plotAt(Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset())
+		if plot and plot ~= lastPlot and not plot:GetAttribute("Ripe") then task.spawn(work, plot, true) end
+	end)
 	UIS.TouchTapInWorld:Connect(function(pos, used)
 		if used or Kit.armed() then return end
 		if placing then confirm(pos) elseif not Day.touched(pos) then work(plotAt(pos)) end
@@ -222,6 +316,7 @@ function Day.start()
 	local plots = workspace.Farm:WaitForChild("Plots")
 	local nextSweep = 0
 	RunService.PreRender:Connect(function()
+		tag.Enabled = false
 		if Kit.armed() then outline.Adornee = nil return end
 		if ghost then
 			outline.Adornee = nil
@@ -241,10 +336,11 @@ function Day.start()
 		if near then
 			local c = plot:GetAttribute("Ripe") and Kit.color.gold or (plot:GetAttribute("Crop") and not plot:GetAttribute("Wet")) and Color3.fromRGB(110, 190, 240) or Kit.color.text
 			outline.Color3, outline.SurfaceColor3 = c, c
+			if not Kit.overUi(UIS:GetMouseLocation()) then tag.Adornee, tag.Enabled, tagText.Text = plot, true, describe(plot) end
 			-- hold and sweep to work a whole row
 			if actions.Use:GetState() and plot ~= lastPlot and os.clock() > nextSweep and not Kit.overUi(UIS:GetMouseLocation()) then
 				nextSweep = os.clock() + 0.08
-				task.spawn(work, plot)
+				task.spawn(work, plot, true)
 			end
 		end
 	end)

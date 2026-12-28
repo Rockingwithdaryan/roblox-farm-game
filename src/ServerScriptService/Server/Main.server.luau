@@ -57,6 +57,18 @@ local function checkSleep()
 	end
 	return n, all
 end
+-- The bed asks first: sleeping skips the rest of the day.
+Farm.askSleep = function(plr)
+	if State:GetAttribute("Phase") ~= "Day" or rushing or not Data.get(plr) then return end
+	if asleep[plr] then return Farm.onSleep(plr) end
+	if C.learning(Data.get(plr)) then return Data.toast(plr, "Finish Juniper's tutorial first. Sleeping skips the whole day", "bad") end
+	local hour = State:GetAttribute("Hour")
+	if hour > C.Sleep.latest then return Farm.onSleep(plr) end
+	local hours = math.floor(C.DuskHour - hour + 0.5)
+	local dry = 0
+	for _, p in Farm.plots do if p.crop and p.stage < 3 and not p.wet then dry += 1 end end
+	Net.Push:FireClient(plr, "AskSleep", hours, C.sleepCoins(hours, State:GetAttribute("Day")), math.floor(hours * C.Sleep.damage * 100 + 0.5), dry)
+end
 Farm.onSleep = function(plr)
 	local char = plr.Character
 	if State:GetAttribute("Phase") ~= "Day" or rushing or not char or not Data.get(plr) then return end
@@ -165,6 +177,19 @@ end)
 -- Requests from clients ------------------------------------------------------
 local calls = Town.calls
 function calls.plot(plr, name, seed) return Farm.interact(plr, name, seed) end
+function calls.water(plr, name) return Farm.water(plr, name) end
+function calls.sleep(plr)
+	-- only from the bedside
+	local char = plr.Character
+	if not char then return false end
+	for _, d in Farm.decor do
+		if d.id == "bed" and (d.model:GetPivot().Position - char:GetPivot().Position).Magnitude < 18 then
+			Farm.onSleep(plr)
+			return true
+		end
+	end
+	return false
+end
 function calls.place(plr, kind, id, pos, yaw)
 	if typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or yaw ~= yaw or type(id) ~= "string" then return false end
 	local char = plr.Character
@@ -186,6 +211,7 @@ function calls.tutorial(plr, n)
 	end
 	p.tutorial = n
 	Data.touch(plr)
+	if n == C.Tutorial.Done then Net.Push:FireClient(plr, "Found", "rusty") end
 	return true
 end
 -- the bus back to the depot
@@ -268,6 +294,7 @@ local function runDay()
 	Farm.spawnForage()
 	Net.Push:FireAllClients("Dawn", d)
 	local hour, warned, last = first, false, os.clock()
+	local lastCall = false
 	local held = 0
 	-- The first morning waits for the title screen, and the first evening for the tutorial.
 	local function hold(dt)
@@ -297,12 +324,16 @@ local function runDay()
 		local held = hold(dt)
 		if not held then hour = math.min(C.DuskHour, hour + dt * speed / C.HourSeconds) end
 		State:SetAttribute("Hour", hour)
-		Farm.tick(dt * speed * (d == 1 and C.FirstDay.grow or 1))
+		Farm.tick(dt * speed)
 		Town.tick(dt)
 		if not held then Z.addSun(dt * speed / C.HourSeconds * C.Tree.sunPerHour) end
 		if not warned and not rushing and hour > C.WarnHour then
 			warned = true
 			Net.Push:FireAllClients("Warn")
+		end
+		if not lastCall and not rushing and hour > C.LastWarnHour then
+			lastCall = true
+			Net.Push:FireAllClients("LastWarn")
 		end
 	end
 	if rushing then
@@ -362,12 +393,14 @@ local function runNight()
 	for plr, t in Z.tally do if plr.Parent then Net.Push:FireClient(plr, "Report", { won = won, day = d, kills = t.kills, heads = t.heads, coins = t.coins, reward = won and reward or 0 }) end end
 	task.wait(5)
 	State:SetAttribute("Day", d + 1)
+	State:SetAttribute("Ripe", Farm.dawn())
 	State:SetAttribute("Wave", 0)
 	State:SetAttribute("Left", 0)
 	for _, plr in Players:GetPlayers() do W.draw(plr, false) W.hold(plr, nil) end
 	local w = world()
 	for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr, w) end
 	fought = true
+	if won then task.delay(11, function() Net.Push:FireAllClients("Found", "rusty") end) end
 	Net.Push:FireAllClients("Homeward")
 	task.wait(1.4) -- the screen fades while everyone is taken to the farm
 end

@@ -1,5 +1,5 @@
 -- Build mode (B): every turret in a panel on the left. Click one, click the ground, and keep going.
--- Clicking a turret that already stands lets you move, upgrade, repair or pack it up from anywhere in the arena.
+-- Clicking a turret that already stands lets you move, upgrade or pack it up from anywhere in the arena.
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -56,7 +56,7 @@ local function drawFoot()
 	ring.Adornee, ring.Enabled = picked, picked ~= nil
 	if picked then
 		local m = picked
-		local id, level, hp = m:GetAttribute("Id"), m:GetAttribute("Level") or 1, m:GetAttribute("HP") or 1
+		local id, level = m:GetAttribute("Id"), m:GetAttribute("Level") or 1
 		local d = C.turret(id)
 		local need, coins = C.turretUpgrade(d, level)
 		local crop = C.Crops[d.crop].name
@@ -68,13 +68,11 @@ local function drawFoot()
 			B.draw()
 		end
 		words(foot, d.name .. C.TurretRank[level], 6, 0, 210, 22, 17, col.gold).TextTruncate = Enum.TextTruncate.AtEnd
-		words(foot, math.ceil(hp * 100) .. "%", 220, 0, 62, 22, 16, hp > 0.6 and col.good or col.bad, RIGHT)
 		local max = level >= C.TurretMaxLevel
 		words(foot, max and "Fully upgraded" or "Next: " .. need .. " " .. crop .. " (have " .. Kit.count(d.crop) .. ") and " .. coins .. " coins", 6, 20, 280, 30, 13, col.text, LEFT, true)
 		press(0, 52, 141, col.leaf, "Move", false, function() Day.move(m, id, level) end)
 		press(147, 52, 141, col.honey, max and "Max" or "Upgrade", max or Kit.count(d.crop) < need or Kit.profile.coins < coins, function() act("up") end)
-		press(0, 94, 141, col.sky, "Repair (1)", hp > 0.995 or Kit.count(d.crop) < 1, function() act("fix") end)
-		press(147, 94, 141, col.berry, "Pack up", hp <= 0.995, function() act("pack") end)
+		press(0, 94, 288, col.berry, "Pack up", false, function() act("pack") end)
 		return
 	end
 	local r = root()

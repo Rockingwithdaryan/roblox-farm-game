@@ -12,8 +12,15 @@ C.TreeRadius = 73 -- how close zombies stand to hit the tree
 -- TIME ---------------------------------------------------------------
 C.HourSeconds = 36 -- real seconds per in-game hour in the day
 C.DawnHour = 6
-C.DuskHour = 20
+C.DuskHour = 21
 C.WarnHour = 18.5
+C.LastWarnHour = 20 -- the second, louder warning
+-- 21 reads "9 PM"
+function C.clock(h: number): string
+	local whole = math.floor(h)
+	local m = math.floor((h - whole) * 60 + 0.5)
+	return string.format(m > 0 and "%d:%02d %s" or "%d%.0s %s", (whole - 1) % 12 + 1, m, whole % 24 >= 12 and "PM" or "AM")
+end
 
 -- ECONOMY ------------------------------------------------------------
 -- The depot: biggest group, seconds before a bus leaves, seconds once it is full.
@@ -26,17 +33,17 @@ C.DownPenalty = 0.1 -- share of coins lost when knocked out
 C.DownPenaltyMax = 500
 C.EastFieldCost = 1200
 
--- CROPS: hours = daylight hours to ripen. Each needs water once per growth stage.
+-- CROPS: days = nights a crop needs before it is ripe. It grows overnight, if it was watered that day (or it rained).
 C.CropOrder = { "carrot", "lettuce", "cabbage", "tomato", "corn", "chili", "sunflower", "pumpkin" }
 C.Crops = {
-	carrot = { name = "Carrot", hours = 3, seed = 8, sell = 18, yield = 2, color = rgb(240, 130, 40), hearts = 0 },
-	lettuce = { name = "Lettuce", hours = 4, seed = 12, sell = 27, yield = 2, color = rgb(130, 200, 70), hearts = 0 },
-	cabbage = { name = "Cabbage", hours = 6, seed = 20, sell = 46, yield = 2, color = rgb(90, 170, 110), hearts = 0 },
-	tomato = { name = "Tomato", hours = 7, seed = 26, sell = 38, yield = 3, color = rgb(220, 60, 45), hearts = 1 },
-	corn = { name = "Corn", hours = 8, seed = 34, sell = 50, yield = 3, color = rgb(245, 205, 70), hearts = 2 },
-	chili = { name = "Chili", hours = 9, seed = 42, sell = 62, yield = 3, color = rgb(215, 35, 35), hearts = 3 },
-	sunflower = { name = "Sunflower", hours = 11, seed = 60, sell = 150, yield = 2, color = rgb(255, 200, 40), hearts = 4 },
-	pumpkin = { name = "Pumpkin", hours = 14, seed = 85, sell = 320, yield = 1, color = rgb(235, 120, 30), hearts = 5 },
+	carrot = { name = "Carrot", days = 1, seed = 8, sell = 18, yield = 4, color = rgb(240, 130, 40), hearts = 0 },
+	lettuce = { name = "Lettuce", days = 1, seed = 12, sell = 27, yield = 3, color = rgb(130, 200, 70), hearts = 0 },
+	cabbage = { name = "Cabbage", days = 2, seed = 20, sell = 46, yield = 4, color = rgb(90, 170, 110), hearts = 0 },
+	tomato = { name = "Tomato", days = 2, seed = 26, sell = 38, yield = 5, color = rgb(220, 60, 45), hearts = 1 },
+	corn = { name = "Corn", days = 2, seed = 34, sell = 50, yield = 5, color = rgb(245, 205, 70), hearts = 2 },
+	chili = { name = "Chili", days = 3, seed = 42, sell = 62, yield = 6, color = rgb(215, 35, 35), hearts = 3 },
+	sunflower = { name = "Sunflower", days = 3, seed = 60, sell = 150, yield = 3, color = rgb(255, 200, 40), hearts = 4 },
+	pumpkin = { name = "Pumpkin", days = 4, seed = 85, sell = 320, yield = 2, color = rgb(235, 120, 30), hearts = 5 },
 }
 
 -- TURRETS: built from crops plus coins ---------------------------------
@@ -47,8 +54,8 @@ C.Turrets = {
 	tomato = { name = "Tomato Turret", need = 6, coins = 110, hp = 140, range = 60, rate = 1.4, damage = 16, mode = "burn", splash = 8, dot = 12, desc = "Acid splats that keep burning." },
 	corn = { name = "Corn Turret", need = 7, coins = 160, hp = 150, range = 92, rate = 0.14, damage = 7, mode = "dart", desc = "A kernel gatling gun." },
 	chili = { name = "Chili Turret", need = 7, coins = 200, hp = 170, range = 30, rate = 0.25, damage = 13, mode = "cone", desc = "Breathes fire at close range." },
-	sunflower = { name = "Sunflower Turret", need = 4, coins = 260, hp = 140, range = 70, rate = 1.6, damage = 60, mode = "beam", heal = 3, desc = "Sunbeams that pierce, and it heals nearby turrets." },
-	pumpkin = { name = "Pumpkin Turret", need = 3, coins = 300, hp = 600, range = 24, rate = 2.6, damage = 70, mode = "slam", splash = 20, desc = "A tough wall that slams the ground." },
+	sunflower = { name = "Sunflower Turret", need = 4, coins = 260, hp = 140, range = 70, rate = 1.6, damage = 60, mode = "beam", heal = 0.4, desc = "Sunbeams that pierce, and every shot heals the Heart Tree a little." },
+	pumpkin = { name = "Pumpkin Turret", need = 3, coins = 300, hp = 600, range = 24, rate = 2.6, damage = 70, mode = "slam", splash = 20, desc = "Slams the ground and slows everything around it." },
 }
 for id, d in C.Turrets do d.crop = id end
 C.TurretMaxLevel = 5
@@ -64,7 +71,12 @@ C.TurretSpacing = 6
 -- RARE SEEDS AND MIXED TURRETS ---------------------------------------
 -- Any harvest can drop the crop's rare seed. Two rare seeds go in the Mixing Cauldron:
 -- the first decides the body (how it shoots), the second decides the power, and the wheel decides the tier.
-C.RareDrop = { least = 0.01, most = 0.07 } -- chance per harvested plant, cheapest crop to priciest
+C.CanReach = 1 -- the watering can wets this many tiles around the one pointed at
+function C.ripens(id: string): string
+	local n = C.Crops[id].days
+	return n == 1 and "Ripe the next morning" or "Ripe after " .. n .. " nights"
+end
+C.RareDrop = { least = 0.02, most = 0.1 } -- chance per harvested plant, cheapest crop to priciest
 C.RareSeeds = {
 	carrot = { name = "Twinroot Seed", power = "Twin Shot", desc = "Hits a second zombie with every shot.", color = rgb(255, 150, 50) },
 	lettuce = { name = "Frostleaf Seed", power = "Frost", desc = "Every hit slows zombies.", color = rgb(140, 225, 255) },
@@ -72,8 +84,8 @@ C.RareSeeds = {
 	tomato = { name = "Venomvine Seed", power = "Venom", desc = "Hits poison zombies for 4 seconds.", color = rgb(170, 90, 255) },
 	corn = { name = "Quicksilk Seed", power = "Frenzy", desc = "Fires much faster.", color = rgb(255, 235, 90) },
 	chili = { name = "Hellpepper Seed", power = "Wildfire", desc = "Zombies it kills burst into flames.", color = rgb(255, 70, 40) },
-	sunflower = { name = "Dawnpetal Seed", power = "Radiance", desc = "Heals the Heart Tree and nearby turrets as it fires.", color = rgb(255, 205, 120) },
-	pumpkin = { name = "Ironrind Seed", power = "Thornhide", desc = "Double health, and biting it hurts.", color = rgb(255, 130, 200) },
+	sunflower = { name = "Dawnpetal Seed", power = "Radiance", desc = "Heals the Heart Tree as it fires.", color = rgb(255, 205, 120) },
+	pumpkin = { name = "Ironrind Seed", power = "Iron Grip", desc = "Some hits pin a zombie to the ground.", color = rgb(255, 130, 200) },
 }
 -- weight: how common it is. luck: how much pricier seeds raise it. stat: damage and health. power: strength of the seed's power.
 C.Tiers = {
@@ -88,7 +100,7 @@ C.Prismatic = { name = "Prismatic", stat = 9, range = 1.5, power = 4, size = 1.4
 C.Powers = { -- numbers at power 1
 	twin = 0.6, -- share of damage the second shot does
 	slow = 0.65, slowTime = 1.5, blast = 0.35, blastRadius = 7, venom = 0.5,
-	frenzy = 0.75, wildfire = 0.2, wildfireRadius = 11, treeHeal = 1.2, turretHeal = 2, thorns = 18,
+	frenzy = 0.75, wildfire = 0.2, wildfireRadius = 11, treeHeal = 1.2, grip = 0.14, gripTime = 1.1,
 }
 
 function C.rareChance(crop: string): number
@@ -344,8 +356,6 @@ C.Tree = {
 C.Zombies = {
 	-- THE FIVE ARCHETYPES (models: Z_WALKER, Z_GIANT, Z_SHADOW, Z_CRAWLER, Z_BLOATER). look: which body it wears, if not its own id
 	shambler = { name = "Walker", look = "walker", hp = 70, speed = 10, damage = 12, rate = 1.2, coins = 10, scale = 1, reach = 5, height = 6 },
-	runner = { name = "Weedrunner", hp = 50, speed = 19, damage = 9, rate = 0.8, coins = 14, scale = 0.9, reach = 5, height = 5.4, from = 2 },
-	spitter = { name = "Rot Spitter", hp = 90, speed = 10, damage = 14, rate = 2.4, coins = 20, scale = 1, reach = 42, ranged = true, height = 6, from = 4 },
 	-- treeOnly: walks past players and turrets, straight to the Heart Tree
 	brute = { name = "Giant", look = "giant", treeOnly = true, hp = 480, speed = 8, damage = 40, rate = 1.9, coins = 60, scale = 1, reach = 8, height = 12, from = 3 },
 	shadow = { name = "Shadow", hp = 30, speed = 24, damage = 24, rate = 1, coins = 18, scale = 1, reach = 5, height = 5.6, from = 3 },
@@ -355,10 +365,10 @@ C.Zombies = {
 	-- THE SPECIAL ONES
 	-- look: borrows another zombie's body and habits. tint: washes it in a color
 	husk = { name = "Halden Husk", look = "walker", tint = rgb(108, 124, 92), hp = 230, speed = 9, damage = 16, rate = 1.3, coins = 32, scale = 1, reach = 5, height = 6, from = 5, armor = true },
-	screamer = { name = "Screamer", look = "runner", tint = rgb(190, 120, 255), hp = 80, speed = 13, damage = 8, rate = 1, coins = 34, scale = 1, reach = 5, height = 5.4, from = 6 },
+	screamer = { name = "Screamer", look = "walker", tint = rgb(190, 120, 255), hp = 80, speed = 13, damage = 8, rate = 1, coins = 34, scale = 1, reach = 5, height = 5.4, from = 6 },
 	gilded = { name = "Gilded Walker", look = "walker", tint = rgb(255, 200, 50), hp = 160, speed = 15, damage = 6, rate = 1.4, coins = 120, scale = 1, reach = 5, height = 6, rare = true },
-	king = { name = "The Harvest King", glow = rgb(255, 150, 50), hp = 3200, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true, cool = 7, hurt = 34, moves = { { "Quake", 38 }, { "Meteors", 60 }, { "Star", 36, true } } },
-	warden = { name = "The Rootbound Warden", look = "king", tint = rgb(120, 200, 255), hp = 3000, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "runner", cool = 6, hurt = 32, moves = { { "Vines", 60 }, { "Star", 36 }, { "Storm", 46, true } } },
+	king = { name = "The Harvest King", model = "HARVEST", glow = rgb(255, 150, 50), hp = 3200, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true, cool = 7, hurt = 34, moves = { { "Quake", 38 }, { "Meteors", 60 }, { "Star", 36, true } } },
+	warden = { name = "The Rootbound Warden", look = "king", model = "ROOTBOUND", tint = rgb(120, 200, 255), hp = 3000, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "shadow", cool = 6, hurt = 32, moves = { { "Vines", 60 }, { "Star", 36 }, { "Storm", 46, true } } },
 }
 -- MINI BOSSES (Server.Titans has their attacks, Shared.BossTracks their animations). moves: the attacks, how close a target must be for each, and true if it waits for half health.
 -- cool: seconds between attacks. hurt: damage of a clean hit
@@ -405,22 +415,28 @@ C.Events = {
 }
 -- RUINS BY DAY: zombies wait in the ruined places. danger is set for each place in Places.Points.
 C.Ruins = {
-	{ count = 4, kinds = { "shambler", "shambler", "crawler", "runner" }, hp = 1, crates = { "rusty" } },
-	{ count = 9, kinds = { "shambler", "shambler", "crawler", "shadow", "husk", "spitter" }, hp = 1.2, crates = { "army" } },
-	{ count = 13, kinds = { "shambler", "shadow", "crawler", "husk", "spitter", "screamer", "bloater" }, hp = 1.4, crates = { "army", "rusty" } },
+	{ count = 4, kinds = { "shambler", "shambler", "crawler", "crawler" }, hp = 1, crates = { "rusty" } },
+	{ count = 9, kinds = { "shambler", "shambler", "crawler", "shadow", "husk" }, hp = 1.2, crates = { "army" } },
+	{ count = 13, kinds = { "shambler", "shadow", "crawler", "husk", "screamer", "bloater" }, hp = 1.4, crates = { "army", "rusty" } },
 }
--- THE FIRST DAYS: smaller waves on nights 1 and 2, quick crops on day 1, and the sun waits for anyone still in the tutorial.
+-- THE FIRST DAYS: smaller waves on nights 1 and 2, one-night crops that a learning player plants ripen in FirstDay.quick hours, and the sun waits for anyone still in the tutorial.
 C.FirstNights = { 0.6, 0.8 }
 C.FirstNightsTree = { 0.4, 0.7 } -- and how hard they hit the tree
-C.FirstDay = { hour = 7.5, grow = 3, waitHour = 16.5, waitMost = 600 }
+C.FirstDay = { hour = 7.5, quick = 2, waitHour = 16.5, waitMost = 600 }
 -- The tutorial, saved as profile.tutorial: 0 is new, Done is finished. Gifts are given once, when that step is reached.
 C.Tutorial = { Done = 99, gifts = { [5] = { rare_carrot = 1, rare_lettuce = 1 }, [99] = { crate_rusty = 1, coins = 100 } } }
-function C.learning(p): boolean return p ~= nil and p.nights == 0 and (p.tutorial or 0) < C.Tutorial.Done end
+function C.learning(p): boolean return p ~= nil and p.nights <= 1 and (p.tutorial or 0) < C.Tutorial.Done end
 C.MarketBonus = 1.25 -- the town pays this much more than the shipping bin
 C.MaxAlive = 40
 C.PlanksPerGate = 6
 C.PlankHP = 45
 C.RepairCoins = 8
+-- One line on each kind for the "who is coming" card
+C.ZombieTips = {
+	shambler = "Slow. Aim for the head", crawler = "Low and quick", shadow = "Very fast, but weak", brute = "Only attacks the tree", bloater = "Explodes. Keep away",
+	husk = "Armored. Shoot the head", screamer = "Calls more zombies", gilded = "Pays 10 times the coins",
+}
+-- Turrets and crops are never attacked. Zombies want the players and the tree.
 C.BossEvery = 5
 
 function C.waves(day: number): number
@@ -490,7 +506,7 @@ end
 
 -- SLEEP, SCRAP AND THE WORKSHOP -----------------------------------------------------
 -- Sleeping skips to nightfall. Every hour slept pays coins and adds weapon damage for that night.
-C.Sleep = { coins = 5, perDay = 2, damage = 0.02, latest = 19 }
+C.Sleep = { coins = 5, perDay = 2, damage = 0.02, latest = 20 }
 function C.sleepCoins(hours: number, day: number): number return math.floor(hours * (C.Sleep.coins + C.Sleep.perDay * day)) end
 -- Scrap comes from wrecks (each can be stripped once a day) and now and then from zombies.
 C.Scrap = { least = 2, most = 4, zombie = 0.12, coins = 12 }
@@ -498,8 +514,8 @@ C.Scrap = { least = 2, most = 4, zombie = 0.12, coins = 12 }
 C.ShedOrder = { "gates", "plating", "pipes", "press" }
 C.Shed = {
 	gates = { name = "Reinforced Gates", icon = "P_CRATE", step = 0.35, desc = "Gate planks take %d%% more punishment" },
-	plating = { name = "Turret Plating", icon = "T_CABBAGE", step = 0.25, desc = "Every turret has %d%% more health" },
-	pipes = { name = "Irrigation Pipes", icon = "C_LETTUCE", step = 0.25, max = 4, desc = "Thirsty crops water themselves %d%% of the time" },
+	plating = { name = "Turret Tuning", icon = "T_CABBAGE", step = 0.12, desc = "Every turret hits %d%% harder" },
+	pipes = { name = "Irrigation Pipes", icon = "C_LETTUCE", step = 0.25, max = 4, desc = "Each morning %d%% of your growing crops are already watered" },
 	press = { name = "Ammo Press", icon = "P_AMMO", step = 0.3, desc = "Carry %d%% more spare ammo" },
 }
 C.ShedCosts = { { scrap = 8, coins = 150 }, { scrap = 18, coins = 450 }, { scrap = 32, coins = 1100 }, { scrap = 50, coins = 2600 }, { scrap = 75, coins = 5500 } }

@@ -135,7 +135,7 @@ local function addZombie(root)
 	local kind = root:GetAttribute("Kind")
 	local def = C.Zombies[kind]
 	local look = def.look or kind
-	local rig = build("Z_" .. look:upper())
+	local rig = build("Z_" .. (def.model or look:upper()))
 	if look == "shadow" then Glow.shadow(rig.model) end
 	if def.tint and not def.plain then
 		local glow = Instance.new("Highlight")

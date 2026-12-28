@@ -15,7 +15,7 @@ local V2, U, px = Vector2.new, UDim2.new, UDim2.fromOffset
 local LEFT, RIGHT, CENTER = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 local WHITE = Color3.new(1, 1, 1)
 
-local TABS = { { "weapons", "Weapons", "icon_weapon" }, { "skins", "Skins", "icon_petal" }, { "turrets", "Turrets", "icon_turret" }, { "seeds", "Seeds", "icon_seeds" }, { "goods", "Goods", "icon_basket" }, { "decor", "Decor", "icon_bed" } }
+local TABS = { { "weapons", "Weapons", "icon_weapon" }, { "skins", "Skins", "icon_petal" }, { "turrets", "Turrets", "icon_turret" }, { "seeds", "Seeds", "icon_seeds" }, { "goods", "Goods", "icon_basket" } }
 local SORTS = { weapons = { "Rarity", "Power", "Name" }, skins = { "Rarity", "Name" }, any = { "Best", "Amount", "Name" } }
 local EMPTY = {
 	weapons = "No weapon matches", skins = "No skin matches", turrets = "No turret matches",
@@ -162,13 +162,13 @@ function collect.turrets(p, out)
 		local d = id:match("^mix_") and C.turret(id)
 		if d then
 			table.insert(out, { id = id, icon = Look.key(id), name = d.name, n = n, color = d.tier.color, rank = math.min(6, d.tierIndex), group = d.tier.name, best = d.tierIndex * 1e4 + d.damage, sub = d.powerText, text = "Place it in the arena around the Heart Tree.",
-				stats = { { "Damage", math.floor(d.damage), math.sqrt(d.damage / 500), rgb(242, 96, 80) }, { "Health", math.floor(d.hp), math.sqrt(d.hp / 2500), rgb(96, 208, 104) }, { "Range", math.floor(d.range), d.range / 80, rgb(64, 156, 255) } }, acts = { build(id) } })
+				stats = { { "Damage", math.floor(d.damage), math.sqrt(d.damage / 500), rgb(242, 96, 80) }, { "Shots a second", math.floor(10 / d.rate + 0.5) / 10, math.sqrt(1 / d.rate / 8), rgb(96, 208, 104) }, { "Range", math.floor(d.range), d.range / 80, rgb(64, 156, 255) } }, acts = { build(id) } })
 		end
 	end
 	for i, id in C.CropOrder do
 		local d = C.turret(id)
 		table.insert(out, { id = id, icon = Look.key(id), name = d.name, color = rgb(150, 190, 120), rank = 1, group = "crop", best = -i, sub = "Costs " .. d.need .. " " .. C.Crops[d.crop].name:lower() .. " and " .. d.coins .. " coins", text = d.desc,
-			stats = { { "Damage", math.floor(d.damage), math.sqrt(d.damage / 500), rgb(242, 96, 80) }, { "Health", math.floor(d.hp), math.sqrt(d.hp / 2500), rgb(96, 208, 104) }, { "Range", math.floor(d.range), d.range / 80, rgb(64, 156, 255) } }, acts = { build(id) } })
+			stats = { { "Damage", math.floor(d.damage), math.sqrt(d.damage / 500), rgb(242, 96, 80) }, { "Shots a second", math.floor(10 / d.rate + 0.5) / 10, math.sqrt(1 / d.rate / 8), rgb(96, 208, 104) }, { "Range", math.floor(d.range), d.range / 80, rgb(64, 156, 255) } }, acts = { build(id) } })
 	end
 end
 function collect.seeds(p, out)
@@ -176,7 +176,7 @@ function collect.seeds(p, out)
 		local c, r = C.Crops[id], C.RareSeeds[id]
 		if Kit.count("seed_" .. id) > 0 then
 			table.insert(out, { id = "seed_" .. id, icon = "C_" .. id:upper(), name = c.name .. " Seeds", n = Kit.count("seed_" .. id), color = rgb(150, 190, 120), rank = 1, group = "seed", best = i, sub = "Seeds",
-				text = c.hours .. " hours to grow. Each " .. c.name:lower() .. " sells for " .. c.sell .. " coins.", acts = { { "Plant these", col.leaf, false, function() Menus.close() Hud.pick(id) end } } })
+				text = C.ripens(id) .. " if you water it each day. One plant gives " .. c.yield .. ". Each " .. c.name:lower() .. " sells for " .. c.sell .. " coins.", acts = { { "Plant these", col.leaf, false, function() Menus.close() Hud.pick(id) end } } })
 		end
 		if Kit.count("rare_" .. id) > 0 then
 			table.insert(out, { id = "rare_" .. id, icon = "C_" .. id:upper(), name = r.name, n = Kit.count("rare_" .. id), color = r.color, rank = 4, group = "rare", best = 100 + i, sub = "Rare seed: " .. r.power, text = r.desc .. " Mix two rare seeds at the cauldron on the farm.", acts = {} })
@@ -463,6 +463,7 @@ function Menus.same(): boolean
 end
 function Menus.bag(page: string?)
 	if Menus.open() == "bag" and type(page) ~= "string" then return Menus.close() end
+	if Kit.night() and not Kit.hub() then return Hud.toast("Your inventory opens by day. Press 1, 2, 3 or Q to switch weapons", "bad") end
 	if Menus.talking() or Kit.night() or Kit.hub() then return end
 	if type(page) == "string" then tab = page end
 	query, typing, last = "", false, mark()

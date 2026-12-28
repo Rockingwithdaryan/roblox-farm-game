@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-27 (Claude)
 
-The place saved on Roblox is version 100 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 109 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -113,10 +113,23 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 - `Config.Events` are the special nights (blood moon, fog, stampede, gilded), picked at dawn from day 3. Boss nights are every fifth.
 - Any part with the tag `Rainbow` cycles through every color.
 
+## Days, watering and signs (from a playtest, 2026-12-28)
+
+- Night starts at `C.DuskHour` (9 PM), with warnings at `C.WarnHour` and `C.LastWarnHour`. Sleeping asks first, and is off during the tutorial.
+- Crops grow overnight: `days` in `C.Crops` is how many watered nights each needs. While a player is learning on day 1 they ripen in about a minute.
+- The watering can is the first slot of the hotbar (Q, or R1). Hold the mouse and sweep: it waters 3 by 3. The server side is `calls.water`.
+- Decorations have their own page (H), not the inventory.
+- `Client.Spots` puts the floating labels over places, gates and power-ups. The map streams, so it must never wait for a part.
+- `Hud.got` is the big card for new things (crates, stashes, rare seeds, weapons, quests). `Hud.nextWave` lists the coming zombies, `Hud.treeAlarm` warns of attacks on the tree, `Hud.chores` is the to-do list inside a ruined place.
+- `ServerStorage.Tools.Guideposts` builds the town, selling and farmland signs. Run it again after `BuildMap`, `Homestead` or `Settlement`.
+- The first build's zombies (runner, spitter, king) are in `ServerStorage.ReplacedArt.FirstBuildZombies`. The Harvest King and the Rootbound Warden are now `Z_HARVEST` and `Z_ROOTBOUND`, made from `Z_GIANT` and other game models.
+
 ## The start of the game
 
+- First-time players can't skip the tutorial. Skip shows only in Studio and on a replay.
+
 - Players spawn on the arrival plaza on the farm, between the house and the shed. `ServerStorage.Tools.Arrival` builds it (`Map.Arrival`, the spawn, the signs, the prize stands and the town's crop market). Running it alone replaces only those.
-- `Client.Intro` is the title screen (in the depot) and Juniper's six-part tutorial on the farm: the shape of a day, plant four crops, explore (strip a wreck, open the stash at Last Stop Fuel, come home), harvest, pick what to do with a day, and the night. "How to play" in the Quests menu replays it. The step reached is saved in the profile as `tutorial` (99 is finished) and the gifts for each step are in `Config.Tutorial`; the server gives each once.
+- `Client.Intro` is the title screen (in the depot) and Juniper's six-part tutorial on the farm: the shape of a day, sprinting, planting and watering, exploring (strip a wreck, open the stash at Last Stop Fuel, come home), harvesting and selling, mixing two rare seeds, planting a turret, what else to do with a day, and the night. "How to play" in the Quests menu replays it. The step reached is saved in the profile as `tutorial` (99 is finished) and the gifts for each step are in `Config.Tutorial`; the server gives each once.
 - Day 1 waits for the first player to press Play, starts at `Config.FirstDay.hour`, grows crops faster, and holds the sun in the late afternoon while someone is still learning (ten minutes at most).
 - `Config.StartCoins`, `Config.FirstNights` (zombie strength) and `Config.FirstNightsTree` (damage to the tree) keep the start gentle. Ammo is topped up between waves on those nights.
 - The town market pays `Config.MarketBonus` more than the bin on the farm.
@@ -156,12 +169,13 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 
 - `Client.Atlas` is the map (M). It is a picture of the world in four tiles, `Places.Map`, with marks drawn over it from `Places.Points` and `Places.Map.marks`, so a new place shows up by itself. If the land changes, the picture has to be taken again: from straight above, `Places.Map.size` studs across, centered on the tree. A tracked place is `Atlas.pin`.
 - `Client.Compass` is the strip under the tree's bar. By day it shows the tracked place and the story's next stop, by night the four gates, with those under attack in red.
-- `Client.Build` is build mode (B, by day): the panel on the left, placing, moving, upgrading, repairing and packing up, and the view from above. The server side is `T.manage` in `Server.Turrets`. In build mode the number keys pick turrets.
+- `Client.Build` is build mode (B, by day): the panel on the left, placing, moving, upgrading and packing up, and the view from above. The server side is `T.manage` in `Server.Turrets`. In build mode the number keys pick turrets.
 - Keys are InputActions in `ReplicatedStorage.Inputs`.
 
 ## How the nights get harder
 
 - `C.hpScale`, `C.hurtScale` and `C.payScale` grow with the day, and from some nights on part of the zombies are hardened (`C.hardChance`, `C.Hardened`): tougher, glowing red, better paid. `C.threat(day)` words it for the banner at dusk.
+- Zombies and bosses never attack turrets or crops, on the owner's wish. They go for players and the tree, and Giants only for the tree. Turrets have no health and need no repair. Only the gates are repaired.
 - To keep up, turrets go to Mk V, weapons to +6, the tree to level 7, and there are two more health tonics and more workshop levels.
 
 ## Mini bosses

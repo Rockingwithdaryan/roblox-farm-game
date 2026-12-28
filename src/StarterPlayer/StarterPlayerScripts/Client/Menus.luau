@@ -102,8 +102,16 @@ local function row(icon: string, name: string, desc: string, buttons)
 	for i = #buttons, 1, -1 do
 		local b = buttons[i]
 		local w = b.w or 96
-		local btn, label = Kit.button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, x, 0.5, 0), Size = UDim2.fromOffset(w, 50), Active = not b.off, Parent = r }, b.off and Color3.fromRGB(196, 176, 146) or b.color or col.leaf, b.text, 17)
+		local btn, label = Kit.button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, x, 0.5, b.cost and -13 or 0), Size = UDim2.fromOffset(w, b.cost and 40 or 50), Active = not b.off, Parent = r }, b.off and Color3.fromRGB(196, 176, 146) or b.color or col.leaf, b.text, 17)
 		label.TextColor3 = b.off and col.dim or col.text
+		if b.cost then
+			local short = (Kit.profile and Kit.profile.coins or 0) < b.cost
+			local tag = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, 50), Size = UDim2.fromOffset(w, 24), BackgroundColor3 = Color3.fromRGB(38, 28, 22), BackgroundTransparency = 0.15, Round = 8, Parent = r }, {
+				make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			Kit.coin({ LayoutOrder = 1, Parent = tag }, 18)
+			make("TextLabel", { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24), Font = Kit.head, TextSize = 18, Text = b.cost == 0 and "Free" or tostring(b.cost), TextColor3 = short and Color3.fromRGB(255, 120, 96) or col.gold, Parent = tag })
+		end
 		if not b.off then
 			local waiting = false
 			btn.Activated:Connect(function()
@@ -152,7 +160,7 @@ end
 
 function Menus.market() Menus.sell(true) end
 function Menus.sell(town)
-	show("sell", town and "Town Market" or "Shipping Bin", town and "The town pays " .. math.floor(C.MarketBonus * 100 - 99.5) .. "% more than the bin on the farm." or "Sell what you don't need. The market in Mossbrook pays more.", function()
+	show("sell", town and "Town Market" or "Shipping Bin", town and "The town pays " .. math.floor(C.MarketBonus * 100 - 99.5) .. "% more than the bin on the farm." or "Sell crops and wild plants for coins here. The market in Mossbrook pays more.", function()
 		local g = goods()
 		if #g == 0 then row("C_CARROT", "Nothing to sell yet", "Harvest crops or gather wild plants outside the farm.", {}) end
 		for _, id in g do
@@ -166,7 +174,7 @@ function Menus.sell(town)
 end
 
 function Menus.feed()
-	show("feed", "Heart Tree", "Offer crops to heal the tree and store sunlight for the Sunburst.", function()
+	show("feed", "Heart Tree", "Crops heal the tree and fill its sunlight. At 100% you can release a Sunburst at night: a blast that burns and slows every zombie in the arena.", function()
 		local g = goods()
 		if #g == 0 then row("C_LETTUCE", "Nothing to offer", "Any crop or wild plant will do. Valuable ones give more light.", {}) end
 		for _, id in g do
@@ -197,20 +205,20 @@ Menus.mixes = mixes
 
 -- The workshop in the shed: scrap projects for the whole farm.
 function Menus.shed()
-	show("shed", "Salvage Workshop", "Strip wrecks along the roads for scrap. Every project helps the whole farm.", function()
+	show("shed", "Salvage Workshop", "Turn scrap from wrecks into upgrades for the whole farm. They are permanent.", function()
 		local have = Kit.count("scrap")
 		for _, id in C.ShedOrder do
 			local d, level = C.Shed[id], Kit.State:GetAttribute("Shed_" .. id) or 0
 			local cost = C.shedCost(id, level)
 			local text = d.desc:format(math.floor(d.step * math.min(level + 1, d.max or #C.ShedCosts) * 100 + 0.5))
-			if cost then text ..= "\n" .. have .. "/" .. cost.scrap .. " scrap and " .. cost.coins .. " coins" end
+			if cost then text ..= "\n" .. have .. "/" .. cost.scrap .. " scrap" end
 			local ok = cost and have >= cost.scrap and Kit.profile.coins >= cost.coins
 			row(d.icon, d.name .. (level > 0 and "  Lv " .. level or ""), text, {
-				{ text = not cost and "Finished" or ok and "Build" or "Need more", w = 110, off = not ok, fn = function() ask("shed", "build", id) end },
+				{ text = not cost and "Finished" or ok and "Upgrade" or "Need more", w = 110, off = not ok, cost = cost and cost.coins, fn = function() ask("shed", "build", id) end },
 			})
 		end
-		row("F_SCRAP", "Scrap  x" .. have, "Melt down what you don't need for " .. C.Scrap.coins .. " coins each", {
-			{ text = "Melt 5", off = have < 1, fn = function() ask("shed", "melt") end },
+		row("F_SCRAP", "Scrap  x" .. have, "Save it for the upgrades above, or sell spare scrap for " .. C.Scrap.coins .. " coins each", {
+			{ text = "Sell " .. math.clamp(have, 1, 5) .. " for " .. math.clamp(have, 1, 5) * C.Scrap.coins, w = 130, color = col.honey, off = have < 1, fn = function() ask("shed", "melt") end },
 		})
 	end)
 end
@@ -283,11 +291,21 @@ local function spinWheel(body: string, power: string, tier: number)
 		hub.Size = UDim2.fromOffset(180, 180)
 		Kit.tween(hub, 0.5, { Size = UDim2.fromOffset(224, 224) }, Enum.EasingStyle.Back)
 		prize.Text, prize.TextColor3 = d.name .. "!", d.tier.color:Lerp(col.ink, 0.25)
-		about.Text = string.format("%s. %d damage, %d health, %d range", d.powerText, d.damage, d.hp, d.range)
+		about.Text = string.format("%s. %d damage, %d range. It guards the Heart Tree at night.", d.powerText, d.damage, d.range)
 		Kit.sound("coin", nil, 0.6 + tier * 0.12)
 		if tier >= 4 then Kit.sound("boom", nil, 1.3) end
-		for i, b in { { "Place it", col.leaf, function() Day.place("turret", id) end }, { "Keep it", col.wood, function() end } } do
-			local btn = Kit.button({ LayoutOrder = i, Size = UDim2.fromOffset(150, 48), Parent = wheelButtons }, b[2], b[1], 20)
+		for i, b in {
+			{ "Plant it in the arena", col.leaf, function()
+				local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+				if root and not C.inArena(root.Position) then
+					if not Kit.call("hop") then return Hud.toast("It is saved in your inventory (I), under Turrets") end
+					task.wait(0.5)
+				end
+				Menus.build(id)
+			end },
+			{ "Save it for later", col.wood, function() Hud.toast(d.name .. " is in your inventory (I), under Turrets", "good") end },
+		} do
+			local btn = Kit.button({ LayoutOrder = i, Size = UDim2.fromOffset(206, 48), Parent = wheelButtons }, b[2], b[1], 18)
 			btn.Activated:Connect(function() wheel.Visible = false b[3]() end)
 		end
 	end)
@@ -297,7 +315,7 @@ local pickA, pickB
 function Menus.mix()
 	if wheel.Visible then return end
 	pickA, pickB = nil, nil
-	show("mix", "Seed Cauldron", "Choose a rare seed for the turret shape, then one for its power.", function()
+	show("mix", "Seed Cauldron", "Mix two rare seeds into a special turret. Harvesting crops drops them.", function()
 		local function have(id, other) return Kit.count("rare_" .. id) - (other == id and 1 or 0) end
 		if pickA and have(pickA, pickB) < 1 then pickA = nil end
 		if pickB and have(pickB, pickA) < 1 then pickB = nil end
@@ -361,14 +379,14 @@ function Menus.house()
 		local cost = H.costs[level]
 		local price = cost and C.price(cost, hearts)
 		row("D_BED", cost and "Build the " .. H.names[level + 1]:lower() or "Fully expanded", cost and ({ "A bright new wing on one side of the hall.", "A second wing on the other side.", "Stairs and a whole new floor above the hall." })[level] or "Every room is yours to decorate.", {
-			{ text = cost and "Build " .. price or "Done", w = 130, off = not cost or p.coins < price, fn = function() ask("house", "expand") end },
+			{ text = cost and "Build it" or "Done", w = 130, cost = price, off = not cost or p.coins < price, fn = function() ask("house", "expand") end },
 		})
 		local style = C.price(H.styleCost, hearts)
 		for _, set in { { "wall", H.walls, "HouseWall", "walls" }, { "floor", H.floors, "HouseFloor", "floors" } } do
 			for i, s in set[2] do
 				local on = Kit.State:GetAttribute(set[3]) == i
 				local locked = s.shop and not p.bought[s.shop]
-				local r = row(" ", s.name .. " " .. set[4], on and "In use now" or locked and "Comes with the " .. Loot.Shop[s.shop].name .. " pack" or "Changes every room", { { text = on and "In use" or locked and "Locked" or "Use " .. style, w = 110, off = on or locked or p.coins < style, fn = function() if ask("house", set[1], i) then Menus.refresh() end end } })
+				local r = row(" ", s.name .. " " .. set[4], on and "In use now" or locked and "Comes with the " .. Loot.Shop[s.shop].name .. " pack" or "Changes every room", { { text = on and "In use" or locked and "Locked" or "Use", w = 110, cost = not on and not locked and style or nil, off = on or locked or p.coins < style, fn = function() if ask("house", set[1], i) then Menus.refresh() end end } })
 				local swatch = r:FindFirstChildOfClass("Frame")
 				swatch.BackgroundColor3, swatch.BackgroundTransparency, swatch.Art.Visible = s.color, 0, false
 			end
@@ -380,7 +398,7 @@ end
 local function shop(id: string)
 	local d = N.List[id]
 	local h = C.hearts(Kit.profile.friends[id])
-	local function text(have) return have > 0 and string.format("%d hearts with %s: %d%% off", have, d.name, have * C.DiscountPerHeart * 100) or "Become friends for better prices." end
+	local function text(have) return have > 0 and string.format("%d hearts with %s: %d%% off", have, d.name, have * C.DiscountPerHeart * 100) or "Give " .. d.name .. " a gift each day. Every heart makes everything here cheaper." end
 	show("shop_" .. id, d.name .. "'s " .. ({ seeds = "Seeds", weapons = "Forge", decor = "Workshop", tonics = "Tonics", orders = "Kitchen", tree = "Blessings" })[d.shop], text(h), function()
 		local p = Kit.profile
 		local hearts = C.hearts(p.friends[id])
@@ -389,9 +407,9 @@ local function shop(id: string)
 				local c = C.Crops[item]
 				local price = C.price(c.seed, hearts)
 				local locked = hearts < c.hearts
-				row("C_" .. item:upper(), c.name .. " Seeds", locked and "Marla sells these at " .. c.hearts .. " hearts" or string.format("%d coins. %d hours to grow, sells for %d. You have %d", price, c.hours, c.sell, Kit.count("seed_" .. item)), {
-					{ text = "Buy 1", off = locked or p.coins < price, w = 80, fn = function() ask("buy", id, item, 1) end },
-					{ text = "Buy 5", off = locked or p.coins < price * 5, w = 80, fn = function() ask("buy", id, item, 5) end },
+				row("C_" .. item:upper(), c.name .. " Seeds", locked and "Marla sells these at " .. c.hearts .. (c.hearts == 1 and " heart" or " hearts") .. ". Give her gifts" or string.format("%s. One plant gives %d, worth %d coins. You have %d", C.ripens(item), c.yield, c.yield * c.sell, Kit.count("seed_" .. item)), {
+					{ text = "Buy 1", off = locked or p.coins < price, w = 80, cost = price, fn = function() ask("buy", id, item, 1) end },
+					{ text = "Buy 5", off = locked or p.coins < price * 5, w = 80, cost = price * 5, fn = function() ask("buy", id, item, 5) end },
 				})
 			end
 		elseif d.shop == "weapons" then
@@ -404,23 +422,23 @@ local function shop(id: string)
 					local cost = C.WeaponUpgradeCost[level + 1]
 					local price = cost and C.price(cost, hearts)
 					row("W_" .. item:upper(), w.name .. (level > 0 and " +" .. level or ""), "Damage " .. math.floor(w.damage * C.WeaponUpgradeScale[level]) .. (cost and " to " .. math.floor(w.damage * C.WeaponUpgradeScale[level + 1]) or ". Fully upgraded"), {
-						{ text = cost and "Upgrade " .. price or "Max", w = 130, off = not cost or p.coins < price, color = col.honey, fn = function() ask("buy", id, item) end },
+						{ text = cost and "Upgrade" or "Max", w = 130, cost = price, off = not cost or p.coins < price, color = col.honey, fn = function() ask("buy", id, item) end },
 					})
 				else
 					local price, need = C.price(w.price, hearts), w.hearts or 0
-					row("W_" .. item:upper(), w.name, w.desc .. (hearts < need and " Needs " .. need .. " hearts." or ""), { { text = "Buy " .. price, w = 130, off = hearts < need or p.coins < price, fn = function() ask("buy", id, item) end } })
+					row("W_" .. item:upper(), w.name, w.desc .. (hearts < need and " Needs " .. need .. " hearts." or ""), { { text = "Buy", w = 130, cost = price, off = hearts < need or p.coins < price, fn = function() ask("buy", id, item) end } })
 				end
 			end
 		elseif d.shop == "decor" then
 			for _, item in C.DecorOrder do
 				local price = C.price(C.Decor[item].price, hearts)
-				row("D_" .. item:upper(), C.Decor[item].name, (C.Decor[item].indoor and "For your house. " or "For the farm or house. ") .. "You have " .. Kit.count("decor_" .. item), { { text = "Buy " .. price, w = 110, off = p.coins < price, fn = function() ask("buy", id, item) end } })
+				row("D_" .. item:upper(), C.Decor[item].name, (C.Decor[item].indoor and "For your house. " or "For the farm or house. ") .. "You have " .. Kit.count("decor_" .. item), { { text = "Buy", w = 110, cost = price, off = p.coins < price, fn = function() ask("buy", id, item) end } })
 			end
 		elseif d.shop == "tonics" then
 			for _, item in C.PerkOrder do
 				local k = C.Perks[item]
 				local price = C.price(k.price, hearts)
-				row(({ ironroot = "icon_heart", heartwood = "icon_heart", goldroot = "icon_heart", quickpick = "icon_reload", swiftsap = "icon_run", greenthumb = "icon_plus" })[item], k.name, k.desc .. " Lasts forever.", { { text = p.perks[item] and "Owned" or "Drink " .. price, w = 120, off = p.perks[item] or p.coins < price, fn = function() ask("buy", id, item) end } })
+				row(({ ironroot = "icon_heart", heartwood = "icon_heart", goldroot = "icon_heart", quickpick = "icon_reload", swiftsap = "icon_run", greenthumb = "icon_plus" })[item], k.name, k.desc .. " Lasts forever.", { { text = p.perks[item] and "Owned" or "Drink", w = 120, cost = not p.perks[item] and price or nil, off = p.perks[item] or p.coins < price, fn = function() ask("buy", id, item) end } })
 			end
 		elseif d.shop == "orders" then
 			local item, count, pay = Kit.State:GetAttribute("OrderItem"), Kit.State:GetAttribute("OrderCount"), Kit.State:GetAttribute("OrderCoins")
@@ -429,13 +447,37 @@ local function shop(id: string)
 			local level = Kit.State:GetAttribute("TreeLevel")
 			local cost = C.Tree.upgradeCost[level]
 			local price = cost and C.price(cost, hearts)
-			row("HEARTTREE", "Heart Tree level " .. level, cost and string.format("Next: +%d health, +%d turrets, stronger Sunburst", C.Tree.hpPerLevel, C.Tree.capPerLevel) or "In full bloom", { { text = cost and "Grow " .. price or "Max", w = 120, off = not cost or p.coins < price, fn = function() ask("buy", id, "tree") end } })
+			row("HEARTTREE", "Heart Tree level " .. level, cost and string.format("Next: +%d health, +%d turrets, stronger Sunburst", C.Tree.hpPerLevel, C.Tree.capPerLevel) or "In full bloom", { { text = cost and "Grow" or "Max", w = 120, cost = price, off = not cost or p.coins < price, fn = function() ask("buy", id, "tree") end } })
 		end
 	end)
 end
 
+-- Decorations have a page of their own (H), apart from the inventory.
+function Menus.decor()
+	show("decor", "Decorations", "Furniture for your house and pieces for the farm. Place one, then click where it goes.", function()
+		local any = false
+		for _, id in C.DecorOrder do
+			local d, have = C.Decor[id], Kit.count("decor_" .. id)
+			if have > 0 then
+				any = true
+				row("D_" .. id:upper(), d.name .. "  x" .. have, d.wall and "Hangs on a wall in your house" or d.indoor and "Furniture for your house" or "For the farm or your house", { { text = "Place", w = 110, fn = function() Menus.close() Day.place("decor", id) end } })
+			end
+		end
+		if not any then row("icon_house", "Nothing to place yet", "Wren in Mossbrook sells furniture and decorations.", {}) end
+	end)
+end
+-- Sleeping skips the day, so the bed asks first.
+function Menus.sleep(hours: number, coins: number, percent: number, dry: number)
+	local dusk = C.clock(C.DuskHour)
+	show("sleep", "Sleep?", "This skips the whole day! You wake up in the arena at " .. dusk .. " to fight.", function()
+		row("icon_bed", "Sleep until " .. dusk, string.format("Skips %d hours. Bonus: +%d coins and +%d%% weapon damage tonight", hours, coins, percent), { { text = "Sleep", w = 130, color = col.berry, fn = function() Menus.close() Kit.call("sleep") end } })
+		row("icon_run", "Stay up", "Use the daylight to farm, explore and build turrets", { { text = "Stay up", w = 130, fn = function() Menus.close() end } })
+		if dry > 0 then row("icon_watering_can", dry .. (dry == 1 and " crop is" or " crops are") .. " still thirsty", "Crops only grow overnight if you water them first", {}) end
+	end)
+end
+
 local function gifts(id: string)
-	show("gift_" .. id, "Gift for " .. N.List[id].name, "One gift a day. Everyone has favorites.", function()
+	show("gift_" .. id, "Gift for " .. N.List[id].name, "One gift a day fills hearts, and hearts make their shop cheaper. Everyone has favorites.", function()
 		local g = goods()
 		if #g == 0 then row("F_MOONPETAL", "Nothing to give", "Bring a crop or something you gathered.", {}) end
 		for _, item in g do
@@ -550,6 +592,7 @@ function Menus.start()
 	end
 	local bag = corner("Inventory", "I", "Up", "icon_bag", function() Menus.bag() end)
 	local build = corner("Build", "B", "Left", "icon_turret", function() Menus.toggleBuild() end)
+	local decor = corner("Decorate", "H", "", "icon_house", function() Menus.decor() end)
 	local map = corner("Map", "M", "", "icon_map", function() Menus.map() end)
 	-- I also zooms Roblox's own camera, so that is stopped here
 	game:GetService("ContextActionService"):BindActionAtPriority("KeepZoom", function(_, state)
@@ -561,19 +604,29 @@ function Menus.start()
 	local extra = {}
 	for i, q in Menus.extra or {} do extra[i] = corner(q[1], q[2], "", q[5], q[4]) end
 	Menus.side = side
+	Kit.Inputs.Common.Decor.Pressed:Connect(function()
+		if Kit.hub() or Kit.night() then return end
+		if current == "decor" then Menus.close() else Menus.decor() end
+	end)
 	Kit.Inputs.Common.Bag.Pressed:Connect(function() if not Kit.hub() then Menus.bag() end end)
 	local function phase()
 		-- the depot has the shop, the farm has the bag and weapons
 		local hub, free = Kit.hub(), not Kit.armed()
 		bag.Visible, weapon.Visible = free and not hub, free and not hub
-		build.Visible, map.Visible = free and not hub, free and not hub
+		build.Visible, map.Visible, decor.Visible = free and not hub, free and not hub, free and not hub
 		for _, b in extra do b.Visible = free and (hub or b.Name ~= "Shop") end
-		local up = 0
-		for _, b in { bag, build, map, weapon, table.unpack(extra) } do
-			if b.Visible then b.Position = UDim2.new(1, 0, 1, -up) up += 56 end
+		local up, over = 0, 0
+		local most = UIS.PreferredInput == Enum.PreferredInput.Touch and 4 or 99 -- two columns on a phone
+		for _, b in { bag, build, decor, map, weapon, table.unpack(extra) } do
+			if b.Visible then
+				b.Position = UDim2.new(1, over, 1, -up)
+				up += 56
+				if up >= most * 56 then up, over = 0, over - 130 end
+			end
 		end
 		if Kit.armed() or Kit.night() then Menus.close() endTalk() wheel.Visible = false end
 	end
+	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(phase)
 	Kit.armedChanged.Event:Connect(phase)
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
 	Kit.State:GetAttributeChangedSignal("Role"):Connect(phase)

@@ -100,11 +100,11 @@ function Z.pay(plr, coins)
 end
 
 local powers = {
-	harvest = { "Full Basket: ammo refilled", Color3.fromRGB(110, 220, 110) },
-	reaper = { "Reaper's Hour: one-hit kills", Color3.fromRGB(255, 80, 70) },
-	double = { "Double Coins", Color3.fromRGB(255, 210, 60) },
-	nova = { "Nova Seed", Color3.fromRGB(120, 200, 255) },
-	mend = { "Carpenter's Blessing: gates repaired", Color3.fromRGB(230, 170, 100) },
+	harvest = { "Max Ammo: refills every gun", Color3.fromRGB(110, 220, 110) },
+	reaper = { "Reaper's Hour: one hit kills for 20 seconds", Color3.fromRGB(255, 80, 70) },
+	double = { "Double Coins: for 25 seconds", Color3.fromRGB(255, 210, 60) },
+	nova = { "Nova Seed: destroys every zombie on the field", Color3.fromRGB(120, 200, 255) },
+	mend = { "Carpenter's Blessing: repairs all four gates", Color3.fromRGB(230, 170, 100) },
 }
 local function dropPower(pos)
 	local keys = {}
@@ -116,6 +116,7 @@ local function dropPower(pos)
 	orb.Anchored, orb.CanCollide, orb.CanQuery = true, false, false
 	orb.Position = Vector3.new(pos.X, C.Ground + 3, pos.Z)
 	orb.Name = "PowerUp"
+	orb:SetAttribute("Text", powers[kind][1])
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness = orb.Color, 18, 3
 	light.Parent = orb
@@ -289,11 +290,10 @@ local function hurtTree(z)
 end
 
 -- Zombies spread around the stone ring instead of piling up: each one claims its own place.
--- Weedrunners and Shadows vault the wall and claw at the roots, spitters hang back, the rest pound the stones.
+-- Everyone stops at the planter's wall, where they can be hit. Nobody climbs in.
 local places = {
 	walker = { row = "wall", r = 0, w = 4.2 }, giant = { row = "wall", r = 1.5, w = 9 }, bloater = { row = "wall", r = 0.6, w = 5.4 },
-	crawler = { row = "wall", r = 0.6, w = 4.6 }, shadow = { row = "roots", r = -8.5, w = 4.2 }, king = { row = "wall", r = 4, w = 16 },
-	runner = { row = "roots", r = -8.5, w = 4.2 }, spitter = { row = "back", r = 17, w = 7 },
+	crawler = { row = "wall", r = 0.6, w = 4.6 }, shadow = { row = "wall", r = 0.3, w = 4.2 }, king = { row = "wall", r = 4, w = 16 },
 }
 for _, kind in C.MiniOrder do places[kind] = { row = "wall", r = 3, w = 13 } end
 local function claim(z)
@@ -340,6 +340,14 @@ local function think(z, dt, now, people)
 	if not z.gate then return end -- not one of the night's own
 	local def = z.def
 	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
+	-- thrown, pushed or crowded into the tree's planter: back out to where it can be shot
+	local out = flat(z.pos)
+	local least = C.PlanterRadius + 1.6
+	if out.Magnitude < least then
+		out = out.Magnitude > 0.1 and out.Unit or C.Gates[z.gate].dir
+		z.pos = Vector3.new(out.X * least, C.Ground, out.Z * least)
+		z.root.CFrame = CFrame.lookAlong(z.pos, z.root.CFrame.LookVector)
+	end
 	if now < (z.rootUntil or 0) and not def.treeOnly and not def.boss then
 		Z.fuse(z, now, people)
 		return
@@ -377,16 +385,6 @@ local function think(z, dt, now, people)
 				end
 			end
 		end
-		if not goal and Z.turrets and not def.treeOnly then
-			local t = Z.turrets.nearest(z.pos, def.ranged and 34 or 13)
-			if t then
-				goal, reach = flat(t.pos), def.reach + 2
-				strike = function()
-					if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + Vector3.new(0, 4, 0), t.pos) end
-					Z.turrets.hurt(t, z.damage, z)
-				end
-			end
-		end
 		if not goal then
 			if not z.place then claim(z) end
 			local gap = (z.place.pos - here).Magnitude
@@ -414,7 +412,7 @@ local function think(z, dt, now, people)
 		z.screamed = true
 		Net.Fx:FireAllClients("Scream", z.pos)
 		for _ = 1, 3 do
-			local m = Z.spawn("runner", State:GetAttribute("Day"), z.gate)
+			local m = Z.spawn("crawler", State:GetAttribute("Day"), z.gate)
 			m.pos = z.pos + Vector3.new(math.random(-9, 9), 0, math.random(-9, 9))
 			m.stage = "in"
 			State:SetAttribute("Left", State:GetAttribute("Left") + 1)
@@ -446,8 +444,7 @@ local function think(z, dt, now, people)
 			for _, o in C.Obstacles do
 				local gap = here - Vector3.new(o[1], 0, o[2])
 				local d = gap.Magnitude
-				local vault = tree and z.place.row == "roots" and o[1] == 0 and o[2] == 0
-				if d < o[3] + 3 and d > 0.05 and not vault then
+				if d < o[3] + 3 and d > 0.05 then
 					local out = gap.Unit
 					local tangent = Vector3.new(-out.Z, 0, out.X)
 					if tangent:Dot(to) < 0 then tangent = -tangent end
@@ -464,7 +461,6 @@ local function think(z, dt, now, people)
 		local hit = workspace:Raycast(Vector3.new(z.pos.X, 60, z.pos.Z), Vector3.new(0, -100, 0), rayParams)
 		y = hit and hit.Position.Y or y
 	end
-	if flat(z.pos).Magnitude < C.PlanterRadius + 0.6 then y = C.Ground + 3.4 end -- standing on the planter's soil
 	z.pos = Vector3.new(z.pos.X, y, z.pos.Z)
 	local face = z.face.Magnitude > 0.05 and z.face.Unit or Vector3.zAxis
 	z.root.CFrame = CFrame.lookAlong(z.pos, face)
@@ -487,11 +483,32 @@ local function pick(day, wave)
 	local pool = {}
 	for kind, d in C.Zombies do
 		if not d.boss and not d.rare and day >= (d.from or 1) then
-			local w = ({ shambler = 10, crawler = 3 + day * 0.2, shadow = 1.6 + day * 0.25, brute = 0.6 + day * 0.12, bloater = 1 + day * 0.12, runner = 1.5 + day * 0.1, spitter = 2 + day * 0.1, husk = 1 + day * 0.15, screamer = 0.8 + day * 0.05 })[kind]
+			local w = ({ shambler = 10, crawler = 3 + day * 0.2, shadow = 1.6 + day * 0.25, brute = 0.6 + day * 0.12, bloater = 1 + day * 0.12, husk = 1 + day * 0.15, screamer = 0.8 + day * 0.05 })[kind]
 			for _ = 1, math.ceil(w) do table.insert(pool, kind) end
 		end
 	end
 	return pool[math.random(#pool)]
+end
+
+-- Who comes in a wave, decided ahead so that players can be told. Returns the kinds in order and { { kind, count } }
+local function plan(day: number, wave: number, waves: number, event)
+	local total = math.floor(C.waveSize(day, wave, math.max(1, #Players:GetPlayers())) * (event.count or 1))
+	local list, count, shown = {}, {}, {}
+	local function add(kind) if not count[kind] then count[kind] = 0 end count[kind] += 1 end
+	local boss, mini = wave == waves and C.boss(day) or nil, C.mini(day, wave, waves)
+	if boss then add(boss) end
+	if mini then add(mini) end
+	for _ = 1, total do
+		local kind = math.random() < C.GildedChance * (event.golden or 1) and "gilded" or pick(day, wave)
+		table.insert(list, kind)
+		add(kind)
+	end
+	for kind, n in count do table.insert(shown, { kind, n }) end
+	table.sort(shown, function(a, b)
+		local x, y = C.Zombies[a[1]].boss and 1e4 or a[2], C.Zombies[b[1]].boss and 1e4 or b[2]
+		return x == y and a[1] < b[1] or x > y
+	end)
+	return { list = list, shown = shown, boss = boss, mini = mini }
 end
 
 -- Runs a whole night. Returns true if the tree survived.
@@ -519,12 +536,13 @@ function Z.runNight(day: number): boolean
 			end
 		end
 	end)
+	local nextWave = plan(day, 1, waves, event)
+	Net.Push:FireAllClients("NextWave", 1, waves, nextWave.shown)
+	task.wait(4)
 	for wave = 1, waves do
 		State:SetAttribute("Wave", wave)
-		local total = C.waveSize(day, wave, math.max(1, #Players:GetPlayers()))
-		total = math.floor(total * (event.count or 1))
-		local boss = wave == waves and C.boss(day) or nil
-		local mini = C.mini(day, wave, waves)
+		local now = nextWave
+		local total, boss, mini = #now.list, now.boss, now.mini
 		State:SetAttribute("Left", total + (boss and 1 or 0) + (mini and 1 or 0))
 		-- early nights open one or two lanes, later nights open all four
 		local lanes = { 1, 2, 3, 4 }
@@ -534,14 +552,14 @@ function Z.runNight(day: number): boolean
 		for i = 1, open do table.insert(names, C.Gates[lanes[i]].name) end
 		State:SetAttribute("Lanes", table.concat(names, ", "))
 		for _, g in Z.gates do g.repairs = {} end
-		Net.Push:FireAllClients("Wave", wave, waves, names, boss and C.Zombies[boss].name or mini and C.Zombies[mini].name)
+		Net.Push:FireAllClients("Wave", wave, waves, names, boss and C.Zombies[boss].name or mini and C.Zombies[mini].name, now.shown)
 		task.wait(4)
 		if boss then Z.spawn(boss, day, lanes[1]) end
 		if mini then Z.spawn(mini, day, lanes[math.random(open)]) end
 		local left = total
 		while left > 0 and not lost do
 			if Z.count < C.MaxAlive then
-				Z.spawn(math.random() < C.GildedChance * (event.golden or 1) and "gilded" or pick(day, wave), day, lanes[math.random(open)])
+				Z.spawn(now.list[left], day, lanes[math.random(open)])
 				left -= 1
 			end
 			task.wait(math.max(0.35, 1.5 - day * 0.07))
@@ -553,13 +571,15 @@ function Z.runNight(day: number): boolean
 		end
 		if lost then break end
 		if wave < waves then
+			nextWave = plan(day, wave + 1, waves, event)
 			Net.Push:FireAllClients("WaveClear", wave)
+			task.delay(2.2, function() Net.Push:FireAllClients("NextWave", wave + 1, waves, nextWave.shown) end)
 			-- new players only have a pistol, so the first nights top it up between waves
 			if C.FirstNights[day] and Z.refill then
 				Z.refill()
 				for _, plr in Players:GetPlayers() do Data.toast(plr, "Juniper tops up your ammo", "good") end
 			end
-			task.wait(7)
+			task.wait(9)
 		end
 	end
 	running = false
