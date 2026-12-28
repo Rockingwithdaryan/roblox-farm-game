@@ -114,6 +114,13 @@ local function addZombie(root)
 		bar.Enabled = hp > 0
 		fill.Size = UDim2.fromScale(hp, 1)
 		z.flinch = 1
+		-- anything that hurts it draws blood: turrets, blasts, crate weapons and other players' shots. Your own shots already did
+		local now = os.clock()
+		if hp > 0 and not z.died and now - (z.bled or 0) > 0.3 then
+			z.bled = now
+			local out = Vector3.new(math.random() - 0.5, 0.3, math.random() - 0.5)
+			Glow.blood(z.cf.Position + Vector3.new(0, rig.size.Y * 0.55, 0), out.Unit, 1)
+		end
 	end)
 	root:GetAttributeChangedSignal("Swing"):Connect(function()
 		z.swing = os.clock()
@@ -142,6 +149,10 @@ local function addZombie(root)
 		z.swallowed = root:GetAttribute("SwallowedAt")
 		bar.Enabled = false
 		for _, p in rig.parts do p.CanQuery = false end
+		if not z.swallowed then
+			Glow.blood(z.cf.Position + Vector3.new(0, rig.size.Y * 0.6, 0), Vector3.new(math.random() - 0.5, 0.8, math.random() - 0.5).Unit, z.def.boss and 6 or 3)
+			task.delay(0.35, function() Glow.pool(z.cf.Position, math.clamp(rig.size.X * 1.3, 3.5, 9)) end)
+		end
 		Kit.sound("thud", root.Position, z.def.boss and 0.5 or 1.2)
 	end)
 	rig.model.Parent = folder
@@ -309,7 +320,7 @@ function P.start()
 					p.step=step
 				elseif p.kind=="shadow" and p.speed>13 and not Glow.lowParticles and now>(p.nextTrace or 0) then
 					p.nextTrace=now+0.14
-					Glow.emit(p.cf.Position+Vector3.yAxis*2.8,2,{tex="streak",color=Color3.fromRGB(197,25,56),dir=-p.cf.LookVector,speed={6,10},long=true,spread=12,size={0.42,0},life={0.12,0.22}})
+					Glow.emit(p.cf.Position+Vector3.yAxis*2.8,2,{tex="streak",color=Color3.fromRGB(197,25,56),dir=-p.cf.LookVector,speed={6,10},long=1,spread=12,size={0.42,0},life={0.12,0.22}})
 				end
 			end
 			local hidden = p.npc and night

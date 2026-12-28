@@ -1,10 +1,6 @@
-## Codex checkpoint • 2026-12-27
+## Checkpoint, 2026-12-27 (Claude)
 
-The owner assigned Codex full development responsibility. The cloud place remains authoritative. The canonical farm to survive.rbxl and src/ now reflect the owner's codex build download from 8d31c3f. All 55 exported scripts matched Studio checksums. Keep using the cloud session for edits.
-
-Day four passed three waves and reached day five with shortened daylight, profile storage disabled and automated enemy cleanup. All five archetypes appeared. Five live crawler head raycasts hit. Giant shove resistance and tree approach passed. Bloater now has 45 base HP and ruptures on flagged shots. A double damage probe gave one 45 damage blast and escaping a separate fuse prevented damage. NPC nighttime hiding was corrected after the test started and needs a restart check. Test overrides removed. Lobby restored. Saved without publishing.
-
-Next check full weapon coverage, Giant targeting around turrets, combat effects and accessibility settings, NPC interactions, buildings, Wildbloom, UI and performance. Earlier instructions below are historical where superseded.
+The place saved on Roblox is version 66 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -17,8 +13,8 @@ Farm by day, fight zombies in first person by night, protect the Heart Tree. The
 | Area | Owner |
 | --- | --- |
 | Code, game systems, map layout | Claude |
-| Look and design of turrets and weapons, other assets, the town | ChatGPT / Codex |
-| Playtesting and bug fixes | ChatGPT / Codex |
+| Look of the town, playtesting and bug fixes | Claude, since 2026-12-27 |
+| Models for turrets, weapons and other assets | ChatGPT / Codex |
 
 The project owner's word beats this table.
 
@@ -85,6 +81,22 @@ The arms are copies of the player's own character (`ownArms` in `Client.Night`),
 ## Ruined places
 
 `ServerStorage.Tools.Sites` builds Ashfall City (with Skyline Tower, which can be climbed), Flight 209, Camp Halden, Sunny Acres Funfair, Last Stop Fuel, Northline Freight Yard, the Radio Mast, the Starlite Drive-In, Mercy Field Hospital, the Hollow Twin and more broken skyscrapers. `Sites.build()` can be run alone: it only replaces `Map.Sites` and the chests named `Site...`, and clears trees inside the places. Names, positions and sizes are in `Places.Points`, and the chest rewards are in the `loot` list in `Server.Farm`. The game shows a place's name the first time a player walks in.
+
+`ServerStorage.Tools.Outskirts` builds eight more, all with buildings to walk into: Maple Court, Sundown Motel, SaveMore, Crane Heights, the Marigold (a cargo ship), Checkpoint Nine, Vale Elementary and Orchard Station. `Sites.build()` runs it. To add a place: a function in `Outskirts` or `Sites`, a row in `Places.Points`, a row in `loot` in `Server.Farm` (its number is the chest's `Loot`), and a note in `Shared.Quests`. The tutorial says how many places there are (`Client.Intro`).
+
+## The town, and the owner's building models
+
+- `ServerStorage.Tools.Settlement` gives Mossbrook, Reedwater and the farm buildings their look: brick and concrete shops with things on the roof, homes, the rain tower square, paving, and the container gate. `Settlement.build()` redoes all of it, including `Farm.House` and `ServerStorage.HouseLevels`. `BuildMap` runs it last, and `Ruins.build()` takes the paving from it. Those two have not been run since that was added.
+- The owner's buildings (`ServerStorage.Imports`) are solid shells. `ServerStorage.Tools.Shells` cut them into plain parts (`ServerStorage.Shells`) so they have doorways, windows and rooms. `Shells.place` puts one down furnished and `Shells.tower` builds the high-rise with stairs to every floor.
+- `Builder` walls take `modern` for brick, concrete, render and siding.
+
+## Blood
+
+`Glow.blood` and `Glow.pool` in `Client.Glow`. `Client.Puppets` calls them when a zombie loses health, so every weapon and turret draws it. Players can turn it off in Quests, Settings. Roblox's content questionnaire asks about blood, so answer it to match before publishing.
+
+## Wildbloom plants
+
+Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can also give one: 0.4% for each legendary and 0.1% for each mythic, shown at the cauldron and rolled from the same table. Their attacks are `wildAttack` in `Server.Turrets` and `on.Wild` in `Client.Fx`.
 
 ## Crates, looks, quests and the shop
 
@@ -176,7 +188,7 @@ Interface pictures are listed by id in `Kit.images`. Remove one and the drawn ve
 
 - An invisible wall in the planter (`Keepout`) keeps players off the Heart Tree. Zombies ignore it.
 - A screenshot of Studio shows a black 3D view when its window is minimized. The game still runs.
-- Sleep in a bed or the shed's cot to skip to night. The Hacks button (Studio only) gives coins, every weapon, 50 of each crate and 20,000 petals. The same panel has Fly (`Z`) and Speed (`C`), also Studio only, in `OrchardStudioTest`.
+- Sleep in a bed or the shed's cot to skip to night. The Hacks button (Studio only) gives coins, every weapon, five of each Wildbloom plant, 50 of each crate and 20,000 petals. "Go to arena" takes you where turrets can stand, and `V` brings 12 test zombies that turrets shoot at, also by day. The same panel has Fly (`Z`) and Speed (`C`), also Studio only, in `OrchardStudioTest`.
 - `G` draws or puts away a weapon in the day. It is always out at night.
 - Lines starting with `ContentId` in the Studio console are harmless.
 - Simulated mouse clicks in Studio ignore the 58 pixel top bar, so subtract 58 from a screenshot's y.

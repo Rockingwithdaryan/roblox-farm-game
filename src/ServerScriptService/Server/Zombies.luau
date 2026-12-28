@@ -194,8 +194,6 @@ function Z.damage(z, amount: number, plr, opt)
 	if z.dead then return end
 	if os.clock() < Z.insta and not z.def.boss and not opt.dot then amount = 1e6 end
 	if z.def.armor and not opt.head then amount *= 0.6 end -- helmets off: headshots do full damage
-	-- Direct shots rupture a Bloater. The dead guard owns the single blast.
-	if z.def.fuse and opt.shot and amount > 0 then amount = math.max(amount, z.hp) end
 	z.hp -= amount
 	if plr then z.madUntil = os.clock() + 5 end -- being shot pulls a zombie off the tree
 	z.root:SetAttribute("HP", math.max(0, z.hp / z.max))

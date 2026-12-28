@@ -330,6 +330,11 @@ local loot = {
 	{ coins = 250, items = { scrap = 8, seed_tomato = 6 } }, { coins = 600, items = { scrap = 18, seed_sunflower = 6 } },
 	{ coins = 450, items = { scrap = 10, rare_corn = 1 } },
 	{ coins = 400, items = { scrap = 10, seed_corn = 8 } }, { coins = 700, items = { scrap = 16, rare_chili = 1 } }, { coins = 1500, items = { sunstone = 8, rare_sunflower = 1, crate_king = 1 } },
+	-- the second set: Maple Court, the motel, SaveMore, Crane Heights, the Marigold, Checkpoint Nine, the school, Orchard Station
+	{ coins = 550, items = { scrap = 14, seed_tomato = 10 } }, { coins = 350, items = { scrap = 10, rare_carrot = 1 } },
+	{ coins = 600, items = { scrap = 18, seed_corn = 10 } }, { coins = 1000, items = { scrap = 26, rare_corn = 1 } },
+	{ coins = 750, items = { scrap = 22, rare_lettuce = 1 } }, { coins = 1000, items = { scrap = 30, rare_chili = 1, crate_army = 1 } },
+	{ coins = 600, items = { scrap = 14, rare_cabbage = 1 } }, { coins = 1300, items = { sunstone = 6, rare_sunflower = 1, crate_army = 1 } },
 }
 function Farm.setupChests()
 	for i, chest in workspace.Map.Chests:GetChildren() do

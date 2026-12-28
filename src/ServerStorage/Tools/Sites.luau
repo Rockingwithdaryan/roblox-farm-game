@@ -613,7 +613,7 @@ end
 
 -- PLACING -------------------------------------------------------------------------
 -- Only this block is replaced by S.west. Keep the original walkable shops.
-function S.west(parent)
+function S.west(parent,c)
 	local f=Instance.new("Folder")
 	f.Name="WestApproach"
 	local rp=RaycastParams.new()
@@ -623,20 +623,15 @@ function S.west(parent)
 		local h=workspace:Raycast(V(x,230,z),V(0,-400,0),rp)
 		return h and h.Position.Y or 8
 	end
-	for _,q in {{"FuelStop",924,-40,0},{"BlueHouse",924,42,180},{"Clinic",1050,-42,0},{"RedHouse",1050,42,180},{"Highrise",904,-85,6}} do
-		local key,x,z,yaw=table.unpack(q)
-		local shell=game.ServerStorage.Imports[key]:FindFirstChildWhichIsA("MeshPart",true):Clone()
-		local y=ground(x,z)
-		shell.Anchored,shell.CanTouch,shell.CanCollide=true,false,true
-		shell.CFrame=CF(x,y+shell.Size.Y/2-0.12,z)*A(0,rad(yaw),0)*shell.CFrame.Rotation
-		shell.Parent=f
-		if key~="Highrise" then
-			for j=-1,1 do
-				local tx,tz=x+12*j,math.sign(z)*20
-				R.asset(f,"RD_Sidewalk",CF(tx,ground(tx,tz)+0.10,tz)*A(0,rad(90),0))
-			end
-		end
+	-- the owner's houses, with rooms inside (Tools.Shells)
+	local H=require(game.ServerStorage.Tools.Shells:Clone())
+	for _,q in {{"FuelStop",938,-47,180,1.35,"fuel",1},{"BlueHouse",936,45,0,1.45,"home",2},{"Clinic",1046,-48,180,1.4,"clinic",1},{"RedHouse",1050,45,0,1.45,"home",3}} do
+		local key,x,z,yaw,size,room,n=table.unpack(q)
+		H.place(f,key,CF(x,ground(x,z)+0.1,z)*A(0,rad(yaw),0),size,{room=room,n=n})
 	end
+	local _,top=H.tower(f,CF(918,ground(918,-165)+0.1,-165)*A(0,rad(180),0),1.5,{})
+	c.chest("WestTower",top.Position+V(0,0,0),11,top)
+	c.chest("WestClinic",(CF(1046,ground(1046,-48)+0.1,-48)*CF(16,1,-1)).Position,14)
 	for _,q in {{"PR_BareOak",948,38,26},{"PR_BareOak",1027,-52,-43},{"PR_BusStop",1077,22,0},{"PR_Salvage",900,-28,14},{"PR_Barrier",1037,-23,-12},{"WR_Van",1076,-36,-15},{"PR_Barrier",1090,-28,23},{"PR_BareOak",899,-50,9}} do
 		local key,x,z,yaw=table.unpack(q)
 		R.asset(f,key,CF(x,ground(x,z),z)*A(0,rad(yaw),0))
@@ -755,6 +750,15 @@ function S.build()
 		f.Parent = out
 		task.wait()
 	end
+	-- the second set, from Tools.Outskirts
+	local O = require(game.ServerStorage.Tools.Outskirts:Clone())
+	for _, name in O.order do
+		local f = Instance.new("Folder")
+		f.Name = name
+		O[name](f, c)
+		f.Parent = out
+		task.wait()
+	end
 	-- more dead towers on the skyline, away from the town
 	local sky = Instance.new("Folder")
 	sky.Name = "skyline"
@@ -766,12 +770,12 @@ function S.build()
 	sky.Parent = out
 	-- boards outside the farm's gates say what lies that way
 	local C = require(RS.Shared.Config:Clone())
-	for _, q in { { V(-1, 0, 0), "ASHFALL CITY\nRADIO MAST" }, { V(0, 0, -1), "FLIGHT 209\nCAMP HALDEN" }, { V(1, 0, 0), "FUEL 1 MILE" }, { V(0, 0, 1), "FUNFAIR\nFREIGHT YARD" } } do
+	for _, q in { { V(-1, 0, 0), "ASHFALL CITY\nMAPLE COURT" }, { V(0, 0, -1), "SAVEMORE\nVALE SCHOOL" }, { V(1, 0, 0), "FUEL 1 MILE\nCHECKPOINT NINE" }, { V(0, 0, 1), "FUNFAIR\nFREIGHT YARD" } } do
 		local face = CFrame.lookAlong(Vector3.zero, q[1])
 		local at = q[1] * (C.WallRadius + 92) + face.RightVector * 29
 		R.sign(out, CF(at.X, (c.ground(at.X, at.Z)), at.Z) * face.Rotation * A(0, math.pi, 0), q[2], rgb(62, 92, 74), 16)
 	end
-	S.west(out)
+	S.west(out, c)
 	out.Parent = map
 	return "parts " .. #out:GetDescendants() .. ", trees moved " .. gone
 end

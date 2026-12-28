@@ -318,7 +318,7 @@ local function lesson(at: number)
 		end) then return end
 		say("Follow the trail to Last Stop Fuel and open the stash. Zombies roam the ruins even by day. " .. (UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Weapon to draw your gun." or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "Draw your weapon before you enter." or "Press G to draw your weapon."))
 		if not trip("SiteFuel", "Last Stop Fuel", FUEL, STASH) then return end
-		say("That's exploring! There are ten places like this, and farther ones hold better loot. And you can't get caught out here: at eight everyone is taken to the arena, wherever they are. Now back to our carrots!")
+		say("That's exploring! There are eighteen places like this, and farther ones hold better loot. And you can't get caught out here: at eight everyone is taken to the arena, wherever they are. Now back to our carrots!")
 		if not untilDone(function()
 			lead(FIELD, "Farm")
 			return { "Back to the farm", { "Walk back in under the arch", root() ~= nil and C.inYard(root().Position, -6) } }

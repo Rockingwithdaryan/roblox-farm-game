@@ -67,5 +67,14 @@ P.Points = {
 	{ id = "drivein", danger = 1, chest = "SiteDrive", name = "Starlite Drive-In", sub = "The last film is still in the projector", x = -1075, z = -1250, r = 85, clear = { 70, 70 } },
 	{ id = "hospital", danger = 2, chest = "SiteHospital", name = "Mercy Field Hospital", sub = "They came here to be cured", x = 1525, z = -455, r = 85, clear = { 66, 60 } },
 	{ id = "twin", danger = 3, chest = "SiteTwin", name = "The Hollow Twin", sub = "Something here remembers being loved", x = -500, z = 1500, r = 110, clear = { 90, 60 } },
+	-- the second set (Tools.Outskirts). Every building in these can be walked into
+	{ id = "suburb", danger = 2, chest = "SiteSuburb", name = "Maple Court", sub = "Somebody left the porch light on", x = -860, z = 840, r = 105, clear = { 100, 84 } },
+	{ id = "motel", danger = 1, chest = "SiteMotel", name = "Sundown Motel", sub = "Room 5 is taken", x = -1405, z = 305, r = 90, clear = { 78, 64 } },
+	{ id = "store", danger = 2, chest = "SiteStore", name = "SaveMore", sub = "Everything must go, and most of it did", x = 650, z = -925, r = 95, clear = { 72, 84 } },
+	{ id = "heights", danger = 3, chest = "SiteHeights", name = "Crane Heights", sub = "Seven floors up, nobody has looked", x = 1065, z = -1095, r = 90, clear = { 68, 66 } },
+	{ id = "ship", danger = 2, chest = "SiteShip", name = "The Marigold", sub = "She is a long way from any sea", x = 1385, z = 1405, r = 110, clear = { 72, 92 } },
+	{ id = "convoy", danger = 3, chest = "SiteConvoy", name = "Checkpoint Nine", sub = "They stopped everyone, then everything stopped", x = 900, z = 550, r = 90, clear = { 70, 70 } },
+	{ id = "school", danger = 2, chest = "SiteSchool", name = "Vale Elementary", sub = "Class was never dismissed", x = -300, z = -1075, r = 95, clear = { 76, 78 } },
+	{ id = "station", danger = 3, chest = "SiteStation", name = "Orchard Station", sub = "They tried to grow a tree of their own", x = 1262, z = -1455, r = 105, clear = { 92, 72 } },
 }
 return P

@@ -53,6 +53,7 @@ local function horde(plr)
  if not char then return end
  local at,look=char:GetPivot().Position,char:GetPivot().LookVector*Vector3.new(1,0,1)
  local side=Vector3.new(-look.Z,0,look.X)
+ Z.drill=os.clock()+60
  local kinds={"shambler","crawler","shadow","shambler","brute","bloater"}
  for i=0,11 do
   local pos=at+look*(24+i//6*9)+side*((i%6-2.5)*6)-Vector3.new(0,3,0)
@@ -92,6 +93,7 @@ event.OnServerEvent:Connect(function(plr,on)
    for tier=1,#C.Tiers do temp.items[C.mixId(id,C.CropOrder[i%#C.CropOrder+1],tier)]=10 end
   end
   for id in previews do temp.items[id]=10 end
+  for _,id in C.WildOrder do temp.items[id]=5 end -- the eight Wildbloom plants, first in the workbench list
   -- crates to open, petals to spend and one of the rarest plant, so every look can be tried
   for _,id in require(RS.Shared.Loot).CrateOrder do temp.items["crate_"..id]=50 end
   temp.items.mix_pumpkin_sunflower_6=1 temp.items.scrap=200 temp.petals=20000

@@ -9,7 +9,10 @@ B.roofs = { red = rgb(168, 62, 50), green = rgb(76, 122, 78), slate = rgb(78, 84
 local WOOD, DARK, STONE = rgb(150, 102, 62), rgb(92, 60, 40), rgb(146, 142, 140)
 local walls = {
 	plaster = { rgb(236, 222, 194), M.Plaster }, stone = { rgb(158, 152, 148), M.Cobblestone }, dark = { rgb(96, 96, 106), M.Slate }, red = { rgb(162, 66, 52), M.WoodPlanks },
+	-- the ruined town: o.modern walls, with steel windows, no timber and no shutters
+	brick = { rgb(138, 84, 64), M.Brick }, concrete = { rgb(150, 146, 136), M.Concrete }, metal = { rgb(122, 116, 104), M.CorrodedMetal }, render = { rgb(188, 184, 166), M.Plaster }, siding = { rgb(186, 180, 162), M.WoodPlanks },
 }
+local chance = Random.new(31)
 
 function B.part(p, name, size, cf, color, mat, shape, props)
 	local b = Instance.new(shape == "Wedge" and "WedgePart" or "Part")
@@ -72,6 +75,7 @@ function B.wall(p, cf, x0, z0, x1, z1, y, h, out, ops, o)
 	local base = cf * CFrame.fromMatrix(V(x0, y, z0), u, V(0, 1, 0))
 	local s = u:Cross(V(0, 1, 0)):Dot(out) > 0 and 1 or -1
 	local style = walls[o.wall or "plaster"]
+	if o.skin then style = { o.skin, style[2] } end
 	local function piece(l, r, lo, hi)
 		if r - l < 0.05 or hi - lo < 0.05 then return end
 		part(p, "Wall", V(r - l, hi - lo, 1), base * CF((l + r) / 2, (lo + hi) / 2, s * 0.5), style[1], style[2])
@@ -87,6 +91,34 @@ function B.wall(p, cf, x0, z0, x1, z1, y, h, out, ops, o)
 		at = r
 		local c = base * CF(w[1], w[3] + w[4] / 2, s * 0.2)
 		local trim = o.trim or DARK
+		if o.modern then
+			local metal = o.trimMat or M.Metal
+			for _, e in { -1, 1 } do part(p, "Frame", V(0.5, w[4] + 0.5, 1.7), c * CF(e * w[2] / 2, 0, 0), trim, metal) end
+			part(p, "Frame", V(w[2] + 1, 0.5, 1.7), c * CF(0, w[4] / 2, 0), trim, metal)
+			if w[5] == "window" then
+				part(p, "Frame", V(w[2] + 1.4, 0.5, 2.2), c * CF(0, -w[4] / 2, s * 0.3), trim, metal)
+				part(p, "Glass", V(w[2], w[4], 0.2), c, rgb(134, 164, 168), M.Glass, nil, { Transparency = 0.45, CastShadow = false })
+				part(p, "Bar", V(0.25, w[4], 0.4), c, trim, metal, nil, { CanCollide = false, CastShadow = false })
+				part(p, "Bar", V(w[2], 0.25, 0.4), c * CF(0, w[4] * 0.16, 0), trim, metal, nil, { CanCollide = false, CastShadow = false })
+				local luck = chance:NextNumber()
+				if luck < 0.4 then
+					for k = 1, luck < 0.14 and 4 or 2 do part(p, "Plank", V(w[2] + chance:NextNumber(1, 2.4), 1.3, 0.35), c * CF(chance:NextNumber(-0.4, 0.4), (k - (luck < 0.14 and 2.5 or 1.5)) * 1.9, s * 1.05) * CFrame.Angles(0, 0, rad(chance:NextNumber(-11, 11))), rgb(118, 88, 62):Lerp(rgb(84, 66, 52), chance:NextNumber()), M.WoodPlanks, nil, { CanCollide = false }) end
+				end
+			elseif w[5] == "door" and w[2] <= 12 then
+				-- a plain steel door, left open into the room
+				local hinge = c * CF(-w[2] / 2 + 0.3, 0, -s * 0.9) * CFrame.Angles(0, s * rad(94), 0)
+				part(p, "Door", V(w[2] / 2 - 0.4, w[4] - 0.4, 0.35), hinge * CF(w[2] / 4, 0, 0), o.door or rgb(92, 98, 96), M.Metal, nil, { CanCollide = false })
+				part(p, "DoorBar", V(w[2] / 2 - 1.4, 0.4, 0.8), hinge * CF(w[2] / 4, -1, 0), rgb(168, 160, 140), M.Metal, nil, { CanCollide = false })
+			end
+			if w[5] == "door" and w[2] > 12 then
+				for _, e in { -1, 1 } do
+					local hinge = c * CF(e * w[2] / 2, 0, s * 1) * CFrame.Angles(0, -e * s * rad(20), 0)
+					part(p, "Door", V(w[2] / 2, w[4], 0.5), hinge * CF(e * w[2] / 4, 0, 0), o.door or rgb(120, 60, 46), M.WoodPlanks, nil, { CanCollide = false })
+					for _, k in { -1, 1 } do part(p, "DoorBar", V(w[2] / 2 - 0.4, 1, 0.8), hinge * CF(e * w[2] / 4, k * w[4] * 0.36, 0), trim, M.Wood, nil, { CanCollide = false }) end
+				end
+			end
+			continue
+		end
 		local out3 = c * CF(0, 0, s * 0.8) * CFrame.Angles(0, s > 0 and math.pi or 0, 0) -- on the outside wall, facing out
 		for _, e in { -1, 1 } do part(p, "Frame", V(0.8, w[4] + 0.8, 2), c * CF(e * (w[2] / 2), 0, 0), trim, M.Wood) end
 		part(p, "Frame", V(w[2] + 1.6, 0.8, 2), c * CF(0, w[4] / 2, 0), trim, M.Wood)
@@ -111,6 +143,18 @@ function B.wall(p, cf, x0, z0, x1, z1, y, h, out, ops, o)
 		end
 	end
 	piece(at, len, 0, h)
+	if o.modern then
+		part(p, "Footing", V(len + 1.2, 1.4, 1.4), base * CF(len / 2, 0.1, s * 0.5), rgb(120, 116, 108), M.Concrete, nil, { CanCollide = #ops == 0 })
+		part(p, "Band", V(len + 1.4, 1.2, 1.5), base * CF(len / 2, h - 0.5, s * 0.5), o.trim or DARK, o.trimMat or M.Metal)
+		-- patches where the outer coat has come off
+		if style[2] ~= M.CorrodedMetal and style[2] ~= M.WoodPlanks then for _ = 1, math.floor(len / 18) do
+			local x, yy = chance:NextNumber(4, len - 4), chance:NextNumber(1.6, h * 0.8)
+			local open = true
+			for _, w in ops do if math.abs(w[1] - x) < w[2] / 2 + 3.4 and yy > w[3] - 3 and yy < w[3] + w[4] + 3 then open = false end end
+			if open then for k = 0, 2 do part(p, "Patch", V(chance:NextNumber(2, 4.4), 1, 0.12), base * CF(x + chance:NextNumber(-0.8, 0.8), yy + k, s * 1.04), style[2] == M.Brick and rgb(108, 62, 48) or rgb(134, 82, 62), M.Brick, nil, { CastShadow = false, CanCollide = false }) end end
+		end end
+		return
+	end
 	part(p, "Beam", V(len + 1.6, 1.2, 1.8), base * CF(len / 2, h - 0.4, s * 0.4), o.trim or DARK, M.Wood)
 	if style == walls.plaster then part(p, "Footing", V(len + 1.4, 1.6, 1.5), base * CF(len / 2, 0.2, s * 0.5), STONE, M.Cobblestone, nil, { CanCollide = #ops == 0 }) end
 end
@@ -156,14 +200,13 @@ function B.posts(p, cf, w, d, y, h, o)
 	for _, x in { -1, 1 } do for _, z in { -1, 1 } do part(p, "Post", V(2, h, 2), cf * CF(x * (w / 2 + 0.4), y + h / 2, z * (d / 2 + 0.4)), o.trim or DARK, M.Wood) end end
 end
 
+-- A steel work lamp on a cable. The name is from when it was a ring of candles.
 function B.chandelier(p, cf, range)
-	part(p, "Chain", V(0.25, 4, 0.25), cf * CF(0, -2, 0), rgb(60, 54, 52), M.Metal, nil, { CanCollide = false })
-	part(p, "Ring", V(0.6, 6, 6), cf * CF(0, -4.2, 0) * CFrame.Angles(0, 0, rad(90)), DARK, M.Wood, "Cylinder", { CanCollide = false })
-	for i = 0, 5 do
-		local a = i / 6 * math.pi * 2
-		part(p, "Candle", V(0.6, 1.1, 0.6), cf * CF(math.cos(a) * 2.7, -3.4, math.sin(a) * 2.7), rgb(255, 214, 140), M.Neon, nil, { CanCollide = false })
-	end
-	B.light(part(p, "Glow", V(0.5, 0.5, 0.5), cf * CF(0, -5, 0), nil, nil, nil, { Transparency = 1, CanCollide = false, CanQuery = false }), nil, (range or 48) * 0.8, 0.45)
+	part(p, "Chain", V(0.2, 3.4, 0.2), cf * CF(0, -1.7, 0), rgb(40, 40, 44), M.Metal, nil, { CanCollide = false })
+	part(p, "Shade", V(1, 4.6, 4.6), cf * CF(0, -3.7, 0) * CFrame.Angles(0, 0, rad(90)), rgb(70, 84, 80), M.Metal, "Cylinder", { CanCollide = false })
+	part(p, "Shade", V(0.9, 2.2, 2.2), cf * CF(0, -3, 0) * CFrame.Angles(0, 0, rad(90)), rgb(70, 84, 80), M.Metal, "Cylinder", { CanCollide = false })
+	part(p, "Bulb", V(1.3, 1.3, 1.3), cf * CF(0, -4.4, 0), rgb(255, 224, 164), M.Neon, "Ball", { CanCollide = false })
+	B.light(part(p, "Glow", V(0.5, 0.5, 0.5), cf * CF(0, -5.4, 0), nil, nil, nil, { Transparency = 1, CanCollide = false, CanQuery = false }), nil, (range or 48) * 0.8, 0.6)
 end
 
 -- Stairs climb toward +X along the back wall.
@@ -302,6 +345,7 @@ local function dining(p, cf, x, z)
 end
 
 local inside = {}
+B.inside = inside
 function inside.seeds(p, cf, b, w, d)
 	counter(p, cf, 0, d * 0.16, 26)
 	local crops = { "C_CARROT", "C_LETTUCE", "C_TOMATO", "C_CORN", "C_CABBAGE", "C_PUMPKIN", "C_CHILI" }
@@ -408,6 +452,10 @@ function B.front(m, b, cf)
 	B.light(bulb, rgb(255, 190, 120), 26, 1.1)
 end
 function B.building(parent, b, cf)
+	-- the shops of Mossbrook and every cottage have their own, ruined look
+	local own = game:GetService("ServerStorage").Tools:FindFirstChild("Settlement")
+	local made = own and require(own:Clone()).put(parent, b, cf)
+	if made then return made end
 	local m = Instance.new("Model")
 	m.Name = b.id == "windmill" and "Windmill" or b.id
 	local w, d, h = b.w, b.d, b.h
@@ -416,6 +464,12 @@ function B.building(parent, b, cf)
 		paper = b.wall == "red" and rgb(140, 98, 62) or grim and rgb(104, 104, 116) or b.kind == "smithy" and rgb(150, 132, 118) or b.kind == "tonics" and rgb(190, 176, 206) or b.kind == "seeds" and rgb(206, 220, 184) or nil,
 		paperMat = (b.wall == "red" or b.wall == "dark") and M.WoodPlanks or nil, floorMat = grim and M.Slate or nil, floor = grim and rgb(80, 82, 92) or b.wall == "stone" and rgb(136, 96, 64) or nil }
 	if grim then o.paperMat = M.Slate end
+	-- the two buildings on the farm: a plain cottage and a barn, in worn boards
+	local plain = b.kind == "keeper" or b.kind == "barn"
+	if plain then
+		o.modern, o.trim, o.trimMat, o.door = true, rgb(214, 206, 186), M.Wood, b.kind == "barn" and rgb(128, 58, 44) or rgb(82, 96, 104)
+		if b.kind == "keeper" then o.wall, o.skin, o.roof, o.paper = "siding", rgb(150, 164, 158), "slate", rgb(188, 180, 160) end
+	end
 	local dw, dh = b.doorW or 10, b.doorH or 13
 	B.floor(m, cf, w, d, o)
 	part(m, "Doorstep", V(dw + 6, 0.6, 5), cf * CF(0, 0.2, -d / 2 - 3.5), STONE, M.Cobblestone)
@@ -442,14 +496,15 @@ function B.building(parent, b, cf)
 	for i = 1, math.floor(w / 14) do part(m, "Rafter", V(1.2, 1.4, d), cf * CF(-w / 2 + i * w / (math.floor(w / 14) + 1), top - 0.7, 0), o.trim, M.Wood, nil, { CanCollide = false }) end
 	if not grim then for _, x in (w > 60 and { -w / 4, w / 4 } or { 0 }) do B.chandelier(m, cf * CF(x, math.min(top, h > 40 and 26 or top), -d * 0.1), 52) end end
 	B.roof(m, cf, w, d, top, o)
-	if b.kind ~= "barn" and not grim and b.kind ~= "mill" then B.piece(m, "H_CHIMNEY", cf * CF(w * 0.3, top + d * 0.42 - 11, d * 0.16), V(1.8, 2.25, 1.8)) end
-	if b.kind ~= "barn" and not grim and b.kind ~= "mill" then
+	if b.kind == "keeper" then part(m, "Chimney", V(3.6, 12, 3.6), cf * CF(w * 0.3, top + d * 0.42, d * 0.16), rgb(134, 80, 62), M.Brick) end
+	if not plain and not grim and b.kind ~= "mill" then B.piece(m, "H_CHIMNEY", cf * CF(w * 0.3, top + d * 0.42 - 11, d * 0.16), V(1.8, 2.25, 1.8)) end
+	if not plain and not grim and b.kind ~= "mill" then
 		-- dormers on the front roof slope, ivy up the back wall
 		for _, x in (w > 60 and { -w * 0.27, w * 0.27 } or { -w * 0.2 }) do B.piece(m, "H_DORMER", cf * CF(x, top + d * 0.13, -d * 0.36), V(1.5, 1.4, 2)) end
 		for i, x in { -w * 0.3, w * 0.24 } do B.piece(m, "H_IVY", cf * CF(x, 0, d / 2 + 1) * CFrame.Angles(0, math.pi, 0), V(1.7, 1.5 + i * 0.25, 1.4)) end
 	end
 	if b.sign then
-		B.sign(m, b.sign, cf * CF(0, dh + 4.4, -d / 2 - 1.8), math.min(w * 0.5, 26), 4.4)
+		B.sign(m, b.sign, cf * CF(0, plain and dh + 2.4 or dh + 4.4, -d / 2 - 1.8), math.min(w * 0.5, 26), plain and 2.4 or 4.4)
 		for _, e in { -1, 1 } do B.lantern(m, cf * CF(e * (dw / 2 + 4), 11, -d / 2 - 1), 1.7) end
 	end
 	if b.kind == "mill" then
@@ -477,7 +532,7 @@ function B.house(parent, C)
 	root.Name = "House"
 	root.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local function sub(name) local m = Instance.new("Model") m.Name = name m.Parent = root return m end
-	local o = { roof = "red", floor = H.floors[1].color, paper = H.walls[1].color }
+	local o = { roof = "slate", wall = "siding", modern = true, trim = rgb(226, 218, 198), trimMat = M.Wood, floor = H.floors[1].color, paper = H.walls[1].color, door = rgb(140, 58, 46) }
 	local w, d, h = 64, 52, 22
 	local core = sub("Level1")
 	B.floor(core, cf, w, d, o)
@@ -489,19 +544,18 @@ function B.house(parent, C)
 	for i, e in { -1, 1 } do
 		B.wall(core, cf, e * w / 2, -d / 2, e * w / 2, d / 2, 1, h, V(e, 0, 0), { { d / 2, 12, 0, 13, "arch" } }, o)
 		local cap = sub("Cap" .. (i + 1))
-		part(cap, "Wall", V(1, 13, 12), cf * CF(e * (w / 2 + 0.5), 7.5, 0), walls.plaster[1], M.Plaster)
+		part(cap, "Wall", V(1, 13, 12), cf * CF(e * (w / 2 + 0.5), 7.5, 0), walls.siding[1], M.WoodPlanks)
 		part(cap, "Wallpaper", V(0.4, 13, 12), cf * CF(e * (w / 2 - 0.2), 7.5, 0), o.paper)
 	end
 	B.posts(core, cf, w, d, 1, h, o)
-	part(core, "Chimney", V(5, 29, 5), cf * CF(24, 15.5, d / 2 + 3.4), STONE, M.Cobblestone)
-	B.piece(core, "H_CHIMNEY", cf * CF(24, 30, d / 2 + 3.4), V(1.75, 3, 1.75))
-	B.piece(core, "H_IVY", cf * CF(-14, 0, d / 2 + 1) * CFrame.Angles(0, math.pi, 0), V(2, 2, 1.4))
+	part(core, "Chimney", V(5, 51, 5), cf * CF(24, 26.5, d / 2 + 3.6), rgb(134, 80, 62), M.Brick)
+	part(core, "Chimney", V(5.8, 1, 5.8), cf * CF(24, 52.4, d / 2 + 3.6), rgb(96, 92, 88), M.Concrete)
 	for _, x in { -16, 16 } do B.chandelier(core, cf * CF(x, 22.4, -4), 52) end
 	for _, e in { -1, 1 } do B.lantern(core, cf * CF(e * 9.6, 11, -d / 2 - 1), 1.7, 28) end
 	-- porch
-	for _, x in { -13, 13 } do part(core, "PorchPost", V(1.2, 14, 1.2), cf * CF(x, 8, -d / 2 - 10), DARK, M.Wood, nil, { Transparency = 1, CastShadow = false }) B.piece(core, "H_POST", cf * CF(x, 1, -d / 2 - 10), V(1.6, 1.74, 1.6)) end
+	for _, x in { -13, 13 } do part(core, "PorchPost", V(1.4, 14, 1.4), cf * CF(x, 8, -d / 2 - 10), o.trim, M.Wood) end
 	part(core, "PorchDeck", V(30, 1.6, 11), cf * CF(0, 0.2, -d / 2 - 6.8), WOOD, M.WoodPlanks)
-	part(core, "PorchRoof", V(32, 1, 13.6), cf * CF(0, 17, -d / 2 - 6.4) * CFrame.Angles(rad(-14), 0, 0), B.roofs.red, M.RoofShingles)
+	part(core, "PorchRoof", V(32, 1, 13.6), cf * CF(0, 17, -d / 2 - 6.4) * CFrame.Angles(rad(-14), 0, 0), B.roofs.slate, M.RoofShingles)
 	local desk = part(core, "DeskTop", V(6, 0.5, 3.4), cf * CF(-24, 4.4, -d / 2 + 5), DARK, M.Wood)
 	part(core, "DeskBase", V(5.4, 3.2, 2.8), cf * CF(-24, 2.6, -d / 2 + 5), WOOD, M.WoodPlanks)
 	part(core, "Plans", V(3.6, 0.1, 2.4), cf * CF(-24, 4.7, -d / 2 + 5), rgb(120, 170, 220), M.SmoothPlastic)
@@ -509,7 +563,6 @@ function B.house(parent, C)
 	local cap4 = sub("Cap4")
 	part(cap4, "Ceiling", V(w, 0.6, d), cf * CF(0, h + 1.3, 0), rgb(196, 156, 110), M.WoodPlanks)
 	B.roof(cap4, cf, w, d, h + 1, o)
-	for _, x in { -17, 17 } do B.piece(cap4, "H_DORMER", cf * CF(x, h + 1 + d * 0.13, -d * 0.36), V(1.5, 1.4, 2)) end
 	for i, x in { -50.5, 50.5 } do
 		local g, s, wh = sub("Level" .. (i + 1)), x > 0 and 1 or -1, 16
 		local c, ww, wd = cf * CF(x, 0, 0), 36, 44
@@ -520,7 +573,7 @@ function B.house(parent, C)
 		B.wall(g, c, s * ww / 2, -wd / 2, s * ww / 2, wd / 2, 1, wh, V(s, 0, 0), windows(wd, 4.5), o)
 		part(g, "Ceiling", V(ww, 0.6, wd), c * CF(0, wh + 1.3, 0), rgb(196, 156, 110), M.WoodPlanks)
 		B.chandelier(g, c * CF(0, wh + 1, 0), 46)
-		B.roof(g, c, ww, wd, wh + 1, { roof = "red", pitch = 0.2 }, s < 0 and 3 or 0, s > 0 and 3 or 0)
+		B.roof(g, c, ww, wd, wh + 1, { roof = "slate", pitch = 0.2, wall = "siding", trim = o.trim }, s < 0 and 3 or 0, s > 0 and 3 or 0)
 	end
 	local up, y = sub("Level4"), 24
 	B.upperFloor(up, cf, w, d, y, H.stairs.x0, 15, H.stairs.z0 + 1, o)
@@ -532,7 +585,6 @@ function B.house(parent, C)
 	part(up, "Ceiling", V(w, 0.6, d), cf * CF(0, 42.3, 0), rgb(196, 156, 110), M.WoodPlanks)
 	for _, x in { -16, 16 } do B.chandelier(up, cf * CF(x, 42, -4), 50) end
 	B.roof(up, cf, w, d, 42, o)
-	for _, x in { -17, 17 } do B.piece(up, "H_DORMER", cf * CF(x, 42 + d * 0.13, -d * 0.36), V(1.5, 1.4, 2)) end
 	root.WorldPivot = cf
 	root.Parent = parent
 	return root

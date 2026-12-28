@@ -319,7 +319,7 @@ end
 
 local debris = game:GetService("Debris")
 local tween = game:GetService("TweenService")
-local nextMark, nextCase, nextMist = 0, 0, 0
+local nextCase = 0
 local function chip(name, size, color, cf, lifetime)
 	local p = Instance.new("Part")
 	p.Name, p.Size, p.Color, p.CFrame = name, size, color, cf
@@ -329,28 +329,93 @@ local function chip(name, size, color, cf, lifetime)
 	return p
 end
 
-function G.impact(pos, dir, head)
-	if G.bloodOff or not seen(pos) then return end
-	local now = os.clock()
-	if now < nextMist and not head then return end
-	nextMist = now + 0.055
-	local red = rgb(175, 46, 64)
-	G.emit(pos, head and 7 or 4, {tex="soft", color=red, solid=true, dir=-dir, speed={5,13}, spread=56, fall=30, size={0.24,0.04}, life={0.16,0.32}})
+-- BLOOD ---------------------------------------------------------------------------
+-- Drops fly out, fall and leave a splat where they land. A kill also leaves a pool. "Zombie blood" in Quests, Settings turns it all off.
+local RED, DEEP = rgb(158, 14, 20), rgb(96, 8, 14)
+local drops, spare, stains = {}, {}, {}
+local floorParams
+local function floorAt(pos: Vector3): RaycastResult?
+	if not floorParams then
+		floorParams = RaycastParams.new()
+		floorParams.FilterType, floorParams.RespectCanCollide = Enum.RaycastFilterType.Include, true
+		floorParams.FilterDescendantsInstances = { workspace.Terrain, workspace:WaitForChild("Map"), workspace:WaitForChild("Farm") }
+	end
+	local r = workspace:Raycast(pos + V(0, 2, 0), V(0, -40, 0), floorParams)
+	return r and r.Material ~= Enum.Material.Water and r or nil
+end
+local function stain(at: Vector3, normal: Vector3, size: number, life: number, grow: number)
+	if #stains >= 70 then
+		local old = table.remove(stains, 1)
+		if old.Parent then old:Destroy() end
+	end
+	local p = Instance.new("Part")
+	p.Name, p.Shape, p.Material, p.Color = "Blood", Enum.PartType.Cylinder, Enum.Material.SmoothPlastic, DEEP:Lerp(RED, math.random() * 0.5)
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Reflectance = true, false, false, false, false, 0.05
+	-- each stain sits a hair higher or lower, so that they never flicker over one another
+	local thick = 0.05 + math.random() * 0.06
+	local wide = size * (0.75 + math.random() * 0.5)
+	p.CFrame = CFrame.lookAlong(at + normal * 0.02, normal) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.random() * 6.28, 0, 0)
+	p.Size = V(thick, size * 0.25, wide * 0.25)
+	p.Parent = bin
+	table.insert(stains, p)
+	tween:Create(p, TweenInfo.new(grow, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = V(thick, size, wide) }):Play()
+	tween:Create(p, TweenInfo.new(1.5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, life), { Transparency = 1 }):Play()
+	debris:AddItem(p, life + 1.6)
+end
+local function drop(pos: Vector3, vel: Vector3, size: number, ground: RaycastResult?)
+	if #drops > 110 then return end
+	local p = table.remove(spare)
+	if not p then
+		p = Instance.new("Part")
+		p.Name, p.Shape, p.Material = "BloodDrop", Enum.PartType.Ball, Enum.Material.SmoothPlastic
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	end
+	p.Size, p.Color, p.Position, p.Parent = Vector3.one * size, RED:Lerp(DEEP, math.random()), pos, bin
+	table.insert(drops, { part = p, pos = pos, vel = vel, size = size, ground = ground, born = os.clock() })
+end
+RunService.PreRender:Connect(function(dt)
+	if #drops == 0 then return end
+	local parts, frames = {}, {}
+	for i = #drops, 1, -1 do
+		local d = drops[i]
+		d.vel -= V(0, 70 * dt, 0)
+		d.pos += d.vel * dt
+		local g = d.ground
+		local under = g and (d.pos - g.Position):Dot(g.Normal) <= 0
+		if under or os.clock() - d.born > 1.6 then
+			if under and math.random() < (G.lowParticles and 0.2 or 0.55) then stain(d.pos - g.Normal * (d.pos - g.Position):Dot(g.Normal), g.Normal, d.size * (2.5 + math.random() * 3), 7, 0.12) end
+			d.part.Parent = nil
+			table.insert(spare, d.part)
+			table.remove(drops, i)
+		else
+			table.insert(parts, d.part)
+			table.insert(frames, CFrame.new(d.pos))
+		end
+	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+end)
+-- pos: where it was hit. dir: which way the blow went. n: 1 for a hit, 2 for a headshot, 3 for a kill
+function G.blood(pos: Vector3, dir: Vector3, n: number)
+	if G.bloodOff or (pos - eye()).Magnitude > 160 then return end
+	local few = G.lowParticles
+	-- a puff that hangs where the shot landed, and a spray out of the back
+	G.emit(pos, 2 + n * 2, { tex = "smoke", color = RED, to = DEEP, solid = true, dir = dir, speed = { 1, 7 }, spread = 60, size = { 0.9 + n * 0.35, 2 + n * 1.1 }, life = { 0.3, 0.6 } })
+	G.emit(pos, 4 + n * 4, { tex = "spray", color = RED, to = DEEP, solid = true, dir = dir, speed = { 10, 26 }, spread = 32, size = { 0.9 + n * 0.3, 0.3 }, life = { 0.2, 0.45 }, fall = 40, long = 0.6 })
+	local ground = floorAt(pos)
+	for _ = 1, (few and 2 or 5) * n do
+		local out = dir * (6 + math.random() * 14) + V(math.random() - 0.5, math.random() * 0.9, math.random() - 0.5) * (12 + n * 5)
+		drop(pos, out, 0.18 + math.random() * (0.2 + n * 0.07), ground)
+	end
+end
+function G.pool(pos: Vector3, size: number)
+	if G.bloodOff or (pos - eye()).Magnitude > 200 then return end
+	local r = floorAt(pos + V(0, 2, 0))
+	if not r then return end
+	stain(r.Position, r.Normal, size, 14, 1.6)
 	if G.lowParticles then return end
-	G.emit(pos, 1, {tex="smoke", color=red, solid=true, dir=-dir, speed={2,4}, spread=30, size={0.55,1.65}, life={0.18,0.29}})
-	if now < nextMark or (eye()-pos).Magnitude > 90 then return end
-	nextMark = now + 0.24
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = {workspace.Terrain, workspace:FindFirstChild("Map")}
-	local r = workspace:Raycast(pos, dir*4 - V(0,8,0), params)
-	if not r or r.Material == Enum.Material.Water then return end
-	local cf = CFrame.lookAt(r.Position + r.Normal*0.025, r.Position+r.Normal)
-	for i=1,3 do
-		local w = i==1 and 0.42 or 0.14
-		local p = chip("Ink", V(w,w*0.7,0.04), rgb(118,30,48), cf*CFrame.new((i-1)*0.22, i==2 and 0.2 or 0,0), 2)
-		p.Shape, p.Transparency = Enum.PartType.Ball, 0.26
-		tween:Create(p,TweenInfo.new(0.8,Enum.EasingStyle.Linear,Enum.EasingDirection.Out,0,false,0.9),{Transparency=1}):Play()
+	for _ = 1, 4 do
+		local a = math.random() * 6.28
+		stain(r.Position + V(math.cos(a), 0, math.sin(a)) * size * (0.4 + math.random() * 0.4), r.Normal, size * (0.2 + math.random() * 0.25), 12, 0.8)
 	end
 end
 

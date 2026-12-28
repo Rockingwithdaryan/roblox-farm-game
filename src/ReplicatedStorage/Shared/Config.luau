@@ -289,7 +289,7 @@ C.Zombies = {
 	shadow = { name = "Shadow", hp = 30, speed = 24, damage = 24, rate = 1, coins = 18, scale = 1, reach = 5, height = 5.6, from = 3 },
 	crawler = { name = "Crawler", hp = 50, speed = 13, damage = 9, rate = 1, coins = 11, scale = 1, reach = 5, height = 2.4, from = 2 },
 	-- fuse: a player this close sets it off. It stops, swells for fuseTime seconds, then blows up (blast is the radius)
-	bloater = { name = "Bloater", tint = rgb(150, 220, 90), plain = true, hp = 45, speed = 9, damage = 14, burst = 45, rate = 1.8, coins = 30, scale = 1, reach = 5, height = 6.4, from = 4, blast = 16, fuse = 9, fuseTime = 1.1 },
+	bloater = { name = "Bloater", tint = rgb(150, 220, 90), plain = true, hp = 90, speed = 9, damage = 14, burst = 45, rate = 1.8, coins = 30, scale = 1, reach = 5, height = 6.4, from = 4, blast = 16, fuse = 9, fuseTime = 1.1 },
 	-- THE SPECIAL ONES
 	-- look: borrows another zombie's body and habits. tint: washes it in a color
 	husk = { name = "Halden Husk", look = "walker", tint = rgb(108, 124, 92), hp = 230, speed = 9, damage = 16, rate = 1.3, coins = 32, scale = 1, reach = 5, height = 6, from = 5, armor = true },

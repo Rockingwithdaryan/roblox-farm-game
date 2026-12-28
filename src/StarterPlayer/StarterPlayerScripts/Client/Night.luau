@@ -409,7 +409,8 @@ local function shoot()
 					local to = z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.5, 0) - from.Position
 					if to.Magnitude < d.range + z.rig.size.X * 0.4 and to.Unit:Dot(from.LookVector) > (d.cleave and 0.2 or 0.45) and #struck < (d.cleave or 3) then
 						table.insert(struck, { tonumber(z.root.Name), false })
-						Fx.burst(z.cf.Position + Vector3.new(0, 3, 0), Color3.fromRGB(126, 160, 96), 7, 22, 0.45)
+						z.bled = os.clock()
+						Glow.blood(z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.6, 0), from.RightVector * (combo % 2 == 0 and 0.8 or -0.8) + from.LookVector * 0.4, 2)
 					end
 				end
 			end
@@ -453,11 +454,11 @@ local function shoot()
 				local head = r.Instance:GetAttribute("Limb") == "head"
 				headshot = headshot or head
 				table.insert(hits, { id, head })
-				Glow.impact(r.Position, dir, head)
+				Glow.blood(r.Position, dir, head and 2 or 1)
 				local puppet = Puppets.live[workspace.Zombies:FindFirstChild(tostring(id))]
 				if puppet then
 					puppet.hitSide = math.clamp(puppet.cf.RightVector:Dot(dir) * 14, -12, 12)
-					puppet.flinch = 1
+					puppet.flinch, puppet.bled = 1, os.clock()
 				end
 				Glow.hit(r.Position, head and Color3.fromRGB(255, 220, 110) or d.color, head and 0.9 or 0.25)
 				left -= 1

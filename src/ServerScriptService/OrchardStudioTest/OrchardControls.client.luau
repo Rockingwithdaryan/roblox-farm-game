@@ -46,6 +46,7 @@ local toggle=button(90,"Hacks • OFF")
 local build=button(133,"Test turrets")
 local mix=button(176,"Mix seeds")
 local horde=button(305,"12 zombies • V")
+local arena=button(348,"Go to arena")
 -- Flight and super speed, for looking around the map in Studio. Z flies, C is super speed.
 local UIS=game:GetService("UserInputService")
 local FLY,FLY_FAST,RUN=140,340,130
@@ -75,6 +76,8 @@ local function setFly(on)
  show()
 end
 horde.Activated:Connect(function() event:FireServer("horde") end)
+-- turrets can only stand in the arena, so this saves the walk
+arena.Activated:Connect(function() if p.Character then p.Character:PivotTo(CFrame.lookAt(Vector3.new(70,8,20),Vector3.new(140,8,20))) end end)
 local function setFast(on) running=on show() end
 fly.Activated:Connect(function() setFly(not flying) end)
 fast.Activated:Connect(function() setFast(not running) end)
@@ -114,7 +117,7 @@ local function update(on)
  skins(on)
  toggle.Text=on and "Hacks • ON" or "Hacks • OFF"
  toggle.BackgroundColor3=on and Color3.fromRGB(29,113,76) or Color3.fromRGB(45,36,33)
- build.Visible=on mix.Visible=on horde.Visible=on place(on)
+ build.Visible=on mix.Visible=on horde.Visible=on arena.Visible=on place(on)
 end
 local d=p:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local kit=require(d.Kit)

@@ -516,6 +516,7 @@ return function()
 	ruins.build()
 	require(SS.Tools.Arrival:Clone()).build()
 	require(SS.Tools.Homestead:Clone()).build()
+	require(SS.Tools.Settlement:Clone()).build() -- the town's present look, over the older one above
 	local n = 0
 	for _, d in workspace:GetDescendants() do if d:IsA("BasePart") then n += 1 end end
 	return "parts " .. n .. ", nature " .. placed .. ", blossom clusters " .. #tips

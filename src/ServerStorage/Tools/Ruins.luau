@@ -577,7 +577,7 @@ function R.build()
 	for _, q in patches do
 		R.tile(out, CFrame.lookAt((q[1] + q[2]) / 2, q[2]) * CF(0, 0.2, 0), 21, (q[2] - q[1]).Magnitude + 0.3)
 	end
-	R.town(out)
+	require(game.ServerStorage.Tools.Settlement:Clone()).paving(out, P.Town)
 	out.Parent = map
 	require(game.ServerStorage.Tools.Sites:Clone()).build()
 	return "wrecks " .. count .. ", parts " .. #out:GetDescendants() .. ", road parts " .. #roads:GetChildren()

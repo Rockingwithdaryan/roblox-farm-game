@@ -311,7 +311,7 @@ function T.start()
 	task.spawn(function()
 		while true do
 			task.wait(0.1)
-			if Z.count > 0 then
+			if Z.count > 0 or os.clock() < (Z.drill or 0) then -- drill: the Studio panel's test zombies, by day
 				local now = os.clock()
 				for _, t in table.clone(T.list) do
 					if now >= t.next then

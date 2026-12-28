@@ -62,5 +62,13 @@ Q.Notes = {
 	fair = { "Inside a prize bear", "My brother won me this before the lights went out. He says the ground is singing. He wants to go and see where it's coming from. I told him to wait for Mom." },
 	drivein = { "On the back of a ticket", "They kept the film running so the kids wouldn't look outside. It was a comedy. I still remember them laughing." },
 	hospital = { "Nurse's chart, bed 9", "Patient has no pulse and keeps asking for the tree. All of them do. They aren't angry. They are homesick." },
+	suburb = { "Stuck to a fridge", "Kids, if you get home before me: lock the door, fill the bath with water, and stay together. Do NOT go to the hill, even if it sounds like me calling. I love you. The soup is in the blue pot." },
+	motel = { "Room 5, on the back of a menu", "Eleven of us now. The old man in room 2 says the dead only walk toward the tree, never away from it. So we sleep on the far side of the building. It has worked for nine nights." },
+	store = { "Night manager's log", "Shelves empty by noon. By four they were fighting over batteries. At six a girl came in, paid for one packet of seeds, and said thank you. I have thought about her every day since." },
+	heights = { "Foreman's radio, last entry", "From up here you can see all of it. The brown runs out from Ashfall in straight lines, like roots. Every line goes to the same two places. I'm not coming down until somebody explains that to me." },
+	ship = { "Captain's log, the Marigold", "The sea left at 9:14. It did not go out, it LEFT. We carry timber for Halden, forty crates, no questions. Tonight something in the hold is singing, and my crew are singing with it." },
+	convoy = { "Dropped in the mud", "They ordered us to stop anyone going to the hill. Then my own sister walked up to the barrier. She had flowers. I painted one on the tank after, so there'd be something here that wasn't a gun." },
+	school = { "Room 3, in crayon", "Mrs. Pell says the bus is coming. We made a map so the bus can find us. I drew the pink tree because it is the only one that still has leaves." },
+	station = { "Dr. S., research diary", "Graft 31 took. One branch, eleven blossoms. It lives only while the real tree lives. We never made a second tree. We only made a second wound. I am taking a cutting and I am going home to look after the first." },
 }
 return Q
