@@ -22,12 +22,11 @@ Written by Claude on 2026-12-28. Read `AGENTS.md` first: it explains the whole g
 
 - Map: opening, picking a place, tracking it, zoom. Compass by day and by night. Build mode: placing several in a row, moving, upgrading to the top, the view from above. All ten new mini boss attacks and the angry half.
 
-- The 68 Forge GUI models: guns in hand, reloads of the revolver, pistol, launcher, AK and sawed-off, skins, the five mini bosses' attacks, all zombie kinds, the plants firing, upgrade gear, crates, townsfolk, the depot.
+- After the old models were put back: all 31 guns get their moving pieces, reloads of the AK and the Deputy, all five mini bosses attacking, a test horde, ten turrets and wild plants, the crate menu, Marla's wave and the shop displays.
 - Night 5 through to dawn with the Harvest King, and night 10 until the Rootbound Warden was beaten, both shortened to two waves for the test. About 41 frames a second with 42 zombies, 54 with 27.
 
 ## Not checked yet
 
-1. The new models on a weaker computer or a phone: they have many more triangles than the old ones. Every one of the 34 weapons' reloads and sights (about ten were looked at closely).
 
 1. Taking a box weapon in hand with E when both primary slots are full. Loading a real older save. Mini bosses against placed turrets, and with several players. Balance of the mini bosses and new guns for a normal player.
 1. Snapjaw swallowing a weakened normal zombie. It bites, but no swallow was seen. Shooting a bloater at its new 90 health (it was 45): it should not burst at once.
@@ -37,7 +36,7 @@ Written by Claude on 2026-12-28. Read `AGENTS.md` first: it explains the whole g
 
 Optional: the five `CC_` field caches in `Assets` are meant as looks for the chests in the ruins (`Farm.setupChests`). They are not used yet.
 
-The Forge GUI models are in the game (see `AGENTS.md`). Use new ones only after the owner has approved them.
+The owner took the Forge GUI models out again (see `AGENTS.md`). Use new models only after the owner has approved them.
 
 ## After each finished step
 

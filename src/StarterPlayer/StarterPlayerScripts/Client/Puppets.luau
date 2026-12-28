@@ -44,14 +44,6 @@ local function build(key: string)
 			local piece = limb:FindFirstChildWhichIsA("BasePart", true).Name:match("_(%a+)$")
 			kind = piece or kind
 		end
-		-- a model can say where a limb turns, measured from its pivot
-		local own = limb:GetAttribute("Joint")
-		if own then joint = inv * (model:GetPivot() * own) end
-		local rest = limb:GetAttribute("OldRest")
-		if rest then
-			rig.old = rig.old or {}
-			rig.old[kind] = { rest = rest, now = joint }
-		end
 		rig.limbs[kind] = { joint = CFrame.new(joint), back = CFrame.new(-joint) }
 		for _, d in limb:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -127,21 +119,7 @@ local function titanPose(p, base: CFrame, now: number, dt: number, parts, frames
 			root = base * l.joint * move[limb] * l.back
 		end
 		table.insert(parts, part)
-		local old = p.rig.old and p.rig.old[limb]
-		if old then
-			-- the clips were made for the first models: play the same turns around this model's own joints
-			local t0 = p.rig.old.torso
-			local bend = (t0.rest * at.torso * t0.rest:Inverse()).Rotation
-			local m = (old.rest * at[limb] * old.rest:Inverse()).Rotation
-			local spine = CFrame.new(t0.now) * bend * CFrame.new(-t0.now)
-			if limb == "torso" then m = spine
-			else
-				local leg = limb == "legL" or limb == "legR"
-				m = CFrame.new(old.now) * (leg and m or bend:Inverse() * m) * CFrame.new(-old.now)
-				if not leg then m = spine * m end
-			end
-			table.insert(frames, root * m * p.rig.offsets[i])
-		else table.insert(frames, root * p.rig.offsets[i] * at[limb]) end
+		table.insert(frames, root * p.rig.offsets[i] * at[limb])
 	end
 end
 

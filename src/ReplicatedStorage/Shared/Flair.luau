@@ -16,8 +16,6 @@ function F.paint(model, id: string?, motes: boolean?)
 		for _, d in model:GetDescendants() do
 			if d:IsA("MeshPart") or d:IsA("PartOperation") then
 				d.TextureID = ""
-				local skin = d:FindFirstChildOfClass("SurfaceAppearance")
-				if skin then skin:Destroy() end
 				if d:IsA("PartOperation") then d.UsePartColor = true end
 				d.Color, d.Material, d.MaterialVariant = Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, k.variant
 				if not big or d.Size.Magnitude > big.Size.Magnitude then big = d end
@@ -39,8 +37,6 @@ function F.paint(model, id: string?, motes: boolean?)
 	for _, d in model:GetDescendants() do
 		if d:IsA("MeshPart") or d:IsA("PartOperation") then
 			local trim = moving[d.Name]
-			local skin = d:FindFirstChildOfClass("SurfaceAppearance")
-			if skin then skin:Destroy() end
 			if d:IsA("MeshPart") or d:IsA("PartOperation") then pcall(function() d.TextureID = "" end) end
 			if d:IsA("PartOperation") then d.UsePartColor = true end
 			d.Color = trim and k.trim or k.body

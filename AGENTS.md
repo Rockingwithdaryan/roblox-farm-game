@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-27 (Claude)
 
-The place saved on Roblox is version 98 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 100 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -71,16 +71,9 @@ If a gun can't be cut, it stays in one piece and the game still works.
 
 The arms are copies of the player's own character (`ownArms` in `Client.Night`), with its skin and shirt, so there is no separate hand model. The axe is held upright by its handle. Its three blows go right to left, left to right, then overhead.
 
-## Forge GUI models
+## Forge GUI models (taken out)
 
-The owner approved 68 models made with Forge GUI: all 34 weapons, the five mini bosses, the five crates, five townsfolk (Marla, Osric, Pell, Sorrel, Wren), six zombies and 13 plants. They are in `Assets` under the old names. The old ones are in `ServerStorage.ReplacedArt.BeforeForge`. Never use a new Forge GUI model before the owner has seen it and said yes.
-
-- Weapons are separate parts (`body`, `mag`, `slide` and so on, each with `At` and `Box`), so `GunParts` no longer cuts them. If you scale a weapon, scale `At` and `Box` too.
-- Limbs can carry a `Joint` attribute (Vector3, from the model's foot): the point they turn around. Arms need it a little inside the shoulder, or they come loose when raised.
-- The mini bosses' limbs also have `OldRest`. `Client.Puppets` uses it to play the clips baked for the first models around the new joints.
-- Wildbloom plants (`B_`) are made of named parts (`Upper`, `Jaw`, `Rotor`, `Coils`...) that turn around their `Turn` attribute.
-- Not replaced: Bram, Juniper, the bloater, the chili, sunflower and pumpkin turrets, the rare turrets (`TR_`) and the two night bosses.
-- Displays in the world (smithy wall, prize stands, farm sign, depot) are copies. After replacing a model, rebuild or swap those too.
+On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old models back. The old ones are in `Assets` again and the code is as it was before. The Forge GUI ones are kept in `ServerStorage.ReplacedArt.ForgeGUI` and the game doesn't use them. Don't put any back unless the owner asks. They need code that was removed: commit `231e675` has it, and version 98 of the place has them working.
 
 ## Ashfall models
 

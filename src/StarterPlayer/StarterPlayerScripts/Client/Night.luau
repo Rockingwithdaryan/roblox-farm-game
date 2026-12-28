@@ -148,7 +148,7 @@ local function makeReload(id: string, empty: boolean, shells: number)
 		-- the trigger hand works the bolt while the other hand swaps the magazine
 		local up = CF(-0.5, 0.85, -0.35) * turn(20, 26, -46)
 		local m = at.mag or g + V(0, -0.1, -0.65)
-		local well, handle = m + V(-0.03, -0.2, 0), at.bolt and at.bolt + V(0, -0.24, 0.05) or g + V(0.2, 0.08, -0.35)
+		local well, handle = m + V(-0.03, -0.2, 0), g + V(0.2, 0.08, -0.35)
 		local out = well + V(-0.03, -0.6, 0.05)
 		o.mag, o.well = { 0.36, 0.7 }, well
 		o.gun = { { 0, STILL }, { 0.1, CF(0, 0.08, 0.1) * turn(6, 4, 12) }, { 0.2, CF(0, 0.05, 0.2) * turn(9, 4, 14) }, { 0.31, up }, { 0.36, up }, { 0.4, up * turn(-5, 0, 4) }, { 0.5, up * turn(3, -2, -3) }, { 0.6, up }, { 0.66, up * CF(0, 0.1, 0) * turn(5, 0, 0) }, { 0.7, up }, { 0.78, CF(0, 0.06, 0.18) * turn(8, 4, 14) }, { 0.86, CF(0, 0.05, 0) * turn(4, 3, 10) } }
@@ -346,7 +346,7 @@ local function buildView(id)
 		left = arm("left", -0.15, -size.Z * 0.16)
 	end
 	-- a pistol magazine is hidden inside the grip, so only its foot belongs to the model. This is the rest of it
-	if where.mag and style[id] == "pistol" and box.mag.Y < 0.6 then
+	if where.mag and style[id] == "pistol" then
 		local tube = Instance.new("Part")
 		tube.Material, tube.Color, tube.Size, tube.Parent = Enum.Material.Metal, Color3.fromRGB(58, 60, 66), V(0.17, 0.62, 0.24), model
 		add(tube, CF(where.mag + V(0, 0.33, -0.13)) * turn(-20, 0, 0), "mag")
@@ -786,7 +786,7 @@ function Night.start()
 				local back = math.sin(t * math.pi)
 				if view.at.lever then levered(back)
 				elseif style[Night.held] == "shells" then left, piece.pump = CF(left.Position + V(0, 0, 0.45 * back)) * left.Rotation, CF(0, 0, 0.45 * back)
-				else piece.bolt = CF(0, 0, 0.55 * back) right = CF(right.Position:Lerp((view.at.bolt and view.at.bolt + V(0, -0.08, 0.05) or view.grip + V(0.2, 0.24, -0.35)) + V(0, 0, 0.6 * back), math.min(1, back * 2.2))) * right.Rotation end
+				else piece.bolt = CF(0, 0, 0.55 * back) right = CF(right.Position:Lerp(view.grip + V(0.2, 0.24, -0.35 + 0.6 * back), math.min(1, back * 2.2))) * right.Rotation end
 				cf *= CF(0, -0.03 * back, 0.08 * back) * turn(4 * back, 0, -9 * back)
 				if not view.cycled then view.cycled = true Kit.sound("click", nil, 0.6) end
 			elseif t >= 1 then view.cycled = false end

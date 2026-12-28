@@ -142,9 +142,7 @@ local function headOf(model)
 		for i,p in parts do
 			local key=p.Parent.Name
 			local center=offsets[i].Position
-			local turn=p:GetAttribute("Turn") -- newer models say where each piece turns, measured from the foot
-			if turn then center=(turn-Vector3.yAxis*height)*(model:GetScale()/RS.Assets[prefix]:GetScale())
-			elseif key=="Upper" or key=="Lower" then center=Vector3.new(0,3.03-height,0.263)
+			if key=="Upper" or key=="Lower" then center=Vector3.new(0,3.03-height,0.263)
 			elseif key=="Jaw" then center=Vector3.new(0,2.616-height,0)
 			elseif key=="Wisps" then center=Vector3.zero end
 			h.pivots[i]=CFrame.new(center)
