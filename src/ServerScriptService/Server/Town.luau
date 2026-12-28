@@ -279,7 +279,7 @@ function calls.shed(plr, action, id)
 	local d = action == "build" and type(id) == "string" and C.Shed[id]
 	if not d then return false end
 	local level = State:GetAttribute("Shed_" .. id) or 0
-	local cost = C.ShedCosts[level + 1]
+	local cost = C.shedCost(id, level)
 	if not cost then return false, "This project is finished" end
 	if Data.count(plr, "scrap") < cost.scrap then return false, "Not enough scrap. Strip the wrecks along the roads" end
 	if not Data.spend(plr, cost.coins) then return false, "Not enough coins" end
@@ -296,7 +296,8 @@ function Town.applyPerks(plr)
 	local p, char = Data.get(plr), plr.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not p or not hum then return end
-	local max = p.perks.ironroot and 175 or 100
+	local max = 100
+	for id, d in C.Perks do if d.health and p.perks[id] then max += d.health end end
 	if hum.MaxHealth ~= max then hum.MaxHealth = max hum.Health = max end
 end
 

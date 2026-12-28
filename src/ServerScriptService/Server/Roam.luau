@@ -91,7 +91,7 @@ local function step(z, dt, now, people)
 					-- stepping back in time dodges the blow
 					if z.dead or prey.hum.Health <= 0 or not prey.hum.RootPart then return end
 					if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + V(0, 4, 0), prey.pos) elseif flat(prey.hum.RootPart.Position - z.pos).Magnitude > def.reach + 5 then return end
-					prey.hum:TakeDamage(def.damage)
+					prey.hum:TakeDamage(z.damage)
 					prey.plr:SetAttribute("HitAt", now)
 					Net.Fx:FireClient(prey.plr, "Hurt", z.pos)
 				end)

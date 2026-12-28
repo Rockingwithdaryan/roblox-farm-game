@@ -23,7 +23,8 @@ local function show(t)
 	t.up.ObjectText = t.def.name .. C.TurretRank[t.level]
 	t.fix.ObjectText = t.up.ObjectText
 	if t.level < C.TurretMaxLevel then
-		t.up.ActionText = "Upgrade: " .. t.def.need .. " " .. C.Crops[t.def.crop].name .. " + " .. t.def.coins * t.level .. "c"
+		local need, coins = C.turretUpgrade(t.def, t.level)
+		t.up.ActionText = "Upgrade: " .. need .. " " .. C.Crops[t.def.crop].name .. " + " .. coins .. "c"
 	end
 	t.up.Enabled = t.level < C.TurretMaxLevel
 	t.fix.ActionText = t.hp < T.maxHP(t) - 1 and "Repair (1 " .. C.Crops[t.def.crop].name .. ")" or "Pack up"
@@ -53,6 +54,8 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 	local t = { id = id, def = def, pos = Vector3.new(pos.X, C.Ground, pos.Z), yaw = yaw, level = level, model = m, next = 0, height = size.Y }
 	t.hp = hp or T.maxHP(t)
 	local base = m:FindFirstChild("base") and m.base:FindFirstChildWhichIsA("BasePart", true) or m:FindFirstChildWhichIsA("BasePart", true)
+	local acts = {}
+	t.acts = acts
 	local function prompt(key, pad, hold, offset)
 		local p = Instance.new("ProximityPrompt")
 		p.ObjectText, p.KeyboardKeyCode, p.GamepadKeyCode = def.name, key, pad
@@ -65,15 +68,15 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 	end
 	t.up = prompt(Enum.KeyCode.E, Enum.KeyCode.ButtonX, 0.3, 0)
 	t.fix = prompt(Enum.KeyCode.F, Enum.KeyCode.ButtonY, 0.5, -75)
-	t.up.Triggered:Connect(function(plr)
+	function acts.up(plr)
 		if t.gone or t.level >= C.TurretMaxLevel then return end
-		local coins = def.coins * t.level
+		local need, coins = C.turretUpgrade(def, t.level)
 		local p = Data.get(plr)
 		if not p then return end
-		if Data.count(plr, crop) < def.need or p.coins < coins then
-			return Data.toast(plr, "Needs " .. def.need .. " " .. C.Crops[crop].name .. " and " .. coins .. " coins", "bad")
+		if Data.count(plr, crop) < need or p.coins < coins then
+			return Data.toast(plr, "Needs " .. need .. " " .. C.Crops[crop].name .. " and " .. coins .. " coins", "bad")
 		end
-		Data.take(plr, crop, def.need)
+		Data.take(plr, crop, need)
 		Data.spend(plr, coins)
 		t.level += 1
 		t.hp = T.maxHP(t)
@@ -81,10 +84,11 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 		show(t)
 		Data.toast(plr, def.name .. " is now" .. C.TurretRank[t.level], "good")
 		Net.Fx:FireAllClients("LevelUp", t.pos)
-	end)
-	t.fix.Triggered:Connect(function(plr)
+		return true
+	end
+	function acts.fix(plr, pack)
 		if t.gone then return end
-		if t.hp < T.maxHP(t) - 1 then
+		if t.hp < T.maxHP(t) - 1 and not pack then
 			if not Data.take(plr, crop, 1) then return Data.toast(plr, "Needs 1 " .. C.Crops[crop].name, "bad") end
 			t.hp = math.min(T.maxHP(t), t.hp + T.maxHP(t) * 0.5)
 			show(t)
@@ -100,7 +104,10 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, hp: number?
 				Data.toast(plr, "Packed up. Most of the parts were returned")
 			end
 		end
-	end)
+		return true
+	end
+	t.up.Triggered:Connect(function(plr) acts.up(plr) end)
+	t.fix.Triggered:Connect(function(plr) acts.fix(plr) end)
 	m.Parent = folder
 	table.insert(T.list, t)
 	show(t)
@@ -128,6 +135,25 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	Data.take(plr, id, def.need)
 	T.add(id, pos, yaw, 1)
 	return true, def.name .. " planted"
+end
+
+-- Build mode: what can be done to a turret that stands already. what: up, fix, pack or move
+function T.manage(plr, model, what: string, pos: Vector3?, yaw: number?)
+	local t = nil
+	for _, o in T.list do if o.model == model then t = o end end
+	if not t or State:GetAttribute("Phase") ~= "Day" then return false end
+	if what == "up" then return t.acts.up(plr) == true end
+	if what == "fix" then return t.hp < T.maxHP(t) - 1 and t.acts.fix(plr) == true end
+	if what == "pack" then return t.acts.fix(plr, true) == true end
+	if what ~= "move" or typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or yaw ~= yaw then return false end
+	local ok, why = C.canPlace(pos)
+	if not ok then return false, why end
+	for _, o in T.list do
+		if o ~= t and (Vector3.new(pos.X, C.Ground, pos.Z) - o.pos).Magnitude < C.TurretSpacing then return false, "Too close to another turret" end
+	end
+	remove(t)
+	T.add(t.id, pos, yaw, t.level, t.hp)
+	return true, t.def.name .. " moved"
 end
 
 function T.nearest(pos, radius)

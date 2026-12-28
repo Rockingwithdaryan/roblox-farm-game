@@ -13,7 +13,7 @@ local make, col = Kit.make, Kit.color
 
 local Menus = {}
 local current, redraw, anchor = nil, nil, nil
-local roaming = { bag = true, quests = true, crates = true, odds = true, looks = true, relics = true, robux = true } -- menus that stay open while walking
+local roaming = { bag = true, quests = true, crates = true, odds = true, looks = true, relics = true, robux = true, map = true } -- menus that stay open while walking
 
 -- The one window every menu uses. The sign hangs over its top edge. Most menus fill the list; quests and crates draw on the canvas.
 local SMALL = Vector2.new(760, 530)
@@ -50,7 +50,7 @@ local function clear()
 	for _, c in list:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
 	canvas:ClearAllChildren()
 end
-local SIGNS = { bag = "icon_bag", quests = "icon_quests", crates = "icon_key", odds = "icon_key", looks = "icon_petal", relics = "icon_weapon", robux = "icon_shop", depot = "icon_bus", mystery = "icon_weapon", feed = "icon_tree", build = "icon_turret", market = "icon_sell", sell = "icon_sell", shed = "icon_workshop" }
+local SIGNS = { map = "icon_map", bag = "icon_bag", quests = "icon_quests", crates = "icon_key", odds = "icon_key", looks = "icon_petal", relics = "icon_weapon", robux = "icon_shop", depot = "icon_bus", mystery = "icon_weapon", feed = "icon_tree", build = "icon_turret", market = "icon_sell", sell = "icon_sell", shed = "icon_workshop" }
 
 -- size: set for menus that draw their own page on the canvas
 local function show(id: string, name: string, text: string, draw, size: Vector2?)
@@ -192,26 +192,8 @@ local function mixes()
 end
 local function tint(r, color) Kit.Art.apply(r:FindFirstChildOfClass("Frame").Art, "slot_rarity", 0.5).ImageColor3 = color end
 Menus.tint = tint
-local function mixRow(id)
-	local d = C.turret(id)
-	tint(row(Look.key(id), d.name .. (Kit.count(id) > 1 and "  x" .. Kit.count(id) or ""), string.format("%s. %d damage, %d health, %d range", d.powerText, d.damage, d.hp, d.range), {
-		{ text = "Place", w = 110, color = col.honey, fn = function() Menus.close() Day.place("turret", id) end },
-	}), d.tier.color)
-end
-
-function Menus.build()
-	show("build", "Turret Workbench", "Turrets planted: " .. Kit.State:GetAttribute("Turrets") .. " of " .. Kit.State:GetAttribute("TurretCap") .. ". Walk up to one later to upgrade or repair it.", function()
-		for _, id in mixes() do mixRow(id) end
-		for _, id in C.CropOrder do
-			local d = C.Turrets[id]
-			local have = Kit.count(id)
-			local ok = have >= d.need and Kit.profile.coins >= d.coins
-			row("T_" .. id:upper(), d.name, d.desc .. "\n" .. have .. "/" .. d.need .. " " .. C.Crops[id].name .. " and " .. d.coins .. " coins", {
-				{ text = ok and "Place" or "Need more", w = 110, off = not ok, fn = function() Menus.close() Day.place("turret", id) end },
-			})
-		end
-	end)
-end
+Menus.mixes = mixes
+-- Menus.build, the turret panel, is in Client.Build
 
 -- The workshop in the shed: scrap projects for the whole farm.
 function Menus.shed()
@@ -219,8 +201,8 @@ function Menus.shed()
 		local have = Kit.count("scrap")
 		for _, id in C.ShedOrder do
 			local d, level = C.Shed[id], Kit.State:GetAttribute("Shed_" .. id) or 0
-			local cost = C.ShedCosts[level + 1]
-			local text = d.desc:format(math.floor(d.step * math.min(level + 1, #C.ShedCosts) * 100 + 0.5))
+			local cost = C.shedCost(id, level)
+			local text = d.desc:format(math.floor(d.step * math.min(level + 1, d.max or #C.ShedCosts) * 100 + 0.5))
 			if cost then text ..= "\n" .. have .. "/" .. cost.scrap .. " scrap and " .. cost.coins .. " coins" end
 			local ok = cost and have >= cost.scrap and Kit.profile.coins >= cost.coins
 			row(d.icon, d.name .. (level > 0 and "  Lv " .. level or ""), text, {
@@ -438,7 +420,7 @@ local function shop(id: string)
 			for _, item in C.PerkOrder do
 				local k = C.Perks[item]
 				local price = C.price(k.price, hearts)
-				row(({ ironroot = "icon_heart", quickpick = "icon_reload", swiftsap = "icon_run", greenthumb = "icon_plus" })[item], k.name, k.desc .. " Lasts forever.", { { text = p.perks[item] and "Owned" or "Drink " .. price, w = 120, off = p.perks[item] or p.coins < price, fn = function() ask("buy", id, item) end } })
+				row(({ ironroot = "icon_heart", heartwood = "icon_heart", goldroot = "icon_heart", quickpick = "icon_reload", swiftsap = "icon_run", greenthumb = "icon_plus" })[item], k.name, k.desc .. " Lasts forever.", { { text = p.perks[item] and "Owned" or "Drink " .. price, w = 120, off = p.perks[item] or p.coins < price, fn = function() ask("buy", id, item) end } })
 			end
 		elseif d.shop == "orders" then
 			local item, count, pay = Kit.State:GetAttribute("OrderItem"), Kit.State:GetAttribute("OrderCount"), Kit.State:GetAttribute("OrderCoins")
@@ -530,7 +512,7 @@ end
 function Menus.redraw() if redraw then redraw() end end
 function Menus.same(): boolean return false end -- set by Bag: nothing in the inventory changed
 function Menus.refresh()
-	if current == "bag" and Menus.same() then return end
+	if current == "bag" and Menus.same() or current == "map" then return end
 	if redraw then redraw() end
 end
 
@@ -566,7 +548,15 @@ function Menus.start()
 		b.Activated:Connect(fn)
 		return b
 	end
-	local bag = corner("Inventory", "B", "Up", "icon_bag", function() Menus.bag() end)
+	local bag = corner("Inventory", "I", "Up", "icon_bag", function() Menus.bag() end)
+	local build = corner("Build", "B", "Left", "icon_turret", function() Menus.toggleBuild() end)
+	local map = corner("Map", "M", "", "icon_map", function() Menus.map() end)
+	-- I also zooms Roblox's own camera, so that is stopped here
+	game:GetService("ContextActionService"):BindActionAtPriority("KeepZoom", function(_, state)
+		-- sinking the key also hides it from the input action, so the keyboard opens the inventory from here
+		if state == Enum.UserInputState.Begin and not Kit.hub() then Menus.bag() end
+		return Enum.ContextActionResult.Sink
+	end, false, 3000, Enum.KeyCode.I)
 	local weapon = corner("Weapon", "G", "Down", "icon_weapon", function() Kit.draw(true) end)
 	local extra = {}
 	for i, q in Menus.extra or {} do extra[i] = corner(q[1], q[2], "", q[5], q[4]) end
@@ -576,9 +566,10 @@ function Menus.start()
 		-- the depot has the shop, the farm has the bag and weapons
 		local hub, free = Kit.hub(), not Kit.armed()
 		bag.Visible, weapon.Visible = free and not hub, free and not hub
+		build.Visible, map.Visible = free and not hub, free and not hub
 		for _, b in extra do b.Visible = free and (hub or b.Name ~= "Shop") end
 		local up = 0
-		for _, b in { bag, weapon, table.unpack(extra) } do
+		for _, b in { bag, build, map, weapon, table.unpack(extra) } do
 			if b.Visible then b.Position = UDim2.new(1, 0, 1, -up) up += 56 end
 		end
 		if Kit.armed() or Kit.night() then Menus.close() endTalk() wheel.Visible = false end

@@ -76,4 +76,20 @@ P.Points = {
 	{ id = "school", danger = 2, chest = "SiteSchool", name = "Vale Elementary", sub = "Class was never dismissed", x = -300, z = -1075, r = 95, clear = { 76, 78 } },
 	{ id = "station", danger = 3, chest = "SiteStation", name = "Orchard Station", sub = "They tried to grow a tree of their own", x = 1262, z = -1455, r = 105, clear = { 92, 72 } },
 }
+-- THE MAP (Client.Atlas). The picture is four tiles looking straight down, north at the top: size is how many studs it reaches each way from the middle.
+-- Take the picture again when a lot of the land has changed. CODEX-GUIDE says how.
+P.Map = {
+	size = 1750,
+	tiles = { "rbxassetid://134352785752715", "rbxassetid://140383603772346", "rbxassetid://90814749283929", "rbxassetid://93424590345074" }, -- top left, top right, bottom left, bottom right
+	marks = {
+		{ id = "arena", name = "The Arena", sub = "The Heart Tree. Turrets stand here, and zombies come here at night", icon = "icon_tree", x = 0, z = 0 },
+		{ id = "farm", name = "Your Farm", sub = "Fields, your house, the workshop and the cauldron", icon = "icon_house", x = 425, z = -186 },
+		{ id = "town", name = "Mossbrook", sub = "Shops, the market, and people to befriend", icon = "icon_town", x = 1250, z = 0 },
+		{ id = "reed", name = "Reedwater", sub = "A quiet hamlet beside the lake", icon = "icon_water", x = 400, z = 960 },
+		{ id = "hollow", name = "Crystal Hollow", sub = "Glowing mushrooms and crystals", icon = "icon_petal", x = 0, z = -1225 },
+		{ id = "graves", name = "Graveyard", sub = "The old crypt still stands", icon = "icon_moon", x = 0, z = 1250 },
+		{ id = "ruins", name = "Old Ruins", sub = "A broken ring of stone", icon = "icon_star", x = -1210, z = 15 },
+		{ id = "mill", name = "Old Windmill", sub = "It has not turned in years", icon = "icon_gear", x = 430, z = -760 },
+	},
+}
 return P

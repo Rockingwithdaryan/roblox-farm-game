@@ -168,7 +168,7 @@ function calls.plot(plr, name, seed) return Farm.interact(plr, name, seed) end
 function calls.place(plr, kind, id, pos, yaw)
 	if typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or yaw ~= yaw or type(id) ~= "string" then return false end
 	local char = plr.Character
-	if not char or (char:GetPivot().Position - pos).Magnitude > 60 then return false, "Too far away" end
+	if not char or (char:GetPivot().Position - pos).Magnitude > (kind == "turret" and C.TurretReach or 60) then return false, "Too far away" end
 	if kind == "turret" then return T.place(plr, id, pos, yaw) end
 	return Farm.placeDecor(plr, id, pos, yaw)
 end
@@ -202,7 +202,7 @@ task.spawn(function()
 	while true do
 		task.wait(0.5)
 		for _, p in Z.people() do
-			if os.clock() - (p.plr:GetAttribute("HitAt") or 0) > 5 then p.hum.Health = math.min(p.hum.MaxHealth, p.hum.Health + 8) end
+			if os.clock() - (p.plr:GetAttribute("HitAt") or 0) > 5 then p.hum.Health = math.min(p.hum.MaxHealth, p.hum.Health + math.max(8, p.hum.MaxHealth * 0.05)) end
 		end
 	end
 end)
@@ -225,6 +225,24 @@ end
 -- The spawn is on the farm, so anyone who arrives or gets back up at night is put in the arena
 function arrive(plr)
 	if State:GetAttribute("Phase") == "Night" then seat(plr, table.find(Players:GetPlayers(), plr) or 1, false) end
+end
+
+-- Build mode: working on a turret that stands already, and a quick way between the farm and the arena
+function calls.turret(plr, model, what, pos, yaw)
+	local char = plr.Character
+	if typeof(model) ~= "Instance" or type(what) ~= "string" or not char or (char:GetPivot().Position * Vector3.new(1, 0, 1)).Magnitude > C.TurretReach then return false end
+	return T.manage(plr, model, what, pos, yaw)
+end
+function calls.hop(plr)
+	local char = plr.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 or State:GetAttribute("Phase") ~= "Day" or rushing then return false end
+	local at = char:GetPivot().Position
+	local arena = C.inArena(at)
+	if not arena and not C.inYard(at, 40) then return false, "Walk back to the farm first" end
+	asleep[plr] = nil
+	seat(plr, table.find(Players:GetPlayers(), plr) or 1, arena)
+	return true
 end
 
 -- The cycle ----------------------------------------------------------------------

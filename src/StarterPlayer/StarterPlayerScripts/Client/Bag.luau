@@ -18,11 +18,13 @@ local WHITE = Color3.new(1, 1, 1)
 local TABS = { { "weapons", "Weapons", "icon_weapon" }, { "skins", "Skins", "icon_petal" }, { "turrets", "Turrets", "icon_turret" }, { "seeds", "Seeds", "icon_seeds" }, { "goods", "Goods", "icon_basket" }, { "decor", "Decor", "icon_bed" } }
 local SORTS = { weapons = { "Rarity", "Power", "Name" }, skins = { "Rarity", "Name" }, any = { "Best", "Amount", "Name" } }
 local EMPTY = {
-	weapons = "No weapon matches", skins = "No skin matches", turrets = "No mixed turrets yet. Mix two rare seeds at the cauldron on the farm",
+	weapons = "No weapon matches", skins = "No skin matches", turrets = "No turret matches",
 	seeds = "No seeds. Marla sells them in Mossbrook", goods = "Nothing here yet. Harvest crops, gather wild plants and strip wrecks", decor = "No decorations. Wren sells them in Mossbrook",
 }
 local tab, query = "weapons", ""
-local filter, order, chosen, scroll = {}, {}, {}, {}
+local filter, order, chosen, scroll, flip = {}, {}, {}, {}, {}
+local known = nil -- what the player had when they joined, or has looked at since. Anything else is marked "New"
+local clicked, clickedAt = nil, 0
 local flash, spinner, rays = nil, nil, nil
 local typing = false
 
@@ -51,11 +53,58 @@ local groups = {
 }
 for i, r in L.Rarity do table.insert(groups.skins, { i, r.name }) end
 for _, t in C.Tiers do table.insert(groups.turrets, { t.name, t.name }) end
+table.insert(groups.turrets, 1, { "crop", "Grown" })
+table.insert(groups.weapons, 1, { "lost", "Not found" })
 table.insert(groups.turrets, { "Prismatic", "Prismatic" })
 table.insert(groups.turrets, { "Legendary", "Legendary" })
 
 local function power(id) local d = C.Weapons[id] return d.damage * (d.pellets or 1) * C.WeaponUpgradeScale[Kit.profile.weapons[id] or 0] / d.rate end
 local function place(what, id) return { "Place it", col.leaf, false, function() Menus.close() Day.place(what, id) end } end
+local function build(id) return { "Build it", col.leaf, false, function() Menus.build(id) end } end
+local function look(p): { [string]: boolean }
+	local t = {}
+	for _, set in { p.items, p.weapons, p.looks } do for k, v in set do if v and v ~= 0 or set == p.weapons then t[k] = true end end end
+	return t
+end
+task.spawn(function() while not Kit.profile do task.wait(0.5) end known = known or look(Kit.profile) end)
+local function fresh(id: string): boolean
+	if not known or known[id] then return false end
+	local p = Kit.profile
+	return p.weapons[id] ~= nil or p.looks[id] ~= nil and p.looks[id] ~= false or (p.items[id] or 0) > 0
+end
+-- which tab a thing is in, for the dot on the tab
+local function home(id: string): string?
+	if C.Weapons[id] then return "weapons" end
+	if id:match("^mix_") then return "turrets" elseif id:match("^seed_") or id:match("^rare_") then return "seeds" elseif id:match("^decor_") then return "decor" end
+	if C.Crops[id] or C.Forage[id] or id == "scrap" then return "goods" end
+	for _, k in L.Looks do if k.id == id then return k.kind == "wrap" and "skins" or nil end end
+	return nil
+end
+-- once a tab has been open and is left, nothing on it is new any more
+local function settle()
+	if not known or not Kit.profile then return end
+	for id in look(Kit.profile) do if home(id) == tab then known[id] = true end end
+end
+-- the numbers of a gun at a level, each { name, shown, how full its bar is, color, number }
+local function numbers(id: string, level: number)
+	local d = C.Weapons[id]
+	local hit = d.damage * (d.pellets or 1) * C.WeaponUpgradeScale[level]
+	return {
+		{ "Damage", math.floor(hit + 0.5), math.sqrt(hit / 1400), rgb(242, 96, 80), math.floor(hit + 0.5) },
+		{ "Speed", string.format("%.1f/s", 1 / d.rate), math.sqrt(1 / d.rate / 18), rgb(255, 181, 46), math.floor(10 / d.rate + 0.5) / 10 },
+		{ d.melee and "Reach" or "Magazine", d.melee and d.range or d.mag, d.melee and d.range / 16 or math.sqrt(d.mag / 100), rgb(96, 208, 104), d.melee and d.range or d.mag },
+		{ "Range", tostring(d.range), math.sqrt(d.range / 460), rgb(64, 156, 255), d.range },
+	}
+end
+-- where a weapon the player doesn't have comes from
+local function source(id: string): string
+	local d = C.Weapons[id]
+	local from = {}
+	if d.price > 0 then table.insert(from, "Bram sells it in Mossbrook for " .. d.price .. " coins.") end
+	if d.relic then table.insert(from, "It comes out of crates.") end
+	for _, w in L.Box.weapons do if w.id == id then table.insert(from, (d.relic and "Very rarely, it" or "It") .. " is in the mystery box in the arena.") break end end
+	return table.concat(from, " ")
+end
 local function equip(slot, id)
 	local ok, why = Kit.call("loadout", slot, id)
 	if ok then flash = slot Kit.sound("coin", nil, 0.8) Kit.sound("click", nil, 0.6) elseif why then Hud.toast(why, "bad") end
@@ -66,6 +115,9 @@ function collect.weapons(p, out)
 		local d = C.Weapons[id]
 		if d then
 			local r, slot = L.Rarity[d.rarity], C.slotOf(p, id)
+			-- compared with what is carried in its place: the weaker gun, since that is the one to swap
+			local rival
+			if not slot then for _, q in C.arsenal(p) do if C.Weapons[q].melee == d.melee and (not rival or power(q) < power(rival)) then rival = q end end end
 			local acts = {}
 			for _, s in C.Slots do
 				if C.fits(s[1], id) then
@@ -76,15 +128,19 @@ function collect.weapons(p, out)
 			local class = d.class
 			for _, q in C.WeaponClasses do if q[1] == class then class = q[2]:gsub("s$", "") end end
 			table.insert(out, {
-				id = id, icon = "W_" .. id:upper(), name = d.name .. (level > 0 and " +" .. level or ""), color = r.color, rank = d.rarity, group = d.class, best = d.rarity * 1e5 + power(id), power = power(id), gun = true,
+				id = id, icon = "W_" .. id:upper(), name = d.name .. (level > 0 and " +" .. level or ""), color = r.color, rank = d.rarity, group = d.class, best = d.rarity * 1e5 + power(id), power = power(id), gun = true, versus = rival,
+				quick = not slot and function() equip(d.melee and "melee" or (p.kit.one and not p.kit.two) and "two" or rival and C.slotOf(p, rival) or "one", id) end or nil,
 				tag = slot and ({ melee = "Melee", one = "1", two = "2" })[slot], sub = r.name .. " " .. (d.kind or class):lower(), text = d.desc, acts = acts,
-				stats = {
-					{ "Damage", math.floor(d.damage * (d.pellets or 1) * C.WeaponUpgradeScale[level] + 0.5), math.sqrt(d.damage * (d.pellets or 1) * C.WeaponUpgradeScale[level] / 700), rgb(242, 96, 80) },
-					{ "Speed", string.format("%.1f/s", 1 / d.rate), math.sqrt(1 / d.rate / 18), rgb(255, 181, 46) },
-					{ d.melee and "Reach" or "Magazine", d.melee and d.range or d.mag, d.melee and d.range / 16 or math.sqrt(d.mag / 100), rgb(96, 208, 104) },
-					{ "Range", d.range .. " studs", math.sqrt(d.range / 460), rgb(64, 156, 255) },
-				},
+				stats = numbers(id, level),
 			})
+		end
+	end
+	for id, d in C.Weapons do
+		if not p.weapons[id] then
+			local r, class = L.Rarity[d.rarity], d.class
+			for _, q in C.WeaponClasses do if q[1] == class then class = q[2]:gsub("s$", "") end end
+			table.insert(out, { id = id, icon = "W_" .. id:upper(), name = d.name, color = r.color, rank = d.rarity, group = "lost", lost = true, dark = true, lock = true, best = d.rarity * 1e5 + d.damage * (d.pellets or 1) / d.rate, power = d.damage * (d.pellets or 1) / d.rate,
+				sub = r.name .. " " .. (d.kind or class):lower(), text = d.desc .. "\n\n" .. source(id), stats = numbers(id, 0), acts = {} })
 		end
 	end
 end
@@ -106,8 +162,13 @@ function collect.turrets(p, out)
 		local d = id:match("^mix_") and C.turret(id)
 		if d then
 			table.insert(out, { id = id, icon = Look.key(id), name = d.name, n = n, color = d.tier.color, rank = math.min(6, d.tierIndex), group = d.tier.name, best = d.tierIndex * 1e4 + d.damage, sub = d.powerText, text = "Place it in the arena around the Heart Tree.",
-				stats = { { "Damage", math.floor(d.damage), math.sqrt(d.damage / 500), rgb(242, 96, 80) }, { "Health", math.floor(d.hp), math.sqrt(d.hp / 2500), rgb(96, 208, 104) }, { "Range", math.floor(d.range), d.range / 80, rgb(64, 156, 255) } }, acts = { place("turret", id) } })
+				stats = { { "Damage", math.floor(d.damage), math.sqrt(d.damage / 500), rgb(242, 96, 80) }, { "Health", math.floor(d.hp), math.sqrt(d.hp / 2500), rgb(96, 208, 104) }, { "Range", math.floor(d.range), d.range / 80, rgb(64, 156, 255) } }, acts = { build(id) } })
 		end
+	end
+	for i, id in C.CropOrder do
+		local d = C.turret(id)
+		table.insert(out, { id = id, icon = Look.key(id), name = d.name, color = rgb(150, 190, 120), rank = 1, group = "crop", best = -i, sub = "Costs " .. d.need .. " " .. C.Crops[d.crop].name:lower() .. " and " .. d.coins .. " coins", text = d.desc,
+			stats = { { "Damage", math.floor(d.damage), math.sqrt(d.damage / 500), rgb(242, 96, 80) }, { "Health", math.floor(d.hp), math.sqrt(d.hp / 2500), rgb(96, 208, 104) }, { "Range", math.floor(d.range), d.range / 80, rgb(64, 156, 255) } }, acts = { build(id) } })
 	end
 end
 function collect.seeds(p, out)
@@ -144,12 +205,13 @@ end
 local function listed(all)
 	local out, f, s, q = {}, filter[tab], order[tab] or (SORTS[tab] or SORTS.any)[1], query:lower()
 	for _, e in all do
-		if (not f or e.group == f or f == "own" and e.own) and (q == "" or (e.name .. " " .. e.sub):lower():find(q, 1, true)) then table.insert(out, e) end
+		if (not f and (not e.lost or q ~= "") or f and (e.group == f or f == "own" and e.own)) and (q == "" or (e.name .. " " .. e.sub):lower():find(q, 1, true)) then table.insert(out, e) end
 	end
 	table.sort(out, function(a, b)
 		local x, y = a.best, b.best
 		if s == "Name" then x, y = b.name, a.name elseif s == "Amount" then x, y = a.n or 0, b.n or 0 elseif s == "Power" then x, y = a.power, b.power end
 		if x == y then return a.id < b.id end
+		if flip[tab] then return x < y end
 		return x > y
 	end)
 	return out
@@ -178,14 +240,21 @@ end
 local function draw(page)
 	local p = Kit.profile
 	spinner, rays = nil, nil
+	local news = {}
+	for id in look(p) do local h = fresh(id) and home(id) if h then news[h] = (news[h] or 0) + 1 end end
 	for i, t in TABS do
 		local on = t[1] == tab
 		local b = make("TextButton", { Position = px(34 + (i - 1) * 148, on and 42 or 45), Size = px(142, on and 50 or 46), BackgroundTransparency = 1, ZIndex = 3, Parent = page })
 		Kit.picture(on and "tab_on" or "tab_off", { Size = UDim2.fromScale(1, 1), Parent = b }, 0.6)
 		art(b, t[3], 12, 9, 28, 28, nil, nil, 4)
 		words(b, t[2], 44, 0, 94, 46, 19, on and col.gold or col.text)
+		if news[t[1]] then
+			art(b, "count_badge", 119, -5, 26, 26, 0.6, nil, 5)
+			words(b, tostring(math.min(99, news[t[1]])), 119, -6, 26, 26, 14, nil, CENTER).ZIndex = 6
+		end
 		b.Activated:Connect(function()
 			if tab == t[1] then return end
+			settle()
 			tab, query, typing = t[1], "", false
 			Kit.sound("click")
 			Menus.redraw()
@@ -200,24 +269,24 @@ local function draw(page)
 			local id = C.arsenal(p)[i]
 			local d = id and C.Weapons[id]
 			local color = d and L.Rarity[d.rarity].color or col.line
-			local b = make("TextButton", { Position = px(34 + (i - 1) * 265, 100), Size = px(257, 116), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
+			local b = make("TextButton", { Position = px(34 + (i - 1) * 180, 100), Size = px(173, 116), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
 			Kit.picture("prize_card", { Size = UDim2.fromScale(1, 1), ImageColor3 = soft(color, 0.35), ImageTransparency = i == 4 and 0.35 or 0, Parent = b }, 0.5)
 			words(b, s[2]:upper(), 14, 7, 160, 20, 15, soft(color, 0.45))
 			if i == 4 then
-				art(b, "icon_lock", 96, 24, 60, 60, nil, nil, 3)
-				words(b, "Coming later", 8, 84, 241, 26, 19, col.dim, CENTER)
+				art(b, "icon_lock", 58, 26, 56, 56, nil, nil, 3)
+				words(b, "Coming later", 6, 84, 161, 26, 18, col.dim, CENTER)
 			elseif d then
-				art(b, "fx_glow", 48, 4, 160, 100, nil, color, 1).ImageTransparency = 0.45
-				picture("W_" .. id:upper(), { Position = px(38, 14), Size = px(181, 78), ZIndex = 3, Parent = b }, p.wear.wrap)
-				words(b, d.name, 8, 86, 241, 25, 20, nil, CENTER)
-				art(b, "count_badge", 220, 6, 28, 28, 0.6, nil, 4)
-				words(b, tostring(i), 220, 5, 28, 27, 16, nil, CENTER).ZIndex = 5
+				art(b, "fx_glow", 16, 6, 140, 96, nil, color, 1).ImageTransparency = 0.45
+				picture("W_" .. id:upper(), { Position = px(8, 22), Size = px(157, 66), ZIndex = 3, Parent = b }, p.wear.wrap)
+				words(b, d.name, 4, 87, 165, 24, 18, nil, CENTER)
+				art(b, "count_badge", 138, 6, 28, 28, 0.6, nil, 4)
+				words(b, tostring(i), 138, 5, 28, 27, 16, nil, CENTER).ZIndex = 5
 			else
-				words(b, "+", 0, 20, 257, 50, 44, col.gold, CENTER)
-				words(b, "Choose a gun below", 8, 84, 241, 26, 18, col.dim, CENTER)
+				words(b, "+", 0, 24, 173, 50, 44, col.gold, CENTER)
+				words(b, "Choose a gun", 4, 84, 165, 26, 17, col.dim, CENTER)
 			end
 			if flash == s[1] then
-				local glow = art(b, "focus_ring", -8, -8, 273, 132, 0.5, nil, 6)
+				local glow = art(b, "focus_ring", -8, -8, 189, 132, 0.5, nil, 6)
 				local pop = make("UIScale", { Scale = 1.1, Parent = b })
 				Kit.tween(pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 				Kit.tween(glow, 0.9, { ImageTransparency = 1 })
@@ -237,20 +306,26 @@ local function draw(page)
 	local all = {}
 	collect[tab](p, all)
 	-- filters: only the ones that would find something
-	local chips = make("Frame", { Position = px(34, top), Size = px(712, 36), BackgroundTransparency = 1, ZIndex = 3, Parent = page }, { Kit.list(Enum.FillDirection.Horizontal, 5) })
-	local present = {}
-	for _, e in all do present[e.group] = true if e.own then present.own = true end end
+	local chips = make("ScrollingFrame", { Position = px(34, top), Size = px(712, 38), BackgroundTransparency = 1, ScrollBarThickness = 3, ScrollBarImageColor3 = col.wood, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), ZIndex = 3, Parent = page }, { Kit.list(Enum.FillDirection.Horizontal, 5) })
+	local present, lost = {}, 0
+	for _, e in all do if e.lost then lost += 1 end present[e.group] = true if e.own then present.own = true end end
 	if filter[tab] and not present[filter[tab]] then filter[tab] = nil end
 	local shown = { { nil, "All" } }
 	for _, g in groups[tab] do if present[g[1]] then table.insert(shown, g) end end
 	for i, g in shown do
 		local on = filter[tab] == g[1]
-		local b = make("TextButton", { LayoutOrder = i, Size = px(0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = on and col.gold or col.slot, Round = 17, Text = g[2], Font = Kit.head, TextSize = 16, TextColor3 = on and col.bark or col.text, Parent = chips }, { make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
+		local b = make("TextButton", { LayoutOrder = i, Size = px(0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = on and col.gold or col.slot, Round = 17, Text = g[1] == "lost" and g[2] .. " " .. lost or g[2], Font = Kit.head, TextSize = 16, TextColor3 = on and col.bark or col.text, Parent = chips }, { make("UIPadding", { PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 11) }) })
 		b.Activated:Connect(function() filter[tab], scroll[tab] = g[1], nil Kit.sound("click") Menus.redraw() end)
 	end
 	local ways = SORTS[tab] or SORTS.any
 	local way = order[tab] or ways[1]
-	push(page, 758, top - 1, 328, 38, col.sky, "Sort by: " .. way, 18, function()
+	local turn = push(page, 1044, 99, 42, 38, flip[tab] and col.honey or col.sky, "", 18, function()
+		flip[tab], scroll[tab] = not flip[tab] or nil, nil
+		Kit.sound("click")
+		Menus.redraw()
+	end)
+	art(turn, "icon_swap", 9, 6, 24, 24, nil, nil, 6).Rotation = 90
+	push(page, 758, 99, 280, 38, col.sky, "Sort by: " .. way, 18, function()
 		order[tab], scroll[tab] = ways[table.find(ways, way) % #ways + 1], nil
 		Kit.sound("click")
 		Menus.redraw()
@@ -258,7 +333,7 @@ local function draw(page)
 
 	local grid = make("ScrollingFrame", { Position = px(30, top + 44), Size = px(720, 556 - top), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = page }, {
 		make("UIGridLayout", { CellSize = px(168, 142), CellPadding = px(8, 10), SortOrder = Enum.SortOrder.LayoutOrder }), make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 8) }) })
-	local side = make("Frame", { Position = px(758, top + 44), Size = px(328, 556 - top), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
+	local side = make("Frame", { Position = px(758, 144), Size = px(328, 456), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
 	local gun = tab == "skins" and dummy(p)
 
 	-- the big picture of the chosen thing, what it does and what to do with it
@@ -269,7 +344,7 @@ local function draw(page)
 		if not e then return end
 		local high = side.Size.Y.Offset
 		local tall = high > 400
-		local h = tall and 200 or 92
+		local h = tall and (e.stats and 160 or 200) or 92
 		local hold = make("Frame", { Position = px(14, 12), Size = px(300, h), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2, Parent = side })
 		art(hold, "fx_glow", 10, h / 2 - 130, 280, 260, nil, e.color).ImageTransparency = 0.2
 		if e.rank >= 3 then
@@ -283,12 +358,16 @@ local function draw(page)
 		words(side, e.name, 12, y, 304, 30, 25, soft(e.color, 0.35), CENTER)
 		words(side, e.sub .. (e.n and "  x" .. e.n or ""), 12, y + 28, 304, 20, 16, col.dim, CENTER, true)
 		y += tall and 54 or 48
-		for _, s in e.stats or {} do
+		local rival = e.versus and numbers(e.versus, p.weapons[e.versus] or 0)
+		if rival then words(side, "Compared with " .. C.Weapons[e.versus].name, 12, y - 5, 304, 18, 14, col.gold, CENTER) y += 16 end
+		for i, s in e.stats or {} do
 			words(side, s[1], 20, y, 84, 18, 15, col.text)
 			local fill = Kit.bar({ Position = px(106, y + 3), Size = px(124, 13), ZIndex = 3, Parent = side }, s[4])
 			fill.Size = U(0, 0, 1, -2)
 			Kit.tween(fill, 0.4, { Size = U(math.clamp(s[3], 0.06, 1), -2, 1, -2) })
-			words(side, tostring(s[2]), 236, y, 76, 18, 15, col.text, RIGHT)
+			local more = rival and math.floor((s[5] - rival[i][5]) * 10 + 0.5) / 10 or 0
+			words(side, tostring(s[2]), 234, y, rival and 38 or 78, 18, 15, col.text, RIGHT).TextWrapped = false
+			if more ~= 0 then words(side, (more > 0 and "+" or "") .. more, 272, y, 46, 18, 14, more > 0 and col.good or col.bad, RIGHT).TextWrapped = false end
 			y += tall and 22 or 18
 		end
 		local foot = high - 56
@@ -319,6 +398,10 @@ local function draw(page)
 				local t = Kit.picture("pill", { Position = px(6, 5), Size = px(#e.tag > 1 and 66 or 34, 26), ImageColor3 = col.gold, ZIndex = 4, Parent = face }, 0.5)
 				make("TextLabel", { Size = U(1, 0, 1, -2), Font = Kit.head, Text = e.tag, TextSize = 16, Outline = 1.5, ZIndex = 5, Parent = t })
 			end
+			if fresh(e.id) then
+				local t = Kit.picture("pill", { Name = "New", Position = px(6, e.tag and 33 or 5), Size = px(50, 25), ImageColor3 = col.berry, ZIndex = 4, Parent = face }, 0.5)
+				make("TextLabel", { Size = U(1, 0, 1, -2), Font = Kit.head, Text = "New", TextSize = 15, Outline = 1.5, ZIndex = 5, Parent = t })
+			end
 			if e.lock then art(face, "icon_lock", 134, 6, 28, 28, nil, nil, 4) end
 			if e.n and e.n > 1 then words(face, "x" .. e.n, 90, 5, 70, 24, 19, col.gold, RIGHT) end
 			local ring = art(face, "focus_ring", -6, -6, 180, 154, 0.5, nil, 5)
@@ -329,7 +412,18 @@ local function draw(page)
 			b.Activated:Connect(function()
 				if rings[chosen[tab]] then rings[chosen[tab]].Visible = false end
 				chosen[tab], ring.Visible = e.id, true
+				if known then known[e.id] = true end
+				if face:FindFirstChild("New") then face.New:Destroy() end
 				Kit.sound("click")
+				-- twice in a row does what its first button does
+				local again = clicked == e.id and os.clock() - clickedAt < 0.4
+				clicked, clickedAt = e.id, os.clock()
+				local first = e.acts[1]
+				if again then
+					clicked = nil
+					if e.gun then if e.quick then e.quick() end return end
+					if first and not first[3] and not (e.skin and not e.own) then first[4]() return end
+				end
 				detail(e)
 			end)
 		end
@@ -374,8 +468,12 @@ function Menus.bag(page: string?)
 	query, typing, last = "", false, mark()
 	Menus.show("bag", "Inventory", "", draw, V2(1120, 620))
 end
+local was = false
 RunService.RenderStepped:Connect(function(dt)
-	if Menus.open() ~= "bag" then return end
+	local open = Menus.open() == "bag"
+	if was and not open then settle() end
+	was = open
+	if not open then return end
 	if spinner and spinner.Parent then spinner:PivotTo(CFrame.Angles(0, math.sin(os.clock() * 0.9) * 0.7, 0)) end
 	if rays and rays.Parent then rays.Rotation += dt * 14 end
 end)

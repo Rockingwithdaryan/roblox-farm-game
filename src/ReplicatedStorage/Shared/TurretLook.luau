@@ -126,7 +126,7 @@ function Look.gear(m: Model, id: string, level: number)
 			add(head, nil, V(0.5, 0.9, 0.7) * k, at * CF(s * 0.1 * k, -0.7 * k, 0.4 * k), RUST, M.CorrodedMetal)
 		end
 	end
-	if level >= 3 then
+	if level >= 3 and done < 3 then
 		-- Mk III: spikes, a power ring and cells, a second pair of barrels, an optic and an antenna
 		add(base, "Cylinder", V(0.22, r * 2.36, r * 2.36), foot * CF(0, 0.66, 0) * side, glow, M.Neon)
 		add(base, "Cylinder", V(0.24, r * 2.16, r * 2.16), foot * CF(0, 0.7, 0) * side, IRON, M.DiamondPlate)
@@ -152,6 +152,29 @@ function Look.gear(m: Model, id: string, level: number)
 		add(head, "Cylinder", V(0.16, 0.36, 0.36) * k, top * CF(0, 0.1 * k, -0.7 * k) * along, Color3.fromRGB(255, 60, 50), M.Neon)
 		add(head, "Cylinder", V(2.6, 0.12, 0.12) * k, top * CF(0.5 * k, 1.2 * k, 0.7 * k) * side, IRON)
 		add(head, "Ball", V(0.3, 0.3, 0.3) * k, top * CF(0.5 * k, 2.5 * k, 0.7 * k), Color3.fromRGB(255, 60, 50), M.Neon)
+	end
+	local GOLD = Color3.fromRGB(240, 184, 70)
+	if level >= 4 and done < 4 then
+		-- Mk IV: a gold collar, four braced pylons with lamps, and gold trim on the armor
+		add(base, "Cylinder", V(0.34, r * 2.7, r * 2.7), foot * CF(0, 0.2, 0) * side, GOLD, M.Metal)
+		for i = 0, 3 do
+			local at = foot * A(0, math.rad(i * 90), 0) * CF(0, 0, -r * 1.5)
+			add(base, nil, V(0.5, 2.6, 0.5), at * CF(0, 1.3, 0) * A(math.rad(-10), 0, 0), IRON, M.DiamondPlate)
+			add(base, nil, V(0.62, 0.3, 0.62), at * CF(0, 2.6, 0.22), GOLD)
+			add(base, "Ball", V(0.6, 0.6, 0.6), at * CF(0, 3, 0.26), glow, M.Neon)
+		end
+		for _, s in { -1, 1 } do add(head, nil, V(0.2, 0.3, 2.3) * k, CF(hc.X + s * (hs.X / 2 + 1.05 * k), hc.Y + hs.Y * 0.1, hc.Z), GOLD) end
+	end
+	if level >= 5 and done < 5 then
+		-- Mk V: a floating halo of power and a crown
+		for i = 0, 11 do
+			local at = CF(hc.X, hc.Y + hs.Y / 2 + 1.7 * k, hc.Z) * A(0, math.rad(i * 30), 0) * CF(0, 0, -math.max(hs.X, 2.4) * 0.55)
+			add(head, nil, V(0.75 * k, 0.16, 0.2), at, glow, M.Neon)
+			if i % 2 == 0 then add(head, "Wedge", V(0.3, 0.9, 0.35) * k, at * CF(0, 0.45 * k, 0), GOLD) end
+		end
+		add(base, "Cylinder", V(0.16, r * 3.1, r * 3.1), foot * CF(0, 0.08, 0) * side, glow:Lerp(BLACK, 0.45), M.Neon)
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Parent = glow, 16, 1.6, add(head, "Ball", V(0.5, 0.5, 0.5) * k, CF(hc.X, hc.Y + hs.Y / 2 + 1.7 * k, hc.Z), glow, M.Neon)
 	end
 end
 

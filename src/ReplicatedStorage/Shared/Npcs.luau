@@ -91,7 +91,12 @@ for _, d in N.List do if d.at then d.face = P.cf(P.byId[d.at]).LookVector end en
 N.Tips = {
 	"Tired of waiting? Sleep in the bed in your house and the day skips to nightfall. The earlier you sleep, the more coins and damage you get.",
 	"Only the bed in your house skips the day. In a group, everyone has to be in bed.",
-	"You carry the axe and two weapons. Press B and open Loadout to choose them.",
+	"You carry the axe and two weapons. Press I for your inventory and pick them there.",
+	"Press M for the map. Track any place on it and the compass at the top shows you the way.",
+	"At night the compass shows the four gates. Red means zombies are at that one.",
+	"Press B to build. Click a turret, click the ground, and keep going. Click one that stands to move or upgrade it.",
+	"Every night is harder than the last. Weapons go up to +6 and turrets to Mark Five, so keep upgrading.",
+	"A zombie that glows red is hardened. It has twice the health and pays double.",
 	"A shotgun for the gates and a rifle for the lanes. Two weapons that do different jobs beat two that do the same.",
 	"Headshots do far more damage. Aim high.",
 	"Crops drink once each time they grow. Dry soil stops them, so water in the morning.",

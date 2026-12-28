@@ -158,9 +158,13 @@ function Z.make(kind: string, day: number, pos: Vector3, face: Vector3, tough: n
 	root:SetAttribute("Kind", kind)
 	root:SetAttribute("HP", 1)
 	root.CFrame = CFrame.lookAlong(pos, face)
-	local hp = def.hp * C.hpScale(day) * (tough or 1) * (def.boss and (1 + (#Players:GetPlayers() - 1) * 0.6) or 1)
+	-- from night 6 some of the ordinary ones are hardened
+	local hard = not def.boss and not def.rare and not def.prop and math.random() < C.hardChance(day)
+	if hard then root:SetAttribute("Hard", true) end
+	local power = C.hurtScale(day) * (hard and C.Hardened.damage or 1)
+	local hp = def.hp * C.hpScale(day) * (hard and C.Hardened.hp or 1) * (tough or 1) * (def.boss and (1 + (#Players:GetPlayers() - 1) * 0.6) or 1)
 	local z = {
-		id = nextId, kind = kind, def = def, hp = hp, max = hp, pos = pos, root = root, face = face, look = def.look or kind,
+		id = nextId, kind = kind, def = def, power = power, damage = def.damage * power, pay = C.payScale(day) * (hard and C.Hardened.pay or 1), hp = hp, max = hp, pos = pos, root = root, face = face, look = def.look or kind,
 		lane = math.random(-10, 10), stage = "walk", next = 0, slow = 1, slowUntil = 0, burnUntil = 0, burn = 0,
 		speed = def.speed * (0.9 + math.random() * 0.25) * (1 + math.min(day, 15) * 0.015), summon = os.clock() + 12,
 	}
@@ -183,7 +187,7 @@ local function blast(z, plr)
 	Net.Fx:FireAllClients("Boom", z.pos + Vector3.new(0, 4, 0), z.def.blast, z.def.tint)
 	for _, p in Z.people() do
 		if (p.pos - z.pos).Magnitude < z.def.blast * 0.8 then
-			p.hum:TakeDamage(z.def.burst or z.def.damage)
+			p.hum:TakeDamage((z.def.burst or z.def.damage) * z.power)
 			p.plr:SetAttribute("HitAt", os.clock())
 			Net.Fx:FireClient(p.plr, "Hurt", z.pos)
 		end
@@ -222,13 +226,13 @@ function Z.damage(z, amount: number, plr, opt)
 			if opt.head then Data.note(plr, "head", z.kind) end
 			if p.wear.kill then Net.Fx:FireAllClients("Kill", z.pos, p.wear.kill, z.def.height) end
 		end
-		Z.pay(plr, z.def.coins * (opt.head and 1.5 or 1))
+		Z.pay(plr, z.def.coins * z.pay * (opt.head and 1.5 or 1))
 		if math.random() < C.Scrap.zombie then
 			Data.give(plr, "scrap", 1)
 			Net.Push:FireClient(plr, "Gain", "scrap", 1, z.pos + Vector3.new(0, 4, 0))
 		end
 	else
-		for _, other in Players:GetPlayers() do Data.coins(other, math.ceil(z.def.coins * 0.5)) end
+		for _, other in Players:GetPlayers() do Data.coins(other, math.ceil(z.def.coins * z.pay * 0.5)) end
 	end
 	if z.def.blast then task.delay(0.15, blast, z, plr) end
 	if z.kind == "gilded" then Z.drop(z.pos, "rusty") end
@@ -272,7 +276,7 @@ end
 -- BRAINS --------------------------------------------------------------------------
 local alarmAt = {}
 local function hurtTree(z)
-	State:SetAttribute("TreeHP", math.max(0, State:GetAttribute("TreeHP") - z.def.damage * C.TreeHarm * (C.FirstNightsTree[State:GetAttribute("Day")] or 1)))
+	State:SetAttribute("TreeHP", math.max(0, State:GetAttribute("TreeHP") - z.damage * C.TreeHarm * (C.FirstNightsTree[State:GetAttribute("Day")] or 1)))
 	local out = flat(z.pos).Unit
 	local at = z.def.ranged and out * 22 + Vector3.new(0, 20, 0) or z.pos - out * 3 + Vector3.new(0, z.def.height * 0.6, 0)
 	Net.Fx:FireAllClients("TreeHit", at, z.look)
@@ -350,13 +354,13 @@ local function think(z, dt, now, people)
 		local gate = Z.gates[z.gate]
 		goal = dir * (C.WallRadius + 1) + side * z.lane
 		if gate.planks > 0 then
-			reach, strike = 4, function() hitGate(gate, def.damage * (z.look == "giant" and 2 or 1)) end
+			reach, strike = 4, function() hitGate(gate, z.damage * (z.look == "giant" and 2 or 1)) end
 		elseif here:Dot(dir) < C.WallRadius + 3 then
 			z.stage = "in"
 		end
 	end
 	if Z.fuse(z, now, people) then return end
-	if def.mini and z.stage == "in" and Z.titan(z, now, people) then return end
+	if def.moves and z.stage == "in" and Z.titan(z, now, people) then return end
 	if z.stage == "in" then
 		local best = def.treeOnly and 0 or 40
 		-- at the tree they ignore players unless one is close or shooting them
@@ -367,7 +371,7 @@ local function think(z, dt, now, people)
 				best, goal = d, flat(p.pos)
 				reach, strike = def.reach, function()
 					if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + Vector3.new(0, 4, 0), p.pos) end
-					p.hum:TakeDamage(def.damage)
+					p.hum:TakeDamage(z.damage)
 					p.plr:SetAttribute("HitAt", now)
 					Net.Fx:FireClient(p.plr, "Hurt", z.pos)
 				end
@@ -379,7 +383,7 @@ local function think(z, dt, now, people)
 				goal, reach = flat(t.pos), def.reach + 2
 				strike = function()
 					if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + Vector3.new(0, 4, 0), t.pos) end
-					Z.turrets.hurt(t, def.damage, z)
+					Z.turrets.hurt(t, z.damage, z)
 				end
 			end
 		end

@@ -7,6 +7,8 @@ local Kit = require(script.Parent.Kit)
 
 local Tracks = require(RS.Shared.BossTracks)
 local Glow = require(script.Parent.Glow)
+local Moves = require(script.Parent.BossMoves)
+local hardened = 0
 local P = { live = {} }
 local folder = Instance.new("Folder")
 folder.Name = "Puppets"
@@ -79,10 +81,21 @@ local function titanPose(p, base: CFrame, now: number, dt: number, parts, frames
 	p.going = (p.going or 0) + (going - (p.going or 0)) * math.min(1, dt * 7)
 	local act = p.root:GetAttribute("Act")
 	local clip, t, w = nil, 0, 0
+	local move, body
 	if act then
 		local what, from = act:match("^(%a+)|(.+)$")
 		clip, t = Tracks[name .. "_" .. what], workspace:GetServerTimeNow() - tonumber(from)
-		w = math.clamp(math.min(t * 9, (clip.long + 0.25 - t) * 4), 0, 1)
+		if clip then w = math.clamp(math.min(t * 9, (clip.long + 0.25 - t) * 4), 0, 1)
+		else
+			local m = Moves[what]
+			local k = m and Moves.weight(m, t) or 0
+			if k > 0 then
+				move, body = m.at(t)
+				for limb, a in move do move[limb] = CFrame.identity:Lerp(a, k) end
+				base *= CFrame.identity:Lerp(body, k)
+				p.going *= 1 - k
+			end
+		end
 	end
 	-- an ordinary blow: both arms go up, then come down
 	local s = (now - p.swing) / 0.6
@@ -100,6 +113,10 @@ local function titanPose(p, base: CFrame, now: number, dt: number, parts, frames
 		if lift > 0 and w < 0.5 and (limb == "armL" or limb == "armR") then
 			local l = p.rig.limbs[limb]
 			root = base * l.joint * CFrame.Angles(rad(lift), 0, 0) * l.back
+		end
+		if move and move[limb] then
+			local l = p.rig.limbs[limb]
+			root = base * l.joint * move[limb] * l.back
 		end
 		table.insert(parts, part)
 		table.insert(frames, root * p.rig.offsets[i] * at[limb])
@@ -147,6 +164,26 @@ local function addZombie(root)
 			if limb == "torso" then ht = rig.parts[i].Size wear("torso", ht * Vector3.new(1.06, 0.62, 1.1), rig.offsets[i] * CFrame.new(0, ht.Y * 0.08, 0)) break end
 		end
 	end
+	-- hardened: red sparks, and a red glow while there are not too many (the engine draws only so many outlines)
+	if root:GetAttribute("Hard") then
+		local red = Color3.fromRGB(255, 58, 40)
+		Glow.wear(rig.belly or rig.parts[1], red, 9, 0.7)
+		if hardened < 12 then
+			hardened += 1
+			local glow = Instance.new("Highlight")
+			glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency, glow.DepthMode = red, red, 0.72, 0.15, Enum.HighlightDepthMode.Occluded
+			glow.Parent = rig.model
+			glow.Destroying:Once(function() hardened -= 1 end)
+		end
+	end
+	if def.boss then Glow.wear(rig.belly or rig.parts[1], def.tint or Color3.fromRGB(255, 150, 60), 7, 1) end
+	root:GetAttributeChangedSignal("Rage"):Connect(function()
+		local hot = Color3.fromRGB(255, 70, 40)
+		Glow.wear(rig.belly or rig.parts[1], hot, 26, 1.3)
+		local glow = Instance.new("Highlight")
+		glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency, glow.DepthMode = hot, hot, 0.82, 0.2, Enum.HighlightDepthMode.Occluded
+		glow.Parent = rig.model
+	end)
 	local z = { root = root, rig = rig, kind = look, def = def, cf = root.CFrame, phase = math.random() * 6, born = os.clock(), swing = -9, flinch = 0, speed = 0, zombie = true }
 	rig.model:SetAttribute("Id", tonumber(root.Name))
 	rig.model.Name = root.Name
@@ -418,6 +455,18 @@ function P.start()
 					local t = now - p.died
 					local fall = math.min(1, t / 0.45)
 					base = p.cf * CFrame.new(0, 0.5 * fall - math.max(0, t - 1.1) * 3, 0) * CFrame.Angles(rad(88 * fall * fall), 0, rad(8 * fall))
+				end
+				-- the big bosses play the same attack moves over their walk
+				local act = p.zombie and angles and p.def.moves and not p.died and p.root:GetAttribute("Act")
+				if act then
+					local what, from = act:match("^(%a+)|(.+)$")
+					local m, t = Moves[what], workspace:GetServerTimeNow() - tonumber(from)
+					local k = m and Moves.weight(m, t) or 0
+					if k > 0 then
+						local limbs, body = m.at(t)
+						for limb, a in limbs do angles[limb] = (angles[limb] or CFrame.identity):Lerp(a, k) end
+						base *= CFrame.identity:Lerp(body, k)
+					end
 				end
 				if angles then pose(p.rig, base * CFrame.new(0, half, 0), angles, parts, frames) else titanPose(p, base, now, dt, parts, frames) end
 			end

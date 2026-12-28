@@ -152,5 +152,212 @@ function T.Stagger(at, height)
 	Kit.sound("thud", at, 0.5) Kit.sound("groan", at, 0.7)
 end
 
+-- THE SECOND SET OF ATTACKS --------------------------------------------------------------
+local EARTH = rgb(116, 100, 84)
+local function plate(at: Vector3, r: number, color: Color3, clear: number)
+	local p = Fx.part(V(0.4, r * 2, r * 2), CFrame.new(floor(at) + V(0, 0.12, 0)) * CFrame.Angles(0, 0, math.rad(90)), color, NEON, Enum.PartType.Cylinder)
+	p.Transparency = clear
+	return p
+end
+-- a round warning: the bright part grows, and the blow lands when it reaches the edge
+function T.Disc(at, r, time, color)
+	color = color and HOT:Lerp(color, 0.25) or HOT
+	local edge, fill = plate(at, r, color, 0.78), plate(at + V(0, 0.08, 0), r, color, 0.45)
+	fill.Size = V(0.4, 0.5, 0.5)
+	Kit.tween(fill, time, { Size = V(0.4, r * 2, r * 2), Transparency = 0.3 }, Enum.EasingStyle.Linear)
+	task.delay(time + 0.06, function() edge:Destroy() fill:Destroy() end)
+end
+-- rocks thrown up out of the ground in a ring
+local function rubble(at, r, n, tall)
+	for i = 1, G.lowParticles and math.ceil(n / 2) or n do
+		local a = i / n * 6.28 + math.random() * 0.4
+		local s = floor(at + V(math.cos(a) * r, 0, math.sin(a) * r))
+		local rock = Fx.part(V(1.4 + math.random() * 2, tall * (0.7 + math.random() * 0.6), 1.4 + math.random() * 2), CFrame.new(s - V(0, tall, 0)) * CFrame.Angles(math.random() - 0.5, a, math.random() - 0.5), EARTH:Lerp(rgb(70, 62, 56), math.random()), Enum.Material.Slate)
+		Kit.tween(rock, 0.1, { Position = s + V(0, tall * 0.15, 0) })
+		task.delay(0.55 + math.random() * 0.3, function() Kit.tween(rock, 0.45, { Position = s - V(0, tall, 0) }).Completed:Once(function() rock:Destroy() end) end)
+	end
+end
+function T.Hop(at)
+	G.smoke(at + V(0, 1, 0), EARTH, 8, 7, 18)
+	G.shock(at + V(0, 0.6, 0), 2, 13, EARTH, 0.4)
+	G.shake(0.3, at, 60)
+	Kit.sound("swing", at, 0.5)
+end
+function T.Land(at, r, color)
+	at = floor(at)
+	G.flash(at + V(0, 3, 0), color, r * 1.3, 0.25)
+	G.shock(at + V(0, 0.8, 0), 2, r * 1.5, color, 0.5, nil, 2)
+	G.shock(at + V(0, 1.6, 0), 1, r, WHITE, 0.3)
+	G.sparks(at + V(0, 1, 0), color, 18, 55, 0.9)
+	G.smoke(at + V(0, 1, 0), EARTH, 9, 9, 24)
+	G.light(at + V(0, 5, 0), color, r * 3, 5, 0.5)
+	rubble(at, r * 0.75, 9, 3.4)
+	G.shake(0.65, at, 85)
+	Kit.sound("boom", at, 0.75) Kit.sound("thud", at, 0.5)
+end
+-- thorned roots, bent inwards
+function T.Roots(at, r, color)
+	at = floor(at)
+	local bark, tip = rgb(58, 40, 52), color
+	for i = 1, G.lowParticles and 4 or 7 do
+		local a, d = i / 7 * 6.28 + math.random(), i == 1 and 0 or r * (0.35 + math.random() * 0.4)
+		local tall = 7 + math.random() * 6
+		local s = CFrame.new(at + V(math.cos(a) * d, 0, math.sin(a) * d)) * CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, 0.25 + math.random() * 0.3)
+		local root = Fx.part(V(1.5, tall, 1.5), s * CFrame.new(0, -tall, 0), bark, Enum.Material.Wood)
+		local thorn = Fx.part(V(0.8, 2.6, 0.8), s * CFrame.new(0, -tall, 0), tip, NEON)
+		Kit.tween(root, 0.12, { CFrame = s * CFrame.new(0, tall * 0.42, 0) }, Enum.EasingStyle.Back)
+		Kit.tween(thorn, 0.12, { CFrame = s * CFrame.new(0, tall * 0.92, 0) }, Enum.EasingStyle.Back)
+		task.delay(0.8 + math.random() * 0.3, function()
+			Kit.tween(thorn, 0.4, { CFrame = s * CFrame.new(0, -3, 0) })
+			Kit.tween(root, 0.4, { CFrame = s * CFrame.new(0, -tall, 0) }).Completed:Once(function() root:Destroy() thorn:Destroy() end)
+		end)
+	end
+	G.emit(at + V(0, 3, 0), 9, { tex = "petal", color = color, size = { 1.6, 0.4 }, life = { 0.5, 1.1 }, speed = { 10, 26 }, fall = 22 })
+	G.smoke(at, EARTH, 4, 6, 14)
+	G.shock(at + V(0, 0.6, 0), 1, r * 1.3, color, 0.35)
+	G.shake(0.32, at, 55)
+	Kit.sound("dig", at, 0.7) Kit.sound("boom", at, 1.6)
+end
+function T.Star(from, first, n, long, wide, time, color)
+	for i = 0, n - 1 do
+		local way = CFrame.Angles(0, math.rad(i * 360 / n), 0) * first
+		for d = 5, long, 8 do tile(from + way * d, way, wide, 7.6, HOT, time, d / long * time * 0.5) end
+	end
+	G.card(from + V(0, 9, 0), "bh_ring", color, 4, 18, time, 240)
+	Kit.sound("groan", from, 1.3)
+end
+-- spikes of light run down each lane
+function T.Spikes(from, first, n, long, color)
+	for i = 0, n - 1 do
+		local way = CFrame.Angles(0, math.rad(i * 360 / n), 0) * first
+		task.spawn(function()
+			for d = 5, long, G.lowParticles and 8 or 5 do
+				local s = floor(from + way * d)
+				local spike = Fx.part(V(1.5, 9, 1.5), CFrame.lookAlong(s - V(0, 6, 0), way) * CFrame.Angles(math.rad(-22), 0, 0), color, NEON)
+				spike.Transparency = 0.15
+				Kit.tween(spike, 0.1, { Position = s + V(0, 2.4, 0) }, Enum.EasingStyle.Back)
+				task.delay(0.3, function() Kit.tween(spike, 0.3, { Transparency = 1, Size = V(0.2, 11, 0.2) }).Completed:Once(function() spike:Destroy() end) end)
+				if d % 10 == 5 then G.sparks(s + V(0, 1, 0), color, 4, 30, 0.7) end
+				task.wait(0.02)
+			end
+		end)
+	end
+	G.flash(from + V(0, 6, 0), color, 22, 0.3)
+	G.shock(from + V(0, 1, 0), 2, long, color, 0.45, nil, 1.6)
+	G.light(from + V(0, 6, 0), color, 60, 6, 0.6)
+	G.shake(0.55, from, 80)
+	Kit.sound("boom", from, 1.1)
+end
+function T.Dust(at, dir)
+	local s = floor(at)
+	G.smoke(s + V(0, 1, 0), EARTH, 4, 8, 14)
+	G.sparks(s + V(0, 1, 0) - dir * 3, DRILL, 5, 32, 0.6, -dir + V(0, 0.5, 0), 40)
+	G.shake(0.22, s, 60)
+	Kit.sound("thud", s, 0.8)
+end
+-- a ring on the ground between r0 and r1. soft: the one after the next
+function T.Donut(from, r0, r1, time, soft)
+	local mid = (r0 + r1) / 2
+	local n = math.max(6, math.ceil(mid * 6.28 / 9))
+	for i = 1, n do
+		local way = CFrame.Angles(0, i / n * 6.28, 0) * Vector3.zAxis
+		tile(from + way * mid, way, mid * 6.28 / n * 0.96, (r1 - r0) * 0.94, soft and DRILL or HOT, soft and 0.75 or time, 0, soft and 0.8 or 0.3)
+	end
+end
+function T.Heave(from, r0, r1, color)
+	for r = r0 + 4, r1, 6 do rubble(from, r, math.ceil(r * 0.9) + 3, 4 + (r1 - r) * 0.2) end
+	G.shock(floor(from) + V(0, 1, 0), math.max(1, r0), r1 * 1.1, color, 0.4, nil, 1.8)
+	G.smoke(from + V(0, 1, 0), EARTH, 6, 9, r1)
+	G.shake(0.6, from, 85)
+	Kit.sound("boom", from, 0.6) Kit.sound("thud", from, 0.45)
+end
+-- a crooked line of lightning from the sky
+local function bolt(at, color, loud)
+	local s = floor(at)
+	local p, tall = s + V(math.random(-9, 9), 62, math.random(-9, 9)), 62
+	for i = 1, 6 do
+		local f = i / 6
+		local to = i == 6 and s or s + V(math.random(-5, 5) * (1 - f) * 2, tall * (1 - f), math.random(-5, 5) * (1 - f) * 2)
+		G.ray(p, to, color:Lerp(WHITE, 0.45), 1.5, 0.24)
+		if i == 3 then G.ray(to, to + V(math.random(-12, 12), -13, math.random(-12, 12)), color, 0.6, 0.18) end
+		p = to
+	end
+	G.flash(s + V(0, 2, 0), color, 9, 0.2)
+	G.emit(s + V(0, 1.5, 0), 5, { tex = "arc", color = color, size = { 2, 5 }, life = { 0.15, 0.35 }, speed = { 2, 12 } })
+	G.shock(s + V(0, 0.6, 0), 1, 8, color, 0.3)
+	G.sparks(s + V(0, 1, 0), color, 7, 40, 0.7)
+	if loud then G.light(s + V(0, 5, 0), color, 34, 6, 0.25) G.shake(0.3, s, 55) Kit.sound("boom", s, 1.8) end
+end
+function T.Bolt(at, r, color) bolt(at, color, true) end
+function T.Rain(spots, r, time, color)
+	for _, s in spots do T.Disc(s, r, time, color) end
+	task.delay(time, function()
+		for i, s in spots do bolt(s, color, i % 4 == 1) if i % 5 == 0 then task.wait() end end
+	end)
+end
+-- a burning rock on a high arc. It lands on time whatever the distance
+function T.Meteor(from, to, time, color)
+	local rock = Fx.part(V(4, 4, 4), CFrame.new(from), rgb(52, 40, 36), Enum.Material.Basalt, Enum.PartType.Ball)
+	local core = Fx.part(V(4.6, 4.6, 4.6), CFrame.new(from), color, NEON, Enum.PartType.Ball)
+	core.Transparency = 0.45
+	Kit.sound("swing", from, 0.7)
+	local start, nextPuff = os.clock(), 0
+	local run
+	run = game:GetService("RunService").PreRender:Connect(function()
+		local f = (os.clock() - start) / time
+		if f >= 1 then run:Disconnect() rock:Destroy() core:Destroy() return end
+		local p = from:Lerp(to, f) + V(0, 4 * f * (1 - f) * 34, 0)
+		rock.CFrame = CFrame.new(p) * CFrame.Angles(f * 9, f * 6, 0)
+		core.CFrame = CFrame.new(p)
+		if os.clock() > nextPuff then
+			nextPuff = os.clock() + 0.04
+			G.emit(p, 2, { tex = "flame", color = color, to = rgb(255, 210, 60), size = { 4, 0.6 }, life = { 0.25, 0.5 }, speed = { 1, 5 } })
+		end
+	end)
+end
+-- light streams into the body before it blows
+function T.Gather(at, time, color)
+	for i = 0, math.floor(time / 0.13) do
+		task.delay(i * 0.13, function()
+			local a, h = math.random() * 6.28, math.random() * 1.4 - 0.4
+			local from = at + V(math.cos(a), h, math.sin(a)) * (18 + math.random() * 8)
+			G.ray(from, at, color, 0.9, 0.22)
+			G.card(at, "fx_glow", color, 14 + i, 3, 0.2, 0, 1.6)
+		end)
+	end
+	G.rays(at, color, 34, time, 120, true)
+	Kit.sound("groan", at, 0.5)
+end
+function T.Erupt(at, r, color)
+	at = floor(at)
+	G.blast(at + V(0, 5, 0), r * 0.75, color, 1)
+	G.pillar(at, color, 12, 60, 0.7)
+	for i = 0, 11 do
+		local way = CFrame.Angles(0, i / 12 * 6.28, 0) * Vector3.zAxis
+		G.emit(at + way * 4 + V(0, 3, 0), 6, { tex = "flame", color = FIRE, to = rgb(255, 210, 60), dir = (way + V(0, 0.25, 0)).Unit, speed = { 36, 58 }, spread = 14, size = { 3, 8 }, life = { 0.35, 0.55 }, drag = 1 })
+	end
+	rubble(at, r * 0.55, 12, 5)
+	G.shake(0.85, at, 100)
+	Kit.sound("boom", at, 0.5) Kit.sound("boom", at, 0.9)
+end
+-- half beaten and furious
+function T.Rage(at, height, name, color)
+	local mid = at + V(0, height * 0.55, 0)
+	task.delay(0.5, function()
+		G.flash(mid, HOT, 24, 0.35)
+		G.rays(mid, color, 44, 0.9, 90)
+		for i = 0, 2 do task.delay(i * 0.16, G.shock, at + V(0, 1 + i * 3, 0), 3, 34, i == 1 and color or HOT, 0.6, nil, 2) end
+		G.emit(mid, 26, { tex = "spark", color = HOT, size = { 1.8, 0 }, life = { 0.5, 1.1 }, speed = { 20, 46 }, fall = 14 })
+		G.shake(0.7, at, 110)
+		Kit.sound("groan", at, 0.45) Kit.sound("boom", at, 0.7)
+	end)
+	local a = Instance.new("Attachment")
+	a.WorldPosition, a.Parent = at + V(0, height, 0), workspace.Terrain
+	local b = Kit.make("BillboardGui", { Size = UDim2.fromScale(17, 4), StudsOffset = V(0, 3, 3), Parent = a })
+	Kit.make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = "ENRAGED!", TextScaled = true, Font = Kit.head, TextColor3 = HOT, Outline = 3, Parent = b })
+	Kit.tween(b, 1.6, { StudsOffset = V(0, 8, 3) })
+	task.delay(1.7, function() a:Destroy() end)
+end
+
 function Fx.on.Titan(what, ...) T[what](...) end
 return T

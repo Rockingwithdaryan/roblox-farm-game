@@ -589,6 +589,7 @@ local function goal(): (Vector3?, string?, string?)
 	return nil, s.goal .. (s.n > 1 and "  (" .. n .. "/" .. s.n .. ")" or "")
 end
 local ARROWS = { "\u{2191}", "\u{2197}", "\u{2192}", "\u{2198}", "\u{2193}", "\u{2199}", "\u{2190}", "\u{2196}" }
+Hud.target = goal -- for the compass and the map
 function Hud.story(): string
 	local s = chapter()
 	if not s then return "" end

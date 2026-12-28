@@ -1,0 +1,253 @@
+-- Build mode (B): every turret in a panel on the left. Click one, click the ground, and keep going.
+-- Clicking a turret that already stands lets you move, upgrade, repair or pack it up from anywhere in the arena.
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local C = require(RS.Shared.Config)
+local Look = require(RS.Shared.TurretLook)
+local Kit = require(script.Parent.Kit)
+local Hud = require(script.Parent.Hud)
+local Day = require(script.Parent.Day)
+local Menus = require(script.Parent.Menus)
+local make, col, rgb = Kit.make, Kit.color, Color3.fromRGB
+local V2, U, px = Vector2.new, UDim2.new, UDim2.fromOffset
+local LEFT, RIGHT, CENTER = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
+
+local B = { on = false }
+local shown = {} -- the turrets in the list, in order
+local picked = nil -- a turret that stands already
+local above = false -- looking down from above
+local busy = false
+
+local panel = make("Frame", { Name = "Build", Position = px(12, 134), Size = px(304, 532), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 12, Parent = Kit.gui })
+panel:SetAttribute("Solid", true)
+Kit.picture("card", { Size = UDim2.fromScale(1, 1), Parent = panel }, 0.6)
+local function words(parent, text, x, y, w, h, size, color, align, plain)
+	return make("TextLabel", { Position = px(x, y), Size = px(w, h), Font = not plain and Kit.head or nil, Text = text, TextSize = size, TextColor3 = color or col.text, TextXAlignment = align or LEFT, TextWrapped = true, Outline = not plain and 1.5 or nil, ZIndex = 4, Parent = parent })
+end
+Kit.picture("icon_turret", { Position = px(12, 9), Size = px(30, 30), ZIndex = 3, Parent = panel })
+words(panel, "Build", 48, 6, 90, 34, 24, col.gold)
+local tally = words(panel, "", 120, 8, 130, 32, 17, col.text, RIGHT)
+local shut = Kit.button({ Position = px(260, 8), Size = px(34, 32), ZIndex = 5, Parent = panel }, col.berry, "", 18)
+Kit.picture("close", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0.5, -1), Size = px(16, 16), Parent = shut })
+local list = make("ScrollingFrame", { Position = px(8, 46), Size = px(290, 338), BackgroundTransparency = 1, ScrollBarThickness = 6, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = panel }, { make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }), make("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4) }) })
+local foot = make("Frame", { Position = px(8, 390), Size = px(288, 134), BackgroundTransparency = 1, ZIndex = 3, Parent = panel })
+local ring = make("Highlight", { FillTransparency = 0.75, FillColor = col.gold, OutlineColor = col.gold, Enabled = false, Parent = workspace })
+
+local function root(): BasePart? return Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart") end
+local function room(): boolean return (Kit.State:GetAttribute("Turrets") or 0) < (Kit.State:GetAttribute("TurretCap") or 0) end
+-- can one more of these go down right now?
+function B.can(id: string): boolean
+	if not room() then return false end
+	local d = C.turret(id)
+	if d.mix then return Kit.count(id) > 0 end
+	return Kit.count(id) >= d.need and Kit.profile.coins >= d.coins
+end
+local function press(x, y, w, color, text, off, fn, parent)
+	local b, label = Kit.button({ Position = px(x, y), Size = px(w, 38), Active = not off, ZIndex = 5, Parent = parent or foot }, off and col.dim or color, text, 16)
+	label.TextColor3 = off and col.dim or col.text
+	if not off then b.Activated:Connect(function() if busy then return end busy = true fn() busy = false end) end
+	return b
+end
+
+local function drawFoot()
+	foot:ClearAllChildren()
+	if picked and not picked.Parent then picked = nil end
+	ring.Adornee, ring.Enabled = picked, picked ~= nil
+	if picked then
+		local m = picked
+		local id, level, hp = m:GetAttribute("Id"), m:GetAttribute("Level") or 1, m:GetAttribute("HP") or 1
+		local d = C.turret(id)
+		local need, coins = C.turretUpgrade(d, level)
+		local crop = C.Crops[d.crop].name
+		local function act(what)
+			local ok, why = Kit.call("turret", m, what)
+			if why then Hud.toast(why, ok and "good" or "bad") end
+			if what == "pack" and ok then picked = nil end
+			task.wait(0.1)
+			B.draw()
+		end
+		words(foot, d.name .. C.TurretRank[level], 6, 0, 210, 22, 17, col.gold).TextTruncate = Enum.TextTruncate.AtEnd
+		words(foot, math.ceil(hp * 100) .. "%", 220, 0, 62, 22, 16, hp > 0.6 and col.good or col.bad, RIGHT)
+		local max = level >= C.TurretMaxLevel
+		words(foot, max and "Fully upgraded" or "Next: " .. need .. " " .. crop .. " (have " .. Kit.count(d.crop) .. ") and " .. coins .. " coins", 6, 20, 280, 30, 13, col.text, LEFT, true)
+		press(0, 52, 141, col.leaf, "Move", false, function() Day.move(m, id, level) end)
+		press(147, 52, 141, col.honey, max and "Max" or "Upgrade", max or Kit.count(d.crop) < need or Kit.profile.coins < coins, function() act("up") end)
+		press(0, 94, 141, col.sky, "Repair (1)", hp > 0.995 or Kit.count(d.crop) < 1, function() act("fix") end)
+		press(147, 94, 141, col.berry, "Pack up", hp <= 0.995, function() act("pack") end)
+		return
+	end
+	local r = root()
+	local arena = r ~= nil and C.inArena(r.Position)
+	local touch = UIS.PreferredInput == Enum.PreferredInput.Touch
+	local tip = not room() and "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it."
+		or Day.placing() and (touch and "Tap the arena to place it." or "Click the arena to place it. R turns, X puts it back.")
+		or arena and "Pick a turret, then " .. (touch and "tap" or "click") .. " the ground. " .. (touch and "Tap" or "Click") .. " one that stands to move or upgrade it."
+		or "Turrets stand in the arena. Go there first."
+	words(foot, tip, 6, 2, 278, 46, 15, col.text, LEFT, true)
+	press(0, 52, 288, arena and col.wood or col.leaf, arena and "Back to the farm" or "Go to the arena", false, function()
+		local ok, why = Kit.call("hop")
+		if ok then Kit.sound("thud") elseif why then Hud.toast(why, "bad") end
+		task.wait(0.4)
+		B.draw()
+	end)
+	press(0, 94, 288, above and col.honey or col.sky, above and "Normal view" or "View from above", false, function() B.view(not above) end)
+end
+
+function B.pick(i: number)
+	local id = shown[i]
+	if not id then return end
+	picked = nil
+	if Day.held() == id then Day.stop() return B.draw() end
+	if not B.can(id) then
+		local d = C.turret(id)
+		Kit.sound("click", nil, 0.7)
+		Hud.toast(not room() and "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it" or "Needs " .. d.need .. " " .. C.Crops[d.crop].name .. " and " .. d.coins .. " coins", "bad")
+		return
+	end
+	Kit.sound("click")
+	Day.place("turret", id)
+	B.draw()
+end
+
+function B.draw()
+	if not B.on or not Kit.profile then return end
+	tally.Text = (Kit.State:GetAttribute("Turrets") or 0) .. " of " .. (Kit.State:GetAttribute("TurretCap") or 0) .. " placed"
+	tally.TextColor3 = room() and col.text or col.bad
+	local keep = list.CanvasPosition
+	for _, c in list:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
+	shown = Menus.mixes()
+	for _, id in C.CropOrder do table.insert(shown, id) end
+	for i, id in shown do
+		local d, ok, on = C.turret(id), B.can(id), Day.held() == id
+		local color = d.mix and d.tier.color or col.gold
+		local b = make("TextButton", { LayoutOrder = i, Size = px(276, 62), BackgroundTransparency = 1, AutoButtonColor = false, Parent = list })
+		Kit.picture(on and "card_selected" or "card", { Size = UDim2.fromScale(1, 1), Parent = b }, 0.5)
+		if on then make("Frame", { Position = px(2, 2), Size = U(1, -4, 1, -4), BackgroundTransparency = 1, Round = 8, Line = col.gold, ZIndex = 5, Parent = b }) end
+		local v = Kit.icon(Look.key(id), { Position = px(6, 4), Size = px(54, 54), ZIndex = 2, Parent = b })
+		if not ok then v.ImageTransparency = 0.5 end
+		local name = words(b, d.name, 66, 5, 166, 24, 17, ok and (d.mix and color:Lerp(col.text, 0.35) or col.text) or col.dim)
+		name.TextTruncate, name.TextWrapped = Enum.TextTruncate.AtEnd, false
+		if d.mix then
+			words(b, "x" .. Kit.count(id) .. "  " .. d.powerText, 66, 29, 200, 26, 13, col.dim, LEFT, true).TextTruncate = Enum.TextTruncate.AtEnd
+		else
+			local have = Kit.count(id)
+			Kit.picture("C_" .. id:upper(), { Position = px(66, 32), Size = px(20, 20), ZIndex = 3, Parent = b })
+			words(b, have .. "/" .. d.need, 90, 31, 60, 22, 15, have >= d.need and col.good or col.bad)
+			Kit.coin({ Position = px(152, 33), ZIndex = 3, Parent = b }, 18)
+			words(b, tostring(d.coins), 176, 31, 60, 22, 15, Kit.profile.coins >= d.coins and col.good or col.bad)
+		end
+		if i <= 8 and UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then words(b, tostring(i), 238, 4, 28, 22, 15, col.dim, RIGHT) end
+		b.Activated:Connect(function() B.pick(i) end)
+	end
+	list.CanvasPosition = keep
+	drawFoot()
+end
+
+-- LOOKING DOWN FROM ABOVE: the camera hangs over the player, who still walks with the same keys
+local high = 120
+-- the tree's crown would hide half the arena, so it fades while looking down
+local function crown(clear: number)
+	for _, d in workspace.Farm.HeartTree:GetDescendants() do
+		if d:IsA("BasePart") then d.LocalTransparencyModifier = d:FindFirstAncestor("Blossom") and clear or clear * 0.8
+		elseif d:IsA("ParticleEmitter") then d.LocalTransparencyModifier = clear end
+	end
+end
+function B.view(on: boolean)
+	if above == on then return end
+	above = on
+	crown(on and 1 or 0)
+	local cam = workspace.CurrentCamera
+	if on then
+		cam.CameraType = Enum.CameraType.Scriptable
+		RunService:BindToRenderStep("BuildView", Enum.RenderPriority.Camera.Value + 5, function()
+			local r = root()
+			if not r then return end
+			local at = r.Position
+			cam.CameraType = Enum.CameraType.Scriptable
+			cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(at + Vector3.new(0, high, high * 0.45), at), 0.2)
+		end)
+	else
+		RunService:UnbindFromRenderStep("BuildView")
+		cam.CameraType = Enum.CameraType.Custom
+	end
+	if B.on then drawFoot() end
+end
+UIS.InputChanged:Connect(function(i, used)
+	if above and i.UserInputType == Enum.UserInputType.MouseWheel and not Kit.overUi(UIS:GetMouseLocation()) then high = math.clamp(high - i.Position.Z * 14, 50, 260) end
+end)
+
+function B.show(on: boolean)
+	if on and (Kit.hub() or Menus.talking() or Hud.busy) then return end
+	if on and Kit.night() then return Hud.toast("You can only build in the day", "bad") end
+	if on == B.on then return end
+	B.on = on
+	Kit.gui:SetAttribute("Building", on)
+	if on then
+		Menus.close()
+		Kit.draw(false)
+		panel.Visible = true
+		panel.Position = px(-310, 134)
+		Kit.tween(panel, 0.2, { Position = px(12, 134) })
+		B.draw()
+	else
+		Day.stop()
+		B.view(false)
+		picked, ring.Enabled, ring.Adornee = nil, false, nil
+		panel.Visible = false
+	end
+	Hud.goals()
+end
+-- opened from the inventory, it can start with one turret already in hand
+function Menus.build(id: string?)
+	B.show(true)
+	local i = B.on and id and table.find(shown, id)
+	if i and Day.held() ~= id then B.pick(i) end
+end
+function Menus.building(): boolean return B.on end
+local function toggle() B.show(not B.on) end
+Menus.toggleBuild = toggle
+shut.Activated:Connect(function() Kit.sound("click") B.show(false) end)
+Kit.Inputs.Common.Build.Pressed:Connect(toggle)
+
+-- a click on a turret that stands already
+function Day.touched(at: Vector2?): boolean
+	if not B.on then return false end
+	local m = Day.turretAt(at)
+	if m == picked then return m ~= nil end
+	picked = m
+	if m then Kit.sound("click") end
+	drawFoot()
+	return true
+end
+function Day.changed() if B.on then task.defer(B.draw) end end
+
+UIS.InputBegan:Connect(function(i, used)
+	-- a gamepad steps through what can be built
+	if not B.on or used or i.KeyCode ~= Enum.KeyCode.ButtonR1 then return end
+	local now = table.find(shown, Day.held() or "") or 0
+	for k = 1, #shown do
+		local n = (now + k - 1) % #shown + 1
+		if B.can(shown[n]) and n ~= now then return B.pick(n) end
+	end
+end)
+local dirty = false
+function B.refresh() dirty = true end
+for _, n in { "Turrets", "TurretCap" } do Kit.State:GetAttributeChangedSignal(n):Connect(B.refresh) end
+local function leave() if Kit.night() or Kit.armed() or Kit.hub() then B.show(false) end end
+Kit.State:GetAttributeChangedSignal("Phase"):Connect(leave)
+Kit.State:GetAttributeChangedSignal("Role"):Connect(leave)
+Kit.armedChanged.Event:Connect(leave)
+task.spawn(function()
+	local was = nil
+	while true do
+		task.wait(0.2)
+		if B.on then
+			panel.Visible = Menus.open() == nil and not Menus.talking() and not Hud.busy
+			local r = root()
+			local arena = r ~= nil and C.inArena(r.Position)
+			if dirty or arena ~= was then dirty, was = false, arena if not busy then B.draw() end end
+		end
+	end
+end)
+return B

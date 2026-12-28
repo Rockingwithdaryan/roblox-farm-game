@@ -180,7 +180,7 @@ local banner = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position
 local bannerLine = make("UIStroke", { Thickness = 4, Color = col.bg, Transparency = 1, Parent = banner })
 local under = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 38), Size = UDim2.fromOffset(900, 30), TextSize = 24, TextTransparency = 1, ZIndex = 51, Parent = gui })
 
-local toasts = group({ AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 78), Size = px(560, 200), ZIndex = 40 }, 1.1)
+local toasts = group({ AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 132), Size = px(560, 200), ZIndex = 40 }, 1.1) -- under the compass
 local tl = Kit.list(nil, 6, Enum.HorizontalAlignment.Center)
 tl.VerticalAlignment = Enum.VerticalAlignment.Top
 tl.Parent = toasts
@@ -206,7 +206,7 @@ function Hud.banner(text: string, sub: string?, color: Color3?, hold: number?)
 	banner.Text, under.Text = text, sub or ""
 	banner.TextColor3 = color or col.text
 	banner.TextTransparency, under.TextTransparency, bannerLine.Transparency = 1, 1, 1
-	local low = os.clock() - Hud.stayAt < 4 and 110 or 0 -- under the "stay inside" plate and the messages
+	local low = os.clock() - Hud.stayAt < 4 and 130 or 0 -- under the "stay inside" plate and the messages
 	banner.Position, under.Position = U(0.5, 0, 0.33, low), U(0.5, 0, 0.3, low + 38)
 	Kit.tween(banner, 0.45, { TextTransparency = 0, Position = U(0.5, 0, 0.3, low) }, Enum.EasingStyle.Back)
 	Kit.tween(bannerLine, 0.45, { Transparency = 0 })
@@ -294,7 +294,7 @@ local function goals()
 		if not s.till then text = touch() and "Tap soil in the field to till it" or "Click the soil in the field to till it"
 		elseif not s.plant then text = touch() and "Pick a seed below, then tap tilled soil" or "Click tilled soil to plant a seed. Keys 1 to 8 pick the seed"
 		elseif not s.water then text = touch() and "Tap dry crops to water them at each stage" or "Click a dry crop to water it. Crops get thirsty at every growth stage"
-		elseif State:GetAttribute("Turrets") == 0 then text = "Build a Carrot Turret at the workbench, then walk to the arena and place it near a gate"
+		elseif State:GetAttribute("Turrets") == 0 then text = touch() and "Tap Build, pick the Carrot Turret and place it in the arena near a gate" or "Press B to build. Pick the Carrot Turret and place it in the arena near a gate"
 		elseif not s.harvest then text = "Harvest ripe crops, then sell them at the bin by the field or keep them for turrets"
 		elseif hour < 17 then text = "There is daylight left. Explore the ruins for treasure and scrap, or visit the shops in Mossbrook"
 		elseif (s.shed or 0) == 0 and Kit.count("scrap") >= C.ShedCosts[1].scrap then text = "You have enough scrap for a project. Visit the workshop in the shed"
@@ -316,11 +316,13 @@ end
 
 function Hud.goals()
 	goals()
+	-- while building, the number keys pick turrets, so the seeds step aside
+	seeds.Visible = not covered and not Kit.armed() and not Kit.hub() and not Kit.gui:GetAttribute("Building")
 	-- a phone has no room to keep it up: it shows for a few seconds whenever it changes. Distances change all the time and don't count
 	local key = goalHead.Text .. checked .. goal.Text:gsub("%S+ %d+m", "")
 	if key ~= wrote then wrote, wroteAt = key, os.clock() end
 	if touch() and not Hud.tutor and os.clock() - wroteAt > 6 then goalBox.Visible = false end
-	if covered then goalBox.Visible = false end
+	if covered or Kit.gui:GetAttribute("Building") then goalBox.Visible = false end
 end
 
 -- The seed bar steps aside while a menu or conversation is open.
@@ -342,17 +344,17 @@ end
 State:GetAttributeChangedSignal("Role"):Connect(hub)
 
 -- "Stay inside until dawn", when the barrier shuts and when someone walks into it
-local stay = Kit.picture("banner_stay_inside", { AnchorPoint = Vector2.new(0.5, 0), Position = U(0.5, 0, 0, 80), Size = px(480, 82), ImageTransparency = 1, ZIndex = 41, Parent = gui })
+local stay = Kit.picture("banner_stay_inside", { AnchorPoint = Vector2.new(0.5, 0), Position = U(0.5, 0, 0, 130), Size = px(480, 82), ImageTransparency = 1, ZIndex = 41, Parent = gui })
 function Hud.stay()
 	if os.clock() - Hud.stayAt < 7 then return end
 	Hud.stayAt = os.clock()
 	stay.Size = px(570, 98)
 	Kit.tween(stay, 0.25, { ImageTransparency = 0, Size = px(480, 82) }, Enum.EasingStyle.Back)
-	toasts.Position = U(0.5, 0, 0, 170) -- messages move under it
+	toasts.Position = U(0.5, 0, 0, 218) -- messages move under it
 	task.delay(3.6, function()
 		Kit.tween(stay, 0.5, { ImageTransparency = 1 })
 		task.wait(0.5)
-		toasts.Position = U(0.5, 0, 0, 78)
+		toasts.Position = U(0.5, 0, 0, 132)
 	end)
 end
 

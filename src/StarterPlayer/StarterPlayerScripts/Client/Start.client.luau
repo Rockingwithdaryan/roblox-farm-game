@@ -20,6 +20,9 @@ local Barrier = require(Client:WaitForChild("Barrier"))
 require(Client:WaitForChild("Box"))
 require(Client:WaitForChild("Bag"))
 require(Client:WaitForChild("TitanFx"))
+require(Client:WaitForChild("Atlas"))
+local Compass = require(Client:WaitForChild("Compass"))
+local Build = require(Client:WaitForChild("Build"))
 local make, col = Kit.make, Kit.color
 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
@@ -36,6 +39,7 @@ function push.Profile(p)
 	if gained > 0 and not Kit.night() then Kit.sound("coin") end
 	Hud.refresh()
 	Menus.refresh()
+	Build.refresh()
 	Rewards.refresh()
 	Night.refresh()
 	Puppets.refreshHearts()
@@ -55,6 +59,7 @@ function push.Rare(crop, pos)
 	Kit.sound("coin", nil, 0.7)
 end
 function push.TreeAlarm(side)
+	Compass.alarm(side)
 	Hud.toast("Zombies are attacking the Heart Tree from the " .. side:lower() .. "!", "bad")
 	Kit.sound("bell", nil, 1.4)
 end
@@ -100,7 +105,7 @@ end
 function push.Dusk(day)
 	Kit.sound("bell")
 	Hud.fade(3.2)
-	task.delay(0.7, function() Hud.banner("Night " .. day, "They are coming. Protect the Heart Tree", col.bad, 4) end)
+	task.delay(0.7, function() Hud.banner("Night " .. day, C.threat(day), col.bad, 5) end)
 	task.delay(6, Hud.stay)
 end
 function push.Dawn(day)
@@ -172,7 +177,7 @@ end)
 local common = Kit.Inputs:WaitForChild("Common")
 for i = 1, 8 do
 	common["Slot" .. i].Pressed:Connect(function()
-		if Kit.armed() then Night.slot(i) elseif C.CropOrder[i] then Hud.pick(C.CropOrder[i]) end
+		if Kit.armed() then Night.slot(i) elseif Build.on then Build.pick(i) elseif C.CropOrder[i] then Hud.pick(C.CropOrder[i]) end
 	end)
 end
 game:GetService("RunService").Heartbeat:Connect(function()

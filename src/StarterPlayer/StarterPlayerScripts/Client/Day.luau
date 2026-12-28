@@ -24,8 +24,27 @@ local function cast(list, at: Vector2?)
 	local p = at or pointer()
 	local ray = workspace.CurrentCamera:ViewportPointToRay(p.X, p.Y)
 	pickParams.FilterDescendantsInstances = list
-	return workspace:Raycast(ray.Origin, ray.Direction * 400, pickParams)
+	return workspace:Raycast(ray.Origin, ray.Direction * 1000, pickParams)
 end
+-- the planted turret under the pointer, for build mode
+function Day.turretAt(at: Vector2?): Model?
+	local r = cast({ workspace.Turrets }, at)
+	local o = r and r.Instance
+	while o and o.Parent ~= workspace.Turrets do o = o.Parent end
+	if o then return o end
+	-- a near miss counts too: the closest one to the spot on the ground
+	local g = cast({ workspace.Terrain }, at)
+	local best, near = nil, 6
+	if g then
+		for _, m in workspace.Turrets:GetChildren() do
+			local d = (m:GetPivot().Position - g.Position) * Vector3.new(1, 0, 1)
+			if d.Magnitude < near then best, near = m, d.Magnitude end
+		end
+	end
+	return best
+end
+function Day.touched(at: Vector2?): boolean return false end -- set by Build
+function Day.changed() end -- set by Build
 
 local outline = Instance.new("SelectionBox")
 outline.LineThickness, outline.SurfaceTransparency = 0.05, 0.85
@@ -74,10 +93,26 @@ end
 -- PLACEMENT ------------------------------------------------------------------
 function Day.stop()
 	if ghost then ghost.model:Destroy() ghost = nil end
+	if placing and placing.move and placing.move.Parent then
+		for _, d in placing.move:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
+	end
 	placing = nil
 	Kit.gui:SetAttribute("Placing",false)
+	Day.changed()
 end
+function Day.held(): string? return placing and not placing.move and placing.id or nil end
 function Day.placing(): boolean return placing ~= nil end
+-- moving a turret that stands already: the ghost has its armor, and the real one fades until it lands
+function Day.move(model: Model, id: string, level: number)
+	Day.place("turret", id)
+	if not placing or not ghost then return end
+	placing.move = model
+	Look.gear(ghost.model, id, level)
+	for _, d in ghost.model:GetDescendants() do
+		if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.Transparency = true, false, false, math.max(d.Transparency, 0.35) end
+	end
+	for _, d in model:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0.75 end end
+end
 function Day.place(kind: string, id: string)
 	Day.stop()
 	if Kit.night() then return Hud.toast("You can only build in the day", "bad") end
@@ -126,17 +161,28 @@ local function confirm(at: Vector2?)
 	local pos, turn = target(at)
 	if not pos then return end
 	busy = true
-	local ok, why = Kit.call("place", placing.kind, placing.id, pos, turn)
+	local ok, why
+	if placing.move then ok, why = Kit.call("turret", placing.move, "move", pos, turn)
+	else ok, why = Kit.call("place", placing.kind, placing.id, pos, turn) end
 	busy = false
 	if why then Hud.toast(why, ok and "good" or "bad") end
 	if ok then
 		Hud.did("place_" .. placing.kind)
 		Kit.sound("thud", pos)
 		Fx.ring(pos + Vector3.new(0, 0.4, 0), 6, Kit.color.good, 0.5)
+		-- keep the same thing in hand while there is enough for another
+		if placing and placing.move then return Day.stop() end
+		busy = true
+		task.wait(0.12) -- what was spent arrives a moment later
+		busy = false
+		if not placing then return end
 		local more
-		if placing and placing.id:match("^mix_") then more = Kit.count(placing.id) > 1
-		elseif placing and placing.kind == "turret" then more = Kit.count(placing.id) - C.Turrets[placing.id].need >= C.Turrets[placing.id].need
-		elseif placing then more = Kit.count("decor_" .. placing.id) > 1 end
+		if placing.kind == "turret" then
+			local d = C.turret(placing.id)
+			more = (Kit.State:GetAttribute("Turrets") or 0) < (Kit.State:GetAttribute("TurretCap") or 0)
+			if d.mix then more = more and Kit.count(placing.id) > 0
+			else more = more and Kit.count(placing.id) >= d.need and Kit.profile.coins >= d.coins end
+		else more = Kit.count("decor_" .. placing.id) > 0 end
 		if not more then Day.stop() end
 	end
 end
@@ -162,13 +208,13 @@ end
 function Day.start()
 	actions.Use.Pressed:Connect(function()
 		if Kit.armed() or Kit.overUi(UIS:GetMouseLocation()) then return end
-		if placing then confirm() else work(plotAt()) end
+		if placing then confirm() elseif not Day.touched() then work(plotAt()) end
 	end)
-	actions.Rotate.Pressed:Connect(function() yaw += math.rad(45) end)
+	actions.Rotate.Pressed:Connect(function() if Kit.armed() then return end yaw += math.rad(45) end)
 	actions.Cancel.Pressed:Connect(Day.stop)
 	UIS.TouchTapInWorld:Connect(function(pos, used)
 		if used or Kit.armed() then return end
-		if placing then confirm(pos) else work(plotAt(pos)) end
+		if placing then confirm(pos) elseif not Day.touched(pos) then work(plotAt(pos)) end
 	end)
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(Day.stop)
 	Kit.armedChanged.Event:Connect(function() if Kit.drawn then Day.stop() end end)

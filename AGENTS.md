@@ -143,14 +143,28 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 ## Loadout, inventory and guns
 
 - A player carries one melee weapon and two primary weapons (`profile.kit = { melee, one, two }`). The rules are `C.Slots`, `C.fits`, `C.arsenal` and `C.firstKit` in `Config`; the server checks every change. The loadout changes by day only, except for a weapon just taken from the mystery box (E takes it in hand, F sends it to the inventory). Older saves get their first loadout from the best guns they own, and nothing owned is lost.
-- `Client.Bag` is the inventory (B): tabs, filters, sorting, search, a detail panel and the loadout strip. The CLASS slot is a placeholder. Classes are not built yet, on the owner's wish.
+- `Client.Bag` is the inventory (I): tabs, filters, sorting (and its direction), search, a detail panel that compares a gun with the one carried, "New" marks, a "Not found" list that says where each weapon comes from, and the loadout strip. A double click equips, plants or builds. The CLASS slot is a placeholder. Classes are not built yet, on the owner's wish.
 - To add a gun: a `W_` model, an entry in `Config` (with `class` and rarity), a row in `Loot.Box`, a rule in `GunParts` and a style in `Client.Night` (pistol, rifle, bolt, cylinder, lever, break and so on). `GunParts.want(name)` cuts only the guns being carried.
 - `SCOPED` in `Client.Night` lists the rifles that aim through a scope picture. T (or the right pad button) looks the weapon over.
 - Weapon skins are material variants named `Wrap_...` in `MaterialService`, listed in `Shared.Loot` and put on by `Shared.Flair`.
 
+## Map, compass and build mode
+
+- `Client.Atlas` is the map (M). It is a picture of the world in four tiles, `Places.Map`, with marks drawn over it from `Places.Points` and `Places.Map.marks`, so a new place shows up by itself. If the land changes, the picture has to be taken again: from straight above, `Places.Map.size` studs across, centered on the tree. A tracked place is `Atlas.pin`.
+- `Client.Compass` is the strip under the tree's bar. By day it shows the tracked place and the story's next stop, by night the four gates, with those under attack in red.
+- `Client.Build` is build mode (B, by day): the panel on the left, placing, moving, upgrading, repairing and packing up, and the view from above. The server side is `T.manage` in `Server.Turrets`. In build mode the number keys pick turrets.
+- Keys are InputActions in `ReplicatedStorage.Inputs`.
+
+## How the nights get harder
+
+- `C.hpScale`, `C.hurtScale` and `C.payScale` grow with the day, and from some nights on part of the zombies are hardened (`C.hardChance`, `C.Hardened`): tougher, glowing red, better paid. `C.threat(day)` words it for the banner at dusk.
+- To keep up, turrets go to Mk V, weapons to +6, the tree to level 7, and there are two more health tonics and more workshop levels.
+
 ## Mini bosses
 
 - Jackknuckle, Belladonna, the Wreckmaster, Dead Air and Kiln. Numbers are in `C.Zombies`, `C.MiniOrder`, `C.mini` (which night and wave) and `C.Lairs` (where each one walks by day).
+- Each boss, the two night bosses included, lists its attacks as `moves = { { name, reach, onlyWhenAngry } }` in `C.Zombies` and uses them in turn. An attack is a function in `Server.Titans` (`sig`), drawn by `Client.TitanFx`. At half health a boss gets angry: faster, and with one attack more.
+- `Client.BossMoves` poses any model with a head, torso, two arms and two legs by math, so a replaced boss model keeps its newer attacks. The baked clips below fit only the first models.
 - `Server.Titans` runs their attacks and their homes. Every attack is drawn on the ground first and leaves a way out, gets worse at half health, and is followed by a moment when the boss takes more damage and can be staggered. `Client.TitanFx` draws it.
 - Their animations are `Shared.BossTracks`, baked from the clips in `ServerStorage.RBX_ANIMSAVES` (keep those), and played by `titanPose` in `Client.Puppets`.
 - Beaten, one gives everyone near it 2 Sunstones and drops a crate. By day it is back the next morning.

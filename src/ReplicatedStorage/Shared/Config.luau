@@ -51,9 +51,14 @@ C.Turrets = {
 	pumpkin = { name = "Pumpkin Turret", need = 3, coins = 300, hp = 600, range = 24, rate = 2.6, damage = 70, mode = "slam", splash = 20, desc = "A tough wall that slams the ground." },
 }
 for id, d in C.Turrets do d.crop = id end
-C.TurretMaxLevel = 3
-C.TurretRank = { "", " Mk II", " Mk III" }
-C.TurretLevelScale = { 1, 1.6, 2.5 }
+C.TurretMaxLevel = 5
+C.TurretRank = { "", " Mk II", " Mk III", " Mk IV", " Mk V" }
+C.TurretLevelScale = { 1, 1.6, 2.5, 3.7, 5.2 }
+C.TurretReach = 400 -- how far from the player a turret can be put down, so the whole arena can be built from one place
+-- what the next level costs: crops, then coins
+function C.turretUpgrade(def, level: number): (number, number)
+	return def.need * (level >= 3 and 2 or 1), def.coins * level * (level >= 3 and 2 or 1)
+end
 C.TurretSpacing = 6
 
 -- RARE SEEDS AND MIXED TURRETS ---------------------------------------
@@ -274,14 +279,17 @@ function C.firstKit(p)
 	for i = #C.WeaponOrder, 2, -1 do add(C.WeaponOrder[i]) end
 	return kit
 end
-C.WeaponUpgradeCost = { 400, 1200, 3000 }
-C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2 }
+C.WeaponUpgradeCost = { 400, 1200, 3000, 6500, 12000, 20000 }
+C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2, 4.4, 5.8, 7.5 }
 C.AmmoCost = 120
 
 -- TONICS (permanent perks) ---------------------------------------------
-C.PerkOrder = { "ironroot", "quickpick", "swiftsap", "greenthumb" }
+C.PerkOrder = { "ironroot", "heartwood", "goldroot", "quickpick", "swiftsap", "greenthumb" }
 C.Perks = {
-	ironroot = { name = "Ironroot Tonic", price = 800, desc = "+75 health." },
+	-- health: how much each one adds to the 100 everyone starts with
+	ironroot = { name = "Ironroot Tonic", price = 800, health = 75, desc = "+75 health." },
+	heartwood = { name = "Heartwood Draught", price = 3500, health = 100, desc = "+100 health, for the harder nights." },
+	goldroot = { name = "Goldroot Elixir", price = 9000, health = 150, desc = "+150 health. Osric's strongest brew." },
 	quickpick = { name = "Quickpick Tonic", price = 700, desc = "Reload 40% faster." },
 	swiftsap = { name = "Swift Sap", price = 600, desc = "Run 20% faster." },
 	greenthumb = { name = "Greenthumb Brew", price = 900, desc = "+1 crop from every harvest." },
@@ -324,8 +332,8 @@ C.Forage = {
 
 -- THE HEART TREE ---------------------------------------------------------
 C.Tree = {
-	baseHP = 1000, hpPerLevel = 500, maxLevel = 5,
-	upgradeCost = { 500, 1200, 2600, 5000 },
+	baseHP = 1000, hpPerLevel = 500, maxLevel = 7,
+	upgradeCost = { 500, 1200, 2600, 5000, 9000, 15000 },
 	turretCap = 8, capPerLevel = 4,
 	pulseNeed = 100, pulseDamage = 150, pulsePerLevel = 120,
 	sunPerHour = 5, -- sunlight stored per daylight hour
@@ -349,17 +357,17 @@ C.Zombies = {
 	husk = { name = "Halden Husk", look = "walker", tint = rgb(108, 124, 92), hp = 230, speed = 9, damage = 16, rate = 1.3, coins = 32, scale = 1, reach = 5, height = 6, from = 5, armor = true },
 	screamer = { name = "Screamer", look = "runner", tint = rgb(190, 120, 255), hp = 80, speed = 13, damage = 8, rate = 1, coins = 34, scale = 1, reach = 5, height = 5.4, from = 6 },
 	gilded = { name = "Gilded Walker", look = "walker", tint = rgb(255, 200, 50), hp = 160, speed = 15, damage = 6, rate = 1.4, coins = 120, scale = 1, reach = 5, height = 6, rare = true },
-	king = { name = "The Harvest King", hp = 3200, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true },
-	warden = { name = "The Rootbound Warden", look = "king", tint = rgb(120, 200, 255), hp = 3000, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "runner" },
+	king = { name = "The Harvest King", glow = rgb(255, 150, 50), hp = 3200, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true, cool = 7, hurt = 34, moves = { { "Quake", 38 }, { "Meteors", 60 }, { "Star", 36, true } } },
+	warden = { name = "The Rootbound Warden", look = "king", tint = rgb(120, 200, 255), hp = 3000, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "runner", cool = 6, hurt = 32, moves = { { "Vines", 60 }, { "Star", 36 }, { "Storm", 46, true } } },
 }
--- MINI BOSSES (Server.Titans has their attacks, Shared.BossTracks their animations). sig: the attack. near: how close a target must be for it.
+-- MINI BOSSES (Server.Titans has their attacks, Shared.BossTracks their animations). moves: the attacks, how close a target must be for each, and true if it waits for half health.
 -- cool: seconds between attacks. hurt: damage of a clean hit
 for id, d in {
-	jackknuckle = { name = "Jackknuckle", tint = rgb(255, 92, 74), hp = 1700, speed = 13, damage = 20, rate = 1.3, coins = 260, reach = 9, height = 16, sig = "DoubleTake", near = 17, cool = 3.6, hurt = 26 },
-	belladonna = { name = "Belladonna", tint = rgb(190, 110, 255), hp = 1850, speed = 8, damage = 18, rate = 1.8, coins = 280, reach = 9, height = 17, sig = "Sporefall", near = 58, cool = 6, hurt = 26 },
-	wreckmaster = { name = "The Wreckmaster", tint = rgb(255, 176, 60), hp = 2300, speed = 9, damage = 24, rate = 1.9, coins = 320, reach = 10, height = 18, sig = "Derail", near = 44, cool = 5, hurt = 36 },
-	deadair = { name = "Dead Air", tint = rgb(90, 220, 255), hp = 2100, speed = 9, damage = 20, rate = 1.7, coins = 320, reach = 10, height = 19, sig = "Blackout", near = 40, cool = 6, hurt = 30 },
-	kiln = { name = "Kiln", tint = rgb(255, 110, 40), hp = 2800, speed = 7.5, damage = 26, rate = 2.1, coins = 360, reach = 11, height = 21, sig = "Boilover", near = 27, cool = 5, hurt = 10 },
+	jackknuckle = { name = "Jackknuckle", tint = rgb(255, 92, 74), hp = 1700, speed = 13, damage = 20, rate = 1.3, coins = 260, reach = 9, height = 16, moves = { { "DoubleTake", 17 }, { "Leap", 52 }, { "Flurry", 19, true } }, cool = 3.6, hurt = 26 },
+	belladonna = { name = "Belladonna", tint = rgb(190, 110, 255), hp = 1850, speed = 8, damage = 18, rate = 1.8, coins = 280, reach = 9, height = 17, moves = { { "Sporefall", 58 }, { "Vines", 60 }, { "Star", 36, true } }, cool = 6, hurt = 26 },
+	wreckmaster = { name = "The Wreckmaster", tint = rgb(255, 176, 60), hp = 2300, speed = 9, damage = 24, rate = 1.9, coins = 320, reach = 10, height = 18, moves = { { "Derail", 44 }, { "Charge", 54 }, { "Quake", 34, true } }, cool = 5, hurt = 36 },
+	deadair = { name = "Dead Air", tint = rgb(90, 220, 255), hp = 2100, speed = 9, damage = 20, rate = 1.7, coins = 320, reach = 10, height = 19, moves = { { "Blackout", 40 }, { "Static", 60 }, { "Storm", 46, true } }, cool = 6, hurt = 30 },
+	kiln = { name = "Kiln", tint = rgb(255, 110, 40), hp = 2800, speed = 7.5, damage = 26, rate = 2.1, coins = 360, reach = 11, height = 21, moves = { { "Boilover", 27 }, { "Meteors", 60 }, { "Eruption", 18, true } }, cool = 5, hurt = 10 },
 } do
 	d.look, d.boss, d.mini, d.plain, d.scale = id, true, true, true, 1
 	C.Zombies[id] = d
@@ -422,8 +430,24 @@ function C.waveSize(day: number, wave: number, players: number): number
 	local gentle = C.FirstNights[day] or 1
 	return math.floor((5 + day * 1.6 + wave * 2) * (1 + (players - 1) * 0.5) * gentle)
 end
+-- HOW THE HORDE GROWS. Every night is harder than the one before it, slowly at first and faster after the first week.
+-- Weapons (+6), turrets (Mk V), tonics, the tree and the workshop are what keep up with it.
+-- Night 5: 1.6 times the health. Night 10: 2.6. Night 15: 4.2. Night 20: 6.3. Night 30: 13.
 function C.hpScale(day: number): number
-	return 1 + (day - 1) * 0.14
+	return (1 + (day - 1) * 0.14) * 1.04 ^ math.max(0, day - 6)
+end
+-- how hard they hit: 1.4 times on night 10, 1.9 on night 20, never more than 3.5
+function C.hurtScale(day: number): number return math.min(3.5, 1 + math.max(0, day - 2) * 0.05) end
+-- and what a kill pays, so upgrades stay in reach
+function C.payScale(day: number): number return 1 + math.min(40, day - 1) * 0.05 end
+-- HARDENED zombies, from night 6: twice the health, a third more damage, double pay. They glow red.
+C.Hardened = { from = 6, step = 0.03, most = 0.35, hp = 2, damage = 1.35, pay = 2 }
+function C.hardChance(day: number): number return day < C.Hardened.from and 0 or math.min(C.Hardened.most, (day - C.Hardened.from + 1) * C.Hardened.step) end
+-- the same numbers in words, for the start of the night
+function C.threat(day: number): string
+	local hp, hurt, hard = math.floor((C.hpScale(day) - 1) * 100 + 0.5), math.floor((C.hurtScale(day) - 1) * 100 + 0.5), math.floor(C.hardChance(day) * 100 + 0.5)
+	if hp < 1 then return "They are coming. Protect the Heart Tree" end
+	return "Zombies have " .. hp .. "% more health" .. (hurt > 0 and " and hit " .. hurt .. "% harder" or "") .. (hard > 0 and ". " .. hard .. "% are hardened" or "")
 end
 
 -- FRIENDSHIP -----------------------------------------------------------------
@@ -475,10 +499,11 @@ C.ShedOrder = { "gates", "plating", "pipes", "press" }
 C.Shed = {
 	gates = { name = "Reinforced Gates", icon = "P_CRATE", step = 0.35, desc = "Gate planks take %d%% more punishment" },
 	plating = { name = "Turret Plating", icon = "T_CABBAGE", step = 0.25, desc = "Every turret has %d%% more health" },
-	pipes = { name = "Irrigation Pipes", icon = "C_LETTUCE", step = 0.25, desc = "Thirsty crops water themselves %d%% of the time" },
+	pipes = { name = "Irrigation Pipes", icon = "C_LETTUCE", step = 0.25, max = 4, desc = "Thirsty crops water themselves %d%% of the time" },
 	press = { name = "Ammo Press", icon = "P_AMMO", step = 0.3, desc = "Carry %d%% more spare ammo" },
 }
-C.ShedCosts = { { scrap = 8, coins = 150 }, { scrap = 18, coins = 450 }, { scrap = 32, coins = 1100 } }
+C.ShedCosts = { { scrap = 8, coins = 150 }, { scrap = 18, coins = 450 }, { scrap = 32, coins = 1100 }, { scrap = 50, coins = 2600 }, { scrap = 75, coins = 5500 } }
+function C.shedCost(id: string, level: number): any return level < (C.Shed[id].max or #C.ShedCosts) and C.ShedCosts[level + 1] or nil end
 function C.shed(id: string): number return (game:GetService("ReplicatedStorage").State:GetAttribute("Shed_" .. id) or 0) * C.Shed[id].step end
 function C.reserve(id: string): number return math.floor(C.Weapons[id].reserve * (1 + C.shed("press"))) end
 

@@ -1,6 +1,6 @@
 # What is left to do
 
-Written by Claude on 2026-12-27. Read `AGENTS.md` first: it explains the whole game. Work from the place saved on Roblox (`farm to survive`, Team Create), one editor at a time.
+Written by Claude on 2026-12-28. Read `AGENTS.md` first: it explains the whole game. Work from the place saved on Roblox (`farm to survive`, Team Create), one editor at a time.
 
 ## Standing rules from the owner
 
@@ -20,6 +20,8 @@ Written by Claude on 2026-12-27. Read `AGENTS.md` first: it explains the whole g
 - Loadout rules, inventory tabs, mystery box (new gun, F to inventory, duplicate), 2,000,000 simulated box spins against the sign, sniper scope, Juniper's tips, Wren, sleeping in the house.
 - All five mini bosses: every attack, the half-health versions, all five homes, and Belladonna on night 4. About 41 to 49 frames a second with one fighting.
 
+- Map: opening, picking a place, tracking it, zoom. Compass by day and by night. Build mode: placing several in a row, moving, upgrading to the top, the view from above. All ten new mini boss attacks and the angry half.
+
 ## Not checked yet
 
 1. Taking a box weapon in hand with E when both primary slots are full. Loading a real older save. Mini bosses against placed turrets, and with several players. Balance of the mini bosses and new guns for a normal player.
@@ -29,6 +31,8 @@ Written by Claude on 2026-12-27. Read `AGENTS.md` first: it explains the whole g
 4. Late nights and bosses with this version, more than one player, real phones and gamepads, saved progress and purchases (both need a published game), the end of the tutorial, and how the Whiteout's shake looks.
 
 Optional: the five `CC_` field caches in `Assets` are meant as looks for the chests in the ruins (`Farm.setupChests`). They are not used yet.
+
+New models from ForgeGUI for the weapons, revolvers and bosses are being made in another thread. Use only the ones the owner has approved.
 
 ## After each finished step
 

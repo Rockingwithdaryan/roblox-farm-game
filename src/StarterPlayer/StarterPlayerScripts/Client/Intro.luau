@@ -369,12 +369,12 @@ local function lesson(at: number)
 			lead(MARKET, "Market")
 			ok = untilDone(function() return { "Sell in town", { "Follow the road to Mossbrook", near(MARKET, 60) or count("sell", base) > 0 }, { "Sell crops at the market stall", count("sell", base) > 0 } } end, function() return count("sell", base) > 0 end)
 		elseif way == "build" then
-			say(UIS.PreferredInput == Enum.PreferredInput.Touch and "Pick the Carrot Turret at the workbench. Head to the arena, use the arrow to rotate, then tap between a gate and the tree." or "Pick the Carrot Turret at the workbench. Then carry it to the arena, just down the road, and click the ground between a gate and the tree. R turns it.")
+			say(UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Build, then Go to the arena. Pick the Carrot Turret on the left and tap the ground between a gate and the tree." or "Press B to open build mode, then press Go to the arena. Pick the Carrot Turret on the left and click the ground between a gate and the tree. R turns it.")
 			ok = untilDone(function()
 				local have = Kit.count("carrot") >= C.Turrets.carrot.need or count("place_turret", base) > 0
 				local carrying, there = Day.placing(), root() ~= nil and C.inArena(root().Position)
-				if carrying then lead(not (there and near(ARENA, 60)) and ARENA or nil, "Arena") else lead(Menus.open() == nil and (have and BENCH or FIELD) or nil, have and "Workbench" or "Field") end
-				return { "Build a turret", { "Have 4 carrots", have }, { "Pick a turret at the workbench", Menus.open() == "build" or carrying or count("place_turret", base) > 0 }, { "Carry it to the arena and place it", count("place_turret", base) > 0 } }
+				if carrying then lead(not (there and near(ARENA, 60)) and ARENA or nil, "Arena") else lead(Menus.open() == nil and not have and FIELD or nil, "Field") end
+				return { "Build a turret", { "Have 4 carrots", have }, { UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Build and pick a turret" or "Press B and pick a turret", carrying or count("place_turret", base) > 0 }, { "Place it in the arena", count("place_turret", base) > 0 } }
 			end, function() return count("place_turret", base) > 0 end)
 		else
 			say("The cauldron takes two rare seeds. The first is the turret's shape, the second its power, and the wheel picks how rare it is. You always see the real odds first.")

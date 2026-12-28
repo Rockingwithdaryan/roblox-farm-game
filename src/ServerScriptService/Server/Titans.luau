@@ -23,7 +23,7 @@ end
 local function open(z, t: number) z.openUntil, z.openHurt = os.clock() + t, 0 end
 local function hurt(q, n: number, from: Vector3)
 	if q.hum.Health <= 0 then return end
-	q.hum:TakeDamage(n)
+	q.hum:TakeDamage(n * C.hurtScale(State:GetAttribute("Day")))
 	q.plr:SetAttribute("HitAt", os.clock())
 	Net.Fx:FireClient(q.plr, "Hurt", from)
 end
@@ -41,7 +41,7 @@ local function sweep(z, from: Vector3, n: number, test: (Vector3) -> boolean, do
 		for _, t in table.clone(Z.turrets.list) do
 			if test(flat(t.pos - from)) and not (done and done[t]) then
 				if done then done[t] = true end
-				Z.turrets.hurt(t, n * 1.3, z)
+				Z.turrets.hurt(t, n * 1.3 * C.hurtScale(State:GetAttribute("Day")), z)
 			end
 		end
 	end
@@ -217,6 +217,229 @@ function sig.Boilover(z, turn, dir)
 	end
 end
 
+-- MORE ATTACKS. They use no baked clip (Client.BossMoves moves the body), so any boss can have them ------------------
+local solid = RaycastParams.new()
+solid.FilterType, solid.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { workspace.Map }
+local function disc(r: number) return function(d) return d.Magnitude < r end end
+local function ground(z, at: Vector3): Vector3 return V(at.X, Roam.floor(at, z.pos.Y), at.Z) end
+-- may a boss stand here? At night it stays on its own side of the hedge and off the tree
+local function free(z, p: Vector3): boolean
+	local far = flat(p).Magnitude
+	if z.roam then return flat(p - z.home).Magnitude < 90 and math.abs(Roam.floor(p, z.pos.Y) - z.pos.Y) < 7 end
+	if flat(z.pos).Magnitude > C.WallRadius - 6 then return far > C.WallRadius + 8 end
+	if far > C.WallRadius - 12 or far < C.TreeRadius + 14 then return false end
+	for _, o in C.Obstacles do if flat(p - V(o[1], 0, o[2])).Magnitude < o[3] + 4 then return false end end
+	return true
+end
+-- the furthest place on the way to a goal that it can reach
+local function reachable(z, goal: Vector3, wall: boolean?): Vector3
+	local way, last = flat(goal - z.pos), z.pos
+	if way.Magnitude < 1 then return z.pos end
+	for d = 2, way.Magnitude, 2 do
+		local p = z.pos + way.Unit * d
+		if not free(z, p) or wall and workspace:Raycast(last + V(0, 4, 0), way.Unit * 5, solid) then return last end
+		last = ground(z, p)
+	end
+	return last
+end
+local function place(z, p: Vector3)
+	z.pos = p
+	z.root.CFrame = CFrame.lookAlong(p, z.face)
+end
+-- everyone near enough to be aimed at
+local function marks(z, reach: number): { Vector3 }
+	local out = {}
+	for _, q in Z.people() do if flat(q.pos - z.pos).Magnitude < reach and math.abs(q.pos.Y - z.pos.Y) < 16 then table.insert(out, q.pos) end end
+	if #out == 0 and not z.roam and Z.turrets then
+		local t = Z.turrets.nearest(z.pos, reach)
+		if t then out[1] = t.pos end
+	end
+	return out
+end
+
+-- jumps high and comes down on the mark. The ring on the ground fills up as it falls
+function sig.Leap(z, turn, dir, at)
+	z.busy = os.clock() + 2.6
+	local from, to = z.pos, reachable(z, at - dir * 2)
+	tell("Disc", to, 14, 1.35)
+	if not hold(z, turn, 0.55) then return end
+	tell("Hop", from)
+	for i = 1, 16 do
+		if not hold(z, turn, 0.05) then return end
+		place(z, from:Lerp(to, i / 16))
+	end
+	tell("Land", to, 14, (z.def.glow or z.def.tint))
+	sweep(z, to, z.def.hurt * 1.15, disc(14))
+	open(z, 1.7)
+end
+-- three fast punches that keep turning towards the target
+function sig.Flurry(z, turn, dir)
+	z.busy = os.clock() + 3.6
+	local hits = 0
+	for i, wait in { 0.55, 0.45, 0.45 } do
+		local best, at = 40, nil
+		for _, p in marks(z, 40) do local d = flat(p - z.pos).Magnitude if d < best then best, at = d, p end end
+		if at and flat(at - z.pos).Magnitude > 0.5 then dir = flat(at - z.pos).Unit end
+		z.face = dir
+		place(z, z.pos)
+		tell("Fan", z.pos, dir, 19, 34, wait)
+		if not hold(z, turn, wait) then return end
+		tell("Punch", z.pos + dir * 12 + V(0, 5, 0), dir)
+		hits += sweep(z, z.pos, z.def.hurt * 0.75, sector(dir, 19, 34))
+		if i < 3 then place(z, reachable(z, z.pos + dir * 4, true)) end
+	end
+	open(z, hits == 0 and 2.4 or 1.4)
+end
+-- roots burst out in a line that chases the target
+function sig.Vines(z, turn, dir, at)
+	z.busy = os.clock() + 3
+	if not hold(z, turn, 0.75) then return end
+	local p, done = z.pos + dir * 7, {}
+	for i = 1, late(z) and 9 or 7 do
+		if z.dead or z.turn ~= turn then return end
+		local near = marks(z, 80)[1] or at
+		local way = flat(near - p)
+		if way.Magnitude > 1 then dir = way.Unit end
+		p = ground(z, p + dir * math.min(8, math.max(3, way.Magnitude)))
+		local s = p
+		tell("Disc", s, 6.5, 0.8, (z.def.glow or z.def.tint))
+		task.delay(0.8, function()
+			if z.dead then return end
+			tell("Roots", s, 6.5, (z.def.glow or z.def.tint))
+			sweep(z, s, z.def.hurt * 0.9, disc(6.5), done)
+		end)
+		task.wait(0.27)
+	end
+	open(z, 1.8)
+end
+-- six lanes at once, then six more between them
+function sig.Star(z, turn, dir)
+	local again = late(z)
+	z.busy = os.clock() + 3.9
+	local from = z.pos
+	for i = 1, 2 do
+		local first = turned(dir, i == 1 and 0 or 30)
+		tell("Star", from, first, 6, 38, 6.5, i == 1 and 1 or 0.9, (z.def.glow or z.def.tint))
+		if not hold(z, turn, i == 1 and 1 or 0.9) then return end
+		tell("Spikes", from, first, 6, 38, (z.def.glow or z.def.tint))
+		sweep(z, from, z.def.hurt, function(d)
+			for n = 0, 5 do if lane(turned(first, n * 60), 38, 6.5)(d) then return true end end
+			return false
+		end)
+	end
+	open(z, again and 1.5 or 2)
+end
+-- lowers its head and runs the whole lane down. Missing leaves it dazed
+function sig.Charge(z, turn, dir)
+	z.busy = os.clock() + 4
+	local from = z.pos
+	local to = reachable(z, from + dir * 52, true)
+	local long = math.max(12, flat(to - from).Magnitude)
+	tell("Lane", from, dir, long + 5, 12, 1.1)
+	if not hold(z, turn, 1.1) then return end
+	local steps, done, hits = math.ceil(long / 2.7), {}, 0
+	for i = 1, steps do
+		if not hold(z, turn, 0.05) then return end
+		place(z, ground(z, from:Lerp(to, i / steps)))
+		if i % 2 == 0 then tell("Dust", z.pos, dir) end
+		hits += sweep(z, z.pos, z.def.hurt, disc(8), done)
+	end
+	tell("Land", z.pos + dir * 5, 9, (z.def.glow or z.def.tint))
+	if hits == 0 then z.busy = os.clock() + 2.2 open(z, 2.4) else open(z, 1.2) end
+end
+-- three blows: next to it, then further out, then further still. Walk inwards behind the wave
+function sig.Quake(z, turn)
+	z.busy = os.clock() + 4
+	local from = z.pos
+	for i, wait in { 1.2, 0.8, 0.8 } do
+		local r0, r1 = (i - 1) * 12, i * 12
+		tell("Donut", from, r0, r1, wait)
+		if i < 3 then tell("Donut", from, r1, r1 + 12, wait + 0.8, true) end
+		if not hold(z, turn, wait) then return end
+		tell("Heave", from, r0, r1, (z.def.glow or z.def.tint))
+		sweep(z, from, z.def.hurt, function(d) return d.Magnitude < r1 and d.Magnitude >= r0 end)
+	end
+	open(z, 2.2)
+end
+-- lightning hunts everyone in reach. Keep moving
+function sig.Static(z, turn, _, at)
+	local n = late(z) and 7 or 5
+	z.busy = os.clock() + 1 + n * 0.45
+	if not hold(z, turn, 0.4) then return end
+	for _ = 1, n do
+		local spots = marks(z, 80)
+		for _, p in #spots > 0 and spots or { at } do
+			local s = ground(z, p)
+			tell("Disc", s, 6, 0.75, (z.def.glow or z.def.tint))
+			task.delay(0.75, function()
+				if z.dead then return end
+				tell("Bolt", s, 6, (z.def.glow or z.def.tint))
+				sweep(z, s, z.def.hurt * 0.65, disc(6))
+			end)
+		end
+		if not hold(z, turn, 0.45) then return end
+	end
+	open(z, 2)
+end
+-- the sky falls in three waves of bolts all around
+function sig.Storm(z, turn)
+	z.busy = os.clock() + 4.4
+	local from = z.pos
+	for wave = 1, 3 do
+		local spots, spin = {}, math.random() * 60
+		for ring, count in { 3, 7, 11 } do
+			for i = 1, count do
+				if math.random() < 0.8 then table.insert(spots, ground(z, from + turned(V(0, 0, 1), spin + i * 360 / count) * (ring * 13 - 2))) end
+			end
+		end
+		tell("Rain", spots, 6, 1.1, (z.def.glow or z.def.tint))
+		if not hold(z, turn, 1.1) then return end
+		local done = {}
+		for _, s in spots do sweep(z, s, z.def.hurt * 0.8, disc(6), done) end
+		if wave < 3 and not hold(z, turn, 0.15) then return end
+	end
+	open(z, 2.2)
+end
+-- burning rocks are thrown at everyone, and the ground burns where they land
+function sig.Meteors(z, turn, dir, at)
+	z.busy = os.clock() + 3
+	for throw = 1, 2 do
+		if not hold(z, turn, throw == 1 and 0.7 or 0.55) then return end
+		local spots = marks(z, 80)
+		if #spots == 0 then spots[1] = at end
+		local a = math.random() * 360
+		for i = 1, late(z) and 3 or 2 do table.insert(spots, spots[1] + turned(V(0, 0, 1), a + i * 130) * math.random(11, 17)) end
+		for i, p in spots do
+			local s = ground(z, p)
+			tell("Disc", s, 8, 1.15, (z.def.glow or z.def.tint))
+			tell("Meteor", z.pos + V(0, z.def.height * 0.8, 0), s, 1.15, (z.def.glow or z.def.tint))
+			task.delay(1.15, function()
+				if z.dead then return end
+				tell("Land", s, 8, (z.def.glow or z.def.tint))
+				sweep(z, s, z.def.hurt * (z.kind == "kiln" and 2.2 or 0.8), disc(8))
+				if i > 3 then return end
+				tell("Burn", s, 6, 3)
+				for _ = 1, 6 do
+					task.wait(0.5)
+					for _, q in Z.people() do if flat(q.pos - s).Magnitude < 6 and math.abs(q.pos.Y - s.Y) < 8 then hurt(q, 5, s) end end
+				end
+			end)
+		end
+	end
+	if hold(z, turn, 1) then open(z, 1.8) end
+end
+-- curls up and blows. Get away from it
+function sig.Eruption(z, turn)
+	z.busy = os.clock() + 3
+	local from = z.pos
+	tell("Disc", from, 22, 1.3)
+	tell("Gather", from + V(0, z.def.height * 0.5, 0), 1.3, (z.def.glow or z.def.tint))
+	if not hold(z, turn, 1.3) then return end
+	tell("Erupt", from, 22, (z.def.glow or z.def.tint))
+	sweep(z, from, z.def.hurt * 3.4, disc(22))
+	open(z, 2.2)
+end
+
 -- Called for every mini boss ten times a second, before it walks. Returns true while an attack keeps it in place
 function T.step(z, now: number, people): boolean
 	if not z.turn then z.turn, z.busy, z.nextSig, z.guard = 0, 0, now + 2.5, guard end
@@ -224,14 +447,27 @@ function T.step(z, now: number, people): boolean
 		z.root.CFrame = CFrame.lookAlong(z.pos, z.face)
 		return true
 	end
+	-- half beaten, a boss gets angry: faster, attacks more often, and with one attack more
+	if not z.rage and late(z) then
+		z.rage = true
+		z.speed *= 1.2
+		z.turn += 1
+		z.busy, z.nextSig = now + 1.5, now + 1.6
+		z.root:SetAttribute("Rage", true)
+		clip(z, "Roar")
+		tell("Rage", z.pos, z.def.height, z.def.name, (z.def.glow or z.def.tint))
+		return true
+	end
 	if now < z.nextSig then return false end
-	local best, at = z.def.near, nil
+	local best, at = 0, nil
+	for _, m in z.def.moves do if not m[3] or z.rage then best = math.max(best, m[2]) end end
+	local most = best
 	for _, q in people do
 		local d = flat(q.pos - z.pos).Magnitude
 		if d < best and math.abs(q.pos.Y - z.pos.Y) < 14 then best, at = d, q.pos end
 	end
 	if not at and not z.roam and Z.turrets then
-		local t = Z.turrets.nearest(z.pos, z.def.near * 0.7)
+		local t = Z.turrets.nearest(z.pos, most * 0.7)
 		at = t and t.pos
 	end
 	if not at then return false end
@@ -239,11 +475,19 @@ function T.step(z, now: number, people): boolean
 	if dir.Magnitude < 0.5 then return false end
 	z.face = dir.Unit
 	z.root.CFrame = CFrame.lookAlong(z.pos, z.face)
-	z.nextSig = now + 2 + z.def.cool
+	-- the attacks take turns, skipping those that would fall short
+	local pick = nil
+	for i = 1, #z.def.moves do
+		local n = ((z.last or 0) + i - 1) % #z.def.moves + 1
+		local m = z.def.moves[n]
+		if (not m[3] or z.rage) and dir.Magnitude <= m[2] then pick, z.last = m[1], n break end
+	end
+	if not pick then return false end
+	z.nextSig = now + 2 + z.def.cool * (z.rage and 0.7 or 1)
 	z.turn += 1
-	clip(z, z.def.sig)
+	clip(z, pick)
 	z.busy = now + 2
-	task.spawn(sig[z.def.sig], z, z.turn, z.face, at)
+	task.spawn(sig[pick], z, z.turn, z.face, at)
 	return true
 end
 Z.titan = T.step
