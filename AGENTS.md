@@ -158,7 +158,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 
 ## The guide and the carpenter
 
-- Juniper stands on the spawn plaza, gives random tips (`Shared.Npcs`) and can't be befriended. Wren in Reedwater sells the furniture and house work now, with everyone's old friendship carried over. Sorrel is in Mossbrook Hall.
+- Juniper stands on the spawn plaza, gives random tips (`Shared.Npcs`) and can't be befriended. Wren in Mossbrook sells the furniture and house work now, with everyone's old friendship carried over. Sorrel is in Mossbrook Hall.
 
 ## Mystery box
 
