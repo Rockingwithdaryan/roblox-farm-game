@@ -106,7 +106,7 @@ function S.build()
 	local sheet = part(p, V(27, 10.5, 0.6), how * CF(0, 8.6, 0), rgb(52, 44, 42), M.WoodPlanks)
 	part(p, V(28.4, 0.7, 2.4), how * CF(0, 14.2, -0.3), WOOD, M.Wood)
 	local list = {}
-	for i, q in { { "GROW", "Till, plant, water and harvest", rgb(140, 210, 100) }, { "SELL OR BUILD", "Trade crops in town, or turn them into turrets", GOLD }, { "SURVIVE", "Zombies come for the tree every night", rgb(255, 110, 90) }, { "GET RARE", "Mix rare seeds and open crates", rgb(206, 140, 255) } } do
+	for i, q in { { "GROW", "Till, plant, water and harvest", rgb(140, 210, 100) }, { "SELL OR BUILD", "Trade crops in town, or turn them into turrets", GOLD }, { "SURVIVE", "Zombies come for the tree every night", rgb(255, 110, 90) }, { "GET RARE", "Mix Essences and open crates", rgb(206, 140, 255) } } do
 		local x = (i - 1) * 0.245 + 0.015
 		table.insert(list, { text = tostring(i), at = UDim2.fromScale(x + 0.07, 0.05), size = UDim2.fromScale(0.1, 0.17), color = q[3] })
 		table.insert(list, { text = q[1], at = UDim2.fromScale(x, 0.54), size = UDim2.fromScale(0.235, 0.14), color = q[3] })
@@ -117,7 +117,7 @@ function S.build()
 	for _, x in { -8, 8 } do light(part(p, V(1.6, 0.4, 0.8), how * CF(x, 13.6, -1.6), CREAM, M.Neon, nil, flat), CREAM, 18, 1.3) end
 
 	-- things worth playing for, turning on their stands
-	for i, q in { { "W_CINDERMAW", "Cindermaw", "Found in crates", rgb(255, 176, 60), 6 }, { "TR_VOIDROSE", "Void Rose", "Mix rare seeds", rgb(190, 110, 255), 6 }, { "CR_LEGENDARY", "Royal Crate", "Beat a boss", rgb(255, 204, 80), 5 } } do
+	for i, q in { { "W_CINDERMAW", "Cindermaw", "Found in crates", rgb(255, 176, 60), 6 }, { "TR_VOIDROSE", "Void Rose", "Mix two Essences", rgb(190, 110, 255), 6 }, { "CR_LEGENDARY", "Royal Crate", "Beat a boss", rgb(255, 204, 80), 5 } } do
 		local at = CFrame.lookAt(MID + V(({ -28, -20, -8 })[i], 0, ({ -14, -25, -31 })[i]), MID)
 		part(p, V(1.2, 7.4, 7.4), at * CF(0, 0.6, 0) * side, rgb(96, 92, 90), M.Concrete, "Cylinder")
 		part(p, V(1.6, 5.4, 5.4), at * CF(0, 1.8, 0) * side, rgb(66, 62, 64), M.Slate, "Cylinder")

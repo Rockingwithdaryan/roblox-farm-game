@@ -602,6 +602,27 @@ function Night.refresh()
 	if view and Kit.armed() and not table.find(Night.owned(), Night.held) then phase() end
 end
 
+-- TOUCH: the thumb on the fire button turns the view, and the gun fires by itself at a zombie in the crosshair
+Night.autofire, Night.thumb = true, false
+local lookX, lookY = 0, 0
+function Night.look(x: number, y: number) lookX += x lookY += y end
+local function onZombie(d): boolean
+	local cam = workspace.CurrentCamera.CFrame
+	if d.melee then
+		for _, z in Puppets.live do
+			if z.zombie and not z.died then
+				local to = z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.5, 0) - cam.Position
+				if to.Magnitude < d.range + z.rig.size.X * 0.4 and to.Unit:Dot(cam.LookVector) > 0.6 then return true end
+			end
+		end
+		return false
+	end
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { Kit.player.Character, workspace.CurrentCamera, workspace:FindFirstChild("Fx") }
+	local r = workspace:Spherecast(cam.Position, 0.35, cam.LookVector * math.min(d.range, 160), params)
+	return r ~= nil and zombieOf(r.Instance) ~= nil
+end
+
 function Night.start()
 	-- a gun drawn before its pieces were ready is swapped for the cut one
 	GunParts.start(function(name)
@@ -639,7 +660,6 @@ function Night.start()
 	Kit.armedChanged.Event:Connect(phase)
 	phase()
 	local lastLook = workspace.CurrentCamera.CFrame.LookVector
-	local sprintKey = Kit.Inputs:WaitForChild("Common"):WaitForChild("Sprint")
 	local aimed = 0 -- how much climb has been applied to the camera
 	RunService:BindToRenderStep("NightView", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		Hud.spread = math.max(0, Hud.spread - dt * 50)
@@ -664,14 +684,22 @@ function Night.start()
 		local reloading = now < reloadEnd and reload
 		local aiming = actions.Aim:GetState() and not d.melee and not reloading and not Night.blocked
 		-- running lowers the gun, and it can't fire until it is back up
-		local running = sprintKey:GetState() and speed > 20 and not aiming
+		local running = Kit.sprinting() and speed > 20 and not aiming
 		run += ((running and 1 or 0) - run) * math.min(1, dt * (running and 9 or 13))
 		aim += ((aiming and 1 or 0) - aim) * math.min(1, dt * 14)
 		Night.running, Night.aiming = running, aiming
 		Hud.focus(d.melee and 1 or 1 - math.max(run, reloading and 0.75 or 0))
 		cam.FieldOfView = 70 + run * 7 - aim * (d.zoom or Night.held == "longstalk" and 38 or 18)
 
-		local held = actions.Fire:GetState()
+		if lookX ~= 0 or lookY ~= 0 then
+			local turnBy = rad(0.32) * (1 - aim * 0.45)
+			local pitch, yaw = cam.CFrame:ToOrientation()
+			cam.CFrame = CF(cam.CFrame.Position) * CFrame.fromOrientation(math.clamp(pitch - lookY * turnBy, rad(-78), rad(78)), yaw - lookX * turnBy, 0)
+			lookX, lookY = 0, 0
+		end
+		local held = actions.Fire:GetState() or Night.thumb
+		if not held and not d.act and Night.autofire and UIS.PreferredInput == Enum.PreferredInput.Touch and now > nextShot and onZombie(d) then queued = true end
+		if held or queued or aiming then Kit.running = false end
 		local ready = d.melee or (not running and run < 0.3)
 		local free = ready and not Night.blocked
 		if d.act then Arcana.step(d, act, dt, free and held, free and queued, free and actions.Aim:GetState(), free) end

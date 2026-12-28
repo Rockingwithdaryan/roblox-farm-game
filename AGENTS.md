@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-27 (Claude)
 
-The place saved on Roblox is version 109 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 118 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -46,10 +46,14 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 
 `Sites` builds the ruined places outside the farm and town (see below). `Ruins` makes the cracked roads, wrecks, ruined houses, towers, the workshop's furniture and the faded colors. `Ruins.build()` can be run alone: it only replaces `Farm.Roads` and `Map.Wasteland`, then runs `Sites`.
 
-## Rare seeds and mixing
+## Essences and mixing
 
-- Any harvest can also drop that crop's rare seed. The chance goes from 1% (carrot) to 7% (pumpkin), by crop price.
-- Rare seeds are not planted. By day the player mixes two at the cauldron near the farm. The first seed picks the turret's body, the second picks its power, and a wheel picks one of five tiers. The server decides the result before the wheel spins.
+- Players see **Essence** (Twinroot Essence and so on), never "rare seed": testers tried to plant them. In the code and in saves the ids are still `rare_<crop>`. Seeds are packets, Essences are jars.
+- At the cauldron the two picks are called **Turret** (what it is) and **Bonus** (what its hits do). In the code they are the body and the power.
+- The wheel is `spinWheel` in `Client.Menus`. Its slices are as wide as the real odds (`C.mixOdds`), and it stops on the tier the server already rolled.
+
+- Any harvest can also drop that crop's Essence. The chance goes from 1% (carrot) to 7% (pumpkin), by crop price.
+- Essences are not planted. By day the player mixes two at the cauldron near the farm. The first seed picks the turret's body, the second picks its power, and a wheel picks one of five tiers. The server decides the result before the wheel spins.
 - Numbers are in `Config`: `RareDrop`, `RareSeeds`, `Tiers` (odds and strength), `Powers`. A mixed turret's id is `mix_<body>_<power>_<tier>`, such as `mix_corn_chili_5`.
 
 ### Rare turret looks
@@ -100,7 +104,7 @@ On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old m
 
 ## Wildbloom plants
 
-Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can also give one: 0.4% for each legendary and 0.1% for each mythic, shown at the cauldron and rolled from the same table. Their attacks are `wildAttack` in `Server.Turrets` and `on.Wild` in `Client.Fx`.
+Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can also give one: 0.4% for each legendary and 0.1% for each mythic, shown at the cauldron and rolled from the same table. Their attacks are `wildAttack` in `Server.Turrets` and `on.Wild` in `Client.Fx`.
 
 ## Crates, looks, quests and the shop
 
@@ -120,7 +124,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 - The watering can is the first slot of the hotbar (Q, or R1). Hold the mouse and sweep: it waters 3 by 3. The server side is `calls.water`.
 - Decorations have their own page (H), not the inventory.
 - `Client.Spots` puts the floating labels over places, gates and power-ups. The map streams, so it must never wait for a part.
-- `Hud.got` is the big card for new things (crates, stashes, rare seeds, weapons, quests). `Hud.nextWave` lists the coming zombies, `Hud.treeAlarm` warns of attacks on the tree, `Hud.chores` is the to-do list inside a ruined place.
+- `Hud.got` is the big card for new things (crates, stashes, Essences, weapons, quests). `Hud.nextWave` lists the coming zombies, `Hud.treeAlarm` warns of attacks on the tree, `Hud.chores` is the to-do list inside a ruined place.
 - `ServerStorage.Tools.Guideposts` builds the town, selling and farmland signs. Run it again after `BuildMap`, `Homestead` or `Settlement`.
 - The first build's zombies (runner, spitter, king) are in `ServerStorage.ReplacedArt.FirstBuildZombies`. The Harvest King and the Rootbound Warden are now `Z_HARVEST` and `Z_ROOTBOUND`, made from `Z_GIANT` and other game models.
 
@@ -129,7 +133,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 - First-time players can't skip the tutorial. Skip shows only in Studio and on a replay.
 
 - Players spawn on the arrival plaza on the farm, between the house and the shed. `ServerStorage.Tools.Arrival` builds it (`Map.Arrival`, the spawn, the signs, the prize stands and the town's crop market). Running it alone replaces only those.
-- `Client.Intro` is the title screen (in the depot) and Juniper's six-part tutorial on the farm: the shape of a day, sprinting, planting and watering, exploring (strip a wreck, open the stash at Last Stop Fuel, come home), harvesting and selling, mixing two rare seeds, planting a turret, what else to do with a day, and the night. "How to play" in the Quests menu replays it. The step reached is saved in the profile as `tutorial` (99 is finished) and the gifts for each step are in `Config.Tutorial`; the server gives each once.
+- `Client.Intro` is the title screen (in the depot) and Juniper's six-part tutorial on the farm: the shape of a day, sprinting, planting and watering, exploring (strip a wreck, open the stash at Last Stop Fuel, come home), harvesting and selling, mixing two Essences, planting a turret, what else to do with a day, and the night. "How to play" in the Quests menu replays it. The step reached is saved in the profile as `tutorial` (99 is finished) and the gifts for each step are in `Config.Tutorial`; the server gives each once.
 - Day 1 waits for the first player to press Play, starts at `Config.FirstDay.hour`, grows crops faster, and holds the sun in the late afternoon while someone is still learning (ten minutes at most).
 - `Config.StartCoins`, `Config.FirstNights` (zombie strength) and `Config.FirstNightsTree` (damage to the tree) keep the start gentle. Ammo is topped up between waves on those nights.
 - The town market pays `Config.MarketBonus` more than the bin on the farm.
@@ -202,7 +206,17 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 - ChatGPT's Ashfall effects are the `fx_` rows in `Shared.EffectArt`. In `Glow.emit` they are `box`, `cinder`, `swirl`, `storm`, `goo`, `bloom`, `flare` and `shard`. Give a picture that already has its own colors a white `color`.
 - `Client.Hud` puts every part of the screen in a `group`, which `fit()` makes bigger and moves on touch screens. `Menus.show` can open a free `canvas` page, used by Quests and Crates.
 
+## Phones
+
+- The game is locked to landscape (`StarterGui.ScreenOrientation`). `Client.Start` makes the round touch buttons. Dragging the fire button also turns the view, and guns fire by themselves at a zombie in the crosshair (`Night.autofire`, a switch in Quests, Settings). Running is a tap on, tap off button (`Kit.sprinting`).
+- `Kit.say` rewords "Press K" and the like for touch. Pass any text that names a key through it.
+- By day a drag over the field waters and holds the view still (`Client.Day`). The build panel stands on the right on touch.
+- To test: `game:GetService("StudioDeviceSimulatorService")` from the command bar (`SetDeviceAsync("iphone_14")`, `StopSimulationAsync()` when done). The smallest one checked is `samsung_galaxy_a06`. Screenshots leave out Roblox's own prompts, but taps on them work.
+- Only a published version opens on a phone. Don't publish without the owner's yes.
+
 ## Interface art
+
+- The owner's farm icons are in four sheets at the top of `Shared.UIArt`: `S_` seed packets, `C_` crops, `E_` Essences, `T_`/`TR_` turrets, `B_` Wildbloom, `TIER_1` to `TIER_5`. `Kit.icon` uses a picture when there is one and draws the model when there isn't. `Kit.badge` is the tier badge.
 
 - `Shared.UIArt` lists every picture piece: its sheet, place and stretch margins. `Kit.picture`, `Kit.board`, `Kit.button` and `Kit.bar` use it. To replace the art, upload new sheets with the same layout and change the ids in `UIArt.SHEETS`.
 

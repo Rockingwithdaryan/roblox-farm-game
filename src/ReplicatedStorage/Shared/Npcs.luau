@@ -104,7 +104,7 @@ N.Tips = {
 	"Every ruined place has a stash and a letter. Letters sparkle, so look for the glitter.",
 	"Press H for your decorations. Wren in Mossbrook sells more.",
 	"The market in Mossbrook pays a quarter more than the bin by the field.",
-	"Gold outlines mean ripe. Any harvest can also drop that crop's rare seed.",
+	"Gold outlines mean ripe. Any harvest can also drop a jar of that crop's Essence. Essences are for the cauldron, not for planting.",
 	"Turrets only stand in the arena. Put them between a gate and the tree.",
 	"Strip the wrecks along the roads each morning. Scrap pays for the workshop in the shed.",
 	"Something big walks in Crystal Hollow, among the mushrooms. Bring a full magazine.",

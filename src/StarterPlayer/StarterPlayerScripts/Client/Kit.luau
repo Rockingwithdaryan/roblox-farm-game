@@ -26,7 +26,7 @@ local scale = Instance.new("UIScale")
 scale.Parent = Kit.gui
 local function rescale()
 	local s = workspace.CurrentCamera.ViewportSize
-	scale.Scale = math.clamp(math.min(s.X / 1280, s.Y / 720), 0.55, 1.5)
+	scale.Scale = math.clamp(math.min(s.X / 1280, s.Y / 720), 0.5, 1.5)
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 rescale()
@@ -168,6 +168,18 @@ function Kit.coin(props, size: number)
 	return c
 end
 
+-- Words that name a key, reworded for a touch screen
+local TAPS = {
+	{ "By day press I, then double click it", "By day tap Inventory, then tap it twice" }, { "[Pp]ress K for your crates", "tap Crates" }, { "Press K to open it", "Tap Crates to open it" }, { " %(press J%)", " (tap Quests)" },
+	{ "Press I for", "Tap Inventory for" }, { "Press M for", "Tap Map for" }, { "Press B to build", "Tap Build" }, { "Press Q for your watering can", "Tap the watering can at the bottom" }, { "Press H for", "Tap Decorate for" }, { "Press H to", "Tap Decorate to" },
+	{ "Press 1, 2, 3 or Q to switch", "Tap one to switch" }, { "Hold E here", "Hold the button here" }, { "Hold E to", "Hold the button to" }, { " %(%u%)", "" }, { "Click", "Tap" }, { "click", "tap" },
+}
+function Kit.say(text: string): string
+	if UIS.PreferredInput ~= Enum.PreferredInput.Touch then return text end
+	for _, q in TAPS do text = text:gsub(q[1], q[2]) end
+	return text
+end
+
 -- The model behind a picture: an asset's name, crate_<id>, or the id of a look.
 local Flair = require(RS.Shared.Flair)
 local Loot = require(RS.Shared.Loot)
@@ -216,6 +228,7 @@ end
 
 -- A slowly turning 3D picture of any asset.
 function Kit.icon(key: string, props)
+	if Art.ITEMS[key] then return Kit.picture(key, props) end -- it has a drawn picture
 	local v = Kit.make("ViewportFrame", props)
 	v.BackgroundTransparency = props.BackgroundTransparency or 1
 	v.Ambient, v.LightColor, v.LightDirection = rgb(190, 180, 170), rgb(255, 245, 225), Vector3.new(-1, -1.4, 0.8)
@@ -237,6 +250,12 @@ function Kit.icon(key: string, props)
 	return v
 end
 
+-- The badge of a mixed turret's tier, for the corner of its picture
+function Kit.badge(id: string, props)
+	local tier = not id:match("^mix_wild") and id:match("^mix_.+_(%d)$")
+	return tier and Kit.picture("TIER_" .. tier, props)
+end
+
 function Kit.itemKey(id: string): string
 	if id == "scrap" then return "F_SCRAP" end
 	if id:match("^crate_") or Loot.look[id] then return id end
@@ -244,9 +263,9 @@ function Kit.itemKey(id: string): string
 	if weapon then return "W_" .. weapon:upper() end
 	if id:match("^mix_") then return require(RS.Shared.TurretLook).key(id) end
 	local rare = id:match("^rare_(.+)")
-	if rare then return "C_" .. rare:upper() end
+	if rare then return "E_" .. rare:upper() end
 	local seed = id:match("^seed_(.+)")
-	if seed then return "C_" .. seed:upper() end
+	if seed then return "S_" .. seed:upper() end
 	local d = id:match("^decor_(.+)")
 	if d then return "D_" .. d:upper() end
 	return (Kit.Assets:FindFirstChild("C_" .. id:upper()) and "C_" or "F_") .. id:upper()
@@ -284,6 +303,9 @@ end
 function Kit.night(): boolean return Kit.State:GetAttribute("Phase") == "Night" end
 -- Weapons are always out at night, and can be drawn in the day too.
 Kit.drawn = false
+-- Running: held on a keyboard or gamepad, switched on and off by a tap on a phone, so the thumb stays free to look around
+Kit.running = false
+function Kit.sprinting(): boolean return Kit.running or Kit.Inputs.Common.Sprint:GetState() == true end
 Kit.armedChanged = Instance.new("BindableEvent")
 function Kit.armed(): boolean return Kit.night() or Kit.drawn end
 -- True in the depot, the lobby everyone joins before a farm.

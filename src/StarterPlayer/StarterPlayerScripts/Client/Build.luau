@@ -32,6 +32,15 @@ local shut = Kit.button({ Position = px(260, 8), Size = px(34, 32), ZIndex = 5, 
 Kit.picture("close", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0.5, -1), Size = px(16, 16), Parent = shut })
 local list = make("ScrollingFrame", { Position = px(8, 46), Size = px(290, 338), BackgroundTransparency = 1, ScrollBarThickness = 6, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = panel }, { make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }), make("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4) }) })
 local foot = make("Frame", { Position = px(8, 390), Size = px(288, 134), BackgroundTransparency = 1, ZIndex = 3, Parent = panel })
+-- on a phone the panel stands on the right, so the thumb that walks stays free
+local function side()
+	local t = UIS.PreferredInput == Enum.PreferredInput.Touch
+	panel.AnchorPoint, panel.Position = V2(t and 1 or 0, 0), t and U(1, -12, 0, 20) or px(12, 134)
+	-- and it is shorter there, to end above the jump button
+	panel.Size, list.Size, foot.Position = px(304, t and 440 or 532), px(290, t and 246 or 338), px(8, t and 298 or 390)
+end
+UIS:GetPropertyChangedSignal("PreferredInput"):Connect(side)
+side()
 local ring = make("Highlight", { FillTransparency = 0.75, FillColor = col.gold, OutlineColor = col.gold, Enabled = false, Parent = workspace })
 
 local function root(): BasePart? return Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart") end
@@ -123,6 +132,7 @@ function B.draw()
 		Kit.picture(on and "card_selected" or "card", { Size = UDim2.fromScale(1, 1), Parent = b }, 0.5)
 		if on then make("Frame", { Position = px(2, 2), Size = U(1, -4, 1, -4), BackgroundTransparency = 1, Round = 8, Line = col.gold, ZIndex = 5, Parent = b }) end
 		local v = Kit.icon(Look.key(id), { Position = px(6, 4), Size = px(54, 54), ZIndex = 2, Parent = b })
+		Kit.badge(id, { Position = px(40, 34), Size = px(26, 26), ZIndex = 3, Parent = b })
 		if not ok then v.ImageTransparency = 0.5 end
 		local name = words(b, d.name, 66, 5, 166, 24, 17, ok and (d.mix and color:Lerp(col.text, 0.35) or col.text) or col.dim)
 		name.TextTruncate, name.TextWrapped = Enum.TextTruncate.AtEnd, false
@@ -185,8 +195,10 @@ function B.show(on: boolean)
 		Menus.close()
 		Kit.draw(false)
 		panel.Visible = true
-		panel.Position = px(-310, 134)
-		Kit.tween(panel, 0.2, { Position = px(12, 134) })
+		side()
+		local home = panel.Position
+		panel.Position = home + px(panel.AnchorPoint.X == 1 and 330 or -330, 0)
+		Kit.tween(panel, 0.2, { Position = home })
 		B.draw()
 	else
 		Day.stop()
@@ -198,6 +210,7 @@ function B.show(on: boolean)
 end
 -- opened from the inventory, it can start with one turret already in hand
 function Menus.build(id: string?)
+	if Kit.hub() then return end
 	B.show(true)
 	local i = B.on and id and table.find(shown, id)
 	if i and Day.held() ~= id then B.pick(i) end

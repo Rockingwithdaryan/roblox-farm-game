@@ -111,7 +111,7 @@ function Farm.interact(plr, name: string, seed: string?)
 			Data.give(plr, "rare_" .. p.crop, 1)
 			Net.Push:FireClient(plr, "Rare", p.crop, p.part.Position)
 			for _, other in game:GetService("Players"):GetPlayers() do
-				if other ~= plr then Data.toast(other, plr.DisplayName .. " found a " .. C.RareSeeds[p.crop].name .. "!", "gold") end
+				if other ~= plr then Data.toast(other, plr.DisplayName .. " found " .. C.RareSeeds[p.crop].name .. "!", "gold") end
 			end
 		end
 		Data.note(plr, "harvest", p.crop)

@@ -19,6 +19,7 @@ local roaming = { bag = true, quests = true, crates = true, odds = true, looks =
 local SMALL = Vector2.new(760, 530)
 local frame, page = Kit.board({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 14), Size = UDim2.fromOffset(SMALL.X, SMALL.Y), Round = 24, Visible = false, Active = true, ZIndex = 20, Parent = Kit.gui }, col.paper, 12)
 frame:SetAttribute("Solid", true)
+local grow = make("UIScale", { Parent = frame }) -- lists of buttons are bigger under a finger
 local head = Kit.picture("title_bar", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 5), Size = UDim2.fromOffset(480, 62), ZIndex = 5, Parent = frame }, 0.7)
 local sign = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = head }, { Kit.list(Enum.FillDirection.Horizontal, 10, Enum.HorizontalAlignment.Center) })
 local signArt = make("Frame", { LayoutOrder = 1, Size = UDim2.fromOffset(38, 38), BackgroundTransparency = 1, Parent = sign })
@@ -70,6 +71,7 @@ local function show(id: string, name: string, text: string, draw, size: Vector2?
 		list.CanvasPosition = keep
 	end
 	local full = size or SMALL
+	grow.Scale = not size and game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Touch and 1.2 or 1
 	frame.Size = UDim2.fromOffset(full.X, full.Y)
 	if fresh then
 		list.CanvasPosition = Vector2.zero
@@ -92,7 +94,7 @@ local function row(icon: string, name: string, desc: string, buttons)
 	local box = make("Frame", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(64, 64), BackgroundTransparency = 1, Round = 8, Parent = r })
 	Kit.picture("slot", { Name = "Art", Position = UDim2.fromOffset(-4, -4), Size = UDim2.new(1, 8, 1, 8), Parent = box })
 	if Kit.Art.ITEMS[icon] then Kit.picture(icon, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), Parent = box })
-	elseif Kit.Assets:FindFirstChild(icon) or icon:match("^crate_") or Loot.look[icon] then Kit.icon(icon, { Size = UDim2.fromScale(1, 1), Parent = box })
+	elseif Kit.Assets:FindFirstChild(icon) or icon:match("^crate_") or icon:match("^E_") or Loot.look[icon] then Kit.icon(icon, { Size = UDim2.fromScale(1, 1), Parent = box })
 	else make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = icon, Font = Kit.head, TextSize = 34, TextColor3 = col.gold, Parent = box }) end
 	local space = 100
 	for _, b in buttons do space += (b.w or 96) + 8 end
@@ -226,132 +228,195 @@ end
 -- Menus.bag, the inventory, is in Client.Bag
 Menus.goods = goods
 
--- MIXING RARE SEEDS -----------------------------------------------------------------
--- The wheel: a ring of coloured pegs, more pegs for likelier tiers. The server has already chosen the prize.
-local PEGS, SPIN = 24, 5.2
-local wheelIn, hub, prize, about, wheelButtons, ringBox
-wheel, wheelIn = Kit.board({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 640), Round = 24, Visible = false, Active = true, ZIndex = 30, Parent = Kit.gui }, col.paper, 12)
+-- MIXING TWO ESSENCES ----------------------------------------------------------------
+-- The wheel: five slices, one for each strength, as wide as their real chance. The server has already chosen; the wheel turns until that slice is under the pointer.
+local SPIN, RADIUS, CORE = 5.2, 202, 56
+local wheelIn, skipSpin
+wheel, wheelIn = Kit.board({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(980, 590), Round = 24, Visible = false, Active = true, ZIndex = 30, Parent = Kit.gui }, col.paper, 12)
 wheel:SetAttribute("Solid", true)
-local wheelScale=make("UIScale",{Parent=wheel})
-local function fitWheel()
-	local v=workspace.CurrentCamera.ViewportSize
-	local ui=Kit.gui:FindFirstChildOfClass("UIScale")
-	wheelScale.Scale=math.min(1,v.Y/700,v.X/600) / (ui and ui.Scale or 1)
-	wheelScale.Scale=math.min(1,wheelScale.Scale)
-end
-workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitWheel)
-wheel:GetPropertyChangedSignal("Visible"):Connect(fitWheel)
-fitWheel()
 wheel:GetPropertyChangedSignal("Visible"):Connect(cover)
-ringBox = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), Size = UDim2.fromOffset(404, 404), BackgroundColor3 = col.bark, Round = 202, Parent = wheelIn })
+local ringBox = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 58, 0.5, 6), Size = UDim2.fromOffset(RADIUS * 2, RADIUS * 2), BackgroundColor3 = col.bark, Round = RADIUS, Parent = wheelIn })
+local disc = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = ringBox })
 Kit.picture("wheel_rim", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(484, 484), ZIndex = 2, Parent = ringBox })
-local rim = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = ringBox })
-hub = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(224, 224), BackgroundColor3 = col.slot, Round = 112, Line = col.honey, ZIndex = 3, Parent = ringBox })
+local hub = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(CORE * 2 + 8, CORE * 2 + 8), BackgroundColor3 = col.slot, Round = CORE + 4, Line = col.honey, ZIndex = 3, Parent = ringBox })
 local pointer = Kit.picture("wheel_pointer", { AnchorPoint = Vector2.new(0.5, 0.2), Position = UDim2.new(0.5, 0, 0, -26), Size = UDim2.fromOffset(48, 64), ZIndex = 5, Parent = ringBox })
-prize = make("TextLabel", { Position = UDim2.new(0, 10, 0, 454), Size = UDim2.new(1, -20, 0, 36), Font = Kit.head, TextSize = 28, TextColor3 = col.ink, Parent = wheelIn })
-about = make("TextLabel", { Position = UDim2.new(0, 20, 0, 490), Size = UDim2.new(1, -40, 0, 44), TextSize = 17, TextColor3 = col.inkDim, TextWrapped = true, Parent = wheelIn })
-wheelButtons = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(330, 50), BackgroundTransparency = 1, Parent = wheelIn }, { Kit.list(Enum.FillDirection.Horizontal, 12, Enum.HorizontalAlignment.Center) })
+local side = make("Frame", { Position = UDim2.fromOffset(528, 26), Size = UDim2.new(1, -552, 1, -48), BackgroundTransparency = 1, Parent = wheelIn })
+local skipper = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 9, Visible = false, Parent = wheel })
+skipper.Activated:Connect(function() if skipSpin then skipSpin() end end)
 
-local function spinWheel(body: string, power: string, tier: number)
-	local id = C.mixId(body, power, tier)
-	local d = C.turret(id)
-	-- This rim is decorative. Exact chances are printed on the selection screen.
-	rim:ClearAllChildren()
-	for i=1,PEGS do
-		local a=(i-1)/PEGS*360
-		local chip=make("Frame",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0.5,math.sin(math.rad(a))*162,0.5,-math.cos(math.rad(a))*162),Size=UDim2.fromOffset(30,i%3==1 and 74 or 52),Rotation=a,BackgroundColor3=i%3==1 and col.honey or col.leaf,Round=12,Line=col.bark,Parent=rim})
-		Kit.shade(chip,0.25)
-	end
-	hub:ClearAllChildren()
-	make("UICorner", { CornerRadius = UDim.new(0, 112), Parent = hub })
-	local edge = make("UIStroke", { Color = col.honey, Thickness = 5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = hub })
-	Kit.icon(Look.key(id), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.84), Parent = hub })
-	for _, c in wheelButtons:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
-	prize.Text, prize.TextColor3 = C.RareSeeds[body].name .. " + " .. C.RareSeeds[power].name, col.ink
-	about.Text = "Revealing your mixed plant…"
-	rim.Rotation = 0
-	wheel.Visible = true
-	local goal = 360 * (require(script.Parent.Glow).calm and 1 or 5)
-	local spin = Kit.tween(rim, require(script.Parent.Glow).calm and 1.2 or SPIN, { Rotation = goal }, Enum.EasingStyle.Quint)
-	local last = 0
-	local ticking = rim:GetPropertyChangedSignal("Rotation"):Connect(function()
-		local step = math.floor(rim.Rotation / (360 / PEGS) + 0.5)
-		if step ~= last then
-			last = step
-			Kit.sound("click", nil, 1.3)
-			pointer.Rotation = 14
-			Kit.tween(pointer, 0.1, { Rotation = 0 })
+-- paints the slices and returns where each one starts and ends, in degrees from the top
+local function slices(odds)
+	disc:ClearAllChildren()
+	local spans, from = {}, 0
+	for i, t in C.Tiers do
+		local wide = odds[i] * 360
+		spans[i] = { from, from + wide }
+		local n = math.max(1, math.ceil(wide / 3))
+		local step = wide / n
+		for k = 1, n do
+			local a = from + (k - 0.5) * step
+			local mid = (RADIUS + CORE) / 2
+			make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(math.rad(a)) * mid, 0.5, -math.cos(math.rad(a)) * mid), Size = UDim2.fromOffset(2 * RADIUS * math.tan(math.rad(step / 2)) + 1, RADIUS - CORE), Rotation = a, BackgroundColor3 = t.color:Lerp(Color3.fromRGB(24, 22, 30), 0.2), Parent = disc })
 		end
-	end)
-	spin.Completed:Once(function()
-		ticking:Disconnect()
-		if not wheel.Visible then return end
+		if wide >= 18 then
+			local a = from + wide / 2
+			make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(math.rad(a)) * 146, 0.5, -math.cos(math.rad(a)) * 146), Size = UDim2.fromOffset(120, 48), Rotation = a, Font = Kit.head, TextSize = wide > 45 and 21 or 14, Outline = 2, Text = t.name .. "\n" .. string.format("%.1f%%", odds[i] * 100), ZIndex = 2, Parent = disc })
+		end
+		from += wide
+	end
+	for _, s in spans do
+		local a = math.rad(s[1])
+		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(a) * (RADIUS + CORE) / 2, 0.5, -math.cos(a) * (RADIUS + CORE) / 2), Size = UDim2.fromOffset(3, RADIUS - CORE), Rotation = s[1], BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2, Parent = disc })
+	end
+	return spans
+end
+
+local function line(y, h, size, text, color, font)
+	return make("TextLabel", { Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, h), Font = font and Kit.head or nil, TextSize = size, Text = text, TextColor3 = color or col.ink, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = side })
+end
+
+local function spinWheel(body: string, power: string, tier: number, bonus: string?)
+	local d = C.turret(C.mixId(body, power, tier))
+	local odds = C.mixOdds(body, power)
+	local calm = require(script.Parent.Glow).calm
+	local spans = slices(odds)
+	hub:ClearAllChildren()
+	make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = hub })
+	local edge = make("UIStroke", { Color = col.honey, Thickness = 5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = hub })
+	Kit.icon(Look.key(body), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.84), Parent = hub })
+	-- beside the wheel: what is being made, and what each color means
+	side:ClearAllChildren()
+	line(0, 32, 26, C.Crops[body].name .. " Turret + " .. C.RareSeeds[power].power, col.gold, true).TextScaled = false
+	line(34, 44, 17, "The wheel decides how strong it is. A wider slice comes up more often.", col.inkDim)
+	local rows = {}
+	for i, t in C.Tiers do
+		local r = make("Frame", { Position = UDim2.fromOffset(0, 86 + (i - 1) * 62), Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = t.color:Lerp(Color3.fromRGB(17, 28, 40), 0.72), Round = 12, Line = t.color:Lerp(Color3.fromRGB(17, 28, 40), 0.4), Parent = side })
+		Kit.picture("TIER_" .. i, { Position = UDim2.fromOffset(4, 5), Size = UDim2.fromOffset(44, 44), Parent = r })
+		make("TextLabel", { Position = UDim2.fromOffset(52, 5), Size = UDim2.new(1, -150, 0, 24), Font = Kit.head, TextSize = 20, Text = t.name, TextXAlignment = Enum.TextXAlignment.Left, Outline = 1.5, Parent = r })
+		make("TextLabel", { Position = UDim2.fromOffset(52, 28), Size = UDim2.new(1, -150, 0, 20), TextSize = 15, TextColor3 = col.dim, Text = "Damage x" .. t.stat .. (t.both and ", and a second bonus" or ""), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+		make("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.new(0, 90, 1, 0), Font = Kit.head, TextSize = 22, Text = string.format("%.1f%%", odds[i] * 100), TextXAlignment = Enum.TextXAlignment.Right, Outline = 1.5, Parent = r })
+		rows[i] = r
+	end
+	line(400, 60, 15, C.wildLabel() .. "\n" .. Kit.say("Click to skip the spin."), col.inkDim)
+
+	disc.Rotation = 0
+	wheel.Visible, skipper.Visible = true, true
+	-- the winning slice stops under the pointer, anywhere along its width
+	local s = spans[tier]
+	local goal = 360 * (calm and 1 or 6) - (s[1] + (s[2] - s[1]) * (0.12 + math.random() * 0.76))
+	local lit = 0
+	local function under()
+		local a = -disc.Rotation % 360
+		for i, q in spans do
+			if a >= q[1] and a < q[2] and lit ~= i then
+				lit = i
+				Kit.sound("click", nil, 1 + i * 0.12)
+				pointer.Rotation = 14
+				Kit.tween(pointer, 0.12, { Rotation = 0 })
+				for k, r in rows do r.UIStroke.Thickness = k == i and 3 or 1 r.UIStroke.Color = k == i and C.Tiers[k].color or C.Tiers[k].color:Lerp(Color3.fromRGB(17, 28, 40), 0.4) end
+			end
+		end
+	end
+	local turning = disc:GetPropertyChangedSignal("Rotation"):Connect(under)
+	local ended = false
+	local function finish()
+		if ended then return end
+		ended, skipSpin, skipper.Visible = true, nil, false
+		disc.Rotation = goal
+		turning:Disconnect()
+		if not wheel.Visible then return Hud.toast(Kit.say(d.name .. " is in your inventory (I), under Turrets"), "good") end
+		for k, r in rows do if k ~= tier then r.BackgroundTransparency = 0.6 end end
 		edge.Color = d.tier.color
-		hub.BackgroundColor3 = d.tier.color:Lerp(col.slot, 0.45)
-		hub.Size = UDim2.fromOffset(180, 180)
-		Kit.tween(hub, 0.5, { Size = UDim2.fromOffset(224, 224) }, Enum.EasingStyle.Back)
-		prize.Text, prize.TextColor3 = d.name .. "!", d.tier.color:Lerp(col.ink, 0.25)
-		about.Text = string.format("%s. %d damage, %d range. It guards the Heart Tree at night.", d.powerText, d.damage, d.range)
 		Kit.sound("coin", nil, 0.6 + tier * 0.12)
 		if tier >= 4 then Kit.sound("boom", nil, 1.3) end
+		task.wait(1)
+		if not wheel.Visible then return end
+		-- the result takes the list's place
+		side:ClearAllChildren()
+		local tone = d.tier.color:Lerp(Color3.new(1, 1, 1), 0.25)
+		line(0, 24, 19, "You made a turret!", col.inkDim, true)
+		local name = line(24, 40, 32, d.name, tone, true)
+		name.TextWrapped, name.TextScaled = false, true
+		make("UITextSizeConstraint", { MaxTextSize = 32, Parent = name })
+		local box = make("Frame", { Position = UDim2.fromOffset(0, 72), Size = UDim2.fromOffset(170, 170), BackgroundColor3 = d.tier.color:Lerp(col.slot, 0.5), Round = 16, Line = d.tier.color, Parent = side })
+		Kit.icon(Look.key(C.mixId(body, power, tier)), { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), Parent = box })
+		Kit.picture("TIER_" .. tier, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 10, 1, 10), Size = UDim2.fromOffset(64, 64), ZIndex = 3, Parent = box })
+		local pop = make("UIScale", { Scale = 0.5, Parent = box })
+		Kit.tween(pop, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+		for i, q in { { "Strength", d.tier.name .. ", damage x" .. d.tier.stat, d.tier.color }, { "Damage", math.floor(d.damage) .. " a hit", col.text }, { "Range", math.floor(d.range) .. " studs", col.text } } do
+			make("TextLabel", { Position = UDim2.fromOffset(186, 76 + (i - 1) * 54), Size = UDim2.new(1, -186, 0, 20), TextSize = 15, TextColor3 = col.inkDim, Text = q[1], TextXAlignment = Enum.TextXAlignment.Left, Parent = side })
+			make("TextLabel", { Position = UDim2.fromOffset(186, 94 + (i - 1) * 54), Size = UDim2.new(1, -186, 0, 26), Font = Kit.head, TextSize = 20, TextColor3 = q[3], Text = q[2], TextXAlignment = Enum.TextXAlignment.Left, Parent = side })
+		end
+		line(254, 44, 17, "Turret: " .. C.Turrets[body].desc)
+		local other = d.tier.both and body ~= power
+		line(300, 66, 17, "Bonus: " .. C.RareSeeds[power].desc .. (other and " " .. C.RareSeeds[body].desc or ""), C.RareSeeds[power].color)
+		if bonus then line(368, 44, 18, "Lucky! You also got a " .. C.Wild[bonus].name .. ".", col.gold, true) Kit.sound("boom", nil, 1.5) end
 		for i, b in {
-			{ "Plant it in the arena", col.leaf, function()
+			{ "Place it now", col.leaf, function()
 				local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 				if root and not C.inArena(root.Position) then
-					if not Kit.call("hop") then return Hud.toast("It is saved in your inventory (I), under Turrets") end
+					if not Kit.call("hop") then return Hud.toast(Kit.say("It is saved in your inventory (I), under Turrets")) end
 					task.wait(0.5)
 				end
-				Menus.build(id)
+				Menus.build(d.id or C.mixId(body, power, tier))
 			end },
-			{ "Save it for later", col.wood, function() Hud.toast(d.name .. " is in your inventory (I), under Turrets", "good") end },
+			{ "Keep it for later", col.wood, function() Hud.toast(Kit.say(d.name .. " is in your inventory (I), under Turrets"), "good") end },
 		} do
-			local btn = Kit.button({ LayoutOrder = i, Size = UDim2.fromOffset(206, 48), Parent = wheelButtons }, b[2], b[1], 18)
+			local btn = Kit.button({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new((i - 1) * 0.5, (i - 1) * 6, 1, -22), Size = UDim2.new(0.5, -6, 0, 58), Parent = side }, b[2], b[1], 19)
 			btn.Activated:Connect(function() wheel.Visible = false b[3]() end)
 		end
-	end)
+	end
+	local spin = Kit.tween(disc, calm and 1.2 or SPIN, { Rotation = goal }, Enum.EasingStyle.Quint)
+	spin.Completed:Once(finish)
+	skipSpin = function() spin:Cancel() end
 end
 
 local pickA, pickB
 function Menus.mix()
 	if wheel.Visible then return end
 	pickA, pickB = nil, nil
-	show("mix", "Seed Cauldron", "Mix two rare seeds into a special turret. Harvesting crops drops them.", function()
+	show("mix", "Cauldron", "Mix two Essences into one turret. Pick which is the turret and which is the bonus.", function()
 		local function have(id, other) return Kit.count("rare_" .. id) - (other == id and 1 or 0) end
 		if pickA and have(pickA, pickB) < 1 then pickA = nil end
 		if pickB and have(pickB, pickA) < 1 then pickB = nil end
 		n += 1
-		local top = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 176), BackgroundColor3 = Color3.fromRGB(44, 40, 62), Round = 10, Line = col.plum, Parent = list })
+		local top = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 196), BackgroundColor3 = Color3.fromRGB(44, 40, 62), Round = 10, Line = col.plum, Parent = list })
 		local wash = Instance.new("UIGradient")
 		wash.Color = ColorSequence.new(Color3.fromRGB(255,255,255), Color3.fromRGB(150,168,201))
 		wash.Rotation = 28
 		wash.Parent = top
-		for i, p in { { pickA, "1   Shape" }, { pickB, "2   Power" } } do
-			local box = make("Frame", { Position = UDim2.fromOffset(14 + (i - 1) * 118, 14), Size = UDim2.fromOffset(104, 104), BackgroundColor3 = p[1] and C.RareSeeds[p[1]].color:Lerp(col.slot, 0.35) or col.slot, Round = 10, Line = p[1] and col.gold or col.line, Parent = top })
-			if p[1] then Kit.icon("C_" .. p[1]:upper(), { Size = UDim2.fromScale(1, 1), Parent = box })
-			else make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = "+", Font = Kit.head, TextSize = 48, TextColor3 = col.gold, Parent = box }) end
-			make("TextLabel", { Position = UDim2.fromOffset(14 + (i - 1) * 118, 122), Size = UDim2.fromOffset(104, 42), TextSize = 16, TextWrapped = true, TextColor3 = col.paper, Text = p[1] and (i == 1 and C.Crops[p[1]].name .. " Turret" or C.RareSeeds[p[1]].power) or p[2], Parent = top })
+		-- the first slot shows the turret it becomes, the second the jar that gives the bonus
+		for i, p in { { pickA, "1. Turret", "What it is" }, { pickB, "2. Bonus", "What its hits do" } } do
+			local x = 14 + (i - 1) * 118
+			make("TextLabel", { Position = UDim2.fromOffset(x, 8), Size = UDim2.fromOffset(104, 22), Font = Kit.head, TextSize = 18, TextColor3 = col.gold, Text = p[2], Outline = 1.5, Parent = top })
+			local box = make("Frame", { Position = UDim2.fromOffset(x + 4, 34), Size = UDim2.fromOffset(96, 96), BackgroundColor3 = p[1] and C.RareSeeds[p[1]].color:Lerp(col.slot, 0.55) or col.slot, Round = 10, Line = p[1] and col.gold or col.line, Parent = top })
+			if p[1] then Kit.icon(i == 1 and Look.key(p[1]) or "E_" .. p[1]:upper(), { Size = UDim2.fromScale(1, 1), Parent = box })
+			else make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = "?", Font = Kit.head, TextSize = 48, TextColor3 = col.gold, Parent = box }) end
+			make("TextLabel", { Position = UDim2.fromOffset(x - 6, 134), Size = UDim2.fromOffset(116, 52), TextSize = 16, TextWrapped = true, TextColor3 = col.paper, TextYAlignment = Enum.TextYAlignment.Top, Text = p[1] and (i == 1 and C.Crops[p[1]].name .. " Turret" or C.RareSeeds[p[1]].power) or p[3], Parent = top })
 		end
+		make("TextLabel", { Position = UDim2.fromOffset(115, 60), Size = UDim2.fromOffset(20, 40), Font = Kit.head, TextSize = 26, Text = "+", Outline = 1.5, Parent = top })
 		local ready = pickA and pickB
+		make("TextLabel", { Position = UDim2.fromOffset(256, 8), Size = UDim2.new(1, -268, 0, 46), TextSize = 17, TextWrapped = true, TextColor3 = ready and col.text or col.dim, TextXAlignment = Enum.TextXAlignment.Left,
+			Text = ready and "You get a " .. C.Crops[pickA].name .. " Turret. " .. C.RareSeeds[pickB].desc or pickA and "Now pick the Essence that gives its bonus." or pickB and "Now pick the Essence that decides which turret you get." or "Pick one Essence for the turret and one for its bonus. Then a wheel decides how strong it is.", Parent = top })
 		local odds = C.mixOdds(pickA or "carrot", pickB or "carrot")
 		for i, t in C.Tiers do
-			local chip = make("Frame", { Position = UDim2.fromOffset(252 + (i - 1) * 82, 14), Size = UDim2.fromOffset(76, 74), BackgroundColor3 = t.color:Lerp(Color3.fromRGB(17,28,40), 0.62), BackgroundTransparency = ready and 0 or 0.35, Round = 12, Line = t.color, Parent = top })
-			make("Frame", { Position = UDim2.fromOffset(8, 65), Size = UDim2.fromOffset(60, 4), BackgroundColor3 = t.color, Round = 2, Parent = chip })
-			make("TextLabel", { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 30), Font = Kit.head, TextSize = 21, Outline = 1.5, Text = ready and string.format("%.1f%%", odds[i] * 100) or "–", Parent = chip })
-			make("TextLabel", { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 22), TextSize = 14, Outline = 1, Text = t.name, Parent = chip })
+			local chip = make("Frame", { Position = UDim2.fromOffset(256 + (i - 1) * 82, 60), Size = UDim2.fromOffset(76, 60), BackgroundColor3 = t.color:Lerp(Color3.fromRGB(17,28,40), 0.62), BackgroundTransparency = ready and 0 or 0.35, Round = 12, Line = t.color, Parent = top })
+			make("TextLabel", { Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 28), Font = Kit.head, TextSize = 20, Outline = 1.5, Text = ready and string.format("%.1f%%", odds[i] * 100) or "?", Parent = chip })
+			make("TextLabel", { Position = UDim2.fromOffset(0, 33), Size = UDim2.new(1, 0, 0, 20), TextSize = 14, Outline = 1, Text = t.name, Parent = chip })
 		end
-		make("TextLabel", { Position = UDim2.fromOffset(252, 96), Size = UDim2.fromOffset(240, 68), TextSize = 16, TextWrapped = true, TextColor3 = col.paper, TextXAlignment = Enum.TextXAlignment.Left, Text = ready and C.wildLabel() or "Choose two seeds to see your odds. Find rare seeds by harvesting crops.", Parent = top })
-		local go, label = Kit.button({ Position = UDim2.fromOffset(506, 102), Size = UDim2.fromOffset(150, 56), Active = ready ~= nil, Parent = top }, ready and col.leaf or col.wood, "Mix seeds", 21)
+		make("TextLabel", { Position = UDim2.fromOffset(256, 126), Size = UDim2.fromOffset(240, 62), TextSize = 15, TextWrapped = true, TextColor3 = col.paper, TextXAlignment = Enum.TextXAlignment.Left, Text = ready and C.wildLabel() or "Essences turn up when you harvest crops.", Parent = top })
+		local go, label = Kit.button({ Position = UDim2.fromOffset(510, 130), Size = UDim2.fromOffset(150, 56), Active = ready ~= nil, Parent = top }, ready and col.leaf or col.wood, "Mix", 23)
 		label.TextColor3 = ready and col.text or col.dim
 		local sent = false
 		go.Activated:Connect(function()
 			if not (pickA and pickB) or sent then return end
 			sent = true
 			local a, b = pickA, pickB
-			local ok, tier = Kit.call("mix", a, b)
+			local ok, tier, bonus = Kit.call("mix", a, b)
 			if ok then
 				Hud.did("mix")
 				Menus.close()
-				spinWheel(a, b, tier)
+				spinWheel(a, b, tier, bonus)
 			else
 				sent = false
 				Hud.toast(tier or "The cauldron fizzles", "bad")
@@ -362,13 +427,13 @@ function Menus.mix()
 			local r, count = C.RareSeeds[id], Kit.count("rare_" .. id)
 			if count > 0 then
 				any = true
-				tint(row("C_" .. id:upper(), r.name .. "  x" .. count, C.Crops[id].name .. " Turret shape, or " .. r.power .. ": " .. r.desc, {
-					{ text = pickA == id and "Shape \u{2713}" or "Shape", w = 92, color = pickA == id and col.honey or nil, off = pickA ~= id and have(id, pickB) < 1, fn = function() pickA = pickA ~= id and id or nil Menus.refresh() end },
-					{ text = pickB == id and "Power \u{2713}" or "Power", w = 92, color = pickB == id and col.honey or nil, off = pickB ~= id and have(id, pickA) < 1, fn = function() pickB = pickB ~= id and id or nil Menus.refresh() end },
+				tint(row("E_" .. id:upper(), r.name .. "  x" .. count, "Turret: " .. C.Crops[id].name .. " Turret.\nBonus: " .. r.desc, {
+					{ text = pickA == id and "Turret \u{2713}" or "Turret", w = 104, color = pickA == id and col.honey or nil, off = pickA ~= id and have(id, pickB) < 1, fn = function() pickA = pickA ~= id and id or nil Menus.refresh() end },
+					{ text = pickB == id and "Bonus \u{2713}" or "Bonus", w = 104, color = pickB == id and col.honey or col.sky, off = pickB ~= id and have(id, pickA) < 1, fn = function() pickB = pickB ~= id and id or nil Menus.refresh() end },
 				}), r.color)
 			end
 		end
-		if not any then row("C_PUMPKIN", "No rare seeds yet", string.format("Each harvest has a chance: %d%% for carrots, up to %d%% for pumpkins.", C.rareChance("carrot") * 100 + 0.5, C.rareChance("pumpkin") * 100 + 0.5), {}) end
+		if not any then row("E_PUMPKIN", "No Essences yet", string.format("Each harvest has a chance to drop one: %d%% for carrots, up to %d%% for pumpkins.", C.rareChance("carrot") * 100 + 0.5, C.rareChance("pumpkin") * 100 + 0.5), {}) end
 	end)
 end
 
@@ -407,7 +472,7 @@ local function shop(id: string)
 				local c = C.Crops[item]
 				local price = C.price(c.seed, hearts)
 				local locked = hearts < c.hearts
-				row("C_" .. item:upper(), c.name .. " Seeds", locked and "Marla sells these at " .. c.hearts .. (c.hearts == 1 and " heart" or " hearts") .. ". Give her gifts" or string.format("%s. One plant gives %d, worth %d coins. You have %d", C.ripens(item), c.yield, c.yield * c.sell, Kit.count("seed_" .. item)), {
+				row("S_" .. item:upper(), c.name .. " Seeds", locked and "Marla sells these at " .. c.hearts .. (c.hearts == 1 and " heart" or " hearts") .. ". Give her gifts" or string.format("%s. One plant gives %d, worth %d coins. You have %d", C.ripens(item), c.yield, c.yield * c.sell, Kit.count("seed_" .. item)), {
 					{ text = "Buy 1", off = locked or p.coins < price, w = 80, cost = price, fn = function() ask("buy", id, item, 1) end },
 					{ text = "Buy 5", off = locked or p.coins < price * 5, w = 80, cost = price * 5, fn = function() ask("buy", id, item, 5) end },
 				})
@@ -454,7 +519,7 @@ end
 
 -- Decorations have a page of their own (H), apart from the inventory.
 function Menus.decor()
-	show("decor", "Decorations", "Furniture for your house and pieces for the farm. Place one, then click where it goes.", function()
+	show("decor", "Decorations", "Furniture for your house and pieces for the farm. Place one, then " .. Kit.say("click") .. " where it goes.", function()
 		local any = false
 		for _, id in C.DecorOrder do
 			local d, have = C.Decor[id], Kit.count("decor_" .. id)
@@ -502,6 +567,7 @@ local choices = make("Frame", { Position = UDim2.fromOffset(186, 128), Size = UD
 local talkId, talkFrom
 
 local function endTalk() talk.Visible = false talkId = nil end
+function Menus.hush() if talk.Visible then endTalk() end end -- ends a talk so that a menu can open
 local function choice(text, color, fn)
 	local b = Kit.button({ Size = UDim2.fromOffset(160, 48), Parent = choices }, color, text, 19)
 	b.Activated:Connect(fn)
@@ -512,6 +578,7 @@ function Menus.talk(id: string, line: string)
 	Kit.draw(false)
 	local d = N.List[id]
 	talkId = id
+	line = Kit.say(line)
 	for _, c in face:GetChildren() do if c:IsA("ViewportFrame") then c:Destroy() end end
 	local v = Kit.icon(d.asset, { Size = UDim2.fromScale(1, 1), Parent = face })
 	local model = v:FindFirstChildOfClass("Model")
@@ -590,14 +657,23 @@ function Menus.start()
 		b.Activated:Connect(fn)
 		return b
 	end
+	local bagKey
 	local bag = corner("Inventory", "I", "Up", "icon_bag", function() Menus.bag() end)
 	local build = corner("Build", "B", "Left", "icon_turret", function() Menus.toggleBuild() end)
 	local decor = corner("Decorate", "H", "", "icon_house", function() Menus.decor() end)
 	local map = corner("Map", "M", "", "icon_map", function() Menus.map() end)
+	-- One press of I can arrive here two or three times (the action below, the input action, the plain key), and which ones do differs between computers.
+	-- So every way in is listened to and only the first one counts. Without this the inventory opened and closed again at once.
+	local bagAt = 0
+	function bagKey()
+		if os.clock() - bagAt < 0.25 or UIS:GetFocusedTextBox() then return end
+		bagAt = os.clock()
+		Menus.bag()
+	end
+	UIS.InputBegan:Connect(function(input) if input.KeyCode == Enum.KeyCode.I then bagKey() end end)
 	-- I also zooms Roblox's own camera, so that is stopped here
 	game:GetService("ContextActionService"):BindActionAtPriority("KeepZoom", function(_, state)
-		-- sinking the key also hides it from the input action, so the keyboard opens the inventory from here
-		if state == Enum.UserInputState.Begin and not Kit.hub() then Menus.bag() end
+		if state == Enum.UserInputState.Begin then bagKey() end
 		return Enum.ContextActionResult.Sink
 	end, false, 3000, Enum.KeyCode.I)
 	local weapon = corner("Weapon", "G", "Down", "icon_weapon", function() Kit.draw(true) end)
@@ -608,11 +684,11 @@ function Menus.start()
 		if Kit.hub() or Kit.night() then return end
 		if current == "decor" then Menus.close() else Menus.decor() end
 	end)
-	Kit.Inputs.Common.Bag.Pressed:Connect(function() if not Kit.hub() then Menus.bag() end end)
+	Kit.Inputs.Common.Bag.Pressed:Connect(function() bagKey() end)
 	local function phase()
 		-- the depot has the shop, the farm has the bag and weapons
 		local hub, free = Kit.hub(), not Kit.armed()
-		bag.Visible, weapon.Visible = free and not hub, free and not hub
+		bag.Visible, weapon.Visible = free, free and not hub
 		build.Visible, map.Visible, decor.Visible = free and not hub, free and not hub, free and not hub
 		for _, b in extra do b.Visible = free and (hub or b.Name ~= "Shop") end
 		local up, over = 0, 0
@@ -624,10 +700,15 @@ function Menus.start()
 				if up >= most * 56 then up, over = 0, over - 130 end
 			end
 		end
+		if UIS.PreferredInput == Enum.PreferredInput.Touch and (Kit.gui:GetAttribute("Building") or Kit.gui:GetAttribute("Placing")) then
+			for _, b in { bag, build, decor, map, weapon, table.unpack(extra) } do b.Visible = false end -- the build panel and its buttons need the room
+		end
 		if Kit.armed() or Kit.night() then Menus.close() endTalk() wheel.Visible = false end
 	end
 	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(phase)
 	Kit.armedChanged.Event:Connect(phase)
+	Kit.gui:GetAttributeChangedSignal("Building"):Connect(phase)
+	Kit.gui:GetAttributeChangedSignal("Placing"):Connect(phase)
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
 	Kit.State:GetAttributeChangedSignal("Role"):Connect(phase)
 	phase()

@@ -35,6 +35,7 @@ function push.Profile(p)
 	Kit.profile = p
 	local glow = require(Client.Glow)
 	glow.calm = p.calm == true
+	Night.autofire = not p.noAutofire
 	glow.lowParticles = p.lowParticles == true
 	glow.bloodOff = p.bloodOff == true
 	if gained > 0 and not Kit.night() then Kit.sound("coin") end
@@ -55,8 +56,8 @@ function push.Rare(crop, pos)
 	local r = C.RareSeeds[crop]
 	local have = 0
 	for _, id in C.CropOrder do have += Kit.count("rare_" .. id) end
-	Hud.got({ head = "Rare seed found!", icon = "C_" .. crop:upper(), name = r.name, color = r.color,
-		text = "It was hiding in your " .. C.Crops[crop].name:lower() .. ". " .. (have >= 2 and "You have enough to mix a special turret at the cauldron on the farm!" or "Find one more and mix them at the cauldron on the farm for a special turret.") })
+	Hud.got({ head = "Essence found!", icon = "E_" .. crop:upper(), name = r.name, color = r.color,
+		text = "It was hiding in your " .. C.Crops[crop].name:lower() .. ". You mix Essences, you don't plant them. " .. (have >= 2 and "You have enough for a special turret. Go to the cauldron!" or "Find one more for the cauldron.") })
 	Hud.gain("+1 " .. r.name, pos + Vector3.new(0, 2, 0), r.color)
 	Fx.ring(pos + Vector3.new(0, 0.6, 0), 10, r.color, 0.9)
 	Fx.burst(pos + Vector3.new(0, 2, 0), r.color, 22, 30, 0.6)
@@ -90,7 +91,7 @@ push.AskSleep = Menus.sleep
 function push.Stash(n, items, rare)
 	local parts = { n .. " coins" }
 	for _, q in items do table.insert(parts, q[2] .. " " .. C.itemName(q[1])) end
-	Hud.got({ head = "Stash opened!", icon = "icon_gift", name = "You found", text = table.concat(parts, ", ") .. (rare and ". Rare seeds go in the cauldron on your farm." or "."), color = col.good })
+	Hud.got({ head = "Stash opened!", icon = "icon_gift", name = "You found", text = table.concat(parts, ", ") .. (rare and ". Essences go in the cauldron on your farm." or "."), color = col.good })
 end
 function push.Homeward()
 	Hud.fade(2.8)
@@ -208,7 +209,7 @@ end
 game:GetService("RunService").Heartbeat:Connect(function()
 	local hum = Kit.player.Character and Kit.player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
-		local speed = common.Sprint:GetState() and (Kit.armed() and 27 or 38) or 18
+		local speed = Kit.sprinting() and (Kit.armed() and 27 or 38) or 18
 		if Night.aiming then speed = 11 end
 		if Kit.profile and Kit.profile.perks.swiftsap then speed *= 1.2 end
 		if (Kit.player:GetAttribute("SlowUntil") or 0) > workspace:GetServerTimeNow() then speed *= 0.55 end -- in Belladonna's spores
@@ -220,6 +221,7 @@ common.Draw.Pressed:Connect(function() Kit.draw(not Kit.drawn) end)
 
 -- Touch buttons, shown only while touch is the preferred input
 local touch = make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -170), Size = UDim2.fromOffset(250, 170), BackgroundTransparency = 1, Parent = Kit.gui })
+make("UIScale", { Scale = 1.3, Parent = touch })
 local function pad(art, x, y, size, context, action)
 	local b = make("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(size, size), BackgroundColor3 = col.bg, BackgroundTransparency = 0.45, Round = size / 2, Parent = touch })
 	Kit.picture("touch_button", { Size = UDim2.fromScale(1, 1), Parent = b })
@@ -229,15 +231,35 @@ local function pad(art, x, y, size, context, action)
 end
 local nightPads = { pad("icon_target", 150, 60, 96, "Night", "Fire"), pad("icon_reload", 66, 86, 70, "Night", "Reload"), pad("icon_swap", 166, 0, 58, "Night", "Swap"), pad("crosshair", 92, 18, 58, "Night", "Aim") }
 local dayPads = { pad("icon_turn", 166, 0, 58, "Day", "Rotate"), pad("icon_close", 98, 0, 58, "Day", "Cancel") }
-pad("icon_run", 0, 100, 60, "Common", "Sprint")
+local runPad = pad("icon_run", 0, 100, 60, "Common", "Sprint")
+Kit.Inputs.Common.Sprint.Touch.UIButton = nil
+local runGlow = make("UIStroke", { Color = col.gold, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false, Parent = runPad })
+runPad.Activated:Connect(function() Kit.running = not Kit.running end)
+game:GetService("RunService").Heartbeat:Connect(function() if runGlow.Enabled ~= Kit.running then runGlow.Enabled = Kit.running end end)
+-- A thumb on the fire button also turns the view, so aiming and shooting take one thumb
+local thumb, thumbAt
+nightPads[1].InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch then thumb, thumbAt, Night.thumb = input, input.Position, true end
+end)
+UIS.TouchMoved:Connect(function(input)
+	if input ~= thumb then return end
+	local d = input.Position - thumbAt
+	thumbAt = input.Position
+	Night.look(d.X, d.Y)
+end)
+UIS.InputEnded:Connect(function(input) if input == thumb then thumb, Night.thumb = nil, false end end)
 local function pads()
 	touch.Visible = UIS.PreferredInput == Enum.PreferredInput.Touch and not Kit.hub()
 	for _, b in nightPads do b.Visible = Kit.armed() end
 	local placing = Kit.gui:GetAttribute("Placing") == true
 	for _, b in dayPads do b.Visible = placing and not Kit.armed() end
-	touch.Position = UDim2.new(1, placing and -124 or -24, 1, -170)
+	local building = Kit.gui:GetAttribute("Building") == true
+	-- by day it sits beside the jump button, clear of the side buttons and the talk box
+	runPad.Position = (Kit.armed() or placing or building) and UDim2.fromOffset(0, 100) or UDim2.fromOffset(70, 166)
+	touch.Position = UDim2.new(1, (placing or building) and -332 or -24, 1, building and -60 or -170)
 end
 Kit.gui:GetAttributeChangedSignal("Placing"):Connect(pads)
+Kit.gui:GetAttributeChangedSignal("Building"):Connect(pads)
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(pads)
 State:GetAttributeChangedSignal("Phase"):Connect(pads)
 State:GetAttributeChangedSignal("Role"):Connect(pads)

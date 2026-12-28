@@ -68,9 +68,9 @@ function C.turretUpgrade(def, level: number): (number, number)
 end
 C.TurretSpacing = 6
 
--- RARE SEEDS AND MIXED TURRETS ---------------------------------------
--- Any harvest can drop the crop's rare seed. Two rare seeds go in the Mixing Cauldron:
--- the first decides the body (how it shoots), the second decides the power, and the wheel decides the tier.
+-- ESSENCES AND MIXED TURRETS ---------------------------------------
+-- Any harvest can drop the crop's Essence, a glowing jar (rare_<crop> in the code; players used to call it a rare seed and tried to plant it).
+-- Two go in the cauldron: the first decides which turret comes out, the second its bonus, and the wheel decides the tier.
 C.CanReach = 1 -- the watering can wets this many tiles around the one pointed at
 function C.ripens(id: string): string
 	local n = C.Crops[id].days
@@ -78,14 +78,14 @@ function C.ripens(id: string): string
 end
 C.RareDrop = { least = 0.02, most = 0.1 } -- chance per harvested plant, cheapest crop to priciest
 C.RareSeeds = {
-	carrot = { name = "Twinroot Seed", power = "Twin Shot", desc = "Hits a second zombie with every shot.", color = rgb(255, 150, 50) },
-	lettuce = { name = "Frostleaf Seed", power = "Frost", desc = "Every hit slows zombies.", color = rgb(140, 225, 255) },
-	cabbage = { name = "Thunderhead Seed", power = "Blast", desc = "Hits explode and hurt zombies nearby.", color = rgb(150, 255, 170) },
-	tomato = { name = "Venomvine Seed", power = "Venom", desc = "Hits poison zombies for 4 seconds.", color = rgb(170, 90, 255) },
-	corn = { name = "Quicksilk Seed", power = "Frenzy", desc = "Fires much faster.", color = rgb(255, 235, 90) },
-	chili = { name = "Hellpepper Seed", power = "Wildfire", desc = "Zombies it kills burst into flames.", color = rgb(255, 70, 40) },
-	sunflower = { name = "Dawnpetal Seed", power = "Radiance", desc = "Heals the Heart Tree as it fires.", color = rgb(255, 205, 120) },
-	pumpkin = { name = "Ironrind Seed", power = "Iron Grip", desc = "Some hits pin a zombie to the ground.", color = rgb(255, 130, 200) },
+	carrot = { name = "Twinroot Essence", power = "Twin Shot", desc = "Hits a second zombie with every shot.", color = rgb(255, 150, 50) },
+	lettuce = { name = "Frostleaf Essence", power = "Frost", desc = "Every hit slows zombies.", color = rgb(140, 225, 255) },
+	cabbage = { name = "Thunderhead Essence", power = "Blast", desc = "Hits explode and hurt zombies nearby.", color = rgb(150, 255, 170) },
+	tomato = { name = "Venomvine Essence", power = "Venom", desc = "Hits poison zombies for 4 seconds.", color = rgb(170, 90, 255) },
+	corn = { name = "Quicksilk Essence", power = "Frenzy", desc = "Fires much faster.", color = rgb(255, 235, 90) },
+	chili = { name = "Hellpepper Essence", power = "Wildfire", desc = "Zombies it kills burst into flames.", color = rgb(255, 70, 40) },
+	sunflower = { name = "Dawnpetal Essence", power = "Radiance", desc = "Heals the Heart Tree as it fires.", color = rgb(255, 205, 120) },
+	pumpkin = { name = "Ironrind Essence", power = "Iron Grip", desc = "Some hits pin a zombie to the ground.", color = rgb(255, 130, 200) },
 }
 -- weight: how common it is. luck: how much pricier seeds raise it. stat: damage and health. power: strength of the seed's power.
 C.Tiers = {

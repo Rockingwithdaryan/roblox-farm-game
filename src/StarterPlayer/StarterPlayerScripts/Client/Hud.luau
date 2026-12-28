@@ -112,10 +112,10 @@ local function slot(parent, x: number, size: number, i: number | string, key: st
 	return { button = b, count = n, off = off, on = on }
 end
 local function mark(s, on: boolean) s.off.Visible, s.on.Visible = not on, on end
-local seeds = group({ AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -14), Size = px(#C.CropOrder * 54 + 62, 50) }, 1.1)
+local seeds = group({ AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -14), Size = px(#C.CropOrder * 54 + 62, 50) }, 1.4)
 local slots = {}
 local canSlot = slot(seeds, 0, 50, "Q", "can", function() Hud.takeCan() end)
-for i, id in C.CropOrder do slots[id] = slot(seeds, 66 + (i - 1) * 54, 50, i, "C_" .. id:upper(), function() Hud.pick(id) end) end
+for i, id in C.CropOrder do slots[id] = slot(seeds, 66 + (i - 1) * 54, 50, i, "S_" .. id:upper(), function() Hud.pick(id) end) end
 local seedName = make("TextLabel", { AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 0, -4), Size = px(300, 18), Font = Kit.head, TextSize = 15, Outline = 2, Parent = seeds })
 
 local arms = group({ AnchorPoint = V2(0, 1), Position = U(0, 14, 1, -52), Size = px(400, 60), Visible = false })
@@ -159,6 +159,7 @@ do
 	Kit.key({ LayoutOrder = 1, Parent = holder }, "G", "D-pad down")
 	make("TextLabel", { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = px(0, 28), Font = Kit.head, TextSize = 18, Text = "Put away", Outline = 2, Parent = holder })
 end
+local awayBack = Kit.picture("btn_slate", { Size = UDim2.fromScale(1, 1), ZIndex = 0, Visible = false, Parent = away }, 0.4) -- it looks like a button only where it is tapped
 away.Activated:Connect(function() Kit.draw(false) end)
 
 local health = group({ AnchorPoint = V2(0, 1), Position = U(0, 14, 1, -10), Size = px(270, 34) })
@@ -194,6 +195,7 @@ tl.Parent = toasts
 local order = 0
 
 function Hud.toast(text: string, kind: string?)
+	text = Kit.say(text)
 	order += 1
 	local t = Kit.picture("distance_tag", { LayoutOrder = order, AutomaticSize = Enum.AutomaticSize.X, Size = px(0, 36), ZIndex = 40, Parent = toasts }, 0.5)
 	local label = make("TextLabel", { AutomaticSize = Enum.AutomaticSize.X, Size = U(0, 0, 1, -2), Font = Kit.head, Text = text, TextColor3 = col[kind or "text"] or col.text, TextSize = 16, Outline = 1.5, Parent = t })
@@ -210,7 +212,7 @@ function Hud.toast(text: string, kind: string?)
 end
 
 function Hud.banner(text: string, sub: string?, color: Color3?, hold: number?)
-	banner.Text, under.Text = text, sub or ""
+	banner.Text, under.Text = text, Kit.say(sub or "")
 	banner.TextColor3 = color or col.text
 	banner.TextTransparency, under.TextTransparency, bannerLine.Transparency = 1, 1, 1
 	-- under the "stay inside" plate and the messages, or under a big card
@@ -255,7 +257,7 @@ local function nextNews()
 		if Kit.Art.ITEMS[q.icon] then Kit.picture(q.icon, { Position = px(12, 12), Size = U(1, -24, 1, -24), ZIndex = 47, Parent = box })
 		else Kit.icon(q.icon, { Position = px(6, 6), Size = U(1, -12, 1, -12), ZIndex = 47, Parent = box }) end
 		make("TextLabel", { Position = px(138, 52), Size = px(316, 34), Font = Kit.head, TextSize = 27, TextScaled = true, Text = q.name, TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25), Outline = 2, TextXAlignment = LEFT, ZIndex = 47, Parent = card }, { make("UITextSizeConstraint", { MaxTextSize = 27 }) })
-		make("TextLabel", { Position = px(138, 88), Size = px(316, 74), TextSize = 18, TextWrapped = true, Text = q.text, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 47, Parent = card })
+		make("TextLabel", { Position = px(138, 88), Size = px(316, 74), TextSize = 18, TextWrapped = true, Text = Kit.say(q.text), TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 47, Parent = card })
 		Kit.tween(scale, 0.35, { Scale = big }, Enum.EasingStyle.Back)
 		Kit.sound("coin", nil, 0.7)
 		task.wait(#news > 1 and 2.6 or q.hold or 4.6)
@@ -500,20 +502,28 @@ local function places()
 	chores(here)
 end
 
+game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(function() task.defer(function() Hud.fit() end) end)
 -- touch screens get bigger pieces, with health under the day and the weapons in the middle, clear of the thumbs
 local function fit()
 	local t = touch()
 	for scale, big in groups do scale.Scale = t and big or 1 end
 	away.Position = t and U(1,14,0.5,-45) or U(1,12,0.5,0)
 	away.Size = t and px(110,42) or px(110,26)
-	health.AnchorPoint, health.Position = V2(0, t and 0 or 1), t and px(14, 152) or U(0, 14, 1, -10)
-	goalBox.Position = t and px(12, 202) or px(12, 134)
+	awayBack.Visible = t
+	-- Roblox's own buttons take a fixed strip at the top, which is a bigger share of a small screen
+	local ui = gui:FindFirstChildOfClass("UIScale")
+	local top = t and math.max(62, (game:GetService("GuiService"):GetGuiInset().Y + 2) / (ui and ui.Scale or 1)) or 62
+	dayGroup.Position = px(10, top)
+	health.AnchorPoint, health.Position = V2(0, t and 0 or 1), t and px(14, top + 90) or U(0, 14, 1, -10)
+	goalBox.Position = t and px(12, top + 140) or px(12, 134)
 	arms.AnchorPoint, arms.Position = V2(t and 0.5 or 0, 1), t and U(0.5, -60, 1, -12) or U(0, 14, 1, -52)
 	ammo.AnchorPoint, ammo.Position = V2(0, 1), t and U(0.5, 76, 1, -12) or U(0, 290, 1, -4)
 	if Kit.profile then place() end
 end
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() task.defer(fit) end)
 
+function Hud.fit() fit() end
 function Hud.start()
 	fit()
 	hub()

@@ -47,7 +47,7 @@ local function soft(c: Color3, n: number?) return c:Lerp(WHITE, n or 0.3) end
 -- group: which filter finds it. best: how the first sorting ranks it. act: the buttons, { text, color, off, fn }
 local groups = {
 	weapons = C.WeaponClasses,
-	seeds = { { "seed", "Seeds" }, { "rare", "Rare seeds" } }, goods = { { "crop", "Crops" }, { "wild", "Wild plants" }, { "scrap", "Materials" } },
+	seeds = { { "seed", "Seeds" }, { "rare", "Essences" } }, goods = { { "crop", "Crops" }, { "wild", "Wild plants" }, { "scrap", "Materials" } },
 	decor = { { "indoor", "Furniture" }, { "wall", "Wall" }, { "outdoor", "Outdoor" } },
 	skins = { { "own", "Owned" } }, turrets = {},
 }
@@ -175,11 +175,11 @@ function collect.seeds(p, out)
 	for i, id in C.CropOrder do
 		local c, r = C.Crops[id], C.RareSeeds[id]
 		if Kit.count("seed_" .. id) > 0 then
-			table.insert(out, { id = "seed_" .. id, icon = "C_" .. id:upper(), name = c.name .. " Seeds", n = Kit.count("seed_" .. id), color = rgb(150, 190, 120), rank = 1, group = "seed", best = i, sub = "Seeds",
+			table.insert(out, { id = "seed_" .. id, icon = "S_" .. id:upper(), name = c.name .. " Seeds", n = Kit.count("seed_" .. id), color = rgb(150, 190, 120), rank = 1, group = "seed", best = i, sub = "Seeds",
 				text = C.ripens(id) .. " if you water it each day. One plant gives " .. c.yield .. ". Each " .. c.name:lower() .. " sells for " .. c.sell .. " coins.", acts = { { "Plant these", col.leaf, false, function() Menus.close() Hud.pick(id) end } } })
 		end
 		if Kit.count("rare_" .. id) > 0 then
-			table.insert(out, { id = "rare_" .. id, icon = "C_" .. id:upper(), name = r.name, n = Kit.count("rare_" .. id), color = r.color, rank = 4, group = "rare", best = 100 + i, sub = "Rare seed: " .. r.power, text = r.desc .. " Mix two rare seeds at the cauldron on the farm.", acts = {} })
+			table.insert(out, { id = "rare_" .. id, icon = "E_" .. id:upper(), name = r.name, n = Kit.count("rare_" .. id), color = r.color, rank = 4, group = "rare", best = 100 + i, sub = "Essence. Bonus: " .. r.power, text = r.desc .. " Essences are not planted. Mix two at the cauldron on the farm to make a turret.", acts = {} })
 		end
 	end
 end
@@ -351,6 +351,7 @@ local function draw(page)
 			rays = Kit.picture("fx_rays", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = px(330, 330), ImageColor3 = soft(e.color, 0.2), ImageTransparency = 0.45, Parent = hold })
 		end
 		local v, m = picture(gun or e.icon, { Position = px(20, 2), Size = px(260, h - 4), ZIndex = 3, Parent = hold }, e.skin or e.gun and p.wear.wrap)
+		Kit.badge(e.id, { Position = px(212, h - 74), Size = px(68, 68), ZIndex = 4, Parent = hold })
 		spinner = m
 		v.Size = px(240, h - 14)
 		Kit.tween(v, 0.25, { Size = px(260, h - 4) }, Enum.EasingStyle.Back)
@@ -373,7 +374,11 @@ local function draw(page)
 		local foot = high - 56
 		make("TextLabel", { Position = px(18, y + 2), Size = px(292, math.max(20, (#e.acts > 0 and foot or high - 12) - y - 4)), Text = e.text, TextSize = tall and 18 or 15, TextScaled = false, TextColor3 = col.text, TextWrapped = true, TextXAlignment = CENTER, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4, Parent = side })
 		local w = (300 - (#e.acts - 1) * 8) / math.max(1, #e.acts)
-		for i, a in e.acts do push(side, 14 + (i - 1) * (w + 8), foot, w, tall and 48 or 44, a[2], a[1], 18, a[4], a[3]) end
+		for i, a in e.acts do
+			local fn = a[4]
+			if Kit.hub() and (a[1]:find("Plant") or a[1]:find("Place") or a[1]:find("Build")) then fn = function() Hud.toast("You can do that on the farm. Press Play Now to ride there", "bad") end end
+			push(side, 14 + (i - 1) * (w + 8), foot, w, tall and 48 or 44, a[2], a[1], 18, fn, a[3])
+		end
 	end
 
 	local rings = {}
@@ -392,6 +397,7 @@ local function draw(page)
 			Kit.picture("prize_card", { Size = UDim2.fromScale(1, 1), ImageColor3 = soft(e.color, e.dark and 0 or 0.35), Parent = face }, 0.5)
 			art(face, "fx_glow", 24, 4, 120, 104, nil, e.color, 1).ImageTransparency = e.dark and 0.8 or 0.35
 			local v = picture(gun or e.icon, { Position = px(10, 14), Size = px(148, 90), ZIndex = 2, Parent = face }, e.skin)
+			Kit.badge(e.id, { Position = px(122, 68), Size = px(38, 38), ZIndex = 4, Parent = face })
 			if e.dark then v.ImageTransparency = 0.45 end
 			make("TextLabel", { Position = px(6, 106), Size = px(156, 28), Font = Kit.head, Text = e.name, TextScaled = true, TextColor3 = soft(e.color, 0.45), Outline = 1.5, ZIndex = 4, Parent = face }, { make("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 12 }) })
 			if e.tag then
@@ -464,7 +470,8 @@ end
 function Menus.bag(page: string?)
 	if Menus.open() == "bag" and type(page) ~= "string" then return Menus.close() end
 	if Kit.night() and not Kit.hub() then return Hud.toast("Your inventory opens by day. Press 1, 2, 3 or Q to switch weapons", "bad") end
-	if Menus.talking() or Kit.night() or Kit.hub() then return end
+	Menus.hush()
+	if Menus.talking() then return end
 	if type(page) == "string" then tab = page end
 	query, typing, last = "", false, mark()
 	Menus.show("bag", "Inventory", "", draw, V2(1120, 620))

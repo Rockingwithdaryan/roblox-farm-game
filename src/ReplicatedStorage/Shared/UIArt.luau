@@ -13,6 +13,19 @@ bay_sign_open b 4 564 504 192;bay_sign_filling b 4 368 504 192;bay_sign_leaving 
 -- pieces whose stretch area is not even on both sides: right and bottom edges
 local EDGE = { hud_plate = { 98, 66 }, title_bar = { 292, 56 }, note = { 188, 114 }, choice_card = { 160, 192 }, tab_on = { 118, 50 }, tab_off = { 118, 50 }, key_badge = { 48, 44 }, scroll_thumb = { 12, 48 }, speech_panel = { 346, 146 }, checklist_paper = { 224, 198 }, speech_bubble = { 233, 103 } }
 UI.ITEMS = {}
+-- The owner's farm icons: four sheets of 4 by 4 pictures. S_ seed packets, C_ crops, E_ Essences, T_ and TR_ turrets, B_ Wildbloom, TIER_ 1 to 5.
+for sheet, names in {
+	["rbxassetid://115756320400419"] = "S_CARROT S_LETTUCE S_CABBAGE S_TOMATO S_CORN S_CHILI S_SUNFLOWER S_PUMPKIN C_CARROT C_LETTUCE C_CABBAGE C_TOMATO C_CORN C_CHILI C_SUNFLOWER C_PUMPKIN",
+	["rbxassetid://121089427056776"] = "E_CARROT E_LETTUCE E_CABBAGE E_TOMATO E_CORN E_CHILI E_SUNFLOWER E_PUMPKIN T_CARROT T_LETTUCE T_CABBAGE T_TOMATO T_CORN T_CHILI T_SUNFLOWER T_PUMPKIN",
+	["rbxassetid://79315381854781"] = "TR_DRAGONFRUIT TR_FROSTLOTUS TR_THUNDERORCHID TR_SOLARBLOOM TR_VOIDROSE B_Brassbloom B_Haymaker B_Snapjaw B_Briarlock B_Pyrodrake B_Tempest B_Rimebell B_Eclipse",
+	["rbxassetid://71623560960638"] = "TIER_1 TIER_2 TIER_3 TIER_4 TIER_5",
+} do
+	for i, name in names:split(" ") do
+		UI.ITEMS[name] = { sheet = sheet, at = Vector2.new((i - 1) % 4 * 256, (i - 1) // 4 * 256), size = Vector2.new(256, 256) }
+		-- a mixed turret shows its crop's turret, and a badge for its tier beside it
+		if name:sub(1, 2) == "T_" then UI.ITEMS["TR_" .. name:sub(3)] = UI.ITEMS[name] end
+	end
+end
 for piece in LIST:gmatch("[^;\n]+") do
 	local q = piece:split(" ")
 	local w, h, a, b = tonumber(q[5]), tonumber(q[6]), tonumber(q[7]), tonumber(q[8])

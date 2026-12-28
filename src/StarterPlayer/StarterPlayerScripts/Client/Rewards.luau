@@ -467,6 +467,7 @@ local entries = {
 		table.insert(out, { icon = "icon_gear", name = "Calm effects", about = p.calm and "On" or "Off", text = "Turns off camera shake and bright flashes.", button = { p.calm and "Turn off" or "Turn on", true, function() Kit.call("calm", not p.calm) end } })
 		table.insert(out, { icon = "icon_gear", name = "Fewer particles", about = p.lowParticles and "On" or "Off", text = "Reduces combat particles and hides spent casings.", button = { p.lowParticles and "Turn off" or "Turn on", true, function() Kit.call("calm", not p.lowParticles, "particles") end } })
 		table.insert(out, { icon = "icon_gear", name = "Zombie blood", about = p.bloodOff and "Off" or "On", text = "Show stylized mist and short-lived impact marks.", button = { p.bloodOff and "Turn on" or "Turn off", true, function() Kit.call("calm", not p.bloodOff, "blood") end } })
+		if game:GetService("UserInputService").TouchEnabled then table.insert(out, { icon = "icon_gear", name = "Auto fire", about = p.noAutofire and "Off" or "On", text = "On a touch screen your gun fires by itself while a zombie is in the crosshair.", button = { p.noAutofire and "Turn on" or "Turn off", true, function() Kit.call("calm", not p.noAutofire, "autofire") end } }) end
 		return out
 	end,
 }
@@ -612,7 +613,7 @@ function R.start()
 	function push.Report(t) task.delay(4.4, R.report, t) end
 	function push.Found(id)
 		Hud.got({ head = "You got a crate!", icon = "crate_" .. id, name = L.Crates[id].name, color = L.Crates[id].band, hold = Kit.night() and 2.6 or 4.6,
-			text = Kit.night() and "Open it in the morning: press K for your crates." or "Press K to open it. Weapons, skins and rare seeds can be inside." })
+			text = Kit.night() and "Open it in the morning: press K for your crates." or "Press K to open it. Weapons, skins and Essences can be inside." })
 	end
 	-- news waits until the note has been read
 	local function read() local t = os.clock() while sheet.Visible and os.clock() - t < 60 do task.wait(0.2) end end

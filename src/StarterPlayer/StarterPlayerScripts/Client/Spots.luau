@@ -7,12 +7,14 @@ local make, col, State = Kit.make, Kit.color, Kit.State
 local Spots = {}
 
 local function label(at: BasePart?, icon: string?, name: string, sub: string, color: Color3?, far: number, up: number)
-	local b = make("BillboardGui", { Size = UDim2.fromOffset(230, 46), StudsOffsetWorldSpace = Vector3.new(0, up, 0), MaxDistance = far, ResetOnSpawn = false, Adornee = at, Parent = Kit.player:WaitForChild("PlayerGui") })
+	local k = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 640, 0.7, 1) -- smaller on a phone
+	local b = make("BillboardGui", { Size = UDim2.fromOffset(230 * k, 46 * k), StudsOffsetWorldSpace = Vector3.new(0, up, 0), MaxDistance = far, ResetOnSpawn = false, Adornee = at, Parent = Kit.player:WaitForChild("PlayerGui") })
+	make("UIScale", { Scale = k, Parent = b })
 	if icon then Kit.picture(icon, { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(38, 38), Parent = b }) end
 	local x = icon and 44 or 0
 	local align = icon and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
 	local head = make("TextLabel", { Position = UDim2.fromOffset(x, 2), Size = UDim2.new(1, -x, 0, 24), Font = Kit.head, TextSize = 19, Text = name, TextColor3 = color or col.gold, TextXAlignment = align, Outline = 2, Parent = b })
-	local under = make("TextLabel", { Position = UDim2.fromOffset(x, 25), Size = UDim2.new(1, -x, 0, 18), TextSize = 15, Text = sub, TextColor3 = col.text, TextXAlignment = align, Outline = 1.5, Parent = b })
+	local under = make("TextLabel", { Position = UDim2.fromOffset(x, 25), Size = UDim2.new(1, -x, 0, 18), TextSize = 15, Text = Kit.say(sub), TextColor3 = col.text, TextXAlignment = align, Outline = 1.5, Parent = b })
 	return b, head, under
 end
 
@@ -30,7 +32,7 @@ function Spots.start()
 	end
 	spot("Bin", "icon_sell", "Sell crops", "Turn your harvest into coins", 90, 13, "Day")
 	spot("Market", "icon_sell", "Town market", "Pays more than the bin on the farm", 110, 9, "Day")
-	spot("Mixer", "icon_cauldron", "Seed cauldron", "Mix 2 rare seeds into a special turret", 90, 12, "Day", Color3.fromRGB(255, 170, 215))
+	spot("Mixer", "icon_cauldron", "Cauldron", "Mix 2 Essences into a special turret", 90, 12, "Day", Color3.fromRGB(255, 170, 215))
 	spot("Shed", "icon_scrap", "Workshop", "Spend scrap on upgrades for the farm", 90, 12, "Day")
 	spot("Bench", "icon_turret", "Workbench", "Build turrets from your crops (B)", 60, 8, "Day")
 	spot("EastField", "icon_seeds", "More farmland", "Clear this field for " .. C.EastFieldCost .. " coins", 90, 14, "Day", Color3.fromRGB(150, 225, 120))
@@ -67,7 +69,7 @@ function Spots.start()
 				local have = model and model:GetAttribute("Planks") or 0
 				g.gui.Enabled = night and not hub and have < C.PlanksPerGate
 				g.head.Text = have == 0 and g.name .. " gate is open!" or g.name .. " gate"
-				g.sub.Text = have .. " of " .. C.PlanksPerGate .. " planks. Hold E here to repair"
+				g.sub.Text = Kit.say(have .. " of " .. C.PlanksPerGate .. " planks. Hold E here to repair")
 			end
 			task.wait(0.4)
 		end

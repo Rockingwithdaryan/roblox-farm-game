@@ -196,6 +196,7 @@ function Day.move(model: Model, id: string, level: number)
 	for _, d in model:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0.75 end end
 end
 function Day.place(kind: string, id: string)
+	if Kit.hub() then return end
 	Day.stop()
 	if Kit.night() then return Hud.toast("You can only build in the day", "bad") end
 	Kit.draw(false)
@@ -300,7 +301,19 @@ function Day.start()
 		Hud.takeCan()
 	end)
 	task.spawn(function() while true do thirst() holdCan() task.wait(0.25) end end)
-	-- a finger dragged over the field waters as it goes
+	-- a finger dragged over the field waters as it goes, and the view holds still while it does
+	local sweep, held
+	UIS.TouchStarted:Connect(function(input, used)
+		if used or not Hud.can or Kit.armed() or placing then return end
+		if plotAt(Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset()) then
+			local cam = workspace.CurrentCamera
+			sweep, held = input, cam.CFrame - cam.Focus.Position
+		end
+	end)
+	UIS.InputEnded:Connect(function(input) if input == sweep then sweep = nil end end)
+	RunService:BindToRenderStep("HoldView", Enum.RenderPriority.Camera.Value + 1, function()
+		if sweep then workspace.CurrentCamera.CFrame = held + workspace.CurrentCamera.Focus.Position end
+	end)
 	UIS.TouchMoved:Connect(function(input, used)
 		if used or not Hud.can or Kit.armed() or placing then return end
 		local plot = plotAt(Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset())

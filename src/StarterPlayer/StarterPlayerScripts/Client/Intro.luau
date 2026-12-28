@@ -286,9 +286,9 @@ local function lesson(at: number)
 		say("You made it! I'm Juniper, and this is our farm. See the pink tree over the hedge? That is the Heart Tree, the last one alive. By night the dead come for it, and we fight them in the arena around it.", "Next")
 		press()
 		if over() then return end
-		say("The field is behind you. Follow the glowing trail. " .. (UIS.PreferredInput == Enum.PreferredInput.Touch and "Hold the running figure to sprint." or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "Sprint to get there faster." or "Hold Left Shift to run."))
+		say("The field is behind you. Follow the glowing trail. " .. (UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap the running figure to sprint, and tap it again to walk." or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "Sprint to get there faster." or "Hold Left Shift to run."))
 		lead(FIELD, "Field")
-		if not untilDone(function() return { "Getting started", { "Meet Juniper", true }, { TOUCH() and "Hold the running figure to sprint" or "Hold Left Shift to run", Kit.Inputs.Common.Sprint:GetState() == true or near(FIELD, 40) }, { "Walk to the field", near(FIELD, 24) } } end, function() return near(FIELD, 24) or count("till", {}) > 0 end) then return end
+		if not untilDone(function() return { "Getting started", { "Meet Juniper", true }, { TOUCH() and "Tap the running figure to sprint" or "Hold Left Shift to run", Kit.sprinting() or near(FIELD, 40) }, { "Walk to the field", near(FIELD, 24) } } end, function() return near(FIELD, 24) or count("till", {}) > 0 end) then return end
 		reach(1)
 	end
 	-- 2: dig and plant, then the watering can
@@ -315,7 +315,7 @@ local function lesson(at: number)
 		part(3)
 		lead(nil)
 		Hud.checklist({ "Time to explore", { "Listen to Juniper", false } })
-		say("Crops grow without you, so use the daylight! The ruins hold treasure, scrap and rare seeds, and nobody else is coming to get them.", "Next")
+		say("Crops grow without you, so use the daylight! The ruins hold treasure, scrap and jars of Essence, and nobody else is coming to get them.", "Next")
 		press()
 		if over() then return end
 		say("Start close by. Go out under the arch and strip the old wreck on the road. Scrap pays for upgrades in the workshop.")
@@ -381,10 +381,10 @@ local function lesson(at: number)
 	local planted = table.clone(Hud.steps)
 	if rare() >= 2 then
 		local base = table.clone(Hud.steps)
-		say((at < 5 and saves and "I have a gift for you: two rare seeds! " or "You are carrying rare seeds! ") .. "They drop now and then when you harvest. You don't plant them. You mix two of them in the cauldron to make a special turret.")
+		say((at < 5 and saves and "I have a gift for you: two jars of Essence! " or "You are carrying jars of Essence! ") .. "They turn up now and then when you harvest. You can't plant them. Mix two in the cauldron to make a special turret.")
 		if not untilDone(function()
 			lead(Menus.open() == nil and MIXER or nil, "Cauldron")
-			return { "Mix rare seeds", { "Walk to the cauldron", near(MIXER, 16) or count("mix", base) > 0 }, { "Pick a shape and a power, then mix", count("mix", base) > 0 } }
+			return { "Mix two Essences", { "Walk to the cauldron", near(MIXER, 16) or count("mix", base) > 0 }, { "Pick a turret and a bonus, then mix", count("mix", base) > 0 } }
 		end, function() return count("mix", base) > 0 or rare() < 2 end) then return end
 		lead(nil)
 		while Menus.talking() and not over() do task.wait(0.2) end -- let the wheel finish
@@ -395,7 +395,7 @@ local function lesson(at: number)
 		return false
 	end
 	if count("place_turret", planted) == 0 and (mixed() or Kit.count("carrot") >= C.Turrets.carrot.need and Kit.profile.coins >= C.Turrets.carrot.coins) then
-		say(TOUCH() and "Turrets shoot zombies all night, and zombies never attack them. Tap Build, then Go to the arena. Pick your turret on the left and tap the ground near a gate." or "Turrets shoot zombies all night, and zombies never attack them. Press B to build, then Go to the arena. Pick your turret on the left and click the ground near a gate.")
+		say(TOUCH() and "Turrets shoot zombies all night, and zombies never attack them. Tap Build, then Go to the arena. Pick your turret on the right and tap the ground near a gate." or "Turrets shoot zombies all night, and zombies never attack them. Press B to build, then Go to the arena. Pick your turret on the left and click the ground near a gate.")
 		if not untilDone(function()
 			local there = root() ~= nil and C.inArena(root().Position)
 			lead(not there and ARENA or nil, "Arena")
@@ -428,7 +428,7 @@ local function lesson(at: number)
 			lead(MARKET, "Market")
 			ok = untilDone(function() return { "Sell in town", { "Follow the road to Mossbrook", near(MARKET, 60) or count("sell", base) > 0 }, { "Sell crops at the market stall", count("sell", base) > 0 } } end, function() return count("sell", base) > 0 end)
 		elseif way == "build" then
-			say(UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Build, then Go to the arena. Pick the Carrot Turret on the left and tap the ground between a gate and the tree." or "Press B to open build mode, then press Go to the arena. Pick the Carrot Turret on the left and click the ground between a gate and the tree. R turns it.")
+			say(UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Build, then Go to the arena. Pick the Carrot Turret on the right and tap the ground between a gate and the tree." or "Press B to open build mode, then press Go to the arena. Pick the Carrot Turret on the left and click the ground between a gate and the tree. R turns it.")
 			ok = untilDone(function()
 				local have = Kit.count("carrot") >= C.Turrets.carrot.need or count("place_turret", base) > 0
 				local carrying, there = Day.placing(), root() ~= nil and C.inArena(root().Position)
@@ -436,10 +436,10 @@ local function lesson(at: number)
 				return { "Build a turret", { "Have 4 carrots", have }, { UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Build and pick a turret" or "Press B and pick a turret", carrying or count("place_turret", base) > 0 }, { "Place it in the arena", count("place_turret", base) > 0 } }
 			end, function() return count("place_turret", base) > 0 end)
 		else
-			say("The cauldron takes two rare seeds. The first is the turret's shape, the second its power, and the wheel picks how rare it is. You always see the real odds first.")
+			say("The cauldron takes two Essences. The first decides which turret you get, the second adds a bonus to its shots, and the wheel picks how strong it is. You always see the real odds first.")
 			ok = untilDone(function()
 				lead(Menus.open() == nil and MIXER or nil, "Cauldron")
-				return { "Mix rare seeds", { "Walk to the cauldron", near(MIXER, 16) or count("mix", base) > 0 }, { "Pick a shape and a power", count("mix", base) > 0 } }
+				return { "Mix two Essences", { "Walk to the cauldron", near(MIXER, 16) or count("mix", base) > 0 }, { "Pick a turret and a bonus", count("mix", base) > 0 } }
 			end, function() return count("mix", base) > 0 end)
 			-- let the wheel finish
 			if ok then lead(nil) while Menus.talking() and not over() do task.wait(0.2) end while Day.placing() and not over() do task.wait(0.2) end end

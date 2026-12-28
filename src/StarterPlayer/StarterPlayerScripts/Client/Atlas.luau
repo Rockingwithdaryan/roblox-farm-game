@@ -77,7 +77,7 @@ local function detail()
 	local m = byId[chosen]
 	if not m then
 		words(side, "Pick a place", 20, 26, 400, 34, 26, col.gold, CENTER)
-		words(side, "Click any mark on the map, or a name below. Track it and the compass shows you the way.", 40, 66, 360, 60, 18, col.text, CENTER, true)
+		words(side, Kit.say("Click") .. " any mark on the map, or a name below. Track it and the compass shows you the way.", 40, 66, 360, 60, 18, col.text, CENTER, true)
 		return
 	end
 	Kit.picture("portrait_frame", { Position = px(14, 14), Size = px(66, 66), ZIndex = 2, Parent = side })
