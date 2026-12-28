@@ -15,16 +15,15 @@ Written by Claude on 2026-12-27. Read `AGENTS.md` first: it explains the whole g
 - A walk into every shop and home by path, and on foot through Maple Court, the motel, SaveMore, the ship up to the bridge, the school, Checkpoint Nine and its watchtower, and up all floors of both high-rises.
 - All eight Wildbloom plants placed, attacking and hitting. 1,000,000 simulated bonus rolls matched the odds on screen.
 - Night one from start to finish with the plants defending. No script errors. About 55 to 60 frames a second on the owner's PC.
+- Bloaters: a warning ring, then one 45 damage burst about 1.3 seconds later.
 - House upgrades to the last level, a chest in a new place, the depot's title screen.
 
 ## Not checked yet
 
-1. A bloater at 90 health (it was 45): it should swell and burst near a player, and die to shots without bursting at once. Codex tested the older numbers.
-2. Snapjaw swallowing a weakened normal zombie. It bites, but no swallow was seen.
-3. Wildbloom plants after upgrades, and after saving and reloading.
-4. The doorway between the lab and the dome at Orchard Station, which was cleared after the walk.
-5. `BuildMap` and `Ruins.build()` since they were made to use `Settlement`. Save a copy first.
-6. Late nights and bosses with this version, more than one player, real phones and gamepads, saved progress and purchases (both need a published game), the end of the tutorial, and how the Whiteout's shake looks.
+1. Snapjaw swallowing a weakened normal zombie. It bites, but no swallow was seen. Shooting a bloater at its new 90 health (it was 45): it should not burst at once.
+2. Wildbloom plants after upgrades, and after saving and reloading.
+3. `BuildMap` and `Ruins.build()` since they were made to use `Settlement`. Save a copy first.
+4. Late nights and bosses with this version, more than one player, real phones and gamepads, saved progress and purchases (both need a published game), the end of the tutorial, and how the Whiteout's shake looks.
 
 ## After each finished step
 

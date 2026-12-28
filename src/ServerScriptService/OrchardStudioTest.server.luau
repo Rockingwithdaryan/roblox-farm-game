@@ -65,6 +65,7 @@ local function horde(plr)
     local dt=task.wait(0.1)
     if z.burnUntil>os.clock() then Z.damage(z,z.burn*dt,nil,{dot=true}) end
     local gap=(plr.Character:GetPivot().Position-z.pos)*Vector3.new(1,0,1)
+    if Z.fuse(z,os.clock(),{{pos=plr.Character:GetPivot().Position}}) then continue end -- bloaters burst here too
     if gap.Magnitude>8 then z.pos+=gap.Unit*z.speed*0.5*(z.slowUntil>os.clock() and z.slow or 1)*dt end
     z.root.CFrame=CFrame.lookAlong(z.pos,gap.Magnitude>0.1 and gap.Unit or look)
    end
