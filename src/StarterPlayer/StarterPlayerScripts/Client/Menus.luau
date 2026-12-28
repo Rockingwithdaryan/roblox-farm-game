@@ -233,39 +233,8 @@ function Menus.shed()
 	end)
 end
 
-function Menus.bag()
-	if current == "bag" then return Menus.close() end
-	if wheel.Visible then return end
-	if Kit.night() then return end
-	show("bag", "Bag", "Rare finds, crops, wild plants and decorations you are carrying.", function()
-		local any = false
-		for _, id in mixes() do any = true mixRow(id) end
-		for _, id in C.CropOrder do
-			local r, have = C.RareSeeds[id], Kit.count("rare_" .. id)
-			if have > 0 then
-				any = true
-				tint(row("C_" .. id:upper(), r.name .. "  x" .. have, "Rare. " .. r.power .. ": " .. r.desc .. " Mix it at the cauldron", {}), r.color)
-			end
-		end
-		if Kit.count("scrap") > 0 then
-			any = true
-			row("F_SCRAP", "Scrap  x" .. Kit.count("scrap"), "Spend it on projects at the workshop in the shed", {})
-		end
-		for _, id in C.DecorOrder do
-			if Kit.count("decor_" .. id) > 0 then
-				any = true
-				row("D_" .. id:upper(), C.Decor[id].name .. "  x" .. Kit.count("decor_" .. id), C.Decor[id].wall and "Hangs on a wall in your house" or C.Decor[id].indoor and "Furniture for your house" or "Decoration for your farm or house", { { text = "Place", fn = function() Menus.close() Day.place("decor", id) end } })
-			end
-		end
-		for _, id in goods() do
-			any = true
-			local fans = {}
-			for _, who in N.Order do if N.taste(who, id) == "love" and C.hearts(Kit.profile.friends[who]) >= 1 then table.insert(fans, N.List[who].name:match("^%S+ ?%S*")) end end
-			row(Kit.itemKey(id), C.itemName(id) .. "  x" .. Kit.count(id), "Sells for " .. C.sellPrice(id) .. (#fans > 0 and ". Loved by " .. table.concat(fans, ", ") or ""), {})
-		end
-		if not any then row("C_CARROT", "Your bag is empty", "Seeds are on the bar at the bottom of the screen.", {}) end
-	end)
-end
+-- Menus.bag, the inventory, is in Client.Bag
+Menus.goods = goods
 
 -- MIXING RARE SEEDS -----------------------------------------------------------------
 -- The wheel: a ring of coloured pegs, more pegs for likelier tiers. The server has already chosen the prize.
@@ -404,9 +373,9 @@ function Menus.mix()
 end
 
 function Menus.house()
-	show("house", "Your House", "Expand it and restyle it. Friendship with Juniper lowers these prices.", function()
+	show("house", "Your House", "Expand it and restyle it. Friendship with Wren in Mossbrook lowers these prices.", function()
 		local p, H = Kit.profile, C.House
-		local hearts, level = C.hearts(p.friends.juniper), Kit.State:GetAttribute("HouseLevel")
+		local hearts, level = C.hearts(p.friends.wren), Kit.State:GetAttribute("HouseLevel")
 		local cost = H.costs[level]
 		local price = cost and C.price(cost, hearts)
 		row("D_BED", cost and "Build the " .. H.names[level + 1]:lower() or "Fully expanded", cost and ({ "A bright new wing on one side of the hall.", "A second wing on the other side.", "Stairs and a whole new floor above the hall." })[level] or "Every room is yours to decorate.", {
@@ -445,6 +414,7 @@ local function shop(id: string)
 			end
 		elseif d.shop == "weapons" then
 			local stock = table.clone(C.WeaponOrder)
+			for _, item in C.BoxOrder do if p.weapons[item] then table.insert(stock, item) end end
 			for _, item in C.RelicOrder do if p.weapons[item] then table.insert(stock, item) end end -- Bram will work on anything
 			for _, item in stock do
 				local w, level = C.Weapons[item], p.weapons[item]
@@ -528,10 +498,19 @@ function Menus.talk(id: string, line: string)
 	end
 	who.Text = d.name
 	local h = C.hearts(Kit.profile and Kit.profile.friends[id])
-	heartText.Text = string.rep("\u{2665}", h) .. string.rep("\u{2661}", C.MaxHearts - h)
+	heartText.Text = d.guide and "" or string.rep("\u{2665}", h) .. string.rep("\u{2661}", C.MaxHearts - h)
 	for _, c in choices:GetChildren() do if c:IsA("TextButton") then c:Destroy() end end
-	choice(({ orders = "See the order", tree = "Grow the tree" })[d.shop] or "Shop", col.leaf, function() endTalk() shop(id) end)
-	choice("Give a gift", col.berry, function() endTalk() gifts(id) end)
+	if d.guide then
+		choice("Another tip", col.leaf, function()
+			local next = line
+			while next == line do next = N.Tips[math.random(#N.Tips)] end
+			Menus.talk(id, next)
+		end)
+		choice("How to play", col.sky, function() endTalk() if Menus.guide then Menus.guide() end end)
+	else
+		choice(({ orders = "See the order", tree = "Grow the tree" })[d.shop] or "Shop", col.leaf, function() endTalk() shop(id) end)
+		choice("Give a gift", col.berry, function() endTalk() gifts(id) end)
+	end
 	choice("Goodbye", col.wood, endTalk)
 	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 	talkFrom = root and root.Position
@@ -548,7 +527,10 @@ function Menus.talk(id: string, line: string)
 	end)
 end
 
+function Menus.redraw() if redraw then redraw() end end
+function Menus.same(): boolean return false end -- set by Bag: nothing in the inventory changed
 function Menus.refresh()
+	if current == "bag" and Menus.same() then return end
 	if redraw then redraw() end
 end
 
@@ -584,7 +566,7 @@ function Menus.start()
 		b.Activated:Connect(fn)
 		return b
 	end
-	local bag = corner("Bag", "B", "Up", "icon_bag", Menus.bag)
+	local bag = corner("Inventory", "B", "Up", "icon_bag", function() Menus.bag() end)
 	local weapon = corner("Weapon", "G", "Down", "icon_weapon", function() Kit.draw(true) end)
 	local extra = {}
 	for i, q in Menus.extra or {} do extra[i] = corner(q[1], q[2], "", q[5], q[4]) end

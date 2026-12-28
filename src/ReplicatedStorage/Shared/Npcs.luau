@@ -1,10 +1,11 @@
 -- The people of Mossbrook. They stay inside their own buildings, moving between home and stroll. Lines unlock with hearts.
+-- Juniper is the guide on the farm: guide = true means no hearts, gifts or shop, only tips (N.Tips).
 local P = require(script.Parent.Places)
 local T = P.Town
 local N = {}
 
 N.TownCenter = T
-N.Order = { "marla", "bram", "juniper", "osric", "pell", "sorrel" }
+N.Order = { "marla", "bram", "wren", "osric", "pell", "sorrel" }
 N.List = {
 	marla = {
 		name = "Marla Fennick", role = "Seed seller", asset = "NPC_MARLA", shop = "seeds",
@@ -31,12 +32,16 @@ N.List = {
 		},
 	},
 	juniper = {
-		name = "Juniper Vale", role = "Carpenter", asset = "NPC_JUNIPER", shop = "decor",
+		name = "Juniper Vale", role = "Your guide", asset = "NPC_JUNIPER", guide = true,
+		home = Vector3.new(433, 2.2, -200), stroll = Vector3.new(433, 2.2, -200), face = Vector3.new(-0.5, 0, 0.87).Unit,
+	},
+	wren = {
+		name = "Wren Vale", role = "Carpenter", asset = "NPC_WREN", shop = "decor",
 		at = "workshop", home = P.inside("workshop", 0, 14.5), stroll = P.inside("workshop", 15, 16),
 		love = { "pumpkin", "glowcap" }, like = { "tomato", "sunflower", "berry" }, dislike = { "cabbage" },
 		reward = { [3] = { "decor_lantern", 2 }, [6] = { "decor_gnome", 1 }, [9] = { "decor_fountain", 1 } },
 		lines = {
-			[0] = { "Zombies are no excuse for an ugly house. I sell furniture, and I can plan you a bigger place.", "Those gate planks? Mine. Hold the prompt at a gate to nail them back up.", "Buy a bench. Sit on it. Radical idea, I know." },
+			[0] = { "Zombies are no excuse for an ugly house. I sell furniture, and friends of mine pay less to build.", "My cousin Juniper talks more than I do. You have met.", "Those gate planks? Mine. Hold the prompt at a gate to nail them back up.", "Buy a bench. Sit on it. Radical idea, I know." },
 			[3] = { "I sketched your farm yesterday. I left the zombies out.", "Measure twice, cut once, run if it groans." },
 			[6] = { "I am building something for the plaza. You will be on it. Do not argue." },
 			[9] = { "You make this place feel worth repairing." },
@@ -68,7 +73,7 @@ N.List = {
 	},
 	sorrel = {
 		name = "Elder Sorrel", role = "Keeper of the Heart Tree", asset = "NPC_SORREL", shop = "tree",
-		at = "keeper", home = P.inside("keeper", 0, 10), stroll = P.inside("keeper", 6, 10),
+		at = "hall", home = P.inside("hall", 5, 23) + Vector3.new(0, 1.1, 0), stroll = P.inside("hall", -6, 23) + Vector3.new(0, 1.1, 0),
 		love = { "moonpetal", "sunstone" }, like = { "sunflower", "glowcap", "cabbage" }, dislike = { "corn" },
 		reward = { [3] = { "moonpetal", 5 }, [6] = { "sunstone", 5 }, [9] = { "seed_sunflower", 12 } },
 		lines = {
@@ -80,7 +85,32 @@ N.List = {
 	},
 }
 
-for _, d in N.List do d.face = P.cf(P.byId[d.at]).LookVector end
+for _, d in N.List do if d.at then d.face = P.cf(P.byId[d.at]).LookVector end end
+
+-- What Juniper says on the farm, one at a time in a random order.
+N.Tips = {
+	"Tired of waiting? Sleep in the bed in your house and the day skips to nightfall. The earlier you sleep, the more coins and damage you get.",
+	"Only the bed in your house skips the day. In a group, everyone has to be in bed.",
+	"You carry the axe and two weapons. Press B and open Loadout to choose them.",
+	"A shotgun for the gates and a rifle for the lanes. Two weapons that do different jobs beat two that do the same.",
+	"Headshots do far more damage. Aim high.",
+	"Crops drink once each time they grow. Dry soil stops them, so water in the morning.",
+	"The market in Mossbrook pays a quarter more than the bin by the field.",
+	"Gold outlines mean ripe. Any harvest can also drop that crop's rare seed.",
+	"Turrets only stand in the arena. Put them between a gate and the tree.",
+	"Strip the wrecks along the roads each morning. Scrap pays for the workshop in the shed.",
+	"Something big walks in Crystal Hollow, among the mushrooms. Bring a full magazine.",
+	"The graveyard has a keeper now. When the ground lights up, move out of the light.",
+	"Mini bosses drop a crate every time you beat one. They come back the next morning.",
+	"Zombies in the ruins sometimes carry spare rounds. Your ammo fills up every nightfall.",
+	"Nail the planks back on between waves. A shut gate buys you time to reload.",
+	"When the tree's light is full, touch it at night. The dead will not enjoy it.",
+	"Weapon skins never change damage. They only make you look good doing it.",
+	"Friends in town give you better prices. Say hello once a day, and bring a gift they like.",
+	"Elder Sorrel moved into Mossbrook Hall. Visit to grow the Heart Tree.",
+	"Every fifth night a boss comes. Repair your turrets the day before.",
+	"Bloaters burst when they get close. Shoot them first, from far away.",
+}
 
 function N.lineFor(id: string, hearts: number, day: number): string
 	local best = 0

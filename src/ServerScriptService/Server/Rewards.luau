@@ -56,7 +56,6 @@ function calls.open(plr, id)
 			p.petals += out.petals
 		else
 			W.grant(plr, item.weapon)
-			calls.carry(plr, item.weapon)
 		end
 	else give(plr, item.id, item.n) end
 	p.opened += 1
@@ -70,15 +69,11 @@ function calls.open(plr, id)
 	return true, out
 end
 
--- Chooses which crate weapon to carry.
-function calls.carry(plr, id)
-	local p, a = Data.get(plr), W.ammo[plr]
-	if type(id) ~= "string" or not L.relic[id] or not p.weapons[id] then return false end
-	p.carry = id
-	if a and L.relic[a.held] then a.held = id end
-	if a and W.armed(plr) then W.hold(plr, a.held) end
-	Data.touch(plr)
-	return true
+-- Changes one slot of the loadout: melee, one or two. Not during a fight.
+function calls.loadout(plr, slot, id)
+	if type(slot) ~= "string" or type(id) ~= "string" or not Data.get(plr) then return false end
+	if State:GetAttribute("Phase") == "Night" then return false, "Choose your weapons before nightfall" end
+	return W.slot(plr, slot, id)
 end
 
 -- Any look or weapon from the crates can also be bought outright with petals, which come from duplicates.
@@ -91,8 +86,7 @@ function calls.unlock(plr, id)
 		if p.petals < price then return false, "You need " .. price .. " petals" end
 		p.petals -= price
 		W.grant(plr, relic.id)
-		calls.carry(plr, relic.id)
-		return true, C.Weapons[relic.id].name .. " is yours"
+		return true, C.Weapons[relic.id].name .. " is yours. Equip it in your inventory"
 	end
 	if not k or k.shop or p.looks[id] then return false end
 	local cost = L.cost(k)

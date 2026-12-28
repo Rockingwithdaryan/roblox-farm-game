@@ -25,6 +25,12 @@ return {
 	fx_spitter_flip = "rbxassetid://126062624958060",
 	fx_storm_flip = "rbxassetid://77083662608352",
 	fx_tree_flip = "rbxassetid://94585131468073",
+	-- the mini bosses
+	titan_spore_flip = "rbxassetid://124339449111433",
+	titan_air_flip = "rbxassetid://91772801497463",
+	titan_fist_flip = "rbxassetid://128012481295880",
+	titan_kiln_flip = "rbxassetid://100905452371132",
+	titan_drill_flip = "rbxassetid://112802905562480",
 	light_rays = "rbxassetid://104477230281581",
 	muzzle_2x2 = "rbxassetid://92227306231209",
 	shockwave = "rbxassetid://74809064373880",

@@ -101,10 +101,14 @@ local function build(at: Vector3): Model
 		if w.relic then relics[w.rarity] = (relics[w.rarity] or 0) + 1 else table.insert(rows, { C.Weapons[w.id].name, L.percent(L.boxChance(w)), L.Rarity[w.rarity].color }) end
 	end
 	for r = 1, #L.Rarity do if relics[r] then table.insert(rows, { relics[r] .. " " .. L.Rarity[r].name .. ", each", L.percent(L.Box.relics[r] / L.Total * 100), L.Rarity[r].color }) end end
-	local h = 0.7 / math.max(#rows, 7)
+	-- two columns, best on the right
+	local half = math.ceil(#rows / 2)
+	local h = 0.7 / half
 	for i, q in rows do
-		label(g, q[1], 0.28 + (i - 1) * h, h * 0.9, q[3], nil, 0.05, 0.56, Enum.TextXAlignment.Left)
-		label(g, q[2], 0.28 + (i - 1) * h, h * 0.9, rgb(255, 238, 208), nil, 0.62, 0.33, Enum.TextXAlignment.Right)
+		local x, y = i > half and 0.52 or 0.08, -- the posts cover both edges
+			 0.28 + ((i - 1) % half) * h
+		label(g, q[1], y, h * 0.86, q[3], nil, x, 0.27, Enum.TextXAlignment.Left)
+		label(g, q[2], y, h * 0.86, rgb(255, 238, 208), nil, x + 0.275, 0.125, Enum.TextXAlignment.Right)
 	end
 	label(face(board, Enum.NormalId.Back, 50), "MYSTERY BOX", 0.3, 0.4, GLOW)
 	-- a shaft of light, so it can be found from anywhere in the arena
@@ -123,12 +127,14 @@ function Box.setup(prompt)
 	build(spot.Position)
 	spot.Position = V(spot.Position.X, 5, spot.Position.Z)
 	local state, owner, prize, turn = "idle", nil, nil, 0
-	local spin
+	local spin, odds
 	local function rest()
 		state, owner, prize = "idle", nil, nil
 		spin.ActionText, spin.ObjectText, spin.HoldDuration, spin.Enabled = "Spin for " .. L.Box.cost .. " coins", "Mystery Box", 0.8, true
+		if odds then odds.ActionText, odds.ObjectText = "See every weapon", "Exact odds" end
 	end
-	local function hand()
+	-- inHand: the player took it instead of the gun they were holding. Otherwise it goes to their inventory
+	local function hand(inHand: boolean)
 		if state ~= "ready" then return end
 		local plr, w = owner, prize
 		turn += 1
@@ -143,14 +149,14 @@ function Box.setup(prompt)
 			Data.toast(plr, "You already own the " .. C.Weapons[w.id].name .. ". " .. L.Box.back .. " coins back and full ammo", "good")
 		else
 			W.grant(plr, w.id)
-			if w.relic then p.carry = w.id Data.touch(plr) end
-			Data.toast(plr, "The " .. C.Weapons[w.id].name .. " is yours to keep", "good")
+			local was = inHand and W.take(plr, w.id)
+			Data.toast(plr, "The " .. C.Weapons[w.id].name .. " is yours to keep" .. (was and ". Your " .. C.Weapons[was].name .. " is in your inventory" or not C.slotOf(p, w.id) and ". It is in your inventory" or ""), "good")
 		end
 		Net.Push:FireClient(plr, "BoxTaken", w.id)
 	end
 	spin = prompt(spot, "", "Mystery Box", 0.8, function(plr)
 		if state == "ready" then
-			if plr == owner then hand() else Data.toast(plr, "That one belongs to " .. owner.DisplayName, "bad") end
+			if plr == owner then hand(true) else Data.toast(plr, "That one belongs to " .. owner.DisplayName, "bad") end
 			return
 		end
 		if state ~= "idle" or not Data.get(plr) then return end
@@ -165,14 +171,19 @@ function Box.setup(prompt)
 		if turn ~= mine then return end
 		state = "ready"
 		spin.ActionText, spin.ObjectText, spin.HoldDuration, spin.Enabled = "Take it", C.Weapons[prize.id].name, 0.3, true
+		local p = Data.get(plr)
+		if p and p.weapons[prize.id] == nil then odds.ActionText, odds.ObjectText = "Send it to my inventory", C.Weapons[prize.id].name end
 		if prize.rarity >= 4 then Data.toast(nil, plr.DisplayName .. " got the " .. C.Weapons[prize.id].name .. " from the mystery box!", "gold") end
 		task.wait(L.Box.keep)
-		if turn == mine then hand() end
+		if turn == mine then hand(false) end
 	end)
 	rest()
-	local odds = Instance.new("ProximityPrompt")
+	odds = Instance.new("ProximityPrompt")
 	odds.ActionText, odds.ObjectText, odds.KeyboardKeyCode, odds.GamepadKeyCode = "See every weapon", "Exact odds", Enum.KeyCode.F, Enum.KeyCode.ButtonY
 	odds.UIOffset, odds.MaxActivationDistance, odds.RequiresLineOfSight, odds.Parent = Vector2.new(0, -75), 12, false, spot
-	odds.Triggered:Connect(function(plr) Net.Push:FireClient(plr, "Open", "mystery") end)
+	odds.Triggered:Connect(function(plr)
+		if state == "ready" and plr == owner then return hand(false) end
+		Net.Push:FireClient(plr, "Open", "mystery")
+	end)
 end
 return Box

@@ -6,10 +6,34 @@ local CF, V = CFrame.new, Vector3.new
 local moving = { mag = true, slide = true, pump = true, drum = true }
 
 -- Paints a weapon model. Pieces that move get the trim color.
-function F.paint(model, id: string?)
+-- motes: also lets the skin's specks drift off the gun (not for pictures in menus).
+function F.paint(model, id: string?, motes: boolean?)
 	local k = id and L.look[id]
 	-- crate weapons keep their own colors
 	if not k or k.kind ~= "wrap" or model:GetAttribute("Ashfall") then return end
+	if k.variant then
+		local big
+		for _, d in model:GetDescendants() do
+			if d:IsA("MeshPart") or d:IsA("PartOperation") then
+				d.TextureID = ""
+				if d:IsA("PartOperation") then d.UsePartColor = true end
+				d.Color, d.Material, d.MaterialVariant = Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, k.variant
+				if not big or d.Size.Magnitude > big.Size.Magnitude then big = d end
+			end
+		end
+		if motes and big then
+			local e = Instance.new("ParticleEmitter")
+			e.Name, e.Texture, e.Rate, e.LockedToPart = "Motes", "rbxassetid://" .. k.mote, k.rate, true
+			e.Color, e.LightEmission, e.LightInfluence = ColorSequence.new(k.trim, k.body), k.pulse and 0.8 or 0.1, k.pulse and 0 or 1
+			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.04), NumberSequenceKeypoint.new(0.4, 0.09), NumberSequenceKeypoint.new(1, 0) })
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.15), NumberSequenceKeypoint.new(1, 1) })
+			e.Lifetime, e.Speed, e.SpreadAngle = NumberRange.new(0.4, 0.8), NumberRange.new(0.1, 0.35), Vector2.new(180, 180)
+			e.RotSpeed, e.Rotation = NumberRange.new(-90, 90), NumberRange.new(0, 360)
+			e.Shape, e.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+			e.Parent = big
+		end
+		return
+	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("MeshPart") or d:IsA("PartOperation") then
 			local trim = moving[d.Name]

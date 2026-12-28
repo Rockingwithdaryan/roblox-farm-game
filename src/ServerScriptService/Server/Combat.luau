@@ -20,7 +20,7 @@ function W.setup(plr)
 		local d = C.Weapons[id]
 		if d and not d.melee then set[id] = { mag = d.mag, reserve = C.reserve(id) } end
 	end
-	W.ammo[plr] = { guns = set, held = "popper", tokens = 0, last = os.clock() }
+	W.ammo[plr] = { guns = set, held = C.arsenal(p)[2], tokens = 0, last = os.clock() }
 	W.push(plr)
 end
 function W.push(plr) if W.ammo[plr] then Net.Push:FireClient(plr, "Ammo", W.ammo[plr].guns) end end
@@ -45,9 +45,38 @@ function W.grant(plr, id)
 	local p = Data.get(plr)
 	if not p.weapons[id] then p.weapons[id] = 0 end
 	local d = C.Weapons[id]
-	if W.ammo[plr] then W.ammo[plr].guns[id] = { mag = d.mag, reserve = C.reserve(id) } end
+	if W.ammo[plr] and not d.melee then W.ammo[plr].guns[id] = { mag = d.mag, reserve = C.reserve(id) } end
+	-- an empty primary slot takes the first gun that comes along. After that it waits in the inventory
+	if not d.melee and not C.slotOf(p, id) then
+		if not p.kit.one then p.kit.one = id elseif not p.kit.two then p.kit.two = id end
+	end
 	Data.touch(plr)
 	W.push(plr)
+end
+-- Puts a weapon in a slot of the loadout. Choosing a gun that is in the other slot swaps the two.
+function W.slot(plr, slot: string, id: string): boolean
+	local p, a = Data.get(plr), W.ammo[plr]
+	if not p or not p.weapons[id] or not C.fits(slot, id) then return false end
+	local was, from = p.kit[slot], C.slotOf(p, id)
+	if from == slot then return true end
+	if from then p.kit[from] = was end
+	p.kit[slot] = id
+	if a and not table.find(C.arsenal(p), a.held) then
+		a.held, a.reloading = id, nil
+		if W.armed(plr) then W.hold(plr, id) end
+	end
+	Data.touch(plr)
+	return true
+end
+-- Takes a weapon in hand on the spot, in place of the gun being held (or the second one while the axe is out).
+function W.take(plr, id: string): string?
+	local p, a = Data.get(plr), W.ammo[plr]
+	if not p or not a or C.slotOf(p, id) then return nil end
+	local slot = C.Weapons[id].melee and "melee" or C.slotOf(p, a.held)
+	if slot == "melee" and not C.Weapons[id].melee or not slot then slot = "two" end
+	local was = p.kit[slot]
+	W.slot(plr, slot, id)
+	return was
 end
 
 -- Shows the held weapon to other players.
@@ -62,7 +91,7 @@ function W.hold(plr, id)
 	local m = RS.Assets["W_" .. id:upper()]:Clone()
 	m.Name = "HeldWeapon"
 	local p = Data.get(plr)
-	Flair.paint(m, p and p.wear.wrap)
+	Flair.paint(m, p and p.wear.wrap, true)
 	-- new models keep their pivot at the grip
 	local grip = m:GetAttribute("KeepPivot")
 	if not grip then m.WorldPivot = m:GetBoundingBox() end
@@ -79,7 +108,7 @@ end
 
 function W.equip(plr, id)
 	local p, a = Data.get(plr), W.ammo[plr]
-	if not p or not a or not p.weapons[id] then return false end
+	if not p or not a or not table.find(C.arsenal(p), id) then return false end
 	a.held, a.reloading = id, nil
 	if W.armed(plr) then W.hold(plr, id) end
 	return true

@@ -51,14 +51,14 @@ function Town.setup()
 		root:SetAttribute("Npc", id)
 		root.CFrame = CFrame.lookAlong(d.home, d.face)
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText, prompt.ObjectText = "Talk", d.name
+		prompt.ActionText, prompt.ObjectText = d.guide and "Ask for a tip" or "Talk", d.name
 		prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 12, false
 		prompt.Parent = root
 		prompt.Triggered:Connect(function(plr)
 			local p = Data.get(plr)
 			if not p or State:GetAttribute("Phase") ~= "Day" then return end
-			local line = Town.onTalk(plr, id) or N.lineFor(id, hearts(plr, id), day())
-			if p.talked[id] ~= day() then
+			local line = Town.onTalk(plr, id) or d.guide and N.Tips[math.random(#N.Tips)] or N.lineFor(id, hearts(plr, id), day())
+			if not d.guide and p.talked[id] ~= day() then
 				p.talked[id] = day()
 				befriend(plr, id, C.TalkPoints)
 			end
@@ -103,7 +103,7 @@ local function whole(v)
 end
 
 function calls.gift(plr, id, item)
-	if not N.List[id] or not near(plr, id) then return false end
+	if type(id) ~= "string" or not N.List[id] or N.List[id].guide or not near(plr, id) then return false end
 	if type(item) ~= "string" or not C.sellPrice(item) then return false, "They can't use that" end
 	local p = Data.get(plr)
 	if p.gifted[id] == day() then return false, "You already gave a gift today" end
@@ -140,10 +140,11 @@ function calls.buy(plr, id, item, amount)
 			return true, d.name .. " is now level " .. level + 1
 		end
 		if d.relic then return false, "That one only comes from crates" end
+		if d.box then return false, "That one only comes from the mystery box" end
 		if h < (d.hearts or 0) then return false, "Needs " .. d.hearts .. " hearts" end
 		if not Data.spend(plr, C.price(d.price, h)) then return false, "Not enough coins" end
 		W.grant(plr, item)
-		return true, d.name .. " is yours"
+		return true, d.name .. (C.slotOf(p, item) and " is yours and in your loadout" or " is yours. Equip it in your inventory")
 	elseif shop == "decor" then
 		local d = C.Decor[item]
 		if not d then return false end
@@ -181,7 +182,7 @@ function calls.order(plr)
 	o.done[plr.UserId] = true
 	Data.coins(plr, o.coins)
 	Data.note(plr, "order")
-	for id in N.List do befriend(plr, id, id == "pell" and 50 or 10) end
+	for _, id in N.Order do befriend(plr, id, id == "pell" and 50 or 10) end
 	return true, "Delicious! +" .. o.coins .. " coins"
 end
 
@@ -245,10 +246,10 @@ function calls.mix(plr, body, power)
 	return true, tier
 end
 
--- Expanding and restyling the house. Juniper's friendship makes it cheaper.
+-- Expanding and restyling the house. Wren's friendship makes it cheaper.
 function calls.house(plr, action, value)
 	if State:GetAttribute("Phase") ~= "Day" or not nearPart(plr, workspace.Farm.House.Level1.Desk) then return false end
-	local h, level = hearts(plr, "juniper"), State:GetAttribute("HouseLevel")
+	local h, level = hearts(plr, "wren"), State:GetAttribute("HouseLevel")
 	if action == "expand" then
 		local cost = C.House.costs[level]
 		if not cost then return false, "Your house is as grand as it gets" end

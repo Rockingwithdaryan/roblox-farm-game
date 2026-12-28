@@ -47,6 +47,7 @@ local build=button(133,"Test turrets")
 local mix=button(176,"Mix seeds")
 local horde=button(305,"12 zombies • V")
 local arena=button(348,"Go to arena")
+local boss=button(391,"Next mini boss • N")
 -- Flight and super speed, for looking around the map in Studio. Z flies, C is super speed.
 local UIS=game:GetService("UserInputService")
 local FLY,FLY_FAST,RUN=140,340,130
@@ -76,6 +77,7 @@ local function setFly(on)
  show()
 end
 horde.Activated:Connect(function() event:FireServer("horde") end)
+boss.Activated:Connect(function() event:FireServer("boss") end)
 -- turrets can only stand in the arena, so this saves the walk
 arena.Activated:Connect(function() if p.Character then p.Character:PivotTo(CFrame.lookAt(Vector3.new(70,8,20),Vector3.new(140,8,20))) end end)
 local function setFast(on) running=on show() end
@@ -83,7 +85,7 @@ fly.Activated:Connect(function() setFly(not flying) end)
 fast.Activated:Connect(function() setFast(not running) end)
 UIS.InputBegan:Connect(function(input,used)
  if used or UIS:GetFocusedTextBox() then return end
- if input.KeyCode==Enum.KeyCode.Z then setFly(not flying) elseif input.KeyCode==Enum.KeyCode.C then setFast(not running) elseif input.KeyCode==Enum.KeyCode.V and p:GetAttribute("OrchardTesting") then event:FireServer("horde") end
+ if input.KeyCode==Enum.KeyCode.Z then setFly(not flying) elseif input.KeyCode==Enum.KeyCode.C then setFast(not running) elseif input.KeyCode==Enum.KeyCode.V and p:GetAttribute("OrchardTesting") then event:FireServer("horde") elseif input.KeyCode==Enum.KeyCode.N and p:GetAttribute("OrchardTesting") then event:FireServer("boss") end
 end)
 p.CharacterRemoving:Connect(function() flying=false push=nil turn=nil show() end)
 Run.PreSimulation:Connect(function()
@@ -117,7 +119,7 @@ local function update(on)
  skins(on)
  toggle.Text=on and "Hacks • ON" or "Hacks • OFF"
  toggle.BackgroundColor3=on and Color3.fromRGB(29,113,76) or Color3.fromRGB(45,36,33)
- build.Visible=on mix.Visible=on horde.Visible=on arena.Visible=on place(on)
+ build.Visible=on mix.Visible=on horde.Visible=on arena.Visible=on boss.Visible=on place(on)
 end
 local d=p:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local kit=require(d.Kit)

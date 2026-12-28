@@ -21,6 +21,27 @@ local reload -- the reload being played: its tracks and sounds
 local actions = Kit.Inputs:WaitForChild("Night")
 local queued = false
 
+-- SCOPES: these rifles are aimed through the glass. The gun goes out of sight and a lens fills the screen
+local SCOPED = { longstalk = true, lookout = true, whiteout = true }
+local lens
+local function scope(on: boolean)
+	if not lens then
+		if not on then return end
+		lens = Kit.make("ScreenGui", { Name = "Scope", IgnoreGuiInset = true, DisplayOrder = -5, ResetOnSpawn = false, Enabled = false, Parent = Kit.player:WaitForChild("PlayerGui") })
+		local glass = Kit.make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundTransparency = 1, Parent = lens })
+		Kit.make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = glass })
+		Kit.make("UIStroke", { Thickness = 2200, Color = Color3.fromRGB(8, 9, 11), Parent = glass })
+		-- a softer rim inside the black
+		local rim = Kit.make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -16, 1, -16), BackgroundTransparency = 1, Parent = glass })
+		Kit.make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = rim })
+		Kit.make("UIStroke", { Thickness = 10, Color = Color3.fromRGB(8, 9, 11), Transparency = 0.5, Parent = rim })
+		for _, q in { { 0.5, 0.21, 0, 2 }, { 0.5, 0.79, 0, 2 }, { 0.21, 0.5, 2, 0 }, { 0.79, 0.5, 2, 0 } } do
+			Kit.make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(q[1], q[2]), Size = UDim2.new(q[3] > 0 and 0.4 or 0, q[4], q[4] > 0 and 0.4 or 0, q[3]), BackgroundColor3 = Color3.fromRGB(8, 9, 11), BorderSizePixel = 0, Parent = glass })
+		end
+	end
+	lens.Enabled = on
+end
+
 local function alive()
 	local hum = Kit.player.Character and Kit.player.Character:FindFirstChildOfClass("Humanoid")
 	return hum and hum.Health > 0
@@ -44,7 +65,7 @@ local function track(keys, t: number)
 end
 
 -- the pieces of a gun that move on their own (see Shared.GunParts)
-local moves = { mag = true, slide = true, pump = true, drum = true, round = true }
+local moves = { mag = true, slide = true, pump = true, drum = true, round = true, bolt = true, lever = true, barrel = true }
 local rackedAt = -9 -- when the slide was last let go
 -- the drum turned out on its hinge. n: 0 shut, 1 open
 local function swung(hinge: Vector3, n: number) return CF(hinge) * turn(0, 0, 78 * n) * CF(-hinge) end
@@ -52,6 +73,8 @@ local function swung(hinge: Vector3, n: number) return CF(hinge) * turn(0, 0, 78
 -- how each gun is loaded
 local style = {
 	popper = "pistol", husker = "rifle", sunlance = "rifle", harrow = "shells", longstalk = "bolt", gourd = "drum",
+	latch = "pistol", switchback = "pistol", deputy = "cylinder", marshal = "cylinder", cutdown = "break", gatekeeper = "shells", copperline = "shells", longspur = "bolt", lookout = "bolt",
+	rattle = "rifle", ranger = "rifle", kestrel = "rifle", undertow = "rifle", breach = "rifle", ox = "rifle",
 	-- crate weapons. Those without a loose magazine borrow the movement
 	whiteout = "bolt", basilisk = "rifle", ripsaw = "rifle", leviathan = "rifle", requiem = "rifle", cindermaw = "shells", eventide = "rifle", encore = "rifle", hivequeen = "rifle", sunfall = "bow",
 }
@@ -60,6 +83,10 @@ local carry = { whiteout = V(0.1, -0.35, -1.5), encore = V(0.1, -0.1, -0.5), rip
 -- aiming: how far below the eye the middle of the gun sits, for guns with a scope or horns on top
 local sights = { whiteout = -0.96, cindermaw = -1.35, encore = -1.2, requiem = -1.3, ripsaw = -1.45, basilisk = -1.05, eventide = -1.05, hivequeen = -1.25, leviathan = -1.15, sunfall = -0.35 }
 local STILL = CF()
+-- turning a weapon over in the hands to look at it
+local INSPECT = { { 0, STILL }, { 0.18, CF(-0.4, 0.3, 0.1) * turn(10, 46, -26) }, { 0.42, CF(-0.42, 0.32, 0.12) * turn(12, 56, -34) }, { 0.6, CF(-0.45, 0.32, 0.15) * turn(6, -36, 32) }, { 0.82, CF(-0.45, 0.34, 0.15) * turn(4, -44, 40) }, { 1, STILL } }
+local inspectAt = -9
+Night.flare = 0 -- how brightly a skin is lit up right now, on top of its slow pulse
 
 -- Builds the hand and gun movement for one reload. empty: the magazine ran dry, so the gun is racked at the end.
 -- The gun's own pieces move with the hand: o.mag is when the magazine is held, o.rack when the slide or handle is pulled.
@@ -128,12 +155,25 @@ local function makeReload(id: string, empty: boolean, shells: number)
 		o.right = { { 0, right }, { 0.08, handle }, { 0.12, handle + V(0, 0.16, 0) }, { 0.2, handle + V(0, 0.16, 0.6) }, { 0.3, right }, { 0.7, right }, { 0.77, handle + V(0, 0.16, 0.6) }, { 0.84, handle + V(0, 0.16, 0) }, { 0.88, handle }, { 0.96, right } }
 		o.left = { { 0, rest }, { 0.24, rest }, { 0.32, well }, { 0.36, well }, { 0.42, out }, { 0.5, away }, { 0.54, away }, { 0.61, out }, { 0.66, well }, { 0.71, well }, { 0.84, rest } }
 		o.sounds = { { 0.11, "click", 0.8 }, { 0.19, "click", 0.6 }, { 0.37, "click", 0.7 }, { 0.65, "thud", 2.1 }, { 0.83, "click", 0.7 }, { 0.87, "click", 1.2 } }
+	elseif kind == "break" then
+		-- tip the barrels down, drop two shells in, snap it shut
+		local open = CF(-0.35, 0.42, 0.05) * turn(20, 16, -14)
+		local b = at.barrel or g + V(0, 0.4, -1.6)
+		local back = (box.barrel or V(0.5, 0.4, 2)).Z / 2
+		o.breech, o.tip = b + V(0, -0.2, back), { { 0, 0 }, { 0.14, 0 }, { 0.26, 1 }, { 0.8, 1 }, { 0.88, 0 } }
+		local port = o.breech + V(0, 0.42, 0.1)
+		o.gun = { { 0, STILL }, { 0.14, open }, { 0.26, open * turn(-7, 0, 0) }, { 0.32, open }, { 0.7, open }, { 0.75, open * CF(0, -0.05, 0) * turn(-3, 0, 0) }, { 0.8, open }, { 0.88, CF(0, 0.12, 0) * turn(12, 5, -4) } }
+		o.left = { { 0, rest }, { 0.16, rest }, { 0.28, rest + V(0, -0.35, 0.1) }, { 0.4, away }, { 0.46, away }, { 0.62, port + V(-0.05, 0.1, 0.8) }, { 0.72, port }, { 0.8, port + V(-0.3, -0.5, 0) }, { 0.87, rest } }
+		o.shell = { { 0.42, 0.72 } }
+		o.sounds = { { 0.15, "click", 0.7 }, { 0.25, "thud", 1.7 }, { 0.7, "click", 1 }, { 0.73, "click", 0.85 }, { 0.87, "thud", 2 } }
 	else
 		-- swing the drum out to the side, drop the spent rounds, feed fresh ones in from behind, flick it shut
 		local open = CF(-0.5, 0.42, -0.1) * turn(24, 30, -20)
 		local d = at.drum or g + V(0, 0.17, -0.93)
-		local grab = d + V(-0.62, -0.12, 0.1)
-		o.hinge, o.drum = d + V(-0.5, -0.36, 0), { { 0, 0 }, { 0.12, 0 }, { 0.19, 1 }, { 0.82, 1 }, { 0.88, 0 } }
+		local small = kind == "cylinder" -- a revolver
+		local grab = d + (small and V(-0.36, -0.14, 0.05) or V(-0.62, -0.12, 0.1))
+		if small then o.shell = {} end
+		o.hinge, o.drum = d + (small and V(-0.17, -0.2, 0) or V(-0.5, -0.36, 0)), { { 0, 0 }, { 0.12, 0 }, { 0.19, 1 }, { 0.82, 1 }, { 0.88, 0 } }
 		o.rounds = {}
 		o.gun, o.left = { { 0, STILL }, { 0.12, open }, { 0.2, open * turn(-10, 0, -14) }, { 0.25, open } }, { { 0, rest }, { 0.11, grab }, { 0.19, grab + V(-0.45, -0.2, 0) }, { 0.25, away } }
 		table.insert(o.sounds, { 0.12, "click", 0.6 })
@@ -148,6 +188,7 @@ local function makeReload(id: string, empty: boolean, shells: number)
 			table.insert(o.gun, { a + span * 0.92, open * CF(0, 0.02, -0.05) * turn(2, 0, 0) })
 			table.insert(o.sounds, { a + span * 0.88, "thud", 1.9 })
 			o.rounds[n] = { a + span * 0.2, a + span * 0.92, seat }
+			if small then table.insert(o.shell, { a + span * 0.2, a + span * 0.92 }) end
 		end
 		for _, q in { { 0.82, grab + V(-0.45, -0.2, 0) }, { 0.88, grab } } do table.insert(o.left, q) end
 		table.insert(o.gun, { 0.82, open })
@@ -254,7 +295,8 @@ end
 local function buildView(id)
 	clearView()
 	local model = GunParts.clone("W_" .. id:upper())
-	Flair.paint(model, Kit.profile and Kit.profile.wear.wrap)
+	Flair.paint(model, Kit.profile and Kit.profile.wear.wrap, not Glow.lowParticles)
+	Night.flare, inspectAt = 1, -9
 	local center, size = model:GetBoundingBox()
 	local big = heavy[id]
 	if big then center *= LAID end
@@ -321,7 +363,11 @@ local function buildView(id)
 		end
 	end
 	-- the shotgun shell carried during a reload: red case, brass base
-	if style[id] == "shells" then
+	if style[id] == "cylinder" then
+		local shell = Instance.new("Part")
+		shell.Shape, shell.Size, shell.Color, shell.Material, shell.Parent = Enum.PartType.Cylinder, V(0.24, 0.11, 0.11), Color3.fromRGB(202, 162, 78), Enum.Material.Metal, model
+		add(shell, turn(0, 90, 0), "shell")
+	elseif style[id] == "break" or style[id] == "shells" then
 		for i, q in { { V(0.3, 0.17, 0.17), Color3.fromRGB(176, 40, 34), 0 }, { V(0.1, 0.185, 0.185), Color3.fromRGB(202, 162, 78), 0.18 } } do
 			local shell = Instance.new("Part")
 			shell.Shape, shell.Size, shell.Color, shell.Material, shell.Parent = Enum.PartType.Cylinder, q[1], q[2], i == 1 and Enum.Material.SmoothPlastic or Enum.Material.Metal, model
@@ -432,7 +478,7 @@ local function shoot()
 		Hud.spread = math.min(26, Hud.spread + 5 + d.recoil * 3)
 		Kit.sound("shot", nil, d.recoil > 3 and 0.55 or d.recoil > 1 and 0.75 or 1.1)
 		local from = muzzle()
-		if Night.held == "popper" or Night.held == "husker" or Night.held == "sunlance" then Glow.case(cam) end
+		if style[Night.held] == "pistol" or style[Night.held] == "rifle" then Glow.case(cam) end
 		Glow.shot(from, cam.LookVector, d.color, math.min(1, 0.2 + d.recoil * 0.16))
 		for _ = 1, d.pellets or 1 do
 			local s = d.spread * (1 - aim * (d.pellets and 0.3 or 0.65))
@@ -474,6 +520,7 @@ local function shoot()
 		end
 	end
 	if #hits > 0 then Hud.hit(headshot) end
+	if headshot then Night.flare = math.max(Night.flare, 0.6) end
 	Kit.Net.Shot:FireServer(origin, tip, hits)
 	Hud.gun(Night.held, false)
 	if a and a.mag <= 0 and a.reserve > 0 then task.delay(d.rate + 0.1, Night.reload) end
@@ -532,8 +579,8 @@ local function phase()
 	Kit.player.CameraMode = night and Enum.CameraMode.LockFirstPerson or Enum.CameraMode.Classic
 	if night then
 		if Kit.profile and not table.find(Night.owned(), Night.held) then
-			-- the crate weapon that was out has been swapped for another
-			Night.held = C.Weapons[Night.held].relic and Kit.profile.carry or "popper"
+			-- the loadout changed. The first gun comes out
+			Night.held = Night.owned()[2] 
 			task.spawn(Kit.call, "equip", Night.held)
 		end
 		buildView(Night.held)
@@ -549,8 +596,9 @@ local function phase()
 	end
 end
 
--- a different crate weapon was chosen while the old one was in hand
+-- the weapon in hand was swapped for another
 function Night.refresh()
+	for _, id in Night.owned() do GunParts.want("W_" .. id:upper()) end
 	if view and Kit.armed() and not table.find(Night.owned(), Night.held) then phase() end
 end
 
@@ -561,6 +609,21 @@ function Night.start()
 	end)
 	actions.Fire.Pressed:Connect(function() queued = true end)
 	actions.Reload.Pressed:Connect(function() if Kit.armed() then Night.reload() end end)
+	actions.Inspect.Pressed:Connect(function() if view and os.clock() > reloadEnd then inspectAt = os.clock() end end)
+	-- the glow of the painted skins breathes, and flares up when a gun is drawn or takes a head
+	local glows = {}
+	for _, k in require(RS.Shared.Loot).Looks do
+		local v = k.variant and k.pulse and game:GetService("MaterialService"):FindFirstChild(k.variant)
+		if v then table.insert(glows, { v, k.pulse }) end
+	end
+	local nextGlow = 0
+	RunService.Heartbeat:Connect(function(dt)
+		Night.flare = math.max(0, Night.flare - dt * 1.3)
+		local now = os.clock()
+		if now < nextGlow then return end
+		nextGlow = now + 0.05
+		for _, q in glows do q[1].EmissiveStrength = Glow.calm and 0.9 or 0.95 + 0.55 * math.sin(now / q[2] * math.pi * 2) + Night.flare * 2.5 end
+	end)
 	actions.Swap.Pressed:Connect(function()
 		local list = Night.owned()
 		local i = table.find(list, Night.held) or 1
@@ -581,6 +644,7 @@ function Night.start()
 	RunService:BindToRenderStep("NightView", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		Hud.spread = math.max(0, Hud.spread - dt * 50)
 		if not view then
+			scope(false)
 			queued, Night.aiming = false, false
 			Arcana.reset(nil)
 			climb, aimed, run, aim = 0, 0, 0, 0
@@ -588,6 +652,7 @@ function Night.start()
 		end
 		if not alive() then
 			for _, p in view.parts do p.LocalTransparencyModifier = 1 end
+			scope(false)
 			queued = false
 			return
 		end
@@ -634,6 +699,9 @@ function Night.start()
 		local cf = cam.CFrame * CF(at + V(math.sin(bob) * 0.05 * walk + sway.X * 2 * calm, -math.abs(math.cos(bob)) * 0.06 * walk + sway.Y * 2 * calm - draw * draw * 1.4 + math.sin(now * 1.6) * 0.012 * calm, kick * 0.16 + Arcana.pull * 0.22) + (Arcana.pull > 0.95 and V(math.random() - 0.5, math.random() - 0.5, 0) * 0.02 or Vector3.zero))
 		cf *= CFrame.Angles(rad(kick * 5 * (1 - aim * 0.6) - draw * draw * 50), rad(2) * (1 - aim) + sway.X * calm, rad(sway.X * 60 * calm + draw * 20))
 		if view.tilt ~= STILL then cf *= view.tilt:Lerp(turn(0, 0, -78), aim) end
+		local through = SCOPED[Night.held] == true and aim > 0.82
+		scope(through)
+		if through then cf *= CF(0, -40, 0) end
 		if run > 0.01 and not d.melee then
 			-- tucked across the chest, swinging with each stride
 			local stride, step = math.sin(bob), math.abs(math.cos(bob))
@@ -645,7 +713,18 @@ function Night.start()
 
 		local left, right = view.left, view.right
 		-- where each moving piece is, in gun space. false hides it
-		local piece: any = { mag = STILL, slide = STILL, pump = STILL, drum = STILL, shell = false }
+		local piece: any = { mag = STILL, slide = STILL, pump = STILL, drum = STILL, bolt = STILL, lever = STILL, barrel = STILL, shell = false }
+		-- the lever swings down round its front end, and the hand goes with it
+		local function levered(n: number)
+			local p = view.at.lever + V(0, view.box.lever.Y / 2 - 0.05, 0.08 - view.box.lever.Z / 2)
+			local by = CF(p) * turn(46 * n, 0, 0) * CF(-p)
+			piece.lever = by
+			right = CF(by * right.Position) * right.Rotation
+		end
+		if now - inspectAt < 2.6 then
+			if reloading or aiming or running or lastShot > inspectAt or swing > inspectAt then inspectAt = -9
+			else cf *= track(INSPECT, (now - inspectAt) / 2.6) end
+		end
 		local since = now - lastShot
 		local pistol = style[Night.held] == "pistol"
 		if pistol or style[Night.held] == "rifle" then
@@ -672,9 +751,12 @@ function Night.start()
 				local held = t < reload.rack[2]
 				local pulled = CF(0, 0, held and math.clamp(hand.Z - reload.pull.Z, reload.locked, 0.5) or 0)
 				piece.slide, piece.pump = pulled, pulled
+				if view.at.lever then levered(math.clamp(pulled.Z / 0.4, 0, 1)) end
 				if not held then rackedAt = now end
 			end
 			for _, q in reload.shell or {} do if t > q[1] and t < q[2] then piece.shell = CF(hand + V(0.03, 0.27, -0.1)) end end
+			if style[Night.held] == "bolt" then piece.bolt = CF(0, 0, 0.55 * math.clamp(math.min((t - 0.12) / 0.08, (0.84 - t) / 0.07), 0, 1)) end
+			if reload.tip then piece.barrel = CF(reload.breech) * turn(-40 * track(reload.tip, t), 0, 0) * CF(-reload.breech) end
 			if reload.drum then
 				local n = track(reload.drum, t)
 				piece.drum = swung(reload.hinge, n)
@@ -702,8 +784,9 @@ function Night.start()
 			local t = (now - lastShot - 0.14) / math.min(0.5, d.rate - 0.2)
 			if t > 0 and t < 1 then
 				local back = math.sin(t * math.pi)
-				if style[Night.held] == "shells" then left, piece.pump = CF(left.Position + V(0, 0, 0.45 * back)) * left.Rotation, CF(0, 0, 0.45 * back)
-				else right = CF(right.Position:Lerp(view.grip + V(0.2, 0.24, -0.35 + 0.6 * back), math.min(1, back * 2.2))) * right.Rotation end
+				if view.at.lever then levered(back)
+				elseif style[Night.held] == "shells" then left, piece.pump = CF(left.Position + V(0, 0, 0.45 * back)) * left.Rotation, CF(0, 0, 0.45 * back)
+				else piece.bolt = CF(0, 0, 0.55 * back) right = CF(right.Position:Lerp(view.grip + V(0.2, 0.24, -0.35 + 0.6 * back), math.min(1, back * 2.2))) * right.Rotation end
 				cf *= CF(0, -0.03 * back, 0.08 * back) * turn(4 * back, 0, -9 * back)
 				if not view.cycled then view.cycled = true Kit.sound("click", nil, 0.6) end
 			elseif t >= 1 then view.cycled = false end

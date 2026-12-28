@@ -37,6 +37,19 @@ L.Looks = {
 	{ id = "wrap_frost", kind = "wrap", rarity = 4, name = "Deep Frost", body = rgb(176, 222, 248), mat = M.Ice, trim = rgb(90, 210, 255), glow = true },
 	{ id = "wrap_gold", kind = "wrap", rarity = 5, name = "Solid Gold", body = rgb(255, 190, 50), mat = M.Metal, trim = rgb(255, 232, 160), shine = 0.35 },
 	{ id = "wrap_void", kind = "wrap", rarity = 5, name = "Voidheart", body = rgb(30, 16, 48), trim = rgb(178, 70, 255), glow = true },
+	-- painted skins. variant: the MaterialVariant in MaterialService with the pattern and its glow. pulse: seconds for one breath of the glow. mote, rate: the specks that drift off the gun
+	{ id = "wrap_dustpatrol", kind = "wrap", rarity = 1, name = "Dust Patrol", variant = "Wrap_DustPatrol", body = rgb(184, 146, 104), trim = rgb(229, 214, 177), mote = "112488866325106", rate = 0.35 },
+	{ id = "wrap_breakwater", kind = "wrap", rarity = 1, name = "Breakwater", variant = "Wrap_Breakwater", body = rgb(81, 121, 139), trim = rgb(167, 207, 219), mote = "115298304411378", rate = 0.35 },
+	{ id = "wrap_signal", kind = "wrap", rarity = 2, name = "Signal Loss", variant = "Wrap_SignalLoss", body = rgb(232, 103, 25), trim = rgb(255, 215, 103), mote = "134303927925294", rate = 0.8, pulse = 4 },
+	{ id = "wrap_wildwood", kind = "wrap", rarity = 2, name = "Wildwood", variant = "Wrap_Wildwood", body = rgb(137, 176, 75), trim = rgb(210, 221, 134), mote = "72871432528094", rate = 0.8, pulse = 4 },
+	{ id = "wrap_afterburn", kind = "wrap", rarity = 3, name = "Afterburn", variant = "Wrap_Afterburn", body = rgb(255, 66, 26), trim = rgb(255, 208, 97), mote = "79527777996339", rate = 1.65, pulse = 3 },
+	{ id = "wrap_polar", kind = "wrap", rarity = 3, name = "Polar Shift", variant = "Wrap_PolarShift", body = rgb(40, 231, 251), trim = rgb(234, 255, 255), mote = "138782636111904", rate = 1.65, pulse = 3 },
+	{ id = "wrap_ghost", kind = "wrap", rarity = 4, name = "Ghost Wire", variant = "Wrap_GhostWire", body = rgb(242, 52, 231), trim = rgb(88, 252, 255), mote = "86826069312950", rate = 2.6, pulse = 2.4 },
+	{ id = "wrap_sakura", kind = "wrap", rarity = 4, name = "Sakura Night", variant = "Wrap_SakuraNight", body = rgb(255, 86, 136), trim = rgb(255, 225, 214), mote = "75632589081742", rate = 2.6, pulse = 2.4 },
+	{ id = "wrap_spill", kind = "wrap", rarity = 5, name = "Toxic Spill", variant = "Wrap_ToxicSpill", body = rgb(118, 255, 0), trim = rgb(226, 255, 103), mote = "136504075887505", rate = 3.7, pulse = 1.8 },
+	{ id = "wrap_sunking", kind = "wrap", rarity = 5, name = "Sun King", variant = "Wrap_SunKing", body = rgb(255, 152, 26), trim = rgb(255, 244, 167), mote = "108366180373332", rate = 3.7, pulse = 1.8 },
+	{ id = "wrap_stareater", kind = "wrap", rarity = 6, name = "Star Eater", variant = "Wrap_StarEater", body = rgb(168, 83, 255), trim = rgb(255, 120, 203), mote = "92054882593179", rate = 4.6, pulse = 1.45 },
+	{ id = "wrap_iris", kind = "wrap", rarity = 6, name = "Iridescence", variant = "Wrap_Iridescence", body = rgb(0, 238, 239), trim = rgb(229, 88, 255), mote = "117640217140112", rate = 4.6, pulse = 1.45 },
 	{ id = "aura_dust", kind = "aura", rarity = 2, name = "Wanderer's Dust", color = rgb(210, 180, 130), color2 = rgb(150, 120, 90), rate = 8, size = 0.5 },
 	{ id = "aura_firefly", kind = "aura", rarity = 3, name = "Fireflies", color = rgb(220, 255, 110), color2 = rgb(90, 220, 90), rate = 7, size = 0.35, ring = rgb(170, 240, 90) },
 	{ id = "aura_flame", kind = "aura", rarity = 4, name = "Wildfire", color = rgb(255, 170, 50), color2 = rgb(255, 50, 20), rate = 26, size = 1.3, fire = true, ring = rgb(255, 110, 30) },
@@ -119,11 +132,12 @@ end
 L.Box = {
 	cost = 600, back = 300, spin = 4.6, keep = 12, -- keep: seconds it waits to be taken. After that it is handed over anyway
 	weapons = {
-		{ id = "harrow", rarity = 1, share = 30000 },
-		{ id = "husker", rarity = 2, share = 27000 },
-		{ id = "longstalk", rarity = 2, share = 22000 },
-		{ id = "gourd", rarity = 3, share = 14000 },
-		{ id = "sunlance", rarity = 3, share = 6900 },
+		{ id = "harrow", rarity = 1, share = 9000 }, { id = "latch", rarity = 1, share = 8500 }, { id = "deputy", rarity = 1, share = 8000 },
+		{ id = "cutdown", rarity = 1, share = 7500 }, { id = "rattle", rarity = 1, share = 7500 }, { id = "longspur", rarity = 1, share = 7000 },
+		{ id = "husker", rarity = 2, share = 6500 }, { id = "longstalk", rarity = 2, share = 5500 }, { id = "switchback", rarity = 2, share = 5500 }, { id = "marshal", rarity = 2, share = 5500 },
+		{ id = "gatekeeper", rarity = 2, share = 5500 }, { id = "copperline", rarity = 2, share = 5500 }, { id = "ranger", rarity = 2, share = 5500 },
+		{ id = "gourd", rarity = 3, share = 2600 }, { id = "kestrel", rarity = 3, share = 1900 }, { id = "undertow", rarity = 3, share = 1900 }, { id = "lookout", rarity = 3, share = 1800 },
+		{ id = "breach", rarity = 3, share = 1700 }, { id = "ox", rarity = 3, share = 1600 }, { id = "sunlance", rarity = 3, share = 1400 },
 	},
 	relics = { [4] = 13, [5] = 5 }, -- each crate weapon's share, by rarity: 0.1% for all twelve together
 }

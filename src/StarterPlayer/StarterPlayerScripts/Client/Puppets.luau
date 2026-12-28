@@ -5,6 +5,7 @@ local C = require(RS.Shared.Config)
 local N = require(RS.Shared.Npcs)
 local Kit = require(script.Parent.Kit)
 
+local Tracks = require(RS.Shared.BossTracks)
 local Glow = require(script.Parent.Glow)
 local P = { live = {} }
 local folder = Instance.new("Folder")
@@ -16,7 +17,9 @@ local rad = math.rad
 local function build(key: string)
 	local model = Kit.Assets[key]:Clone()
 	local center, size = model:GetBoundingBox()
-	local inv = center:Inverse()
+	-- the mini bosses are animated from the ground they stand on, everyone else from the middle
+	local grounded = Tracks[key:sub(3, 3) .. key:sub(4):lower() .. "_Idle"] ~= nil or key == "Z_DEADAIR"
+	local inv = (grounded and model:GetPivot() or center):Inverse()
 	local rig = { model = model, size = size, limbs = {}, parts = {}, offsets = {}, limbOf = {} }
 	for _, limb in model:GetChildren() do
 		limb.WorldPivot = CFrame.new()
@@ -34,6 +37,10 @@ local function build(key: string)
 			joint = c - Vector3.new(0, s.Y * 0.4, 0)
 		else
 			kind, joint = "torso", c - Vector3.new(0, s.Y * 0.5, 0)
+		end
+		if grounded then -- their meshes say which side they are
+			local piece = limb:FindFirstChildWhichIsA("BasePart", true).Name:match("_(%a+)$")
+			kind = piece or kind
 		end
 		rig.limbs[kind] = { joint = CFrame.new(joint), back = CFrame.new(-joint) }
 		for _, d in limb:GetDescendants() do
@@ -59,6 +66,43 @@ local function pose(rig, base: CFrame, angles, parts, frames)
 	for i, p in rig.parts do
 		table.insert(parts, p)
 		table.insert(frames, at[rig.limbOf[i]] * rig.offsets[i])
+	end
+end
+
+-- MINI BOSSES play their own clips: standing, walking, one attack each and a stagger
+local CLIPS = { jackknuckle = "Jackknuckle", belladonna = "Belladonna", wreckmaster = "Wreckmaster", deadair = "DeadAir", kiln = "Kiln" }
+local function titanPose(p, base: CFrame, now: number, dt: number, parts, frames)
+	local name = CLIPS[p.kind]
+	local idle, walk = Tracks[name .. "_Idle"], Tracks[name .. "_Walk"]
+	p.stride = (p.stride or 0) + dt * math.clamp(p.speed / p.def.speed, 0.4, 1.7)
+	local going = p.speed > 1.2 and 1 or 0
+	p.going = (p.going or 0) + (going - (p.going or 0)) * math.min(1, dt * 7)
+	local act = p.root:GetAttribute("Act")
+	local clip, t, w = nil, 0, 0
+	if act then
+		local what, from = act:match("^(%a+)|(.+)$")
+		clip, t = Tracks[name .. "_" .. what], workspace:GetServerTimeNow() - tonumber(from)
+		w = math.clamp(math.min(t * 9, (clip.long + 0.25 - t) * 4), 0, 1)
+	end
+	-- an ordinary blow: both arms go up, then come down
+	local s = (now - p.swing) / 0.6
+	local lift = s < 0.45 and s / 0.45 * 95 or s < 1 and 95 - (s - 0.45) / 0.55 * 95 or 0
+	local at = {}
+	for limb in p.rig.limbs do
+		local c = Tracks.at(idle, limb, (now + p.born) % idle.long)
+		if p.going > 0.01 then c = c:Lerp(Tracks.at(walk, limb, p.stride % walk.long), p.going) end
+		if w > 0 then c = c:Lerp(Tracks.at(clip, limb, t), w) end
+		at[limb] = c
+	end
+	for i, part in p.rig.parts do
+		local limb = p.rig.limbOf[i]
+		local root = base
+		if lift > 0 and w < 0.5 and (limb == "armL" or limb == "armR") then
+			local l = p.rig.limbs[limb]
+			root = base * l.joint * CFrame.Angles(rad(lift), 0, 0) * l.back
+		end
+		table.insert(parts, part)
+		table.insert(frames, root * p.rig.offsets[i] * at[limb])
 	end
 end
 
@@ -109,6 +153,11 @@ local function addZombie(root)
 	local bar = Kit.make("BillboardGui", { Size = UDim2.fromScale(z.def.boss and 9 or 3.4, z.def.boss and 0.7 or 0.36), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y + 0.9, 0), MaxDistance = 240, Enabled = false, Parent = rig.model, Adornee = root })
 	local back = Kit.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Kit.color.bg, Parent = bar })
 	local fill = Kit.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Kit.color.bad, Parent = back })
+	if def.mini then
+		bar.Enabled = true
+		local name = Kit.make("BillboardGui", { Size = UDim2.fromScale(20, 2.4), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y + 2.8, 0), MaxDistance = 240, Parent = rig.model, Adornee = root })
+		Kit.make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = def.name, TextScaled = true, Font = Kit.head, TextColor3 = def.tint, Outline = 2.5, Parent = name })
+	end
 	root:GetAttributeChangedSignal("HP"):Connect(function()
 		local hp = root:GetAttribute("HP")
 		bar.Enabled = hp > 0
@@ -116,7 +165,7 @@ local function addZombie(root)
 		z.flinch = 1
 		-- anything that hurts it draws blood: turrets, blasts, crate weapons and other players' shots. Your own shots already did
 		local now = os.clock()
-		if hp > 0 and not z.died and now - (z.bled or 0) > 0.3 then
+		if hp > 0 and not z.died and not def.prop and now - (z.bled or 0) > 0.3 then
 			z.bled = now
 			local out = Vector3.new(math.random() - 0.5, 0.3, math.random() - 0.5)
 			Glow.blood(z.cf.Position + Vector3.new(0, rig.size.Y * 0.55, 0), out.Unit, 1)
@@ -166,7 +215,7 @@ local function addNpc(root)
 	rig.model.Name = id
 	local b, _, sub = tag(rig, d.name, Kit.color.gold, root)
 	local function hearts()
-		local h = C.hearts(Kit.profile and Kit.profile.friends[id] or 0)
+		local h = d.guide and 0 or C.hearts(Kit.profile and Kit.profile.friends[id] or 0)
 		sub.Text = d.role .. (h > 0 and "  \u{2665}" .. h or "")
 	end
 	hearts()
@@ -272,8 +321,8 @@ local function npcAngles(n, now, camPos)
 	local wt = now - n.wave
 	local idle = (1-walk) * (wt > 2 and 1 or 0)
 	local gesture = idle * math.max(0, math.sin(now * 0.93 + n.phase))^4
-	local nod = ({marla=5,bram=-3,juniper=8,osric=12,pell=-6,sorrel=6})[n.npc] or 0
-	local tilt = ({marla=6,bram=-4,juniper=-8,osric=3,pell=9,sorrel=-5})[n.npc] or 0
+	local nod = ({marla=5,bram=-3,juniper=8,wren=7,osric=12,pell=-6,sorrel=6})[n.npc] or 0
+	local tilt = ({marla=6,bram=-4,juniper=-8,wren=-6,osric=3,pell=9,sorrel=-5})[n.npc] or 0
 	local wave = wt < 1.8 and CFrame.Angles(0, 0, rad(-150 + math.sin(wt * 14) * 18) * math.min(1, wt * 5, (1.8 - wt) * 5)) or nil
 	return {
 		head = CFrame.Angles(rad(breathe * 2 + nod * gesture), n.look, rad(tilt * gesture)),
@@ -308,7 +357,7 @@ function P.start()
 			p.phase += dt * (1.5 + p.speed * (p.zombie and 7 / p.rig.size.Y or 1) * 0.9)
 			if p.zombie then p.flinch = math.max(0, p.flinch - dt * 6) end
 			if p.zombie and not p.died and not jump and far < 90 then
-				if p.kind == "giant" and p.speed > 3 then
+				if (p.kind == "giant" or p.def.mini) and p.speed > 3 then
 					local step=math.floor(p.phase/math.pi)
 					if p.step and step~=p.step and now>(p.nextStep or 0) then
 						p.nextStep=now+0.32
@@ -331,7 +380,8 @@ function P.start()
 			if (far < 420 or not p.placed) and not hidden then
 				p.placed = true -- pose everyone once, even far away, so nobody is left at the model's origin
 				local angles, lean, bob
-				if p.zombie then angles, lean, bob = zombieAngles(p, now) else angles, lean, bob = npcAngles(p, now, cam) end
+				if p.zombie and p.def.mini then angles, lean, bob = nil, p.flinch * 1.5, 0
+				elseif p.zombie then angles, lean, bob = zombieAngles(p, now) else angles, lean, bob = npcAngles(p, now, cam) end
 				local half = p.rig.size.Y / 2
 				if p.fuse then
 					-- a bloater about to burst swells, shakes and glows faster and faster
@@ -369,7 +419,7 @@ function P.start()
 					local fall = math.min(1, t / 0.45)
 					base = p.cf * CFrame.new(0, 0.5 * fall - math.max(0, t - 1.1) * 3, 0) * CFrame.Angles(rad(88 * fall * fall), 0, rad(8 * fall))
 				end
-				pose(p.rig, base * CFrame.new(0, half, 0), angles, parts, frames)
+				if angles then pose(p.rig, base * CFrame.new(0, half, 0), angles, parts, frames) else titanPose(p, base, now, dt, parts, frames) end
 			end
 		end
 		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)

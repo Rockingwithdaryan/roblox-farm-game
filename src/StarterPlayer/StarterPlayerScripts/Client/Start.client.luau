@@ -18,6 +18,8 @@ local Intro = require(Client:WaitForChild("Intro"))
 local Lobby = require(Client:WaitForChild("Lobby"))
 local Barrier = require(Client:WaitForChild("Barrier"))
 require(Client:WaitForChild("Box"))
+require(Client:WaitForChild("Bag"))
+require(Client:WaitForChild("TitanFx"))
 local make, col = Kit.make, Kit.color
 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
@@ -72,9 +74,17 @@ end
 function push.Homeward()
 	Hud.fade(2.8)
 end
--- a weapon from the mystery box goes straight into your hands during a fight
+-- a weapon taken from the mystery box goes straight into your hands during a fight
 function push.BoxTaken(id)
-	task.delay(0.1, function() if Kit.armed() and Kit.profile and table.find(Night.owned(), id) and Night.held ~= id then Night.equip(id) end end)
+	task.spawn(function()
+		for _ = 1, 12 do -- the new loadout arrives a moment later
+			task.wait(0.1)
+			if Kit.armed() and table.find(Night.owned(), id) then
+				if Night.held ~= id then Night.equip(id) end
+				return
+			end
+		end
+	end)
 end
 function push.Slept()
 	Hud.fade(3.6)
@@ -103,6 +113,10 @@ end
 function push.Wave(w, total, names, boss)
 	Hud.banner(boss or "Wave " .. w, "From the " .. table.concat(names, ", "):lower() .. (#names > 1 and " gates" or " gate"), boss and col.bad or col.text)
 	Kit.sound("groan", nil, 0.8)
+end
+function push.Lair(name, place)
+	Hud.banner(name, "Walks in " .. place .. ". Beat it for a crate", col.bad, 4)
+	Kit.sound("groan", nil, 0.6)
 end
 function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Repair the gates, restock or try the mystery box", col.good, 2.2) end
 function push.NightOver(won, day, n)
@@ -167,6 +181,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
 		local speed = common.Sprint:GetState() and (Kit.armed() and 27 or 38) or 18
 		if Night.aiming then speed = 11 end
 		if Kit.profile and Kit.profile.perks.swiftsap then speed *= 1.2 end
+		if (Kit.player:GetAttribute("SlowUntil") or 0) > workspace:GetServerTimeNow() then speed *= 0.55 end -- in Belladonna's spores
 		if hum.WalkSpeed ~= speed then hum.WalkSpeed = speed end
 	end
 end)

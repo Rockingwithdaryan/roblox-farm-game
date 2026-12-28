@@ -211,7 +211,7 @@ function R.open(id: string)
 	make("UIStroke", { Color = rgb(24, 17, 14), Thickness = 2, Parent = called })
 	local kind = L.look[prize.id]
 	local gun = L.relic[prize.id:match("^weapon_(.+)") or ""]
-	local about = prize.petals and "You already own it, so you get " .. prize.petals .. " petals" or kind and L.Kinds[kind.kind] .. ". Wear it from Crates, Looks" or gun and C.Weapons[gun.id].kind .. ". It's in your last weapon slot" or "Sent to your bag"
+	local about = prize.petals and "You already own it, so you get " .. prize.petals .. " petals" or kind and L.Kinds[kind.kind] .. ". Wear it from Crates, Looks" or gun and C.Weapons[gun.id].kind .. ". Equip it in your inventory" or "Sent to your bag"
 	words(prizeCard, about, 24, 272, 242, 40, 16, rgb(240, 236, 228), CENTER, true)
 	art(prizeCard, "distance_tag", 60, 320, 170, 36, 0.5)
 	words(prizeCard, "Chance " .. L.percent(prize.chance), 60, 320, 170, 34, 16, col.gold, CENTER)
@@ -333,13 +333,13 @@ end
 
 -- CRATE WEAPONS ---------------------------------------------------------------------------
 function Menus.relics()
-	Menus.show("relics", "Crate Weapons", "They only come from crates, or from petals. The one you carry sits in your last weapon slot.", function()
+	Menus.show("relics", "Crate Weapons", "They only come from crates, or from petals. Equip them in your inventory.", function()
 		local p = Kit.profile
 		Menus.row("icon_petal", p.petals .. " petals", "Come from duplicate prizes. Spend them on the weapon you want.", { { text = "Crates", w = 100, color = col.honey, fn = function() Menus.crates() end } })
 		for _, k in L.Relics do
-			local d, level, on = C.Weapons[k.id], p.weapons[k.id], p.carry == k.id
+			local d, level, on = C.Weapons[k.id], p.weapons[k.id], C.slotOf(p, k.id) ~= nil
 			local b
-			if level then b = { text = on and "Carried" or "Carry", w = 130, off = on, fn = function() if Kit.call("carry", k.id) then Kit.sound("coin") end end }
+			if level then b = { text = on and "Equipped" or "Equip", w = 130, off = on, fn = function() if Menus.ask("loadout", d.melee and "melee" or "two", k.id) then Menus.refresh() end end }
 			else b = { text = L.cost(k) .. " petals", w = 130, color = col.honey, off = p.petals < L.cost(k), fn = function() Menus.ask("unlock", "weapon_" .. k.id) end } end
 			Menus.tint(Menus.row("W_" .. k.id:upper(), d.name .. ((level or 0) > 0 and " +" .. level or "") .. (on and "  \u{2713}" or ""), L.Rarity[k.rarity].name .. " " .. d.kind:lower() .. ". " .. d.desc, { b }), L.Rarity[k.rarity].color)
 		end

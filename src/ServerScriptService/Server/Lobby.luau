@@ -215,7 +215,7 @@ function L.run()
 	end)
 
 	-- only what makes sense here. Farming, shops in town and weapons wait for the farm
-	for _, name in { "open", "carry", "unlock", "wear", "daily", "job", "calm", "tryPack" } do calls[name] = Town.calls[name] end
+	for _, name in { "open", "loadout", "unlock", "wear", "daily", "job", "calm", "tryPack" } do calls[name] = Town.calls[name] end
 	Net.Call.OnServerInvoke = function(plr, name, ...)
 		local fn = type(name) == "string" and calls[name]
 		if not fn or not Data.get(plr) or plr:GetAttribute("Moving") then return false end

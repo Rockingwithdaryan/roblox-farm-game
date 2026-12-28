@@ -190,7 +190,7 @@ C.Weapons = {
 	gourd = { name = "Grenade Launcher", price = 2600, damage = 190, rate = 1.1, mag = 6, reserve = 18, reload = 4.2, range = 200, spread = 0.4, splash = 15, recoil = 5, color = rgb(255, 140, 40), hearts = 5, desc = "Explosive rounds." },
 	sunlance = { name = "M4 Carbine", price = 6000, damage = 34, head = 1.5, rate = 0.06, mag = 90, reserve = 360, reload = 2.8, range = 250, spread = 0.3, auto = true, pierce = 4, recoil = 0.3, color = rgb(255, 235, 130), hearts = 8, desc = "High-capacity automatic rifle. The mystery box can give it early." },
 }
--- Crate weapons (which crate rarity each has is in Loot.Relics). They can't be bought, and one at a time is carried in the last slot.
+-- Crate weapons (which crate rarity each has is in Loot.Relics). They can't be bought.
 -- act: how the weapon attacks (Client.Arcana aims it, Server.Arcana does the damage). how: the one-line hint shown when it is drawn.
 -- charge: seconds to a full charge. power: extra numbers for its swings, handled in Server.Combat. cleave: how many zombies one swing can hit.
 C.RelicOrder = {}
@@ -212,13 +212,67 @@ for id, d in {
 	d.relic, d.rarity, d.price = true, Loot.relic[id].rarity, 0
 	C.Weapons[id] = d
 end
--- The weapons a player can switch between: everything bought, then the one crate weapon they carry.
+-- Weapons that only come from the mystery box. Their odds are in Loot.Box, and Bram can upgrade them like any other.
+C.BoxOrder = { "latch", "deputy", "cutdown", "rattle", "longspur", "switchback", "marshal", "gatekeeper", "copperline", "ranger", "kestrel", "undertow", "lookout", "breach", "ox" }
+for id, d in {
+	latch = { name = "Latch", class = "pistol", damage = 19, head = 2, rate = 0.13, mag = 15, reserve = 135, reload = 1.15, range = 200, spread = 1, recoil = 0.9, desc = "A compact pistol that fires as fast as you can tap." },
+	deputy = { name = "Deputy", class = "pistol", damage = 56, head = 2.4, rate = 0.36, mag = 6, reserve = 66, reload = 2.1, range = 180, spread = 0.8, recoil = 2.2, desc = "Snub revolver. Six hard hits." },
+	cutdown = { name = "Cutdown", class = "shotgun", damage = 21, head = 1.4, rate = 0.32, mag = 2, reserve = 48, reload = 1.35, range = 48, spread = 7, pellets = 10, recoil = 5, desc = "Sawed-off double barrel. Two shots, both of them huge." },
+	rattle = { name = "Rattle", class = "smg", damage = 9.5, head = 1.6, rate = 0.075, mag = 32, reserve = 288, reload = 1.5, range = 120, spread = 3, auto = true, recoil = 0.55, desc = "Scrap submachine gun. Loud, shaky and quick." },
+	longspur = { name = "Longspur", class = "sniper", damage = 110, head = 3, rate = 1.05, mag = 5, reserve = 45, reload = 2.3, range = 400, spread = 0.1, pierce = 2, recoil = 3.6, zoom = 32, desc = "An old hunting rifle that goes through two at once." },
+	switchback = { name = "Switchback", class = "smg", damage = 12, head = 1.7, rate = 0.07, mag = 24, reserve = 288, reload = 1.25, range = 130, spread = 2.4, auto = true, recoil = 0.6, desc = "A machine pistol with a long magazine and a short temper." },
+	marshal = { name = "Marshal", class = "pistol", damage = 98, head = 2.6, rate = 0.44, mag = 6, reserve = 66, reload = 2.2, range = 260, spread = 0.4, pierce = 2, recoil = 3.4, zoom = 24, desc = "Heavy revolver. One round goes through two zombies." },
+	gatekeeper = { name = "Gatekeeper", class = "shotgun", damage = 21, head = 1.5, rate = 0.76, mag = 7, reserve = 56, reload = 2.1, range = 85, spread = 4, pellets = 8, recoil = 3.6, desc = "A heavy pump shotgun that keeps a gate shut." },
+	copperline = { name = "Copperline", class = "rifle", damage = 82, head = 2.6, rate = 0.42, mag = 10, reserve = 90, reload = 2.2, range = 320, spread = 0.3, pierce = 2, recoil = 2.4, zoom = 26, desc = "Lever rifle. Work the lever as fast as you dare." },
+	ranger = { name = "Ranger", class = "rifle", damage = 17, head = 1.7, rate = 0.095, mag = 30, reserve = 270, reload = 1.7, range = 220, spread = 1.1, auto = true, recoil = 0.6, desc = "Patrol carbine. Steady and easy to aim." },
+	kestrel = { name = "Kestrel", class = "rifle", damage = 21, head = 1.7, rate = 0.08, mag = 36, reserve = 324, reload = 1.9, range = 230, spread = 0.9, auto = true, pierce = 2, recoil = 0.55, desc = "Compact bullpup rifle. Rounds pass through the first zombie." },
+	undertow = { name = "Undertow", class = "smg", damage = 15, head = 1.6, rate = 0.055, mag = 60, reserve = 420, reload = 2.2, range = 130, spread = 2.2, auto = true, recoil = 0.45, desc = "Drum-fed submachine gun. Sixty rounds before you blink." },
+	lookout = { name = "Lookout", class = "sniper", damage = 200, head = 3.2, rate = 0.85, mag = 8, reserve = 64, reload = 2.3, range = 460, spread = 0.05, pierce = 4, recoil = 4.2, zoom = 46, desc = "Scoped rifle. One shot, up to four zombies." },
+	breach = { name = "Breach", class = "shotgun", damage = 15, head = 1.4, rate = 0.28, mag = 12, reserve = 108, reload = 2.4, range = 75, spread = 5, pellets = 8, auto = true, recoil = 2.6, desc = "Automatic shotgun. Hold the trigger and lean in." },
+	ox = { name = "Ox", class = "heavy", damage = 26, head = 1.6, rate = 0.09, mag = 100, reserve = 400, reload = 3.4, range = 240, spread = 2, auto = true, pierce = 2, recoil = 0.8, desc = "Light machine gun. A hundred rounds on the belt." },
+} do
+	d.price, d.box, d.color = 0, true, rgb(255, 214, 140)
+	C.Weapons[id] = d
+end
+-- class sorts weapons in the inventory
+for id, class in { pitchfork = "melee", popper = "pistol", harrow = "shotgun", husker = "rifle", longstalk = "sniper", gourd = "heavy", sunlance = "rifle" } do C.Weapons[id].class = class end
+C.Weapons.pitchfork.rarity, C.Weapons.popper.rarity = 1, 1
+for _, w in Loot.Box.weapons do C.Weapons[w.id].rarity = w.rarity end
+for _, id in C.RelicOrder do C.Weapons[id].class = C.Weapons[id].melee and "melee" or "exotic" end
+C.WeaponClasses = { { "pistol", "Pistols" }, { "smg", "SMGs" }, { "shotgun", "Shotguns" }, { "rifle", "Rifles" }, { "sniper", "Snipers" }, { "heavy", "Heavy" }, { "exotic", "Exotic" }, { "melee", "Melee" } }
+
+-- LOADOUT: one melee weapon and two primary weapons, kept in the profile as kit = { melee, one, two }.
+C.Slots = { { "melee", "Melee" }, { "one", "Primary 1" }, { "two", "Primary 2" } }
+function C.fits(slot: string, id: string): boolean
+	local d = C.Weapons[id]
+	return d ~= nil and (slot == "melee" or slot == "one" or slot == "two") and (d.melee == true) == (slot == "melee")
+end
+function C.slotOf(p, id: string): string?
+	for slot, held in p.kit do if held == id then return slot end end
+	return nil
+end
+-- What a player has with them, in the order of the number keys. There is always a melee weapon and a gun.
 function C.arsenal(p): { string }
-	local list = {}
-	if not p then return list end
-	for _, id in C.WeaponOrder do if p.weapons[id] then table.insert(list, id) end end
-	if p.carry and p.weapons[p.carry] then table.insert(list, p.carry) end
+	if not p then return {} end
+	local kit = p.kit or {}
+	local list = { kit.melee and p.weapons[kit.melee] and C.fits("melee", kit.melee) and kit.melee or "pitchfork" }
+	for _, slot in { "one", "two" } do
+		local id = kit[slot]
+		if id and p.weapons[id] and C.fits(slot, id) and not table.find(list, id) then table.insert(list, id) end
+	end
+	if #list == 1 then table.insert(list, "popper") end
 	return list
+end
+-- The first loadout of a save from before there were loadouts: the crate weapon it carried, then the best guns it owns.
+function C.firstKit(p)
+	local kit = { melee = "pitchfork" }
+	local function add(id)
+		if not id or not p.weapons[id] or not C.Weapons[id] then return end
+		if C.Weapons[id].melee then kit.melee = id elseif not kit.one then kit.one = id elseif not kit.two and kit.one ~= id then kit.two = id end
+	end
+	add(p.carry)
+	for i = #C.WeaponOrder, 2, -1 do add(C.WeaponOrder[i]) end
+	return kit
 end
 C.WeaponUpgradeCost = { 400, 1200, 3000 }
 C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2 }
@@ -298,6 +352,37 @@ C.Zombies = {
 	king = { name = "The Harvest King", hp = 3200, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true },
 	warden = { name = "The Rootbound Warden", look = "king", tint = rgb(120, 200, 255), hp = 3000, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "runner" },
 }
+-- MINI BOSSES (Server.Titans has their attacks, Shared.BossTracks their animations). sig: the attack. near: how close a target must be for it.
+-- cool: seconds between attacks. hurt: damage of a clean hit
+for id, d in {
+	jackknuckle = { name = "Jackknuckle", tint = rgb(255, 92, 74), hp = 1700, speed = 13, damage = 20, rate = 1.3, coins = 260, reach = 9, height = 16, sig = "DoubleTake", near = 17, cool = 3.6, hurt = 26 },
+	belladonna = { name = "Belladonna", tint = rgb(190, 110, 255), hp = 1850, speed = 8, damage = 18, rate = 1.8, coins = 280, reach = 9, height = 17, sig = "Sporefall", near = 58, cool = 6, hurt = 26 },
+	wreckmaster = { name = "The Wreckmaster", tint = rgb(255, 176, 60), hp = 2300, speed = 9, damage = 24, rate = 1.9, coins = 320, reach = 10, height = 18, sig = "Derail", near = 44, cool = 5, hurt = 36 },
+	deadair = { name = "Dead Air", tint = rgb(90, 220, 255), hp = 2100, speed = 9, damage = 20, rate = 1.7, coins = 320, reach = 10, height = 19, sig = "Blackout", near = 40, cool = 6, hurt = 30 },
+	kiln = { name = "Kiln", tint = rgb(255, 110, 40), hp = 2800, speed = 7.5, damage = 26, rate = 2.1, coins = 360, reach = 11, height = 21, sig = "Boilover", near = 27, cool = 5, hurt = 10 },
+} do
+	d.look, d.boss, d.mini, d.plain, d.scale = id, true, true, true, 1
+	C.Zombies[id] = d
+end
+C.Zombies.pod = { name = "Spore Pod", look = "pod", hp = 70, speed = 0, damage = 0, rate = 9, coins = 0, scale = 1, reach = 0, height = 5, rare = true, plain = true, prop = true, tint = rgb(190, 255, 120) }
+C.MiniOrder = { "jackknuckle", "belladonna", "wreckmaster", "deadair", "kiln" }
+-- Which mini boss joins a wave. From night 3 one leads the last wave (the big boss has every fifth night), and from night 8 another comes halfway.
+function C.mini(day: number, wave: number, waves: number): string?
+	if day < 3 then return nil end
+	local n = day - math.floor(day / C.BossEvery) - 3
+	if wave == waves and day % C.BossEvery ~= 0 then return C.MiniOrder[n % 5 + 1] end
+	if day >= 8 and wave == math.ceil(waves / 2) then return C.MiniOrder[(n + 2) % 5 + 1] end
+	return nil
+end
+-- Where each mini boss walks by day. Beaten, it leaves a crate and comes back the next morning
+C.Lairs = {
+	{ kind = "belladonna", place = "Crystal Hollow", x = 0, z = -1225, r = 40 },
+	{ kind = "deadair", place = "the graveyard", x = 10, z = 1215, r = 45 },
+	{ kind = "jackknuckle", place = "the funfair", x = -1140, z = 1245, r = 40 },
+	{ kind = "wreckmaster", place = "the freight yard", x = 1090, z = 1290, r = 45 },
+	{ kind = "kiln", place = "the Old Ruins", x = -1210, z = 45, r = 40 },
+}
+C.LairHP = 1.2 -- they are a little tougher at home
 C.GildedChance = 0.012 -- of each zombie in a night. It drops a crate
 -- Bosses take turns, one every fifth night.
 function C.boss(day: number): string? return day % C.BossEvery == 0 and (day / C.BossEvery % 2 == 1 and "king" or "warden") or nil end
@@ -425,7 +510,7 @@ C.Obstacles = {
 C.YardObstacles = {
 	{ 425, -190, 24 }, { 345, -165, 9 }, -- the plaza, the mixing cauldron
 	{ 466, -290, 40 }, { 420, -290, 28 }, { 512, -290, 28 }, -- the house and room for its wings
-	{ 350, -275, 38 }, { 350, -309, 38 }, { 520, -185, 26 }, -- barn, keeper's cottage
+	{ 350, -275, 38 }, { 350, -309, 38 }, { 433, -200, 6 }, -- barn, Juniper
 	{ 384, -236, 9 }, { 403, -144, 9 }, { 466, -160, 13 }, -- workbench, bin, notice board
 	{ 552, -78, 11 }, { 552, -100, 11 }, { 552, -124, 11 }, -- camp
 	{ 397, -204, 5 }, { 405, -215, 5 }, { 417, -221, 5 }, { 442, -213, 3 }, -- prize stands, signpost

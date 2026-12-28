@@ -320,20 +320,9 @@ function R.workshop(p, cf, w, d, h)
 	R.tires(p, cf * CF(w / 2 - 9.4, 1, -9), 2)
 	R.drum(p, cf * CF(w / 2 - 4, 1, -14))
 	R.drum(p, cf * CF(w / 2 - 7.6, 1, -15))
-	-- a corner to sleep in
-	local cot = cf * CF(-w / 2 + 6, 1, -d / 2 + 13)
-	part(p, V(5, 0.5, 9.4), cot * CF(0, 1.7, 0), rgb(92, 98, 70), M.Fabric)
-	for _, x in { -2.3, 2.3 } do
-		part(p, V(0.3, 0.3, 9.8), cot * CF(x, 1.7, 0), IRON, M.Metal)
-		for _, z in { -4.4, 4.4 } do part(p, V(0.3, 1.8, 0.3), cot * CF(x, 0.9, z), IRON, M.Metal) end
-	end
-	part(p, V(5.1, 0.35, 5.6), cot * CF(0, 2.05, -1.7), rgb(122, 66, 50), M.Fabric)
-	part(p, V(3.6, 0.9, 1.8), cot * CF(0, 2.3, 3.6), rgb(206, 196, 172), M.Fabric)
-	part(p, V(3, 2.2, 3), cot * CF(5, 1.1, 3), WOOD, M.WoodPlanks)
-	local lamp = part(p, V(0.8, 1.2, 0.8), cot * CF(5, 2.8, 3), rgb(255, 190, 100), M.Neon)
-	local l = Instance.new("PointLight")
-	l.Color, l.Range, l.Brightness, l.Parent = rgb(255, 180, 96), 22, 1.3, lamp
-	part(p, V(12, 0.12, 14), cot * CF(1.6, 0.02, 0), rgb(104, 72, 58), M.Fabric, nil, { CanCollide = false })
+	-- crates in the far corner
+	local nook = cf * CF(-w / 2 + 6, 1, -d / 2 + 13)
+	for i, q in { { 0, 0, 0 }, { 0.6, 4.6, 14 }, { 0.3, 0.6, 8 } } do part(p, V(4, 3.4, 4), nook * CF(q[1], i == 3 and 5.1 or 1.7, q[2]) * A(0, rad(q[3]), 0), WOOD, M.WoodPlanks) end
 end
 -- Ages a finished map once. New copies of trees and house pieces are already aged through Assets.
 function R.age()

@@ -17,13 +17,18 @@ Written by Claude on 2026-12-27. Read `AGENTS.md` first: it explains the whole g
 - Night one from start to finish with the plants defending. No script errors. About 55 to 60 frames a second on the owner's PC.
 - Bloaters: a warning ring, then one 45 damage burst about 1.3 seconds later.
 - House upgrades to the last level, a chest in a new place, the depot's title screen.
+- Loadout rules, inventory tabs, mystery box (new gun, F to inventory, duplicate), 2,000,000 simulated box spins against the sign, sniper scope, Juniper's tips, Wren, sleeping in the house.
+- All five mini bosses: every attack, the half-health versions, all five homes, and Belladonna on night 4. About 41 to 49 frames a second with one fighting.
 
 ## Not checked yet
 
+1. Taking a box weapon in hand with E when both primary slots are full. Loading a real older save. Mini bosses against placed turrets, and with several players. Balance of the mini bosses and new guns for a normal player.
 1. Snapjaw swallowing a weakened normal zombie. It bites, but no swallow was seen. Shooting a bloater at its new 90 health (it was 45): it should not burst at once.
 2. Wildbloom plants after upgrades, and after saving and reloading.
 3. `BuildMap` and `Ruins.build()` since they were made to use `Settlement`. Save a copy first.
 4. Late nights and bosses with this version, more than one player, real phones and gamepads, saved progress and purchases (both need a published game), the end of the tutorial, and how the Whiteout's shake looks.
+
+Optional: the five `CC_` field caches in `Assets` are meant as looks for the chests in the ruins (`Farm.setupChests`). They are not used yet.
 
 ## After each finished step
 

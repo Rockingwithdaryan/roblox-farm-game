@@ -16,7 +16,7 @@ end
 local function fresh()
 	return {
 		coins = C.StartCoins, items = table.clone(C.StartItems),
-		weapons = { pitchfork = 0, popper = 0 }, loadout = { "popper" },
+		weapons = { pitchfork = 0, popper = 0 }, kit = { melee = "pitchfork", one = "popper" },
 		perks = {}, friends = {}, talked = {}, gifted = {}, rewards = {}, chests = {},
 		kills = 0, nights = 0, tips = {}, tutorial = 0, world = nil,
 		looks = {}, wear = {}, petals = 0, opened = 0, bought = {}, notes = {}, best = 0,
@@ -92,6 +92,16 @@ function Data.load(plr)
 	if loadFailed then p = Data.luggage(plr) end
 	local base = fresh()
 	if p then
+		-- Juniper became the guide on the farm, and Wren took over the carpentry with everyone's friendship
+		if p.friends and p.friends.juniper then
+			p.friends.wren = math.max(p.friends.wren or 0, p.friends.juniper)
+			p.friends.juniper = nil
+			for _, n in { 3, 6, 9 } do
+				if p.rewards and p.rewards["juniper" .. n] then p.rewards["wren" .. n], p.rewards["juniper" .. n] = true, nil end
+			end
+			for _, k in { "talked", "gifted" } do if p[k] then p[k].wren, p[k].juniper = p[k].juniper, nil end end
+		end
+		if not p.kit and p.weapons then p.kit = C.firstKit(p) end
 		for k, v in base do if p[k] == nil then p[k] = v end end
 	else
 		p = base

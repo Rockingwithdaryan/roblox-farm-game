@@ -141,6 +141,7 @@ local function dropPower(pos)
 		orb:Destroy()
 	end)
 end
+function Z.titan(_z, _now, _people): boolean return false end -- set by Titans
 function Z.refill() end -- set by Combat
 function Z.drop(_pos: Vector3, _crate: string) end -- set by Rewards: leaves a crate for everyone
 
@@ -194,12 +195,17 @@ function Z.damage(z, amount: number, plr, opt)
 	if z.dead then return end
 	if os.clock() < Z.insta and not z.def.boss and not opt.dot then amount = 1e6 end
 	if z.def.armor and not opt.head then amount *= 0.6 end -- helmets off: headshots do full damage
+	if z.guard then amount = z.guard(z, amount) end
 	z.hp -= amount
 	if plr then z.madUntil = os.clock() + 5 end -- being shot pulls a zombie off the tree
 	z.root:SetAttribute("HP", math.max(0, z.hp / z.max))
 	if z.hp > 0 then return end
 	z.dead = true
 	Z.alive[tostring(z.id)] = nil
+	if z.def.prop then
+		z.root:Destroy()
+		return z.roam(z, plr)
+	end
 	if not z.roam then
 		Z.count -= 1
 		State:SetAttribute("Left", (State:GetAttribute("Left") or 1) - 1)
@@ -227,7 +233,11 @@ function Z.damage(z, amount: number, plr, opt)
 	if z.def.blast then task.delay(0.15, blast, z, plr) end
 	if z.kind == "gilded" then Z.drop(z.pos, "rusty") end
 	if z.roam then return z.roam(z, plr) end
-	if z.def.boss then
+	if z.def.mini then
+		for _, other in Players:GetPlayers() do Data.give(other, "sunstone", 2) Data.note(other, "boss", z.kind) end
+		Data.toast(nil, z.def.name .. " falls! Everyone found 2 Sunstones", "good")
+		Z.drop(z.pos, "army")
+	elseif z.def.boss then
 		for _, other in Players:GetPlayers() do Data.give(other, "sunstone", 5) Data.note(other, "boss", z.kind) end
 		Data.toast(nil, z.def.name .. " falls! Everyone found 5 Sunstones", "good")
 		Z.drop(z.pos, "king")
@@ -281,6 +291,7 @@ local places = {
 	crawler = { row = "wall", r = 0.6, w = 4.6 }, shadow = { row = "roots", r = -8.5, w = 4.2 }, king = { row = "wall", r = 4, w = 16 },
 	runner = { row = "roots", r = -8.5, w = 4.2 }, spitter = { row = "back", r = 17, w = 7 },
 }
+for _, kind in C.MiniOrder do places[kind] = { row = "wall", r = 3, w = 13 } end
 local function claim(z)
 	local p = places[z.look] or places.walker
 	local r = C.TreeRadius + p.r
@@ -345,6 +356,7 @@ local function think(z, dt, now, people)
 		end
 	end
 	if Z.fuse(z, now, people) then return end
+	if def.mini and z.stage == "in" and Z.titan(z, now, people) then return end
 	if z.stage == "in" then
 		local best = def.treeOnly and 0 or 40
 		-- at the tree they ignore players unless one is close or shooting them
@@ -384,7 +396,7 @@ local function think(z, dt, now, people)
 			end
 		end
 	end
-	if def.boss and now > z.summon and z.stage == "in" then
+	if def.boss and not def.mini and now > z.summon and z.stage == "in" then
 		z.summon = now + 14
 		Net.Fx:FireAllClients("Slam", z.pos, 18)
 		for _ = 1, 3 do
@@ -508,7 +520,8 @@ function Z.runNight(day: number): boolean
 		local total = C.waveSize(day, wave, math.max(1, #Players:GetPlayers()))
 		total = math.floor(total * (event.count or 1))
 		local boss = wave == waves and C.boss(day) or nil
-		State:SetAttribute("Left", total + (boss and 1 or 0))
+		local mini = C.mini(day, wave, waves)
+		State:SetAttribute("Left", total + (boss and 1 or 0) + (mini and 1 or 0))
 		-- early nights open one or two lanes, later nights open all four
 		local lanes = { 1, 2, 3, 4 }
 		for i = 4, 2, -1 do local j = math.random(i) lanes[i], lanes[j] = lanes[j], lanes[i] end
@@ -517,9 +530,10 @@ function Z.runNight(day: number): boolean
 		for i = 1, open do table.insert(names, C.Gates[lanes[i]].name) end
 		State:SetAttribute("Lanes", table.concat(names, ", "))
 		for _, g in Z.gates do g.repairs = {} end
-		Net.Push:FireAllClients("Wave", wave, waves, names, boss and C.Zombies[boss].name)
+		Net.Push:FireAllClients("Wave", wave, waves, names, boss and C.Zombies[boss].name or mini and C.Zombies[mini].name)
 		task.wait(4)
 		if boss then Z.spawn(boss, day, lanes[1]) end
+		if mini then Z.spawn(mini, day, lanes[math.random(open)]) end
 		local left = total
 		while left > 0 and not lost do
 			if Z.count < C.MaxAlive then

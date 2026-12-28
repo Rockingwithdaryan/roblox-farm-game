@@ -11,6 +11,7 @@ local W = require(Server.Combat)
 local Town = require(Server.Town)
 local Rewards = require(Server.Rewards)
 local Roam = require(Server.Roam)
+local Titans = require(script.Parent.Titans)
 local State = RS.State
 local Net = RS.Net
 local Travel = require(Server.Travel)
@@ -34,7 +35,6 @@ Z.setGates(0)
 Town.setup()
 Town.setupSpots()
 Farm.setupWrecks()
-Farm.bedPrompt(workspace.Farm.Spots.Cot, "Workshop Cot")
 Town.onShed = function(id)
 	T.refresh()
 	if id == "press" then for _, plr in Players:GetPlayers() do W.refill(plr) end end
@@ -70,6 +70,7 @@ Farm.onSleep = function(plr)
 	if n < all then Data.toast(nil, plr.DisplayName .. " is resting (" .. n .. " of " .. all .. "). Night comes early once everyone sleeps") end
 end
 Roam.start()
+Titans.start()
 T.start()
 W.start()
 
@@ -127,6 +128,13 @@ local function onPlayer(plr)
 		State:SetAttribute("TreeHP", w.treeHP or Z.treeMax())
 		State:SetAttribute("Sun", w.sun or 0)
 		Farm.import(w)
+		-- the house is the only place to sleep, so an older farm that never had a bed gets one
+		local bed = Data.count(plr, "decor_bed") > 0
+		for _, d in Farm.decor do bed = bed or d.id == "bed" end
+		if not bed then
+			Data.give(plr, "decor_bed", 1)
+			task.delay(12, Data.toast, plr, "There is a bed in your inventory. Place it in your house to sleep", "good")
+		end
 		T.import(w)
 		T.refresh()
 	elseif plr == Data.host and not started then
@@ -296,6 +304,7 @@ local function runNight()
 	local d = State:GetAttribute("Day")
 	Net.Push:FireAllClients("Dusk", d)
 	Roam.clear()
+	Titans.clear()
 	task.wait(1.6) -- the screen fades while everyone is brought to the tree
 	State:SetAttribute("Phase", "Night")
 	Z.setGates(C.PlanksPerGate)

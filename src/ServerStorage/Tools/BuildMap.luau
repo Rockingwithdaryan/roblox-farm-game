@@ -241,10 +241,9 @@ return function()
 	put(farm, "P_WORKBENCH", 384, -236, facing(384, -236, 425, -186), 1.5, true, 0, 2) spot("Bench", 384, -236, 15)
 	spot("Crate", -80, -80, 12) -- Server.Box builds the mystery box here
 	put(farm, "P_AMMO", -80, 80, 0, 1.3, true, 0, 2) spot("Ammo", -80, 80, 12)
-	-- inside the shed: the workshop bench, and a cot to sleep in
-	local bench, cot = P.inside("barn", 0, 27), P.inside("barn", -23, -24)
+	-- inside the shed: the workshop bench
+	local bench = P.inside("barn", 0, 27)
 	spot("Shed", bench.X, bench.Z, 15, bench.Y + 3)
-	spot("Cot", cot.X, cot.Z, 9, cot.Y + 1.5)
 	-- the planter's rim, on all four sides: offerings by day, the Sunburst by night
 	for i, q in { { 0, 73 }, { 73, 0 }, { 0, -73 }, { -73, 0 } } do spot(i == 1 and "Tree" or "Tree" .. i, q[1], q[2], 14, 6) end
 	-- small fires on the planter's coals

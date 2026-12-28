@@ -18,12 +18,13 @@ around.FilterType, around.FilterDescendantsInstances = Enum.RaycastFilterType.In
 local function flat(v: Vector3) return V(v.X, 0, v.Z) end
 
 -- Somewhere open on the ground inside a place.
-local function spot(p): Vector3?
+local function spot(p, wide: number?): Vector3?
+	wide = wide or 5 -- how much room it needs
 	for _ = 1, 30 do
 		local a, d = math.random() * math.pi * 2, math.sqrt(math.random()) * math.min(p.r, 120) * 0.85
 		local x, z = p.x + math.cos(a) * d, p.z + math.sin(a) * d
 		local r = workspace:Raycast(V(x, 400, z), V(0, -500, 0), land)
-		if r and r.Material ~= Enum.Material.Water and #workspace:GetPartBoundsInBox(CFrame.new(r.Position + V(0, 5.5, 0)), V(5, 7, 5), around) == 0 then
+		if r and r.Material ~= Enum.Material.Water and #workspace:GetPartBoundsInBox(CFrame.new(r.Position + V(0, 5.5, 0)), V(wide, 7, wide), around) == 0 then
 			local floor = workspace:Raycast(r.Position + V(0, 3, 0), V(0, -6, 0), solid)
 			return floor and floor.Position or r.Position
 		end
@@ -63,9 +64,11 @@ end
 
 local function step(z, dt, now, people)
 	local def = z.def
+	local mini = def.mini
 	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
 	if Z.fuse(z, now, people) then return end
-	local best, prey = (z.madUntil or 0) > now and 110 or 52, nil
+	if mini and Z.titan(z, now, people) then return end
+	local best, prey = (z.madUntil or 0) > now and 110 or mini and 70 or 52, nil
 	local roof = z.pos.Y
 	for _, q in people do
 		local d = (q.pos - z.pos).Magnitude
@@ -87,7 +90,7 @@ local function step(z, dt, now, people)
 				task.delay(0.3, function()
 					-- stepping back in time dodges the blow
 					if z.dead or prey.hum.Health <= 0 or not prey.hum.RootPart then return end
-					if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + V(0, 4, 0), prey.pos) elseif (prey.hum.RootPart.Position - z.pos).Magnitude > def.reach + 5 then return end
+					if def.ranged then Net.Fx:FireAllClients("Spit", z.pos + V(0, 4, 0), prey.pos) elseif flat(prey.hum.RootPart.Position - z.pos).Magnitude > def.reach + 5 then return end
 					prey.hum:TakeDamage(def.damage)
 					prey.plr:SetAttribute("HitAt", now)
 					Net.Fx:FireClient(prey.plr, "Hurt", z.pos)
@@ -121,7 +124,7 @@ local function step(z, dt, now, people)
 	local eye, open = z.pos + V(0, 3, 0), nil
 	for _, turn in { 0, 40, -40, 80, -80, 120, -120 } do
 		local dir = CFrame.Angles(0, math.rad(turn * (z.id % 2 == 0 and 1 or -1)), 0) * move
-		if not workspace:Raycast(eye, dir * 3.4, solid) then open = dir break end
+		if not workspace:Raycast(eye, dir * (mini and 7 or 3.4), solid) then open = dir break end
 	end
 	if not open then z.wait = 0 return end
 	local new = z.pos + open * math.min(speed * dt, to.Magnitude)
@@ -130,6 +133,13 @@ local function step(z, dt, now, people)
 	z.pos = V(new.X, floor.Position.Y, new.Z)
 	z.face = z.face:Lerp(open, 0.4)
 	z.root.CFrame = CFrame.lookAlong(z.pos, z.face.Magnitude > 0.05 and z.face.Unit or open)
+end
+
+Roam.step, Roam.spot = step, spot
+-- the height of the ground near a height that is known
+function Roam.floor(at: Vector3, y: number): number
+	local r = workspace:Raycast(V(at.X, y + 9, at.Z), V(0, -40, 0), solid)
+	return r and r.Position.Y or y
 end
 
 function Roam.clear()

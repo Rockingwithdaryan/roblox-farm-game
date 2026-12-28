@@ -180,11 +180,11 @@ end)
 local DAY = {
 	{ name = "Farm", art = "pic_plant", color = col.leaf, text = "Plant, water and harvest. Crops feed your coins and your turrets." },
 	{ name = "Explore", art = "pic_explore", color = col.honey, text = "All day long the way out is open. Ruins hold treasure, scrap and stories." },
-	{ name = "Get ready", art = "pic_home", color = col.sky, text = "Walk to the arena and place turrets. At eight everyone is taken there." },
+	{ name = "Get ready", art = "pic_home", color = col.sky, text = "Place turrets in the arena. Done early? Sleep in your house to skip to night." },
 	{ name = "Survive", art = "pic_turret", color = col.berry, text = "Keep the Heart Tree standing until dawn. Then you wake up back on the farm." },
 }
 local WAYS = {
-	{ id = "explore", name = "Explore", art = "pic_explore", color = col.honey, text = "Ten ruined places wait outside. Every one has a stash, a note and trouble." },
+	{ id = "explore", name = "Explore", art = "pic_explore", color = col.honey, text = "Eighteen ruined places wait outside. Every one has a stash, a note and trouble." },
 	{ id = "sell", name = "Sell in town", art = "pic_sell", color = col.leaf, text = "Mossbrook buys crops. Coins buy seeds, weapons and furniture." },
 	{ id = "build", name = "Build a turret", art = "pic_turret", color = col.sky, text = "Four carrots and 40 coins make a turret for the arena. It shoots all night." },
 	{ id = "mix", name = "Mix rare seeds", art = "pic_mix", color = col.plum, text = "Two rare seeds and a spin of the wheel make a special turret." },
@@ -396,7 +396,10 @@ local function lesson(at: number)
 	say("One last thing. At eight everyone is taken to the arena and the barrier shuts. They come through the four gates. Aim for the head, nail planks back on, and spin the mystery box if you have the coins.", "Next")
 	press()
 	if over() then return end
-	say(saves and "Until then, explore! Ready early? A bed skips to nightfall and pays you for it. Here is a crate and 100 coins to start you off. Open Crates to see what you got. Good luck!" or "Until then, explore! Ready early? A bed skips to nightfall and pays you for it. Good luck out there!", "Let's go!")
+	say("Ready before eight? Sleep it off in your house! Lie down in the bed there and the day skips to nightfall. The earlier you sleep, the more coins and damage you get.", "Next")
+	press()
+	if over() then return end
+	say(saves and "Here is a crate and 100 coins to start you off. Open Crates to see what you got. I'll be right here by the plaza if you need a tip. Good luck!" or "I'll be right here by the plaza if you need a tip. Good luck out there!", "Let's go!")
 	press()
 end
 
@@ -418,13 +421,50 @@ function Menus.guide()
 	task.spawn(run, 0)
 end
 
+-- Juniper calls out a tip whenever someone comes near, never the same one twice in a row
+task.spawn(function()
+	local bubble, text, root, last
+	local nextAt, away = 0, true
+	local bag = {}
+	while true do
+		task.wait(0.4)
+		if not root or not root.Parent then root = workspace.Npcs:FindFirstChild("juniper") end
+		local me = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local d = root and me and (me.Position - root.Position).Magnitude or 1e9
+		local quiet = running or Kit.night() or Menus.open() ~= nil or Menus.talking() or Kit.hub()
+		if d > 40 then away = true end
+		if bubble and bubble.Enabled and (quiet or d > 34 or os.clock() > nextAt - 14) then bubble.Enabled = false end
+		if not quiet and d < 24 and (away or os.clock() > nextAt) and os.clock() > nextAt - 10 then
+			away, nextAt = false, os.clock() + 24
+			if #bag == 0 then
+				bag = table.clone(N.Tips)
+				for i = #bag, 2, -1 do local j = math.random(i) bag[i], bag[j] = bag[j], bag[i] end
+				if bag[#bag] == last then bag[1], bag[#bag] = bag[#bag], bag[1] end
+			end
+			last = table.remove(bag)
+			if not bubble then
+				bubble = make("BillboardGui", { Size = UDim2.fromOffset(340, 116), StudsOffsetWorldSpace = Vector3.new(0, 8.6, 0), SizeOffset = V2(0, 0.5), AlwaysOnTop = true, MaxDistance = 60, ResetOnSpawn = false, Parent = player.PlayerGui })
+				local plate = make("Frame", { AnchorPoint = V2(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = col.note, Round = 14, Line = col.gold, Parent = bubble })
+				make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 10), Parent = plate })
+				text = make("TextLabel", { Size = U(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextSize = 18, TextColor3 = col.pen, Parent = plate })
+				make("UIScale", { Name = "Pop", Parent = plate })
+			end
+			bubble.Adornee, text.Text, bubble.Enabled = root, last, true
+			local pop = text.Parent.Pop
+			pop.Scale = 0.3
+			Kit.tween(pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+			Kit.sound("pop", root.Position, 0.9)
+		end
+	end
+end)
+
 -- The morning after the first night
 function I.dawn()
 	task.delay(6, function()
 		local p = Kit.profile
 		if not p or p.nights ~= 1 or I.told then return end
 		I.told = true
-		say("You did it! You are back on the farm until dark. Nights earn crates: open Crates for rewards and Quests for your next job. Elder Sorrel, in the cottage right here on the farm, has a story for you.")
+		say("You did it! You are back on the farm until dark. Nights earn crates: open Crates for rewards and Quests for your next job. Elder Sorrel, in Mossbrook Hall down the east road, has a story for you. And if you need a tip, ask me here by the plaza.")
 		pressed.Event:Wait()
 		hush()
 	end)

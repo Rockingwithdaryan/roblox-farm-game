@@ -40,7 +40,7 @@ function H.build()
 		T:FillBlock(CF(f.x + w / 2, -4, f.z + d / 2), V(w + 2, 8, d + 2), M.Ground)
 	end
 	T:FillBlock(C.House.cf * CF(0, -6, 0), V(142, 8, 56), M.Ground)
-	for _, b in P.Buildings do if b.id == "barn" or b.id == "keeper" then T:FillBlock(P.cf(b) * CF(0, -6, 0), V(b.w + 4, 8, b.d + 4), M.Ground) end end
+	for _, b in P.Buildings do if b.id == "barn" then T:FillBlock(P.cf(b) * CF(0, -6, 0), V(b.w + 4, 8, b.d + 4), M.Ground) end end
 
 	-- roads: in from the main road, around the plaza and to every door
 	local roads = Instance.new("Folder")
@@ -48,7 +48,7 @@ function H.build()
 	R.road(roads, V(425, 1.98, -10), V(425, 1.98, -166), 14)
 	R.road(roads, V(404, 1.95, -190), V(350, 1.95, -190), 11)
 	R.road(roads, V(350, 1.93, -184), V(350, 1.93, -250), 13)
-	R.road(roads, V(446, 1.95, -188), V(499, 1.95, -186), 10)
+	R.road(roads, V(446, 1.95, -188), V(476, 1.95, -188), 10)
 	R.road(roads, V(470, 1.93, -194), V(470, 1.93, -254), 11)
 
 	-- a fence of posts, rails and whatever scrap was lying around. Rails don't block, so nobody gets stuck
@@ -74,7 +74,7 @@ function H.build()
 	run(V(y.x0, 2, y.z0), V(y.x1, 2, y.z0))
 	run(V(y.x0, 2, y.z0), V(y.x0, 2, y.z1)) run(V(y.x1, 2, y.z0), V(y.x1, 2, y.z1))
 
-	for _, q in { { 413, -58 }, { 437, -58 }, { 415, -139 }, { 436, -139 }, { 374, -181 }, { 488, -177 }, { 460, -247 }, { 481, -247 }, { 336, -247 }, { 365, -247 }, { 322, -56 }, { 540, -140 } } do
+	for _, q in { { 413, -58 }, { 437, -58 }, { 415, -139 }, { 436, -139 }, { 374, -181 }, { 482, -181 }, { 460, -247 }, { 481, -247 }, { 336, -247 }, { 365, -247 }, { 322, -56 }, { 540, -140 } } do
 		local l = RS.Assets.D_LANTERN:Clone()
 		l:ScaleTo(l:GetScale() * 1.5)
 		local _, s = l:GetBoundingBox()

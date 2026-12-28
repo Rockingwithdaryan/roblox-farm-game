@@ -493,8 +493,8 @@ function T.build()
 	local w = map.Wasteland
 	if w:FindFirstChild("Settlement") then w.Settlement:Destroy() end
 	T.paving(w, P.Town)
-	-- the cottage and the barn on the farm, and the player's house
-	for _, id in { "keeper", "barn" } do
+	-- the shed on the farm, and the player's house
+	for _, id in { "barn" } do
 		local old = town:FindFirstChild(id)
 		if old then old:Destroy() end
 		B.building(town, P.byId[id], P.cf(P.byId[id]))

@@ -18,11 +18,12 @@ G.tex = {
 	-- box: gold star burst. cinder: a standing flame. swirl: a purple ring. storm: arcs. goo: green bubbles. bloom: a green flower
 	box = Art.fx_box_flip, cinder = Art.fx_cinder_flip, swirl = Art.fx_eventide_flip, storm = Art.fx_storm_flip, goo = Art.fx_spitter_flip, bloom = Art.fx_tree_flip,
 	flare = Art.fx_flare, shard = Art.fx_shard,
+	spore = Art.titan_spore_flip, air = Art.titan_air_flip, fist = Art.titan_fist_flip, kiln = Art.titan_kiln_flip, drill = Art.titan_drill_flip,
 }
 -- these play like a film over the particle's life
-local FILM = { smoke = true, fire = true, collapse = true, box = true, cinder = true, swirl = true, storm = true, goo = true, bloom = true }
+local FILM = { spore = true, air = true, fist = true, kiln = true, drill = true, smoke = true, fire = true, collapse = true, box = true, cinder = true, swirl = true, storm = true, goo = true, bloom = true }
 -- painted in full color, so they are drawn as they are
-local PAINTED = { box = true, cinder = true, swirl = true, storm = true, goo = true, bloom = true }
+local PAINTED = { spore = true, air = true, fist = true, kiln = true, drill = true, box = true, cinder = true, swirl = true, storm = true, goo = true, bloom = true }
 local bin = Instance.new("Folder")
 bin.Name = "Glow"
 bin.Parent = workspace

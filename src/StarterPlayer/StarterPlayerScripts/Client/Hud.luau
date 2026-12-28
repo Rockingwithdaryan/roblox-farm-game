@@ -114,23 +114,14 @@ local slots = {}
 for i, id in C.CropOrder do slots[id] = slot(seeds, (i - 1) * 54, 50, i, "C_" .. id:upper(), function() Hud.pick(id) end) end
 local seedName = make("TextLabel", { AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 0, -4), Size = px(300, 18), Font = Kit.head, TextSize = 15, Outline = 2, Parent = seeds })
 
-local arms = group({ AnchorPoint = V2(0, 1), Position = U(0, 14, 1, -52), Size = px(400, 42), Visible = false })
+local arms = group({ AnchorPoint = V2(0, 1), Position = U(0, 14, 1, -52), Size = px(400, 60), Visible = false })
 local gunName = make("TextLabel", { Position = px(2, -20), Size = px(300, 18), Font = Kit.head, TextSize = 15, TextXAlignment = LEFT, Outline = 2, Parent = arms })
 local armSlots, armCount = {}, ""
 function Hud.equip(_id: string) end -- set by Start
--- Four at a time on a touch screen, always with the held one among them
 local function place()
 	local owned = C.arsenal(Kit.profile)
-	local first, most = 1, #owned
-	if touch() and #owned > 4 then
-		most = 4
-		first = math.clamp((table.find(owned, Hud.held) or 1) - 1, 1, #owned - 3)
-	end
-	for i, id in owned do
-		local s = armSlots[id]
-		if s then s.button.Visible, s.button.Position = i >= first and i < first + most, px((i - first) * 46, 0) end
-	end
-	arms.Size = px(most * 46 - 4, 42)
+	for i, id in owned do if armSlots[id] then armSlots[id].button.Position = px((i - 1) * 66, 0) end end
+	arms.Size = px(#owned * 66 - 6, 60)
 end
 local function drawArms()
 	local owned = C.arsenal(Kit.profile)
@@ -140,8 +131,8 @@ local function drawArms()
 		for _, s in armSlots do s.button:Destroy() end
 		armSlots = {}
 		for i, id in owned do
-			local s = slot(arms, (i - 1) * 46, 42, i, "W_" .. id:upper(), function() Hud.equip(id) end)
-			if C.Weapons[id].relic then Kit.Art.apply(s.off, "slot_rarity", 0.42).ImageColor3 = Loot.Rarity[C.Weapons[id].rarity].color end
+			local s = slot(arms, (i - 1) * 66, 60, i, "W_" .. id:upper(), function() Hud.equip(id) end)
+			if C.Weapons[id].rarity > 1 then Kit.Art.apply(s.off, "slot_rarity", 0.42).ImageColor3 = Loot.Rarity[C.Weapons[id].rarity].color end
 			armSlots[id] = s
 		end
 	end
@@ -257,7 +248,7 @@ function Hud.gun(id: string, reloading: boolean)
 	local d, a = C.Weapons[id], Kit.ammo[id]
 	local level = Kit.profile and Kit.profile.weapons[id] or 0
 	gunName.Text = d.name .. (level > 0 and " +" .. level or "")
-	gunName.TextColor3 = d.relic and Loot.Rarity[d.rarity].color or col.text
+	gunName.TextColor3 = d.rarity > 1 and Loot.Rarity[d.rarity].color or col.text
 	if d.melee then magText.Text = "\u{221E}"
 	elseif reloading then magText.Text = '<font size="16">Reloading</font>'
 	elseif a then magText.Text = a.mag .. '<font size="15" color="rgb(196,190,180)"> / ' .. a.reserve .. "</font>" end
@@ -307,7 +298,7 @@ local function goals()
 		elseif not s.harvest then text = "Harvest ripe crops, then sell them at the bin by the field or keep them for turrets"
 		elseif hour < 17 then text = "There is daylight left. Explore the ruins for treasure and scrap, or visit the shops in Mossbrook"
 		elseif (s.shed or 0) == 0 and Kit.count("scrap") >= C.ShedCosts[1].scrap then text = "You have enough scrap for a project. Visit the workshop in the shed"
-		else text = "Night is close. Sleep in your bed to skip to nightfall. The earlier you sleep, the bigger the bonus" end
+		else text = "Night is close. Sleep in the bed in your house to skip to nightfall. The earlier you sleep, the bigger the bonus" end
 	elseif State:GetAttribute("Day") % C.BossEvery == 0 then
 		text = C.Zombies[C.boss(State:GetAttribute("Day"))].name .. " comes tonight. Fill the tree with sunlight"
 	elseif C.Events[State:GetAttribute("Event") or ""] then

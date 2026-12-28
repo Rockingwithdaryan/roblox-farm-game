@@ -73,9 +73,22 @@ local function horde(plr)
   end)
  end
 end
+-- the next mini boss, walking about where you look. It fights like the ones out in the ruins, by day only
+local Titans=require(H.Titans)
+local nextBoss=0
+local function boss(plr)
+ local char=plr.Character
+ if not char then return end
+ for _,z in Titans.extra do if not z.dead then z.dead=true Z.alive[tostring(z.id)]=nil z.root:Destroy() end end
+ table.clear(Titans.extra)
+ nextBoss=nextBoss%#C.MiniOrder+1
+ local at=char:GetPivot().Position+char:GetPivot().LookVector*Vector3.new(34,0,34)-Vector3.new(0,3,0)
+ table.insert(Titans.extra,Titans.release(C.MiniOrder[nextBoss],at,1,function() end))
+end
 local event=Instance.new("RemoteEvent")
 event.Name="OrchardStudioToggle"
 event.OnServerEvent:Connect(function(plr,on)
+ if on=="boss" and Run:IsStudio() and backup[plr] then boss(plr) return end
  if on=="horde" and Run:IsStudio() and backup[plr] then horde(plr) return end
  if not Run:IsStudio() or typeof(on)~="boolean" or (backup[plr]~=nil)==on then return end
  local p=Data.get(plr)
@@ -109,8 +122,8 @@ event.OnServerEvent:Connect(function(plr,on)
  refresh()
  local a=W.ammo[plr]
  a.drawn=false
- a.held="popper"
- W.hold(plr,W.armed(plr) and "popper" or nil)
+ a.held=C.arsenal(Data.get(plr))[2]
+ W.hold(plr,W.armed(plr) and a.held or nil)
  plr:SetAttribute("OrchardTesting",on)
  Data.push(plr)
  W.push(plr)

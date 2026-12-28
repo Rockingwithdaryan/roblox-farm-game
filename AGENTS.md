@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-27 (Claude)
 
-The place saved on Roblox is version 66 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 82 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -128,7 +128,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 
 ## Crate weapons
 
-- Twelve weapons come only from crates. They are the relic entries in `Config`, with their odds in `Shared.Loot`. A player carries one at a time in its own slot, chosen in Crates, Weapons.
+- Twelve weapons come from crates (and, very rarely, the mystery box). They are the relic entries in `Config`, with their odds in `Shared.Loot`. They go in the same loadout slots as every other weapon.
 - Their special attacks are in `Server.Combat`, drawn by `Client.Fx`.
 - The crate on screen stays the one that was opened, whatever rarity comes out.
 - `Shared.EffectArt` lists the effect pictures, `Client.Glow` draws with them (blasts, shocks, rays, cards), and `Client.ArcanaFx` is each crate weapon's own show. `FX_` models are the harpoon, phoenix, bees, crescent and sawblade.
@@ -139,6 +139,26 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 - `Server.Main` moves everyone: to the arena at nightfall (`gather(false)`), back to the farm at dawn (`gather(true)`). Players can walk between them all day.
 - Turrets can only stand in the arena (`C.canPlace`), decorations only on the farm (`C.canPlaceYard`).
 - There is no altar. Crops and the Sunburst are given at the tree's planter (`Farm.Spots.Tree` to `Tree4`).
+
+## Loadout, inventory and guns
+
+- A player carries one melee weapon and two primary weapons (`profile.kit = { melee, one, two }`). The rules are `C.Slots`, `C.fits`, `C.arsenal` and `C.firstKit` in `Config`; the server checks every change. The loadout changes by day only, except for a weapon just taken from the mystery box (E takes it in hand, F sends it to the inventory). Older saves get their first loadout from the best guns they own, and nothing owned is lost.
+- `Client.Bag` is the inventory (B): tabs, filters, sorting, search, a detail panel and the loadout strip. The CLASS slot is a placeholder. Classes are not built yet, on the owner's wish.
+- To add a gun: a `W_` model, an entry in `Config` (with `class` and rarity), a row in `Loot.Box`, a rule in `GunParts` and a style in `Client.Night` (pistol, rifle, bolt, cylinder, lever, break and so on). `GunParts.want(name)` cuts only the guns being carried.
+- `SCOPED` in `Client.Night` lists the rifles that aim through a scope picture. T (or the right pad button) looks the weapon over.
+- Weapon skins are material variants named `Wrap_...` in `MaterialService`, listed in `Shared.Loot` and put on by `Shared.Flair`.
+
+## Mini bosses
+
+- Jackknuckle, Belladonna, the Wreckmaster, Dead Air and Kiln. Numbers are in `C.Zombies`, `C.MiniOrder`, `C.mini` (which night and wave) and `C.Lairs` (where each one walks by day).
+- `Server.Titans` runs their attacks and their homes. Every attack is drawn on the ground first and leaves a way out, gets worse at half health, and is followed by a moment when the boss takes more damage and can be staggered. `Client.TitanFx` draws it.
+- Their animations are `Shared.BossTracks`, baked from the clips in `ServerStorage.RBX_ANIMSAVES` (keep those), and played by `titanPose` in `Client.Puppets`.
+- Beaten, one gives everyone near it 2 Sunstones and drops a crate. By day it is back the next morning.
+- Hacks panel: "Next mini boss" (N) brings them one after another, by day.
+
+## The guide and the carpenter
+
+- Juniper stands on the spawn plaza, gives random tips (`Shared.Npcs`) and can't be befriended. Wren in Reedwater sells the furniture and house work now, with everyone's old friendship carried over. Sorrel is in Mossbrook Hall.
 
 ## Mystery box
 
@@ -156,7 +176,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two rare seeds can
 
 ## Sleeping, scrap and the workshop
 
-- There is no Dusk Bell. A bed, or the cot in the shed, skips to nightfall once every player is in bed. Earlier sleep pays more coins and more weapon damage that night (`Config.Sleep`).
+- There is no Dusk Bell and no cot in the shed. The bed in the house skips to nightfall once every player is in bed. Earlier sleep pays more coins and more weapon damage that night (`Config.Sleep`).
 - Wrecks along the roads can be stripped for scrap once a day, and zombies sometimes drop it (`Config.Scrap`).
 - The shed is the Salvage Workshop, where scrap and coins buy farm-wide upgrades (`Config.Shed`).
 
@@ -188,7 +208,7 @@ Interface pictures are listed by id in `Kit.images`. Remove one and the drawn ve
 
 - An invisible wall in the planter (`Keepout`) keeps players off the Heart Tree. Zombies ignore it.
 - A screenshot of Studio shows a black 3D view when its window is minimized. The game still runs.
-- Sleep in a bed or the shed's cot to skip to night. The Hacks button (Studio only) gives coins, every weapon, five of each Wildbloom plant, 50 of each crate and 20,000 petals. "Go to arena" takes you where turrets can stand, and `V` brings 12 test zombies that turrets shoot at, also by day. The same panel has Fly (`Z`) and Speed (`C`), also Studio only, in `OrchardStudioTest`.
+- Sleep in the house's bed to skip to night (put the weapon away first, prompts are hidden while it is drawn). The Hacks button (Studio only) gives coins, every weapon, five of each Wildbloom plant, 50 of each crate and 20,000 petals. "Go to arena" takes you where turrets can stand, and `V` brings 12 test zombies that turrets shoot at, also by day. The same panel has Fly (`Z`) and Speed (`C`), also Studio only, in `OrchardStudioTest`.
 - `G` draws or puts away a weapon in the day. It is always out at night.
 - Lines starting with `ContentId` in the Studio console are harmless.
 - Simulated mouse clicks in Studio ignore the 58 pixel top bar, so subtract 58 from a screenshot's y.
