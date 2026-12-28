@@ -86,11 +86,15 @@ local function cut(name: string)
 	model:PivotTo(pivot)
 	return model
 end
-local started, tell = {}, function(_name) end
+local started, seen, tell = {}, {}, function(_name) end
 function Parts.start(done: (string) -> ()) tell = done end
 -- Asks for a gun to be cut. Only the guns in a player's loadout are, so joining stays quick.
 function Parts.want(name: string)
-	if started[name] or not rules[name] then return end
+	if not seen[name] then
+		seen[name] = true
+		task.spawn(function() game:GetService("ContentProvider"):PreloadAsync({ RS.Assets[name] }) end)
+	end
+	if started[name] or not rules[name] or RS.Assets[name]:FindFirstChild("body") then return end -- made of parts already
 	started[name] = true
 	task.spawn(function()
 		local ok, model = pcall(cut, name)
