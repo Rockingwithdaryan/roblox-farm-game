@@ -440,7 +440,7 @@ function Night.equip(id: string)
 	if Kit.armed() then buildView(id) end
 	Arcana.reset(Kit.armed() and id)
 	Hud.gun(id, false)
-	Kit.sound("click")
+	Kit.sound(C.Weapons[id].melee and "click" or "mag")
 	task.spawn(Kit.call, "equip", id)
 end
 
@@ -537,7 +537,7 @@ local function shoot()
 		climb += math.min(2.4, d.recoil * 0.4)
 		lastShot = now
 		Hud.spread = math.min(26, Hud.spread + 5 + d.recoil * 3)
-		Kit.sound("shot", nil, d.recoil > 3 and 0.55 or d.recoil > 1 and 0.75 or 1.1)
+		Kit.shot(d)
 		local from = muzzle()
 		if style[Night.held] == "pistol" or style[Night.held] == "rifle" then Glow.case(cam) end
 		Glow.shot(from, cam.LookVector, d.color, math.min(1, 0.2 + d.recoil * 0.16))

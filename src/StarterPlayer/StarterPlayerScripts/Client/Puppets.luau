@@ -250,7 +250,7 @@ local function addZombie(root)
 				Kit.sound("thud", pos, 0.55)
 			end)
 		end
-		if math.random() < 0.3 then Kit.sound("groan", root.Position, z.def.boss and 0.6 or 1) end
+		if math.random() < 0.3 then Kit.sound("zombie", root.Position, z.def.boss and 0.6 or look == "giant" and 0.75 or look == "runner" and 1.25 or 1) end
 	end)
 	root:GetAttributeChangedSignal("Fuse"):Connect(function()
 		z.fuse, z.fuseTime = os.clock(), root:GetAttribute("Fuse")
@@ -276,6 +276,17 @@ local function addZombie(root)
 	rig.model.Parent = folder
 	P.live[root] = z
 end
+
+-- now and then one of the zombies nearby moans, from where it stands
+task.spawn(function()
+	while true do
+		task.wait(1.2 + math.random() * 1.8)
+		local eye, near = workspace.CurrentCamera.CFrame.Position, {}
+		for _, z in P.live do if z.zombie and not z.died and not z.def.prop and (z.cf.Position - eye).Magnitude < 130 then table.insert(near, z) end end
+		local z = near[math.random(math.max(1, #near))]
+		if z then Kit.sound("zombie", z.cf.Position + Vector3.new(0, 4, 0), z.def.boss and 0.6 or z.kind == "giant" and 0.75 or z.kind == "runner" and 1.25 or 1) end
+	end
+end)
 
 -- The engine draws only so many outlines, fewer on a phone, so the nearest ones get them.
 local FAR = 260

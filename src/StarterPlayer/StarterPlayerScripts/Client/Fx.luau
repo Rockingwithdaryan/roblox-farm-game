@@ -434,7 +434,7 @@ function on.Shot(plr, id, tip)
 	local from = Fx.gunpoint(plr) or held:GetPivot().Position
 	Fx.beam(from, tip, C.Weapons[id].color, 0.14, 0.12)
 	G.shot(from, (tip - from).Unit, C.Weapons[id].color, 0.4)
-	Kit.sound("shot", from)
+	Kit.shot(C.Weapons[id], from)
 end
 function on.Crate(pos, got)
 	local order = { "harrow", "husker", "longstalk", "gourd", "sunlance" }

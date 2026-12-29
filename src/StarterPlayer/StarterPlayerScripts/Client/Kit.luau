@@ -291,8 +291,12 @@ local files = {
 	-- from the Creator Store (Pro Sound Effects, free to use). The fourth number is how long it is kept
 	thunder = { "9120018411", 1, 0.7, 10 }, caw = { "9114009761", 1, 0.3, 5 }, static = { "9118027586", 1, 0.4, 3 }, voice = { "9125774615", 1, 0.3, 7 },
 	anvil = { "9113447467", 1, 0.3, 3 }, creak = { "9116638731", 0.8, 0.22, 9 },
+	-- a list of files means one of them at random
+	pistol = { { "9117402631", "9117397684" }, 1, 0.4, 0.8 }, rifle = { { "9118173739", "9118173992", "9118173988" }, 1, 0.42, 0.8 },
+	zombie = { { "9114628321", "9114628598", "9114628620", "9114628818", "9114630281" }, 1.1, 0.34, 2.1 }, mag = { "9113104176", 1, 0.3, 1.2 },
 }
-local playing, MOST = 0, 22 -- a big fight could ask for hundreds at once
+local moans = 0 -- zombies heard at the same moment
+local playing, MOST = 0, 26 -- a big fight could ask for hundreds at once
 local function asset(id: string): string return id:match("^%d+$") and "rbxassetid://" .. id or "rbxasset://sounds/" .. id end
 -- a sound that goes on: wind, rain, crickets. Turn it up and down with its Volume
 function Kit.loop(id: string, speed: number?)
@@ -305,10 +309,16 @@ function Kit.loop(id: string, speed: number?)
 end
 function Kit.sound(name: string, at: Vector3?, pitch: number?)
 	local f = files[name]
-	if playing >= MOST or at and (at - workspace.CurrentCamera.CFrame.Position).Magnitude > 320 then return end
+	-- sounds of the player's own hands and gun (no place) still get through when a fight fills the list
+	if playing >= (at and MOST or MOST + 14) or at and (at - workspace.CurrentCamera.CFrame.Position).Magnitude > 320 then return end
+	if name == "zombie" then
+		if moans >= 4 then return end
+		moans += 1
+		task.delay(f[4], function() moans -= 1 end)
+	end
 	playing += 1
 	local player = Instance.new("AudioPlayer")
-	player.Asset = asset(f[1])
+	player.Asset = asset(type(f[1]) == "table" and f[1][math.random(#f[1])] or f[1])
 	player.PlaybackSpeed, player.Volume = f[2] * (pitch or 1) * (0.94 + math.random() * 0.12), f[3]
 	local holder: Instance = SoundService
 	local out
@@ -326,6 +336,14 @@ function Kit.sound(name: string, at: Vector3?, pitch: number?)
 	out.Parent = at and holder or player
 	player:Play()
 	task.delay(f[4] or 3, function() playing -= 1 if at then holder:Destroy() else player:Destroy() end end)
+end
+
+-- the shot of a gun: each class has its own. Lasers, launchers and crate weapons keep the drawn-up one
+local SHOTS = { pistol = { "pistol", 1 }, smg = { "pistol", 1.25 }, rifle = { "rifle", 1.1 }, sniper = { "rifle", 0.75 }, shotgun = { "rifle", 0.6 }, heavy = { "rifle", 0.85 } }
+function Kit.shot(d, at: Vector3?)
+	local s = not d.relic and not d.splash and d.rate >= 0.07 and SHOTS[d.class]
+	if d.class == "smg" and not d.relic then s = SHOTS.smg end
+	if s then Kit.sound(s[1], at, s[2] * (d.class == "pistol" and d.recoil > 2 and 0.8 or 1)) else Kit.sound("shot", at, d.recoil > 3 and 0.55 or d.recoil > 1 and 0.75 or 1.1) end
 end
 
 function Kit.night(): boolean return Kit.State:GetAttribute("Phase") == "Night" end
