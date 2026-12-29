@@ -111,7 +111,11 @@ local function handle(cf: CFrame, name: string?): Part
 end
 local function smoke(at: CFrame, color: Color3)
 	local h = handle(at, "Smoke")
-	h:SetAttribute("Smoke", color) -- Client.Events draws it
+	h:SetAttribute("Smoke", color) -- Client.EventFx draws it
+	-- it has to be seen from far away, so it is sent to everyone wherever they are
+	local m = Instance.new("Model")
+	m.Name, m.ModelStreamingMode, m.Parent = "SmokeColumn", Enum.ModelStreamingMode.Persistent, folder
+	h.Parent = m
 	return h
 end
 
@@ -151,7 +155,14 @@ end
 local function book(plr)
 	local p = Data.get(plr)
 	if not p then return nil end
-	if not p.evt or p.evt.id ~= ev.today.uid then p.evt = { id = ev.today.uid, got = {} } end
+	if not p.evt or p.evt.id ~= ev.today.uid then
+		-- another farm has its own day. What was taken on the last few is remembered, so going back and forth gives nothing twice
+		local past, mine = p.evtOld or {}, nil
+		if p.evt then table.insert(past, 1, p.evt) end
+		for i, e in past do if e.id == ev.today.uid then mine = table.remove(past, i) break end end
+		while #past > 8 do table.remove(past) end
+		p.evtOld, p.evt = past, mine or { id = ev.today.uid, got = {} }
+	end
 	return p.evt.got
 end
 local function took(plr, key: string): boolean
@@ -203,7 +214,13 @@ local function horde(at: Vector3, n: number, wide: number, tough: number, clear,
 	for _, k in kinds or { "shambler", "shambler", "crawler", "shadow", "husk" } do if day + 1 >= (C.Zombies[k].from or 1) then table.insert(pool, k) end end
 	for i = 1, n do
 		local a = i / n * 6.283 + rng:NextNumber(-0.3, 0.3)
-		local spot = ground(at + V(math.cos(a), 0, math.sin(a)) * rng:NextNumber(wide * 0.6, wide))
+		local spot = nil
+		for try = 0, 9 do -- never inside a wall or under a floor, where nobody could reach it
+			local b = a + try * 0.7
+			local q = ground(at + V(math.cos(b), 0, math.sin(b)) * rng:NextNumber(wide * 0.6, wide) * (1 - try * 0.06))
+			if #workspace:GetPartBoundsInBox(CF(q + V(0, 4.5, 0)), V(3, 6, 3), things) == 0 then spot = q break end
+		end
+		spot = spot or at + V(math.cos(a), 0, math.sin(a)) * 3
 		local z = Z.make(pool[rng:NextInteger(1, #pool)], day, spot, V(math.cos(a + 3), 0, math.sin(a + 3)), tough)
 		z.root:SetAttribute("Ruin", true)
 		z.home, z.stage, z.wait = spot, "roam", 0
@@ -278,8 +295,10 @@ local function shop(at: Vector3, kind: string)
 	if not ev.today.stock then
 		local list = {}
 		local function add(id, n, cost) table.insert(list, { id, n, cost }) end
-		local function ess(factor)
-			local id = C.CropOrder[rng:NextInteger(1, #C.CropOrder)]
+		local pick = table.clone(C.CropOrder)
+		rng:Shuffle(pick)
+		local function ess(factor) -- never the same one twice
+			local id = table.remove(pick)
 			add("rare_" .. id, 1, math.floor((220 + C.Crops[id].seed * 5) * factor / 10) * 10)
 		end
 		if dark then
@@ -422,6 +441,7 @@ kinds.crystal = { where = byPoint({ 1, 2 }, 25, 100, 26), begin = function(at)
 		local a = i * 1.2566
 		local spot = ground(at + V(math.cos(a), 0, math.sin(a)) * 10)
 		local m = place({ "EV_CRYSTAL", "N_CRYSTAL" }, CF(spot) * CFrame.Angles(0, a, 0), 0.5 + i % 2 * 0.12)
+		m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		m:SetAttribute("Hum", true)
 		local h = handle(CF(spot + V(-math.cos(a), 0.4, -math.sin(a)) * 5 + V(0, 2.4, 0)))
 		h:SetAttribute("Key", "cr" .. i)
@@ -591,6 +611,7 @@ kinds.research = { where = function()
 	return at, p.name
 end, begin = function(at)
 	local pod = place({ "EV_CRYSTAL", "N_CRYSTAL" }, CF(at), 0.6)
+	pod.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	pod:SetAttribute("Hum", true)
 	local on, need = live.today.consoles or {}, 3
 	live.today.consoles = on

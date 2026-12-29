@@ -94,14 +94,16 @@ W.start()
 
 local inNight = false -- a night is being fought. Whoever leaves now comes back to its first wave, with the tree as hurt as it is
 local over = false -- the tree died: there is no farm left to save
+local started = false -- until the farm has begun its day there is nothing new to save, and the old save must not be touched
 local function world()
-	if over then return nil end
+	if over or not started then return nil end
 	local w = { day = State:GetAttribute("Day"), treeLevel = State:GetAttribute("TreeLevel"), treeHP = math.max(1, State:GetAttribute("TreeHP")), treeMax = Z.treeMax(), sun = State:GetAttribute("Sun") }
 	Farm.export(w)
 	Scavenge.export(w)
 	T.export(w)
 	Events.export(w)
 	w.night = inNight or nil
+	w.nightPaid = inNight and Z.paid or nil -- a night that starts again doesn't pay twice for the same boss
 	if State:GetAttribute("Phase") == "Day" and not inNight then
 		-- how far this day has come and what was already taken, so that joining again doesn't fill everything up
 		w.hour = State:GetAttribute("Hour")
@@ -112,7 +114,6 @@ local function world()
 end
 
 local ready = Instance.new("BindableEvent")
-local started = false
 
 local resume, nightFirst = nil, false -- a saved day that was not over yet, or a night to start again
 local arrive
@@ -149,6 +150,7 @@ local function onPlayer(plr)
 	-- The farm belongs to whoever led the group. Anyone who arrives first waits for them.
 	Data.leader = Data.leader or Travel.leader(plr)
 	local waited = 0
+	Data.held[plr] = true -- nothing can be bought on a farm that isn't there yet
 	while not Data.host and Data.leader and Data.leader ~= plr.UserId and waited < 100 and plr.Parent do waited += task.wait(0.25) end
 	if not plr.Parent then return end
 	-- the one who owns this farm never came: nobody else's farm is put at risk instead
@@ -157,6 +159,7 @@ local function onPlayer(plr)
 		return Travel.lobby(plr)
 	end
 	if not Data.host then Data.host = plr end
+	Data.held[plr] = nil
 	if plr == Data.host and p.world and not started then
 		local w = p.world
 		State:SetAttribute("Day", w.day or 1)
@@ -178,6 +181,7 @@ local function onPlayer(plr)
 		T.refresh()
 		Events.import(w)
 		nightFirst = w.night == true
+		if nightFirst then Z.repeated(w.nightPaid) end
 		if not nightFirst and w.today and w.hour then resume = { hour = w.hour, today = w.today } end
 	elseif plr == Data.host and not started then
 		Farm.furnish()
@@ -196,6 +200,7 @@ for _, plr in Players:GetPlayers() do task.spawn(onPlayer, plr) end
 Players.PlayerRemoving:Connect(function(plr)
 	local host = plr == Data.host
 	Box.leave(plr)
+	Rewards.leave(plr)
 	local w = world()
 	-- the farm leaves with its owner: from now on nobody can take anything from it
 	if host then Data.frozen = true end
@@ -292,6 +297,7 @@ Net.Call.OnServerInvoke = function(plr, name, ...)
 	if q[1] < 1 then return false end
 	q[1] -= 1
 	local fn = type(name) == "string" and calls[name]
+	if not started then return false end -- nothing counts until the farm has begun its day. The screens ask again by themselves
 	if not fn or not Data.get(plr) or plr:GetAttribute("Moving") then return false end
 	return fn(plr, ...)
 end
@@ -468,6 +474,7 @@ local function runNight()
 		State:SetAttribute("Ripe", Farm.dawn())
 		Scavenge.dawn()
 		inNight = false
+		Z.repeated(nil)
 		local w = world()
 		for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr, w) end
 	else

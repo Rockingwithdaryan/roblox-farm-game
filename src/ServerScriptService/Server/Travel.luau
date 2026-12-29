@@ -69,6 +69,15 @@ local function go(list, to: string, leader: number?, world): boolean
 		end)
 	end
 	while left > 0 do task.wait(0.05) end
+	-- someone may have quit while the saves were written. Without the leader there is no farm to ride to
+	local here, led = {}, leader == nil
+	for _, plr in list do if plr.Parent then table.insert(here, plr) led = led or plr.UserId == leader end end
+	list = here
+	if #list == 0 then return false end
+	if not led then
+		for _, plr in list do Data.stayed(plr) Data.toast(plr, "The leader left, so the bus waits. Form a new group", "bad") end
+		return false
+	end
 	if failed then
 		for _, plr in list do
 			Data.stayed(plr)

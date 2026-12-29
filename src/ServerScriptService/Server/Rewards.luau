@@ -151,6 +151,11 @@ end
 
 -- A crate left on the ground. As soon as one player touches it, everyone in the server gets one. If nobody does, it is collected for them.
 local WAITS = 20
+local lying = {} -- the crates nobody has picked up yet
+-- someone who leaves takes their share along
+function R.leave(plr)
+	for _, id in lying do Data.give(plr, "crate_" .. id, 1) end
+end
 local drops = Instance.new("Folder")
 drops.Name = "Drops"
 drops.Parent = workspace
@@ -159,6 +164,7 @@ function R.drop(pos: Vector3, id: string)
 	m:PivotTo(CFrame.new(pos) * CFrame.Angles(0, math.random() * 6, 0))
 	m:SetAttribute("Crate", id)
 	m.Parent = drops
+	lying[m] = id
 	Net.Fx:FireAllClients("Drop", pos, id)
 	task.spawn(function()
 		local finder
@@ -169,6 +175,7 @@ function R.drop(pos: Vector3, id: string)
 			end
 			if finder then break end
 		end
+		lying[m] = nil
 		for _, plr in Players:GetPlayers() do
 			Data.give(plr, "crate_" .. id, 1)
 			Net.Push:FireClient(plr, "Gain", "crate_" .. id, 1, pos + Vector3.new(0, 4, 0))
@@ -243,11 +250,14 @@ function calls.job(plr, i)
 end
 function R.newDay(plr)
 	local p, day = Data.get(plr), State:GetAttribute("Day")
-	if not p or p.jobs.day == day then return end
+	if not p then return end
+	-- jobs last until this player's own next morning, whichever farm they visit
+	if p.jobs.dawn == nil and p.jobs.day == day then p.jobs.dawn = p.dawns end
+	if p.jobs.dawn == p.dawns then return end
 	local pool = {}
 	for i, g in Q.Jobs do if day >= (g.from or 1) then table.insert(pool, i) end end
 	rng:Shuffle(pool)
-	p.jobs = { day = day, list = {} }
+	p.jobs = { day = day, dawn = p.dawns, list = {} }
 	for i = 1, 3 do p.jobs.list[i] = { pool[i], 0, false } end
 	Data.touch(plr)
 end

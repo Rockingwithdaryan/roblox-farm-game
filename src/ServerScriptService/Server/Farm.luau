@@ -460,6 +460,7 @@ function Farm.import(w)
 			p.state, p.crop, p.stage, p.grow, p.wet = "tilled", s[1] ~= "" and s[1] or nil, s[2], s[3], s[4]
 			p.quick = s[5] or nil
 			p.warm, p.twice = s[6] or nil, s[7] or nil
+			if p.warm and not p.twice then p.wet = false end -- dried by the heat, and still waiting for its second watering
 			-- growing times have changed since: keep how grown it looks, and let it finish on the new times. Ripe stays ripe
 			if p.crop and not p.quick and w.byDay ~= 2 then p.grow = p.stage / 3 * C.Crops[p.crop].days end
 			drawPlant(p)

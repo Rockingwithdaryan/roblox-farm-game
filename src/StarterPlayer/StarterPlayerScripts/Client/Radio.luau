@@ -66,7 +66,7 @@ function R.notice()
 			make("TextLabel", { Position = UDim2.fromOffset(30, 1), Size = UDim2.new(1, -30, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Text = q.k == "event" and q.h .. ". " .. q.t or q.k == "night" and q.h .. (q.hard and "!" or "") or q.t, TextSize = 15, TextWrapped = true, TextColor3 = color(q):Lerp(col.text, 0.45), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Outline = 1.5, ZIndex = 22, Parent = r })
 		end
 	end
-	make("TextLabel", { LayoutOrder = 99, Size = UDim2.new(1, 0, 0, 18), Text = UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap for more" or "Press Y for more", TextSize = 14, TextColor3 = col.dim, TextXAlignment = Enum.TextXAlignment.Left, Outline = 1.5, ZIndex = 22, Parent = inside })
+	make("TextLabel", { LayoutOrder = 99, Size = UDim2.new(1, 0, 0, 18), Text = UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap for more" or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "More at the radio on your porch" or "Press Y for more", TextSize = 14, TextColor3 = col.dim, TextXAlignment = Enum.TextXAlignment.Left, Outline = 1.5, ZIndex = 22, Parent = inside })
 	local t = UIS.PreferredInput == Enum.PreferredInput.Touch
 	size.Scale = t and 1.3 or 1
 	shown += 1
@@ -75,8 +75,13 @@ function R.notice()
 	card.Visible = true
 	Kit.tween(card, 0.5, { Position = UDim2.new(1, -12, 0, t and 80 or 118) }, Enum.EasingStyle.Back)
 	Kit.sound("static")
-	task.delay(18, function()
-		if shown ~= mine then return end
+	task.spawn(function()
+		local till = os.clock() + 18
+		while os.clock() < till do
+			task.wait(0.1)
+			if shown ~= mine then return end
+			if Menus.open() or Hud.busy or Kit.gui:GetAttribute("Building") then return R.hide() end -- never over a page
+		end
 		Kit.tween(card, 0.4, { Position = UDim2.new(1, 340, 0, card.Position.Y.Offset) }).Completed:Wait()
 		if shown == mine then card.Visible = false end
 	end)
@@ -88,7 +93,7 @@ function R.dawn()
 	local mine = shown
 	-- after the banners of the morning
 	task.delay(5.5, function()
-		while (Hud.busy or Hud.newsUp or Menus.open()) and shown == mine do task.wait(0.5) end
+		while (Hud.busy or Hud.newsUp or Menus.open() or Kit.gui:GetAttribute("Building")) and shown == mine do task.wait(0.5) end
 		if shown == mine and not Kit.night() and not Hud.tutor then R.notice() end
 	end)
 end
@@ -103,7 +108,7 @@ local function about(id: string): string
 	local seed = id:match("^seed_(.+)")
 	if seed then return C.Crops[seed].days .. " watered nights to grow. Sells for " .. C.Crops[seed].sell .. " coins each" end
 	if id == "scrap" then return "For projects in your workshop" end
-	if id == "sunstone" then return "For weapon upgrades at Bram's forge" end
+	if id == "sunstone" then return "A gift Bram and Elder Sorrel love. Sells for " .. C.Forage.sunstone.sell .. " coins" end
 	return "Fills up the guns you carry"
 end
 function Menus.trader()
@@ -124,9 +129,9 @@ function Menus.trader()
 end
 
 -- packing up a turret that was upgraded asks first
-function Menus.packUp(model, name: string, lost: number)
-	Menus.show("pack", "Pack up " .. name .. "?", "You get the turret back, but not its upgrades.", function()
-		Menus.row("icon_turret", "Pack it up", "It goes back to its first level. The upgrades cost " .. lost .. " coins and crops, and they are lost", {
+function Menus.packUp(model, name: string, lost: number, mixed: boolean?)
+	Menus.show("pack", "Pack up " .. name .. "?", mixed and "The turret comes back at its first level." or "It is taken apart into crops.", function()
+		Menus.row("icon_turret", "Pack it up", "Most of the crops come back. The " .. lost .. " coins spent on upgrades do not", {
 			{ text = "Pack up", w = 130, color = col.berry, fn = function()
 				local ok, why = Kit.call("turret", model, "pack", true)
 				if why then Hud.toast(why, ok and "good" or "bad") end

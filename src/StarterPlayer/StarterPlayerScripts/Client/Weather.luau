@@ -105,7 +105,7 @@ function W.start()
 			local hit = workspace:Raycast(cam.Position, V(0, 70, 0), cover)
 			roofed = hit ~= nil and not hit.Instance:FindFirstAncestor("HeartTree")
 			if was ~= shelter and DAY[id] and DAY[id].zoned then W.changed() end
-			local share = G.lowParticles and 0.22 or 1
+			local share = (G.lowParticles and 0.22 or 1) * G.detail -- falls by itself on a slow device
 			if RATE[id] then
 				rain.Rate = RATE[id] * share
 				rain.Color = ColorSequence.new(id == "toxic" and rgb(160, 230, 70) or rgb(170, 200, 230))

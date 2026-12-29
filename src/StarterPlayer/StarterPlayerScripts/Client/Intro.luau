@@ -115,6 +115,7 @@ local function say(text: string, button: string?)
 	portrait()
 	talkN += 1
 	local mine = talkN
+	text = Kit.say(text)
 	said.Text, said.MaxVisibleGraphemes = text, 0
 	nextL.Text = button or "Got it"
 	showing = true
@@ -127,6 +128,12 @@ local function say(text: string, button: string?)
 		end
 	end)
 end
+-- with a controller the button has to be picked before it can be pressed
+local GuiService = game:GetService("GuiService")
+local function reach(b) if UIS.PreferredInput == Enum.PreferredInput.Gamepad then GuiService.SelectedObject = b end end
+card:GetPropertyChangedSignal("Visible"):Connect(function()
+	if card.Visible then reach(nextB) elseif GuiService.SelectedObject == nextB then GuiService.SelectedObject = nil end
+end)
 local function hush() showing = false talkN += 1 end
 
 -- THE TRAIL: a glowing line along the ground and an arrow over the place to go ---------------
@@ -218,6 +225,7 @@ local function cards(headline: string, sub: string, list, rest: string, restColo
 	Hud.busy = true
 	Hud.cover(true)
 	Kit.sound("coin", nil, 0.8)
+	reach(back:FindFirstChild(list[1].id or "rest", true) or done)
 	if not picked then event.Event:Wait() end
 	stop:Disconnect()
 	Hud.busy = false
@@ -539,7 +547,7 @@ task.spawn(function()
 				text = make("TextLabel", { Size = U(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextSize = 18, TextColor3 = col.pen, Parent = plate })
 				make("UIScale", { Name = "Pop", Parent = plate })
 			end
-			bubble.Adornee, text.Text, bubble.Enabled = root, last, true
+			bubble.Adornee, text.Text, bubble.Enabled = root, Kit.say(last), true
 			local pop = text.Parent.Pop
 			pop.Scale = 0.3
 			Kit.tween(pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)

@@ -167,9 +167,13 @@ function M.start()
 	Fx.on.Airdrop = M.airdrop
 	Fx.on.Bolt = M.bolt
 	for _, name in { "Event", "Radio" } do
-		local f = workspace:WaitForChild(name)
-		f.DescendantAdded:Connect(function(d) task.defer(learn, d) end)
-		for _, d in f:GetDescendants() do task.spawn(learn, d) end
+		-- the depot has neither, and nothing that starts after this may wait for them
+		task.spawn(function()
+			local f = workspace:WaitForChild(name, 1e6)
+			if not f then return end
+			f.DescendantAdded:Connect(function(d) task.defer(learn, d) end)
+			for _, d in f:GetDescendants() do task.spawn(learn, d) end
+		end)
 	end
 	task.spawn(function()
 		while true do

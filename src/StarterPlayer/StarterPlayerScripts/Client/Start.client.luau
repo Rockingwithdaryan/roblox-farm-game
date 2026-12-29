@@ -207,10 +207,8 @@ Rewards.start()
 Rewards.refresh()
 Barrier.start()
 require(Client:WaitForChild("Spots")).start()
-require(Client:WaitForChild("Caches")).start()
-Scavenge.start()
-require(Client:WaitForChild("EventFx")).start()
-require(Client:WaitForChild("Life")).start()
+-- on their own, so none of them can hold up the title screen and the depot below
+for _, name in { "Caches", "Scavenge", "EventFx", "Life" } do task.spawn(function() require(Client:WaitForChild(name)).start() end) end
 local function hello() task.spawn(function() while not Kit.call("hello") do task.wait(0.5) end end) end
 hello()
 Lobby.arrive()

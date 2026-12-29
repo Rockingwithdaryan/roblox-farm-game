@@ -725,7 +725,7 @@ function Menus.start()
 		local hub, free = Kit.hub(), not Kit.armed()
 		bag.Visible, weapon.Visible = free, free and not hub
 		build.Visible, map.Visible = free and not hub, free and not hub
-		for _, b in extra do b.Visible = free and (hub or b.Name ~= "Shop") end
+		for _, b in extra do b.Visible = free and b.Name ~= (hub and "Radio" or "Shop") end
 		local up, over = 0, 0
 		local most = UIS.PreferredInput == Enum.PreferredInput.Touch and 4 or 99 -- two columns on a phone
 		for _, b in { bag, build, map, weapon, table.unpack(extra) } do

@@ -239,6 +239,7 @@ function R.open(id: string)
 	end
 	local done = Kit.button({ LayoutOrder = 3, Size = UDim2.fromOffset(120, 52), Parent = row }, col.leaf, "Done", 20)
 	done.Activated:Connect(finish)
+	if game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Gamepad then game:GetService("GuiService").SelectedObject = done end
 	Kit.tween(row, 0.45, { Position = U(0.5, 0, 1, -36) }, Enum.EasingStyle.Back)
 end
 
@@ -289,6 +290,7 @@ end
 local chosen
 function Menus.crates()
 	if Menus.open() == "crates" then return Menus.close() end
+	if Menus.talking() or Hud.busy then return end
 	if Kit.night() then return Hud.toast("Crates can be opened by day, after the fight", "bad") end
 	if Kit.night() or opening then return end
 	Menus.crateMenu()
@@ -584,6 +586,7 @@ local function questPage(page)
 end
 function Menus.quests()
 	if Menus.open() == "quests" then return Menus.close() end
+	if Menus.talking() or Hud.busy then return end
 	if Kit.night() then return Hud.toast("Quests can be read by day, after the fight", "bad") end
 	if Kit.night() or opening then return end
 	Menus.show("quests", "Quests", "", questPage, V2(900, 556))

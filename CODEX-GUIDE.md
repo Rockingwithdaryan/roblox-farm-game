@@ -68,6 +68,14 @@ Also useful: a yellow generator (5 x 3 x 2.8), a breaker switch board (5 x 7 x 1
 - Everything in the first three places searched and emptied, all three puzzles, refilling after 1 to 4 mornings, buying a field, the map panel, a full game over and the ride back to the depot, an old save keeping its plots, a touch search on a simulated iPhone 14, and two players (own loot, shared puzzle).
 - Not checked: gamepads, real phones, saves in a published game, frame rate on weak devices.
 
+## Checked in play on 2026-12-29, phase 3
+
+- All 12 daytime events and 7 market stories start, all 11 special nights run to dawn (zombies were beaten by a script, so how hard they are for one player is not measured), most kinds of weather, the trader, the evening in Mossbrook, the wildlife.
+- An old save, a day continued, a night restarted, a boss that pays only once, two players, a simulated iPhone 14, title screen to bus ride to farm.
+- Not checked: real phones, an iPad with phase 3, saves in a published game, balance of the hard nights for one person, the controller picks in the tutorial.
+- Known and left alone: gifts and talks with townsfolk count by the farm's day number, so visiting a farm on another day allows another gift. Fixing it needs a rule from the owner.
+- Waiting for the owner: approval and import of the Blender event and wildlife models (`EV_`, `LF_`).
+
 ## Not checked yet
 
 - Beating the two night bosses in their new bodies. The mystery box card after a real spin (it was shown by a test message). Mini bosses walking past turrets.

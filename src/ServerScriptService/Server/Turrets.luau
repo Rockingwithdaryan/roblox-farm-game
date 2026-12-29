@@ -91,7 +91,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, owner: numb
 				-- upgrades are not paid back, so ask first
 				local lost = 0
 				for l = 1, t.level - 1 do local _, c = C.turretUpgrade(def, l) lost += c end
-				Net.Push:FireClient(plr, "AskPack", t.model, def.name .. C.TurretRank[t.level], lost)
+				Net.Push:FireClient(plr, "AskPack", t.model, def.name .. C.TurretRank[t.level], lost, def.mix ~= nil)
 				return false
 			end
 			remove(t)

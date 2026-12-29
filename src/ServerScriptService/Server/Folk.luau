@@ -44,7 +44,11 @@ local function go(p, name: string, at: Vector3, look: Vector3)
 		if ok and path.Status == Enum.PathStatus.Success then
 			p.way, p.step, p.look = {}, 1, look
 			for _, w in path:GetWaypoints() do table.insert(p.way, w.Position) end
-		else p.nextTry = os.clock() + 20 p.goal = nil end
+		else
+			p.nextTry = os.clock() + 20
+			p.goal = nil
+			p.root:SetAttribute("Working", nil)
+		end
 		p.busy = false
 	end)
 end
@@ -141,7 +145,8 @@ function F.tick(dt: number, hour: number)
 			-- pottering about in the shop
 			local goal = (now + #p.id * 7) % 46 > 34 and p.stroll or p.home
 			local to = (goal - at) * V(1, 0, 1)
-			if to.Magnitude > 0.6 then p.root.CFrame = CFrame.lookAlong(at + to.Unit * math.min(5 * dt, to.Magnitude), to.Unit)
+			if to.Magnitude > 24 then -- found no way: stand and wait for the next try instead of walking through walls
+			elseif to.Magnitude > 0.6 then p.root.CFrame = CFrame.lookAlong(at + to.Unit * math.min(5 * dt, to.Magnitude), to.Unit)
 			else p.root.CFrame = CFrame.lookAlong(at, p.face) end
 		elseif p.look then
 			local face = flat(p.look - at)

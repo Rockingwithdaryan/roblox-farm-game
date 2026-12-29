@@ -229,6 +229,7 @@ local function fill(me: Vector3)
 		local at = ground(me, 24, 62, false)
 		if at then add("LF_RAT", { at = at, yaw = rng:NextNumber(0, 6) }) end
 	end
+	if n("LF_VULTURE") == 0 then M.sky = nil end
 	if not storm and n("LF_VULTURE") < 3 * few then
 		for _, q in P.Points do
 			local mid = V(q.x, me.Y + 105, q.z)
@@ -238,7 +239,7 @@ local function fill(me: Vector3)
 				break
 			end
 		end
-	elseif n("LF_VULTURE") == 0 then M.sky = nil end
+	end
 	if not p and not Weather.sheltered(me) then
 		if not storm and n("LF_DEER") < 2 * few then
 			local at = ground(me, 95, 165, true)

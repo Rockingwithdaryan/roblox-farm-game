@@ -8,7 +8,7 @@ local Ledger = require(script.Parent.Ledger)
 local State = RS.State
 local Net = RS.Net
 
-local Z = { alive = {}, count = 0, gates = {}, insta = 0, double = 0, turrets = nil, tide = {}, tally = {}, payRate = 1 }
+local Z = { alive = {}, count = 0, gates = {}, insta = 0, double = 0, turrets = nil, tide = {}, tally = {}, payRate = 1, paid = {} }
 local folder = workspace:WaitForChild("Zombies")
 local nextId = 0
 local rayParams = RaycastParams.new()
@@ -169,6 +169,18 @@ end
 function Z.titan(_z, _now, _people): boolean return false end -- set by Titans
 function Z.refill() end -- set by Combat
 function Z.drop(_pos: Vector3, _crate: string) end -- set by Rewards: leaves a crate for everyone
+-- What this night has paid for already, by kind. A night that is fought again pays only for what is above that.
+local again = {}
+function Z.repeated(paid)
+	Z.paid = type(paid) == "table" and table.clone(paid) or {}
+	again = table.clone(Z.paid)
+end
+local function pays(kind: string): boolean
+	if State:GetAttribute("Phase") ~= "Night" then return true end
+	if (again[kind] or 0) > 0 then again[kind] -= 1 return false end
+	Z.paid[kind] = (Z.paid[kind] or 0) + 1
+	return true
+end
 
 -- SPAWN, DAMAGE, DEATH ---------------------------------------------------------
 -- Makes a zombie anywhere. Z.spawn sends one at a gate, and Roam puts them in the ruins.
@@ -274,9 +286,11 @@ function Z.damage(z, amount: number, plr, opt)
 		end
 	end
 	if z.def.blast then task.delay(0.15, blast, z, plr) end
-	if z.kind == "gilded" then Z.drop(z.pos, "rusty") end
+	if z.kind == "gilded" and pays("gilded") then Z.drop(z.pos, "rusty") end
 	if z.roam then return z.roam(z, plr) end
-	if z.def.mini then
+	if (z.def.mini or z.def.boss) and not pays(z.kind) then
+		Data.toast(nil, z.def.name .. " falls again! You already have the reward for this night", "good")
+	elseif z.def.mini then
 		for _, other in Players:GetPlayers() do Data.give(other, "sunstone", 2) Data.note(other, "boss", z.kind) end
 		Data.toast(nil, z.def.name .. " falls! Everyone found 2 Sunstones", "good")
 		Z.drop(z.pos, "army")

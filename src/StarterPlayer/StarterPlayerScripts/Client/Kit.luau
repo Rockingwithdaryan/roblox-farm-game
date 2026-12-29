@@ -182,7 +182,7 @@ end
 local TAPS = {
 	{ "By day press I, then double click it", "By day tap Inventory, then tap it twice" }, { "[Pp]ress K for your crates", "tap Crates" }, { "Press K to open it", "Tap Crates to open it" }, { " %(press J%)", " (tap Quests)" },
 	{ "Press I for", "Tap Inventory for" }, { "Press M for", "Tap Map for" }, { "Press B to build", "Tap Build" }, 
-	{ "Press 1, 2, 3 or Q to switch", "Tap one to switch" }, { "Hold E here", "Hold the button here" }, { "Hold E by", "Hold the button by" }, { "Hold E at", "Hold the button at" }, { "Hold E to", "Hold the button to" }, { " %(%u%)", "" }, { "Click", "Tap" }, { "click", "tap" },
+	{ "Press 1, 2, 3 or Q to switch", "Tap one to switch" }, { "[Pp]ress E to place it", "tap Place it" }, { "hold E at", "hold the button at" }, { "Hold E here", "Hold the button here" }, { "Hold E by", "Hold the button by" }, { "Hold E at", "Hold the button at" }, { "Hold E to", "Hold the button to" }, { " %(%u%)", "" }, { "Click", "Tap" }, { "click", "tap" },
 }
 function Kit.say(text: string): string
 	if UIS.PreferredInput ~= Enum.PreferredInput.Touch then return text end

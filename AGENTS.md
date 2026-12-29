@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-29 (Claude)
 
-The place saved on Roblox is version 152 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 175 or later. **Do not publish versions 167 to 171: the depot does not start in them.** 175 has the whole of phase 3, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -125,6 +125,24 @@ On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old m
 - There is no healing item, so medical cabinets give Bandages: full health and 20 more until morning.
 - `Server.Ledger` also counts searches, puzzles, time in each place and daytime knockouts.
 - Roblox's prompts don't show in screenshots. With Studio minimized, prompts stop reacting to test scripts.
+
+## The living world: radio, events, weather (phase 3 of the owner's design guide, 2026-12-29)
+
+- `Shared.Events` lists everything the morning radio can say: rarities (whole numbers that add up to 100), the 12 daytime events, the weather and the market news. `Server.Events` rolls and runs them. Special nights are still `Config.Events`. **The radio must warn of a hard night that same morning.**
+- To add a daytime event: a row in `E.Day`, its name in `E.DayOrder`, and `kinds.<name>` in `Server.Events` with `where` and `begin`. Pay through `claim`, so nobody is paid twice, also after visiting another farm (`profile.evt`, `profile.evtOld`). Keep its state in `live.today`, which is saved with the day.
+- Rules in the roll: nothing on day 1, no event twice in a row, one event a day, and never two `hard` things together or on a boss night.
+- `Client.Radio` is the notice, the radio page (Y, or the radio on the farmhouse porch), the trader page and the pack-up question. `Client.EventFx` draws the plane, the smoke and glints. `Client.Weather` draws the weather. `Client.Life` is the wildlife, tumbleweeds and the sound of each place. `Server.Folk` walks the townsfolk through their day (noon at the red stall, fires on the square from 5 PM). `Roam` sets the scenes of zombies in the ruins.
+- Models named `EV_` (events) and `LF_` (wildlife) in `Assets` replace the stand-ins. Blender versions are made but the owner has not approved or imported them yet. Until then the code uses simple shapes.
+- The Hacks panel has "Events and weather", which starts any of them (Studio only).
+
+- **Test the depot too, not only the farm.** `Client.Start` runs in both. Anything it starts that waits for a farm-only object (`workspace.Event`, `workspace.Radio`) must do so in its own thread, or the title screen, the inventory and the bus never start.
+- A controller used in another game on the same PC reaches Studio and opens menus or presses the Hacks buttons during a test. D-pad up is the inventory, so "I was pressed" in the log can also be a controller.
+
+## Saving
+
+- A farm is saved in the middle of the day with its hour, event, order, wrecks and cleared ruins, and goes on from there. Leaving during a night saves it as that night: it starts again at wave one with the tree as hurt as it was, and a boss already beaten pays nothing the second time (`Z.paid`, `Z.repeated`).
+- `Data.held` and `Data.frozen` stop a player from buying or earning while they travel, while they wait for the host, and after the host has left. `world()` in `Main` returns nothing until `started`, so the old save stays as it was. Keep these checks when you change joining or leaving.
+- Turrets remember who placed them and go back to that player. Daily jobs belong to the player's own mornings (`profile.dawns`), not to the farm's day number.
 
 ## Chests in the ruins (2026-12-28)
 
