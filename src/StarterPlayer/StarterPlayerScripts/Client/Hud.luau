@@ -400,10 +400,20 @@ function Hud.fade(hold: number)
 	task.delay(hold, function() Kit.tween(fade, 1.2, { BackgroundTransparency = 1 }) end)
 end
 
+local downAt = -9
 function Hud.hit(head: boolean)
-	hitMark.TextColor3 = head and col.gold or col.text
+	if os.clock() - downAt < 0.2 then return end -- the red mark of a kill stays a moment
+	hitMark.TextColor3, hitMark.TextSize = head and col.gold or col.text, 40
 	hitMark.TextTransparency = 0
 	Kit.tween(hitMark, 0.22, { TextTransparency = 1 })
+end
+-- a zombie this player brought down: a bigger red mark and a short knock, higher for a headshot
+function Hud.down(head: boolean)
+	downAt = os.clock()
+	hitMark.TextColor3, hitMark.TextSize = col.bad, 62
+	hitMark.TextTransparency = 0
+	Kit.tween(hitMark, 0.34, { TextTransparency = 1, TextSize = 40 })
+	Kit.sound("pop", nil, head and 1.5 or 0.8)
 end
 function Hud.hurt()
 	vignette.BackgroundTransparency = 0.6

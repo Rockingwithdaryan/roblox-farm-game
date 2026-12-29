@@ -136,6 +136,7 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	if def.mix then
 		if not Data.take(plr, id, 1) then return false, "You don't have one" end
 		T.add(id, pos, yaw, 1, plr.UserId)
+		Net.Fx:FireAllClients("Planted", Vector3.new(pos.X, C.Ground, pos.Z), id)
 		Ledger.did(plr, "turret", id)
 		Data.note(plr, "turret", id)
 		return true, def.name .. " planted"
@@ -145,6 +146,7 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	Data.take(plr, id, def.need)
 	Ledger.did(plr, "turret", id)
 	T.add(id, pos, yaw, 1, plr.UserId)
+	Net.Fx:FireAllClients("Planted", Vector3.new(pos.X, C.Ground, pos.Z), id)
 	Data.note(plr, "turret", id)
 	return true, def.name .. " planted"
 end

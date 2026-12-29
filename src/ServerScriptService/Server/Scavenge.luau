@@ -66,7 +66,7 @@ function M.search(plr, model: Model)
 	if room and not M.solved[room] then return end -- not through the wall of a locked room
 	p.hunt[key] = p.dawns + k.days
 	local place = model:GetAttribute("Place")
-	local found = S.roll(kind, danger[place], rng)
+	local found = S.roll(kind, danger[place], rng, place)
 	for _, q in found do pay(plr, q[1], q[2]) end
 	Data.touch(plr)
 	Ledger.did(plr, "search")

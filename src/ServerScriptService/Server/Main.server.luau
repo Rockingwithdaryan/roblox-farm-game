@@ -485,7 +485,7 @@ function calls.ready(plr)
 end
 local function arm(on: boolean)
 	for _, plr in Players:GetPlayers() do
-		plr:SetAttribute("Ready", nil)
+		if on then plr:SetAttribute("Ready", nil) end -- only when a wave starts, or a quick press at nightfall would be lost
 		if W.ammo[plr] then
 			if on then W.hold(plr, W.ammo[plr].held) else W.draw(plr, false) end
 		end

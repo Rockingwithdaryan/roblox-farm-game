@@ -132,6 +132,8 @@ local function detail()
 		end
 		table.sort(goods, function(a, b) if seen[a] ~= seen[b] then return seen[a] > seen[b] end return a < b end)
 		chip(16, 162, 200, full > 0 and "icon_scrap" or "icon_check", full > 0 and full .. " of " .. #list .. " left to search" or "All searched for now", full > 0 and col.gold or col.good)
+		local crop = Scav.Crops[m.id]
+		if crop then table.insert(goods, 1, C.Crops[crop[1]].name:lower()) end -- what still grows or lies there
 		local what = table.concat(goods, ", ", 1, math.min(3, #goods))
 		chip(224, 162, 200, "icon_bag", what:sub(1, 1):upper() .. what:sub(2), col.text)
 		local room = Scav.Puzzles[m.id]

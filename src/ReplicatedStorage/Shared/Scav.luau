@@ -76,7 +76,14 @@ S.Puzzles = {
 S.Goods = { tools = "scrap", industrial = "scrap", register = "coins", office = "coins", kitchen = "food", farming = "seeds", medical = "bandages", army = "ammo", lab = "Essence", home = "household things", box = "supplies", pack = "supplies" }
 S.Colors = { Red = Color3.fromRGB(226, 74, 58), Green = Color3.fromRGB(96, 190, 92), Blue = Color3.fromRGB(74, 146, 226) }
 
-function S.roll(kind: string, danger: number?, rng: Random): { { any } }
+-- GROWN CROPS left in some places, for tonight's turrets: { crop, chance with each thing searched, least, most }.
+-- Keep them small. A place gives about 50 to 100 coins' worth in a day, so a field stays the better way to grow.
+S.Crops = {
+	store = { "pumpkin", 0.13, 1, 1 }, station = { "sunflower", 0.2, 1, 1 }, ship = { "chili", 0.25, 1, 2 }, camp = { "cabbage", 0.3, 1, 2 },
+	suburb = { "tomato", 0.3, 1, 3 }, fuel = { "corn", 0.25, 1, 2 }, fair = { "corn", 0.25, 1, 2 }, drivein = { "corn", 0.35, 1, 2 },
+	school = { "carrot", 0.35, 2, 3 }, motel = { "lettuce", 0.35, 1, 2 }, hospital = { "lettuce", 0.3, 1, 2 },
+}
+function S.roll(kind: string, danger: number?, rng: Random, place: string?): { { any } }
 	local k = S.Kinds[kind]
 	local rows = S.Tables[k.loot]
 	local out, at = {}, {}
@@ -97,6 +104,11 @@ function S.roll(kind: string, danger: number?, rng: Random): { { any } }
 				end
 			end
 		end
+	end
+	local crop = place and S.Crops[place]
+	if crop and rng:NextNumber() < crop[2] then
+		local n = rng:NextInteger(crop[3], crop[4])
+		if at[crop[1]] then at[crop[1]][2] += n else table.insert(out, { crop[1], n }) end
 	end
 	return out
 end

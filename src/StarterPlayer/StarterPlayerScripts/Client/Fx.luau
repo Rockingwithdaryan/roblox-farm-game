@@ -176,7 +176,7 @@ local function headOf(model)
 end
 
 local shots = {}
-function shots.dart(from, to, color, def) fly(from, to, (to - from).Magnitude / 160, 0, 0.7, color, function() Fx.burst(to, color, 3, 14, 0.35) end, def and def.rate > 0.3 and (def.shot or def.crop)) Kit.sound("pop", from) end
+function shots.dart(from, to, color, def) fly(from, to, (to - from).Magnitude / 160, 0, 0.7, color, function() Fx.burst(to, color, 3, 14, 0.35) G.hit(to, color, 0.12) end, def and def.rate > 0.3 and (def.shot or def.crop)) Kit.sound("pop", from) end
 function shots.slow(from, to, color, def) for i = -1, 1 do fly(from, to + Vector3.new(i * 3, 0, i * 2), (to - from).Magnitude / 70, 3, 0.9, color, function() Fx.burst(to, color, 4, 18, 0.5) end, i == 0 and (def.shot or def.crop)) end Kit.sound("swing", from) end
 function shots.lob(from, to, color, def) fly(from, to, 0.9, 26, def.shot == "pumpkin" and 3.2 or 2.4, color, function() Fx.boom(to, def.splash, color) end, def.shot or def.crop) Kit.sound("thud", from, 1.4) end
 function shots.burn(from, to, color) fly(from, to, 0.6, 12, 1.8, color, function() Fx.ring(to - Vector3.new(0, 2, 0), 8, color, 1.4) Fx.burst(to, color, 8, 22, 0.6) Kit.sound("water", to) end) Kit.sound("swing", from) end
@@ -301,7 +301,19 @@ function on.Turret(model, id, at)
 	if h then h.goal, h.kick = math.atan2(-to.X, -to.Z), 1 end
 	local def = C.turret(id)
 	if def.mode ~= "slam" then from += (to * Vector3.new(1, 0, 1)).Unit * size.Z * 0.45 end
-	shots[def.mode](from, at, def.glow or C.Crops[def.crop].color, def)
+	local color = def.glow or C.Crops[def.crop].color
+	if def.mode ~= "slam" and def.mode ~= "cone" then G.flash(from, color, def.mode == "beam" and 2.6 or 1.7, 0.09) end
+	shots[def.mode](from, at, color, def)
+end
+-- a new turret lands with a thump and a ring of dust
+function on.Planted(pos, id)
+	local def = C.turret(id)
+	if not def then return end
+	local color = def.glow or C.Crops[def.crop].color
+	Fx.ring(pos + Vector3.new(0, 0.5, 0), 8, color, 0.5)
+	Fx.burst(pos + Vector3.new(0, 1, 0), color, 8, 20, 0.45)
+	G.emit(pos + Vector3.new(0, 0.6, 0), 12, { tex = "smoke", color = rgb(150, 128, 104), solid = true, size = { 1.2, 4 }, speed = { 6, 12 }, spread = 80, life = { 0.35, 0.7 } })
+	Kit.sound("thud", pos, 0.6)
 end
 function on.Boom(pos, r, color) Fx.boom(pos, r, color) end
 function on.Plank(pos) Fx.burst(pos, rgb(160, 110, 70), 10, 26, 1) Kit.sound("thud", pos) end

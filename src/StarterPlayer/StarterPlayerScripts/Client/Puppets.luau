@@ -229,6 +229,15 @@ local function addZombie(root)
 			Glow.blood(z.cf.Position + Vector3.new(0, rig.size.Y * 0.55, 0), out.Unit, 1)
 		end
 	end)
+	-- frost, poison or roots, so players can see what their turrets do to it
+	local worn
+	local function mood()
+		local m = root:GetAttribute("Mood")
+		if worn then worn.Enabled = false game:GetService("Debris"):AddItem(worn, 1) worn = nil end
+		if m and not z.died then worn = Glow.wear(rig.parts[1], m == "s" and Color3.fromRGB(120, 205, 255) or m == "b" and Color3.fromRGB(170, 235, 70) or Color3.fromRGB(190, 130, 70), 9, 0.9) end
+	end
+	root:GetAttributeChangedSignal("Mood"):Connect(mood)
+	mood()
 	root:GetAttributeChangedSignal("Swing"):Connect(function()
 		z.swing = os.clock()
 		if look == "giant" then
@@ -253,6 +262,7 @@ local function addZombie(root)
 	end)
 	root:GetAttributeChangedSignal("Dead"):Connect(function()
 		z.died = os.clock()
+		if worn then worn.Enabled = false end
 		if ruin then ruin:Destroy() z.ruin = nil end
 		z.swallowed = root:GetAttribute("SwallowedAt")
 		bar.Enabled = false

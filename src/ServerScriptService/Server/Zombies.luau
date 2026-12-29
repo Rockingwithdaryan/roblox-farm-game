@@ -263,6 +263,7 @@ function Z.damage(z, amount: number, plr, opt)
 	z.root:SetAttribute("Dead", true)
 	game:GetService("Debris"):AddItem(z.root, 2.5)
 	if plr and plr.Parent then
+		Net.Push:FireClient(plr, "Down", opt.head == true)
 		local p = Data.get(plr)
 		if p then
 			p.kills += 1
@@ -397,6 +398,9 @@ end
 local function think(z, dt, now, people)
 	if not z.gate then return end -- not one of the night's own
 	local def = z.def
+	-- what a turret or weapon is doing to it, so every player can see it: r held, b burning or poisoned, s slowed
+	local mood = now < (z.rootUntil or 0) and "r" or z.burnUntil > now and "b" or z.slowUntil > now and z.slow < 1 and "s" or nil
+	if mood ~= z.mood then z.mood = mood z.root:SetAttribute("Mood", mood) end
 	if z.burnUntil > now then Z.damage(z, z.burn * dt, not z.burnBy and z.burnFrom or nil, { dot = true, turret = z.burnBy }) if z.dead then return end end
 	-- thrown, pushed or crowded into the tree's planter: back out to where it can be shot
 	local out = flat(z.pos)

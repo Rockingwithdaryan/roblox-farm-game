@@ -81,6 +81,7 @@ function push.TreeAlarm(side)
 end
 function push.Open(name) Menus[name]() end
 function push.Talk(id, line) Menus.talk(id, line) end
+function push.Down(head) if Kit.armed() then Hud.down(head) end end
 local chain, chainAt = 0, 0
 function push.Coins(n)
 	if os.clock() - chainAt > 1.5 then chain = 0 end
