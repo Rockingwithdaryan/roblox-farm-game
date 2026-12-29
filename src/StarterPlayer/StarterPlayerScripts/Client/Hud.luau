@@ -150,7 +150,7 @@ local seedName = make("TextLabel", { AnchorPoint = V2(0.5, 1), Position = U(0.5,
 local arms = group({ AnchorPoint = V2(0, 1), Position = U(0, 14, 1, -52), Size = px(400, 60), Visible = false })
 local gunName = make("TextLabel", { Position = px(2, -20), Size = px(300, 18), Font = Kit.head, TextSize = 15, TextXAlignment = LEFT, Outline = 2, Parent = arms })
 local armSlots, armCount = {}, ""
-local armHint = make("TextLabel", { Position = px(2, -42), Size = px(360, 20), Font = Kit.head, TextSize = 15, TextColor3 = col.gold, Text = "Your weapons. Press 1, 2, 3 or Q to switch", TextXAlignment = LEFT, Outline = 2, Visible = false, Parent = arms })
+local armHint = make("TextLabel", { Position = px(2, -42), Size = px(460, 20), Font = Kit.head, TextSize = 15, TextColor3 = col.gold, Text = "Press 1, 2, 3 or Q to switch. Hold Ctrl to free the mouse", TextXAlignment = LEFT, Outline = 2, Visible = false, Parent = arms })
 function Hud.equip(_id: string) end -- set by Start
 local function place()
 	local owned = C.arsenal(Kit.profile)
@@ -326,6 +326,49 @@ function Hud.nextWave(_w: number, _total: number, kinds, head: string, hold: num
 	task.delay(hold or 16, function() if comingId == mine then coming.Visible = false end end)
 end
 
+-- BUILDING TIME: the clock and the Ready button, in the middle under the compass
+local plan = group({ AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 112), Size = px(440, 56), Visible = false, ZIndex = 8 }, 1.2)
+Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = plan }, 0.42)
+local planTime = make("TextLabel", { Position = px(16, 4), Size = px(82, 48), Font = Kit.head, TextSize = 31, TextColor3 = col.gold, TextXAlignment = LEFT, Outline = 2, ZIndex = 9, Parent = plan })
+local planText = make("TextLabel", { Position = px(100, 6), Size = px(186, 22), Font = Kit.head, TextSize = 17, Text = "Build your defenses", TextXAlignment = LEFT, Outline = 1.5, ZIndex = 9, Parent = plan })
+local planSub = make("TextLabel", { Position = px(100, 28), Size = px(186, 18), TextSize = 14, TextColor3 = col.dim, TextXAlignment = LEFT, ZIndex = 9, Parent = plan })
+local readyB, readyText = Kit.button({ AnchorPoint = V2(1, 0.5), Position = U(1, -8, 0.5, 0), Size = px(136, 42), ZIndex = 9, Parent = plan }, col.leaf, "Ready", 19)
+local asking = false
+local function ready()
+	if asking or not State:GetAttribute("Building") or not Kit.night() then return end
+	asking = true
+	Kit.sound("click")
+	pcall(Kit.call, "ready")
+	asking = false
+end
+readyB.Activated:Connect(ready)
+UIS.InputBegan:Connect(function(i, used) if not used and (i.KeyCode == Enum.KeyCode.H or i.KeyCode == Enum.KeyCode.ButtonSelect) then ready() end end)
+local beat = -1
+RunService.Heartbeat:Connect(function()
+	local ends = State:GetAttribute("BuildEnds")
+	local on = Kit.night() and State:GetAttribute("Building") == true and ends ~= nil and not Hud.busy
+	if plan.Visible ~= on then
+		plan.Visible = on
+		toasts.Position = U(0.5, 0, 0, (Hud.low or 132) + (on and 68 or 0))
+	end
+	if not on then return end
+	-- on a phone the build panel covers the right half, so the clock moves to the left
+	local aside = touch() and Kit.gui:GetAttribute("Building")
+	plan.AnchorPoint = V2(aside and 0 or 0.5, 0)
+	plan.Position = aside and U(0, 12, 0, 148) or U(0.5, 0, 0, (Hud.low or 132) + 2)
+	local left = math.max(0, math.ceil(ends - workspace:GetServerTimeNow()))
+	planTime.Text = string.format("%d:%02d", left // 60, left % 60)
+	planTime.TextColor3 = left <= 10 and col.bad or col.gold
+	if left ~= beat and left <= 5 and left > 0 then Kit.sound("click", nil, 1.5) end
+	beat = left
+	local n, all, mine = 0, 0, Kit.player:GetAttribute("Ready") == true
+	for _, p in game:GetService("Players"):GetPlayers() do all += 1 if p:GetAttribute("Ready") then n += 1 end end
+	local wave = (State:GetAttribute("Wave") or 0) + 1
+	waveLeft.Text = "Wave " .. wave .. " in " .. planTime.Text -- also seen while a menu covers the middle
+	planSub.Text = all > 1 and n .. " of " .. all .. " ready for wave " .. wave or "Wave " .. wave .. " comes next"
+	readyText.Text = mine and "Not yet" or touch() and "Ready" or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "Ready (Select)" or "Ready (H)"
+end)
+
 -- THE TREE IS BEING HIT: a red plate under the compass for as long as it goes on
 local alarm = make("Frame", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 110), Size = px(410, 46), BackgroundColor3 = rgb(150, 26, 20), BackgroundTransparency = 0.08, Round = 12, Line = rgb(255, 190, 120), Visible = false, ZIndex = 42, Parent = gui })
 Kit.picture("icon_tree", { Position = px(8, 5), Size = px(36, 36), ZIndex = 43, Parent = alarm })
@@ -400,9 +443,9 @@ local function goals()
 	if not p then return end
 	if Kit.hub() then goalBox.Visible = false return end
 	if State:GetAttribute("Phase") == "Night" then
-		goal.Text = State:GetAttribute("Day") <= 2 and Kit.say("Protect the Heart Tree. Hold E at a broken gate to repair it, and aim for the head.") or ""
+		goal.Text = State:GetAttribute("Building") and "Place, mix and upgrade turrets. They are locked once the wave starts. Press Ready when you are done" or State:GetAttribute("Day") <= 2 and Kit.say("Protect the Heart Tree. Hold E at a broken gate to repair it, and aim for the head.") or ""
 		goalBox.Visible = goal.Text ~= ""
-		goalHead.Text, goal.Visible, checks.Visible = "Survive", true, false
+		goalHead.Text, goal.Visible, checks.Visible = State:GetAttribute("Building") and "Get ready" or "Survive", true, false
 		return
 	end
 	goal.Visible, checks.Visible = not Hud.tutor, Hud.tutor ~= nil
@@ -445,7 +488,7 @@ end
 function Hud.goals()
 	goals()
 	-- while building, the number keys pick turrets, so the seeds step aside
-	seeds.Visible = not covered and not Kit.armed() and not Kit.hub() and not Kit.gui:GetAttribute("Building")
+	seeds.Visible = not covered and not Kit.armed() and not Kit.night() and not Kit.hub() and not Kit.gui:GetAttribute("Building")
 	-- a phone has no room to keep it up: it shows for a few seconds whenever it changes. Distances change all the time and don't count
 	local key = goalHead.Text .. checked .. goal.Text:gsub("%S+ %d+m", "")
 	if key ~= wrote then
@@ -468,7 +511,7 @@ end)
 function Hud.cover(on: boolean)
 	on = on or Hud.busy == true -- a crate is being opened
 	covered = on
-	local shown = not on and not Kit.armed() and not Kit.hub()
+	local shown = not on and not Kit.armed() and not Kit.night() and not Kit.hub()
 	seeds.Visible = shown
 	banner.Visible, under.Visible = not on, not on
 	if newsCard then newsCard.Visible = not on or Kit.night() end -- it doesn't lie over an open page
@@ -504,7 +547,7 @@ local function phase()
 	ammo.Visible, cross.Visible, waveGroup.Visible = armed, armed, night
 	drawArms()
 	-- weapons cannot be put away at night, so the prompt is for the day only
-	away.Visible = Kit.drawn and not night
+	away.Visible = Kit.drawn
 	Hud.goals()
 end
 
@@ -638,8 +681,9 @@ function Hud.start()
 		treeLabel.TextColor3 = full and col.gold or col.text
 		if night then
 			local w = State:GetAttribute("Wave") or 0
-			waveText.Text = w == 0 and "Get ready" or "Wave " .. w .. " of " .. waves
-			waveLeft.Text = w == 0 and "They are coming" or math.max(0, State:GetAttribute("Left") or 0) .. " left  \u{00B7}  " .. (State:GetAttribute("Lanes") or "")
+			local rest = State:GetAttribute("Building") == true
+			waveText.Text = rest and (w == 0 and "Night begins" or "Wave " .. w .. " cleared") or w == 0 and "Get ready" or "Wave " .. w .. " of " .. waves
+			waveLeft.Text = rest and waves - w .. (waves - w == 1 and " wave to go" or " waves to go") or w == 0 and "They are coming" or math.max(0, State:GetAttribute("Left") or 0) .. " left  \u{00B7}  " .. (State:GetAttribute("Lanes") or "")
 			waveGroup.Size = px(math.max(150, 66 + math.max(waveText.TextBounds.X, waveLeft.TextBounds.X) / math.max(0.1, waveText.AbsoluteSize.Y / 20)), 48)
 		end
 		Hud.goals()

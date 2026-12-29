@@ -187,7 +187,7 @@ end)
 local DAY = {
 	{ name = "Farm", art = "pic_plant", color = col.leaf, text = "Plant seeds and water them. They grow overnight. Sell the harvest, or build turrets with it." },
 	{ name = "Explore", art = "pic_explore", color = col.honey, text = "Ruined places all around hold a stash of loot, a letter and scrap. Visit the town too." },
-	{ name = "Get ready", art = "pic_home", color = col.sky, text = "Place turrets in the arena. Done early? Sleep in your house to skip to night." },
+	{ name = "Get ready", art = "pic_home", color = col.sky, text = "At 9 PM you get two minutes to place turrets. Done early? Sleep in your house to skip to night." },
 	{ name = "Survive", art = "pic_turret", color = col.berry, text = "Keep the Heart Tree standing until dawn. Then you wake up back on the farm." },
 }
 local WAYS = {
@@ -376,26 +376,33 @@ local function lesson(at: number)
 		end, function() return count("sell", base) > 0 or #Menus.goods() == 0 end) then return end
 		Hud.sold = true
 	end
-	local function rare(): number
-		local n = 0
-		for _, id in C.CropOrder do n += Kit.count("rare_" .. id) end
-		return n
+	-- can some pair of crops be mixed with what the player has?
+	local function able(): boolean
+		for _, a in C.CropOrder do
+			for _, b in C.CropOrder do
+				if a ~= b then
+					local x, y, coins = C.mixCost(a, b)
+					if Kit.count(a) >= x and Kit.count(b) >= y and Kit.profile.coins >= coins then return true end
+				end
+			end
+		end
+		return false
 	end
 	if at < 5 and saves then
 		-- the gift arrives a moment after the step is saved
 		local t = os.clock()
-		while rare() < 2 and os.clock() - t < 5 do task.wait(0.1) end
+		while Kit.count("rare_lettuce") < 1 and os.clock() - t < 5 do task.wait(0.1) end
 	end
 	local planted = table.clone(Hud.steps)
-	if rare() >= 2 then
+	if able() then
 		local base = table.clone(Hud.steps)
-		say((at < 5 and saves and "I have a gift for you: two jars of Essence! " or "You are carrying jars of Essence! ") .. "They turn up now and then when you harvest. You can't plant them. Mix two in the cauldron to make a special turret.")
+		say((at < 5 and saves and "I have a gift for you: carrots, cabbages and a jar of Essence! " or "") .. "Mix two different crops in the cauldron to make a new turret. The first is its body, the second is what it shoots. An Essence is a rare extra for one more ability.")
 		if not untilDone(function()
 			lead(Menus.open() == nil and MIXER or nil, "Cauldron")
-			return { "Mix two Essences", { "Walk to the cauldron", near(MIXER, 16) or count("mix", base) > 0 }, { "Pick a turret and a bonus, then mix", count("mix", base) > 0 } }
-		end, function() return count("mix", base) > 0 or rare() < 2 end) then return end
+			return { "Mix two crops", { "Walk to the cauldron", near(MIXER, 16) or count("mix", base) > 0 }, { "Pick a body and a shot, then mix", count("mix", base) > 0 } }
+		end, function() return count("mix", base) > 0 or not able() end) then return end
 		lead(nil)
-		while Menus.talking() and not over() do task.wait(0.2) end -- let the wheel finish
+		while Menus.open() and not over() do task.wait(0.2) end -- let them read what they made
 		if over() then return end
 	end
 	local function mixed(): boolean
@@ -410,7 +417,7 @@ local function lesson(at: number)
 			local done = count("place_turret", planted) > 0
 			return { "Plant a turret", { "Go to the arena", there or done }, { TOUCH() and "Tap Build and pick a turret" or "Press B and pick a turret", Day.placing() or done }, { "Place it near a gate", done } }
 		end, function() return count("place_turret", planted) > 0 end) then return end
-		say("That one is on guard now! Turrets are how you win here. There are four gates, so keep adding more behind each one. Every zombie they stop pays you coins too.", "Next")
+		say("That one is on guard now! Turrets are how you win here. You don't have to finish by day: each night gives you two minutes to build before the zombies come. Every zombie they stop pays you coins too.", "Next")
 		press()
 		if over() then return end
 	end
@@ -466,13 +473,12 @@ local function lesson(at: number)
 				return { "Build a turret", { "Have 4 carrots", have }, { UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap Build and pick a turret" or "Press B and pick a turret", carrying or count("place_turret", base) > 0 }, { "Place it in the arena", count("place_turret", base) > 0 } }
 			end, function() return count("place_turret", base) > 0 end)
 		else
-			say("The cauldron takes two Essences. The first decides which turret you get, the second adds a bonus to its shots, and the wheel picks how strong it is. You always see the real odds first.")
+			say("The cauldron takes two different crops. The first is the turret's body, the second is what it shoots. You see what you get before you pay. Got an Essence? Add it for one more ability.")
 			ok = untilDone(function()
 				lead(Menus.open() == nil and MIXER or nil, "Cauldron")
-				return { "Mix two Essences", { "Walk to the cauldron", near(MIXER, 16) or count("mix", base) > 0 }, { "Pick a turret and a bonus", count("mix", base) > 0 } }
+				return { "Mix two crops", { "Walk to the cauldron", near(MIXER, 16) or count("mix", base) > 0 }, { "Pick a body and a shot", count("mix", base) > 0 } }
 			end, function() return count("mix", base) > 0 end)
-			-- let the wheel finish
-			if ok then lead(nil) while Menus.talking() and not over() do task.wait(0.2) end while Day.placing() and not over() do task.wait(0.2) end end
+			if ok then lead(nil) while Menus.open() and not over() do task.wait(0.2) end while Day.placing() and not over() do task.wait(0.2) end end
 		end
 		if not ok then return end
 		did[way] = true
@@ -482,10 +488,10 @@ local function lesson(at: number)
 	part(6)
 	lead(nil)
 	Hud.checklist({ "Before nightfall", { "Listen to Juniper", false } })
-	say("Now the important part. At 9 PM everyone is taken to the arena. Zombies come through the four gates to destroy the Heart Tree. If it dies, it is game over. Stop them until dawn, and aim for the head!", "Next")
+	say("Now the important part. At 9 PM everyone is taken to the arena, and you get two minutes to place turrets. Then zombies come through the four gates to destroy the Heart Tree. If it dies, it is game over. Stop them until dawn, and aim for the head!", "Next")
 	press()
 	if over() then return end
-	say("Your weapons are at the bottom left. Gates have planks: hold E at a broken one to nail them back. Glowing orbs help you, so grab them. And when the tree is full of sunlight, touch it to release a Sunburst that burns every zombie.", "Next")
+	say("After each wave you get 30 seconds to build again. During a wave turrets are locked and you fight in first person: hold Ctrl to free the mouse. Gates have planks: hold E at a broken one to nail them back. Glowing orbs help you, so grab them. And when the tree is full of sunlight, touch it to release a Sunburst that burns every zombie.", "Next")
 	press()
 	if over() then return end
 	say("Done before dark? The bed in your house skips the rest of the day, straight to the fight. The earlier you sleep, the more coins and damage you get. Water your crops first!", "Next")

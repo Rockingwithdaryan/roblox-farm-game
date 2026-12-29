@@ -10,6 +10,7 @@ function Look.key(id: string): string
 	local special = d.mix and C.bloom(id)
 	if special and RS.Assets:FindFirstChild(special[1]) then return special[1] end
 	local rare = "TR_" .. d.crop:upper()
+	if d.shot and not d.essence then return "T_" .. d.body:upper() end
 	return d.mix and RS.Assets:FindFirstChild(rare) and rare or "T_" .. d.crop:upper()
 end
 
@@ -34,6 +35,35 @@ function Look.make(id: string): (Model, Vector3)
 	local box, size = m:GetBoundingBox()
 	if not m:GetAttribute("KeepPivot") then m.WorldPivot = box end
 	if not d.mix then return m, size end
+	-- a mix carries what it shoots: one on each side of its head
+	local top = d.shot and m:FindFirstChild("head")
+	local crop = top and RS.Assets:FindFirstChild("C_" .. d.shot:upper())
+	if crop then
+		local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+		for _, p in top:GetDescendants() do
+			if p:IsA("BasePart") then
+				local cf = m:GetPivot():ToObjectSpace(p.CFrame)
+				local e = (cf.RightVector * p.Size.X / 2):Abs() + (cf.UpVector * p.Size.Y / 2):Abs() + (cf.LookVector * p.Size.Z / 2):Abs()
+				lo, hi = lo:Min(cf.Position - e), hi:Max(cf.Position + e)
+			end
+		end
+		local mid = (lo + hi) / 2
+		for _, s in { -1, 1 } do
+			local c = crop:Clone()
+			local _, big = c:GetBoundingBox()
+			c:ScaleTo(c:GetScale() * 2.3 / math.max(big.X, big.Y, big.Z))
+			local at, now = c:GetBoundingBox()
+			c.WorldPivot = at
+			c:PivotTo(m:GetPivot() * CFrame.new(mid.X + s * ((hi.X - lo.X) / 2 + now.X * 0.3), mid.Y - 0.3, mid.Z + 0.3) * CFrame.Angles(0, 0, math.rad(-18 * s)))
+			for _, p in c:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Name, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = "Gear", true, false, false, false, false
+					p.Parent = top
+				end
+			end
+			c:Destroy()
+		end
+	end
 	local foot = m:GetPivot() * CFrame.new(0, 0.25 - size.Y / 2, 0)
 	local wide = math.min(size.X, size.Z)
 	local function ring(name, r, y, color, clear)

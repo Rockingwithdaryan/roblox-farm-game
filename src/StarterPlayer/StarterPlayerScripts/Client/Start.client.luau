@@ -67,10 +67,8 @@ function push.Toast(text, kind) Hud.toast(text, kind) end
 function push.Gain(id, n, pos) Hud.gain("+" .. n .. " " .. C.itemName(id), pos) end
 function push.Rare(crop, pos)
 	local r = C.RareSeeds[crop]
-	local have = 0
-	for _, id in C.CropOrder do have += Kit.count("rare_" .. id) end
 	Hud.got({ head = "Essence found!", icon = "E_" .. crop:upper(), name = r.name, color = r.color,
-		text = "It was hiding in your " .. C.Crops[crop].name:lower() .. ". You mix Essences, you don't plant them. " .. (have >= 2 and "You have enough for a special turret. Go to the cauldron!" or "Find one more for the cauldron.") })
+		text = "A rare find, hiding in your " .. C.Crops[crop].name:lower() .. "! Add it to a mix at the cauldron: " .. r.desc })
 	Hud.gain("+1 " .. r.name, pos + Vector3.new(0, 2, 0), r.color)
 	Fx.ring(pos + Vector3.new(0, 0.6, 0), 10, r.color, 0.9)
 	Fx.burst(pos + Vector3.new(0, 2, 0), r.color, 22, 30, 0.6)
@@ -91,7 +89,7 @@ function push.Coins(n)
 end
 push.Travel = Lobby.travel
 function push.Warn()
-	Hud.banner("It is getting late", "Night falls at " .. C.clock(C.DuskHour) .. ". Water your crops and place turrets in the arena", Color3.fromRGB(255, 160, 90), 4)
+	Hud.banner("It is getting late", "Night falls at " .. C.clock(C.DuskHour) .. ". You get two minutes to build before the first wave", Color3.fromRGB(255, 160, 90), 4)
 	Kit.sound("bell")
 	local have, cap = State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0
 	if have < cap then task.delay(4.4, Hud.toast, "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more", have == 0 and "bad" or nil) end
@@ -146,8 +144,7 @@ end
 function push.Dusk(day)
 	Kit.sound("bell")
 	Hud.fade(3.2)
-	task.delay(0.7, function() Hud.banner("Night " .. day, "You are in the arena. Keep the zombies away from the Heart Tree until morning. " .. C.threat(day), col.bad, 5) end)
-	task.delay(6, Hud.stay)
+	task.delay(0.7, function() Hud.banner("Night " .. day, "You have two minutes to place turrets around the Heart Tree. " .. C.threat(day), col.bad, 4) end)
 end
 function push.Dawn(day)
 	Intro.dawn()
@@ -159,9 +156,10 @@ function push.Dawn(day)
 end
 -- who is coming, drawn under the tree's bar until the wave is well under way
 function push.NextWave(w, total, kinds)
-	Hud.nextWave(w, total, kinds, w == 1 and "First wave" or w == total and "Last wave" or "Next: wave " .. w)
+	Hud.nextWave(w, total, kinds, w == 1 and "First wave" or w == total and "Last wave" or "Next: wave " .. w, C.BuildTime + 10)
 end
 function push.Wave(w, total, names, boss, kinds)
+	if w == 1 then task.delay(4, Hud.stay) end
 	if kinds then Hud.nextWave(w, total, kinds, "Wave " .. w .. " of " .. total, 9) end
 	Hud.banner(boss or "Wave " .. w, "From the " .. table.concat(names, ", "):lower() .. (#names > 1 and " gates" or " gate"), boss and col.bad or col.text)
 	Kit.sound("groan", nil, 0.8)
@@ -170,7 +168,7 @@ function push.Lair(name, place)
 	Hud.banner(name, "Walks in " .. place .. ". Beat it for a crate", col.bad, 4)
 	Kit.sound("groan", nil, 0.6)
 end
-function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Hold E at a gate to repair it, refill your ammo or try the mystery box", col.good, 2.2) end
+function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", C.BreakTime .. " seconds to build, upgrade and repair the gates", col.good, 2.2) end
 function push.NightOver(won, day, n)
 	if won then Hud.banner("You survived night " .. day, "+" .. n .. " coins", col.gold, 4)
 	else Hud.banner("GAME OVER", "You reached night " .. day .. ". " .. (n and "Your farm starts over. Weapons, looks and friendships stay" or "This farm is lost, but yours still stands"), col.bad, 8) end

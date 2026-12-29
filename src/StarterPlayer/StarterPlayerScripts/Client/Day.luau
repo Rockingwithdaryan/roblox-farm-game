@@ -197,7 +197,7 @@ end
 function Day.place(kind: string, id: string)
 	if Kit.hub() then return end
 	Day.stop()
-	if Kit.night() then return Hud.toast("You can only build in the day", "bad") end
+	if Kit.fighting() then return Hud.toast("Turrets are locked while a wave is on", "bad") end
 	Kit.draw(false)
 	local model, size
 	if kind == "turret" then
@@ -393,7 +393,7 @@ function Day.start()
 		if placing then choose(pos) Kit.sound("click") elseif not Day.touched(pos) then work(plotAt(pos)) end
 	end)
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(Day.stop)
-	Kit.armedChanged.Event:Connect(function() if Kit.drawn then Day.stop() end end)
+	Kit.armedChanged.Event:Connect(function() if Kit.armed() then Day.stop() end end)
 	RunService.PreSimulation:Connect(animate)
 	local plots = workspace.Farm:WaitForChild("Plots")
 	local nextSweep = 0

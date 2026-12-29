@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-29 (Claude)
 
-The place saved on Roblox is version 175 or later. **Do not publish versions 167 to 171: the depot does not start in them.** 175 has the whole of phase 3, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 179, and `src/` matches it. **Do not publish versions 167 to 171: the depot does not start in them.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -54,20 +54,22 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - Bram only upgrades weapons. New ones come from the mystery box and crates. Don't sell weapons in a shop again.
 - In `Npcs`, `hello` is what someone says the first time they meet a player, and `sells` is their line in the tutorial's "Meet the town" list.
 
-## Essences and mixing
+## Mixing and building at night (2026-12-29, on the owner's wish)
 
-- Players see **Essence** (Twinroot Essence and so on), never "rare seed": testers tried to plant them. In the code and in saves the ids are still `rare_<crop>`. Seeds are packets, Essences are jars.
-- At the cauldron the two picks are called **Turret** (what it is) and **Bonus** (what its hits do). In the code they are the body and the power.
-- The wheel is `spinWheel` in `Client.Menus`. Its slices are as wide as the real odds (`C.mixOdds`), and it stops on the tier the server already rolled.
-
-- Any harvest can also drop that crop's Essence. The chance goes from 4% (carrot) to 16% (pumpkin), by crop price. It doubled when crops got slower, so a tile still finds about as many each day.
-- Essences are not planted. By day the player mixes two at the cauldron near the farm. The first seed picks the turret's body, the second picks its power, and a wheel picks one of five tiers. The server decides the result before the wheel spins.
-- Numbers are in `Config`: `RareDrop`, `RareSeeds`, `Tiers` (odds and strength), `Powers`. A mixed turret's id is `mix_<body>_<power>_<tier>`, such as `mix_corn_chili_5`.
+- Two **different** crops go in the cauldron: the first is the body, the second the shot. The same pair always gives the same turret, shown before paying. There are 56. The server refuses the same crop twice.
+- An **Essence** (`rare_<crop>` in the code, never "rare seed" for players) is an optional third ingredient for one more ability. They come from crates, chests, events and seldom a harvest (`C.RareDrop`).
+- Ids: `mix_<body>_<shot>_x` and `mix_<body>_<shot>_x<essence>`. Numbers are in `C.Bodies`, `C.Shots`, `C.PumpkinShot`, `C.Mix` and `C.mixCost`; `cross` in `Config` puts them together. In `d.powers` a number is that ability's strength, `true` means the old tier's strength (`has` in `Server.Turrets`).
+- Old tiered ids (`mix_corn_chili_4`) are not made at the cauldron any more. They still come from crates, the trader and the lab, so keep them working. There is no wheel.
+- A mix with an Essence also has a small shown chance of a Wildbloom plant (`C.wildBonus`, `C.wildLabel`). Show the same odds as are rolled.
+- A mixed turret looks like its body and carries two of the crop it shoots (`TurretLook`).
+- **Building time:** `State.Building` is true for `C.BuildTime` (120 s) before the first wave and `C.BreakTime` (30 s) after each other wave. `Z.rest` in `Server.Main` runs it and ends early when everyone is `Ready` (button or H). `C.canBuild()` is the one check for placing, moving, upgrading, packing up, mixing and changing weapons.
+- On the client `Kit.night()` is the whole night, `Kit.fighting()` only a wave. First person and weapons follow `Kit.armed()`.
+- Holding Ctrl in first person frees the mouse and stops firing (`Night.free`).
 
 ### Rare turret looks
 
 - `TR_` models are used for rare turrets when one exists for that crop. The tier and power rings are added by the code.
-- Five seed pairs bloom into a special turret on the top tier, in either order. They are listed in `Config.Blooms`: Dragonfruit (chili + tomato), Frost Lotus (cabbage + lettuce), Thunder Orchid (corn + chili), Solar Bloom (corn + sunflower) and Void Rose (pumpkin + sunflower).
+- Five seed pairs bloom into a special turret with any Essence, in either order. They are listed in `Config.Blooms`: Dragonfruit (chili + tomato), Frost Lotus (cabbage + lettuce), Thunder Orchid (corn + chili), Solar Bloom (corn + sunflower) and Void Rose (pumpkin + sunflower).
 - Upgraded turrets get armor, side guns and lights bolted on by `TurretLook.gear` (Mk II and Mk III). It measures `head` and `base`, so new models get it too.
 
 ## Weapons in hand

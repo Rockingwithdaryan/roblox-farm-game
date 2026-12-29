@@ -239,32 +239,31 @@ function calls.feed(plr, item, amount)
 	return true, "The tree drinks it in"
 end
 
--- Mixing two Essences. The result is decided and handed over here; the wheel only shows it.
-function calls.mix(plr, body, power)
-	if State:GetAttribute("Phase") ~= "Day" or not nearPart(plr, spots.Mixer) then return false, "Stand by the cauldron in the day" end
-	if type(body) ~= "string" or type(power) ~= "string" or not C.RareSeeds[body] or not C.RareSeeds[power] then return false end
-	local a, b = "rare_" .. body, "rare_" .. power
-	if Data.count(plr, a) < 1 or Data.count(plr, b) < (a == b and 2 or 1) then return false, "You need both Essences" end
-	Data.take(plr, a, 1)
-	Data.take(plr, b, 1)
-	local roll, tier = math.random(1,1000), 1
-	for i, share in C.mixOdds(body, power) do
-		tier = i
-		roll -= math.round(share * 1000)
-		if roll <= 0 then break end
-	end
-	local id = C.mixId(body, power, tier)
+-- Mixing two different crops, with an Essence or without. The same picks always give the same turret.
+-- By day at the cauldron; at night from the build panel, between the waves.
+function calls.mix(plr, body, shot, essence)
+	local day = State:GetAttribute("Phase") == "Day"
+	if not C.canBuild() then return false, "The cauldron is locked while a wave is on" end
+	if day and not nearPart(plr, spots.Mixer) then return false, "Stand by the cauldron" end
+	local p = Data.get(plr)
+	if not p or type(body) ~= "string" or type(shot) ~= "string" or not C.Turrets[body] or not C.Turrets[shot] then return false end
+	if essence ~= nil and (type(essence) ~= "string" or not C.RareSeeds[essence]) then return false end
+	if body == shot then return false, "Pick two different crops" end
+	local a, b, coins = C.mixCost(body, shot)
+	if Data.count(plr, body) < a or Data.count(plr, shot) < b then return false, "Needs " .. a .. " " .. C.Crops[body].name .. " and " .. b .. " " .. C.Crops[shot].name end
+	if essence and Data.count(plr, "rare_" .. essence) < 1 then return false, "You don't have that Essence" end
+	if not Data.spend(plr, coins, "mixing") then return false, "Needs " .. coins .. " coins" end
+	Data.take(plr, body, a)
+	Data.take(plr, shot, b)
+	if essence then Data.take(plr, "rare_" .. essence, 1) end
+	local id = C.crossId(body, shot, essence)
 	Data.give(plr, id, 1)
-	local bonus = C.wildBonus(math.random(1,10000))
-	if bonus then
-		Data.give(plr, bonus, 1)
-	end
+	local bonus = essence and C.wildBonus(math.random(1, 10000)) or nil
+	if bonus then Data.give(plr, bonus, 1) end
 	Data.note(plr, "mix")
-	Net.Fx:FireAllClients("Mix", spots.Mixer.Position, tier)
-	if tier >= 4 then
-		task.delay(6.5, function() Data.toast(nil, plr.DisplayName .. " mixed a " .. C.turret(id).name .. "!", "gold") end)
-	end
-	return true, tier, bonus
+	if day then Net.Fx:FireAllClients("Mix", spots.Mixer.Position, C.turret(id).tier.color, C.Crops[shot].color) end
+	if bonus then Data.toast(nil, plr.DisplayName .. " got a " .. C.turret(bonus).name .. " from the cauldron!", "gold") end
+	return true, id, bonus
 end
 
 -- Expanding and restyling the house. Wren's friendship makes it cheaper.
@@ -346,21 +345,21 @@ function Town.setupSpots()
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
 	if spots:FindFirstChild("Market") then prompt(spots.Market, "Sell your crops", "Town Market", 0, function(plr) Net.Push:FireClient(plr, "Open", "market") end) end
 	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
-	prompt(spots.Mixer, "Mix two Essences", "Cauldron", 0, function(plr)
-		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "The cauldron sleeps at night", "bad") end
+	prompt(spots.Mixer, "Mix two crops", "Cauldron", 0, function(plr)
+		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "The cauldron works by day. At night, mix from the build panel", "bad") end
 	end)
 	-- the Heart Tree itself, from any side of its planter
 	for _, spot in spots:GetChildren() do
 		if spot.Name:sub(1, 4) == "Tree" then
 			local tree = prompt(spot, "Offer crops", "Heart Tree", 0, function(plr)
-				if State:GetAttribute("Phase") == "Night" then
+				if not C.canBuild() then
 					local ok, why = Z.pulse(plr)
 					if not ok then Data.toast(plr, why, "bad") end
 				else
 					Net.Push:FireClient(plr, "Open", "feed")
 				end
 			end)
-			State:GetAttributeChangedSignal("Phase"):Connect(function() tree.ActionText = State:GetAttribute("Phase") == "Night" and "Release Sunburst (burns all zombies)" or "Offer crops" end)
+			for _, name in { "Phase", "Building" } do State:GetAttributeChangedSignal(name):Connect(function() tree.ActionText = C.canBuild() and "Offer crops" or "Release Sunburst (burns all zombies)" end) end
 		end
 	end
 	prompt(spots.Shed, "Use the workshop", "Salvage Workshop", 0, function(plr) Net.Push:FireClient(plr, "Open", "shed") end)

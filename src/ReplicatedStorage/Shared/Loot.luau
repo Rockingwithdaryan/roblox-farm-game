@@ -90,8 +90,8 @@ for _, k in L.Relics do L.relic[k.id] = k end
 L.Pool = {
 	{ { id = "coins", n = 120 }, { id = "scrap", n = 6 }, { id = "seed_tomato", n = 4 }, { id = "seed_corn", n = 3 }, { id = "glowcap", n = 3 } },
 	{ { id = "coins", n = 300 }, { id = "scrap", n = 14 }, { id = "seed_chili", n = 5 }, { id = "sunstone", n = 3 } },
-	{ { id = "coins", n = 700 }, { id = "rare_tomato", n = 1 }, { id = "rare_corn", n = 1 }, { id = "seed_pumpkin", n = 6 } },
-	{ { id = "coins", n = 1600 }, { id = "rare_sunflower", n = 1 }, { id = "mix_tomato_chili_3", n = 1 } },
+	{ { id = "coins", n = 700 }, { id = "rare_carrot", n = 1 }, { id = "rare_lettuce", n = 1 }, { id = "rare_cabbage", n = 1 }, { id = "rare_tomato", n = 1 }, { id = "rare_corn", n = 1 }, { id = "seed_pumpkin", n = 6 } },
+	{ { id = "coins", n = 1600 }, { id = "rare_chili", n = 1 }, { id = "rare_sunflower", n = 1 }, { id = "rare_pumpkin", n = 1 }, { id = "mix_tomato_chili_3", n = 1 } },
 	{ { id = "coins", n = 4000 }, { id = "mix_pumpkin_sunflower_4", n = 1 } },
 	{ { id = "mix_pumpkin_sunflower_6", n = 1 } },
 }

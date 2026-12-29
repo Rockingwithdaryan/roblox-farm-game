@@ -96,7 +96,7 @@ end
 -- Changes one slot of the loadout: melee, one or two. Not during a fight.
 function calls.loadout(plr, slot, id)
 	if type(slot) ~= "string" or type(id) ~= "string" or not Data.get(plr) then return false end
-	if State:GetAttribute("Phase") == "Night" then return false, "Choose your weapons before nightfall" end
+	if not C.canBuild() then return false, "Choose your weapons before the wave" end
 	return W.slot(plr, slot, id)
 end
 

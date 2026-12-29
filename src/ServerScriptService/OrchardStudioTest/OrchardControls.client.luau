@@ -44,7 +44,7 @@ local function button(y,label)
 end
 local toggle=button(90,"Hacks • OFF")
 local build=button(133,"Test turrets")
-local mix=button(176,"Mix seeds")
+local mix=button(176,"Mix crops")
 local horde=button(305,"12 zombies • V")
 local arena=button(348,"Go to arena")
 local boss=button(391,"Next mini boss • N")

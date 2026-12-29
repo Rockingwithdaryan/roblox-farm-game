@@ -25,7 +25,7 @@ function Z.healTree(n)
 function Z.addSun(n) State:SetAttribute("Sun", math.clamp(State:GetAttribute("Sun") + n, 0, C.Tree.pulseNeed)) end
 
 function Z.pulse(plr)
-	if State:GetAttribute("Phase") ~= "Night" then return false, "The Sunburst only works at night" end
+	if State:GetAttribute("Phase") ~= "Night" or State:GetAttribute("Building") then return false, "The Sunburst only works during a wave" end
 	if State:GetAttribute("Sun") < C.Tree.pulseNeed then return false, "The tree needs more sunlight. Offer it crops in the day" end
 	State:SetAttribute("Sun", 0)
 	Net.Push:FireAllClients("Sunburst")
@@ -168,6 +168,7 @@ local function dropPower(pos)
 end
 function Z.titan(_z, _now, _people): boolean return false end -- set by Titans
 function Z.refill() end -- set by Combat
+function Z.rest(_seconds: number) end -- building time, set by Main
 function Z.drop(_pos: Vector3, _crate: string) end -- set by Rewards: leaves a crate for everyone
 -- What this night has paid for already, by kind. A night that is fought again pays only for what is above that.
 local again = {}
@@ -610,7 +611,7 @@ function Z.runNight(day: number): boolean
 	end)
 	local nextWave = plan(day, 1, waves, event)
 	Net.Push:FireAllClients("NextWave", 1, waves, nextWave.shown)
-	task.wait(4)
+	Z.rest(C.BuildTime)
 	for wave = 1, waves do
 		State:SetAttribute("Wave", wave)
 		local now = nextWave
@@ -645,13 +646,14 @@ function Z.runNight(day: number): boolean
 		if wave < waves then
 			nextWave = plan(day, wave + 1, waves, event)
 			Net.Push:FireAllClients("WaveClear", wave)
-			task.delay(2.2, function() Net.Push:FireAllClients("NextWave", wave + 1, waves, nextWave.shown) end)
+			Net.Push:FireAllClients("NextWave", wave + 1, waves, nextWave.shown)
 			-- new players only have a pistol, so the first nights top it up between waves
 			if day <= C.TopUp and Z.refill then
 				Z.refill()
 				for _, plr in Players:GetPlayers() do Data.toast(plr, "Juniper tops up your ammo", "good") end
 			end
-			task.wait(9)
+			task.wait(1.2)
+			Z.rest(C.BreakTime)
 		end
 	end
 	running = false

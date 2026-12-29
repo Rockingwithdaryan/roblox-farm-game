@@ -54,6 +54,8 @@ local groups = {
 for i, r in L.Rarity do table.insert(groups.skins, { i, r.name }) end
 for _, t in C.Tiers do table.insert(groups.turrets, { t.name, t.name }) end
 table.insert(groups.turrets, 1, { "crop", "Grown" })
+table.insert(groups.turrets, 2, { "Mixed", "Mixed" })
+table.insert(groups.turrets, 3, { "Infused", "With Essence" })
 table.insert(groups.weapons, 1, { "lost", "Not found" })
 table.insert(groups.turrets, { "Prismatic", "Prismatic" })
 table.insert(groups.turrets, { "Legendary", "Legendary" })
@@ -178,7 +180,7 @@ function collect.seeds(p, out)
 				text = C.ripens(id) .. " if you water it each day. One plant gives " .. c.yield .. ". Each " .. c.name:lower() .. " sells for " .. c.sell .. " coins.", acts = { { "Plant these", col.leaf, false, function() Menus.close() Hud.pick(id) end } } })
 		end
 		if Kit.count("rare_" .. id) > 0 then
-			table.insert(out, { id = "rare_" .. id, icon = "E_" .. id:upper(), name = r.name, n = Kit.count("rare_" .. id), color = r.color, rank = 4, group = "rare", best = 100 + i, sub = "Essence. Bonus: " .. C.tone(r.power, r.color:Lerp(WHITE, 0.25)), text = C.tone(r.desc, r.color:Lerp(WHITE, 0.25)) .. " Essences are not planted. Mix two at the cauldron on the farm to make a turret.", acts = {} })
+			table.insert(out, { id = "rare_" .. id, icon = "E_" .. id:upper(), name = r.name, n = Kit.count("rare_" .. id), color = r.color, rank = 4, group = "rare", best = 100 + i, sub = "Essence. Bonus: " .. C.tone(r.power, r.color:Lerp(WHITE, 0.25)), text = C.tone(r.desc, r.color:Lerp(WHITE, 0.25)) .. " Essences are not planted. Add one when you mix two crops at the cauldron.", acts = {} })
 		end
 	end
 end
@@ -482,7 +484,7 @@ function Menus.same(): boolean
 end
 function Menus.bag(page: string?)
 	if Menus.open() == "bag" and type(page) ~= "string" then return Menus.close() end
-	if Kit.night() and not Kit.hub() then return Hud.toast("Your inventory opens by day. Press 1, 2, 3 or Q to switch weapons", "bad") end
+	if Kit.fighting() then return Hud.toast("Your inventory opens between waves. Press 1, 2, 3 or Q to switch weapons", "bad") end
 	Menus.hush()
 	if Menus.talking() then return end
 	if type(page) == "string" then tab = page end

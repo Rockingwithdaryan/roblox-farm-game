@@ -78,15 +78,33 @@ function Fx.boom(pos: Vector3, radius: number, color: Color3)
 	Kit.sound("boom", pos, 1.2)
 end
 
-local function fly(from: Vector3, to: Vector3, time: number, arc: number, size: number, color: Color3, done)
+-- the real crop, for turrets that throw one. The rest are drawn as colored balls
+local THROWN, thrown = { carrot = true, lettuce = true, cabbage = true, pumpkin = true }, 0
+local function cropShot(id: string?, size: number)
+	if not id or not THROWN[id] or thrown >= 24 or G.lowParticles then return nil end
+	local m = RS.Assets["C_" .. id:upper()]:Clone()
+	local _, big = m:GetBoundingBox()
+	m:ScaleTo(m:GetScale() * size / math.max(big.X, big.Y, big.Z))
+	m.WorldPivot = m:GetBoundingBox()
+	for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false end end
+	m.Parent = bin
+	thrown += 1
+	return m
+end
+local function fly(from: Vector3, to: Vector3, time: number, arc: number, size: number, color: Color3, done, crop: string?)
 	local p = Fx.part(Vector3.one * size, CFrame.new(from), color, Enum.Material.SmoothPlastic, BALL)
+	local m = cropShot(crop, math.max(1.7, size * 1.5))
+	if m then p.Transparency = 1 end
 	task.spawn(function()
 		local t = 0
 		while t < time do
 			t += task.wait()
 			local u = math.min(1, t / time)
 			p.Position = from:Lerp(to, u) + Vector3.new(0, math.sin(u * math.pi) * arc, 0)
+			-- a straight shot flies point first, a thrown one tumbles
+			if m then m:PivotTo(arc == 0 and CFrame.lookAt(p.Position, to + Vector3.new(0, 0.01, 0)) * CFrame.Angles(math.rad(90), 0, 0) or CFrame.new(p.Position) * CFrame.Angles(t * 7, t * 4, 0)) end
 		end
+		if m then m:Destroy() thrown -= 1 end
 		p:Destroy()
 		if done then done() end
 	end)
@@ -158,9 +176,9 @@ local function headOf(model)
 end
 
 local shots = {}
-function shots.dart(from, to, color) fly(from, to, (to - from).Magnitude / 160, 0, 0.7, color, function() Fx.burst(to, color, 3, 14, 0.35) end) Kit.sound("pop", from) end
-function shots.slow(from, to, color) for i = -1, 1 do fly(from, to + Vector3.new(i * 3, 0, i * 2), (to - from).Magnitude / 70, 3, 0.9, color, function() Fx.burst(to, color, 4, 18, 0.5) end) end Kit.sound("swing", from) end
-function shots.lob(from, to, color) fly(from, to, 0.9, 26, 2.4, color, function() Fx.boom(to, 12, color) end) Kit.sound("thud", from, 1.4) end
+function shots.dart(from, to, color, def) fly(from, to, (to - from).Magnitude / 160, 0, 0.7, color, function() Fx.burst(to, color, 3, 14, 0.35) end, def and def.rate > 0.3 and (def.shot or def.crop)) Kit.sound("pop", from) end
+function shots.slow(from, to, color, def) for i = -1, 1 do fly(from, to + Vector3.new(i * 3, 0, i * 2), (to - from).Magnitude / 70, 3, 0.9, color, function() Fx.burst(to, color, 4, 18, 0.5) end, i == 0 and (def.shot or def.crop)) end Kit.sound("swing", from) end
+function shots.lob(from, to, color, def) fly(from, to, 0.9, 26, def.shot == "pumpkin" and 3.2 or 2.4, color, function() Fx.boom(to, def.splash, color) end, def.shot or def.crop) Kit.sound("thud", from, 1.4) end
 function shots.burn(from, to, color) fly(from, to, 0.6, 12, 1.8, color, function() Fx.ring(to - Vector3.new(0, 2, 0), 8, color, 1.4) Fx.burst(to, color, 8, 22, 0.6) Kit.sound("water", to) end) Kit.sound("swing", from) end
 function shots.cone(from, to)
 	local dir = (to - from).Unit
@@ -307,17 +325,15 @@ function on.TreeHit(at, kind)
 	end
 	Kit.sound("thud", at, big and 0.55 or kind == "runner" and 1.7 or 1)
 end
--- the cauldron bubbles while a wheel spins, then flares in the colour of the prize
-function on.Mix(pos, tier)
-	local color = C.Tiers[tier].color
+-- the cauldron bubbles and flares in the colours of the mix
+function on.Mix(pos, color, second)
 	task.spawn(function()
-		for i = 1, 14 do
-			local crop = C.CropOrder[math.random(#C.CropOrder)]
-			Fx.burst(pos, C.RareSeeds[crop].color, 2, 14 + i, 0.5)
-			task.wait(0.38)
+		for i = 1, 5 do
+			Fx.burst(pos, i % 2 == 0 and color or second, 3, 14 + i * 3, 0.5)
+			task.wait(0.14)
 		end
-		Fx.ring(pos, 10 + tier * 5, color, 0.8)
-		Fx.burst(pos, color, 8 + tier * 5, 26 + tier * 5, 0.7)
+		Fx.ring(pos, 18, color, 0.8)
+		Fx.burst(pos, second, 16, 34, 0.7)
 		Kit.sound("boom", pos, 1.5)
 	end)
 end

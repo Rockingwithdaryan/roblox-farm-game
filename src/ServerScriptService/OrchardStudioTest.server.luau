@@ -114,7 +114,8 @@ event.OnServerEvent:Connect(function(plr,on,q)
    temp.items[id]=999
    temp.items["seed_"..id]=999
    temp.items["rare_"..id]=99
-   for tier=1,#C.Tiers do temp.items[C.mixId(id,C.CropOrder[i%#C.CropOrder+1],tier)]=10 end
+   local nxt=C.CropOrder[i%#C.CropOrder+1]
+   temp.items[C.crossId(id,nxt)]=10 temp.items[C.crossId(nxt,id,C.CropOrder[(i+2)%#C.CropOrder+1])]=10
   end
   for id in previews do temp.items[id]=10 end
   for _,id in C.WildOrder do temp.items[id]=5 end -- the eight Wildbloom plants, first in the workbench list

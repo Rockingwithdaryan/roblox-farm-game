@@ -129,9 +129,9 @@ local function onCharacter(plr, char)
 		if not plr:HasAppearanceLoaded() then task.wait(1.5) end
 		if char.Parent then Rewards.dress(plr) end
 	end)
-	if W.ammo[plr] and (State:GetAttribute("Phase") == "Night" or W.ammo[plr].drawn) then
+	if W.armed(plr) and W.ammo[plr] then
 		task.wait(0.5)
-		W.hold(plr, W.ammo[plr].held)
+		if W.armed(plr) and W.ammo[plr] then W.hold(plr, W.ammo[plr].held) end
 	end
 	hum.Died:Once(function()
 		local p = Data.get(plr)
@@ -431,6 +431,44 @@ local function runDay()
 	end
 end
 
+-- BUILDING TIME: two minutes before the first wave and a break after each one. Weapons are away, the view is the ordinary one,
+-- and turrets can be built, mixed and upgraded. It ends early once everyone has pressed Ready.
+function calls.ready(plr)
+	if not State:GetAttribute("Building") or not Data.get(plr) then return false end
+	plr:SetAttribute("Ready", not plr:GetAttribute("Ready") or nil)
+	return true
+end
+local function arm(on: boolean)
+	for _, plr in Players:GetPlayers() do
+		plr:SetAttribute("Ready", nil)
+		if W.ammo[plr] then
+			if on then W.hold(plr, W.ammo[plr].held) else W.draw(plr, false) end
+		end
+	end
+end
+Z.rest = function(seconds: number)
+	local ends = workspace:GetServerTimeNow() + seconds
+	State:SetAttribute("BuildEnds", ends)
+	State:SetAttribute("Building", true)
+	arm(false)
+	T.refresh()
+	while workspace:GetServerTimeNow() < ends do
+		task.wait(0.2)
+		local n, all = 0, 0
+		for _, plr in Players:GetPlayers() do
+			if Data.get(plr) and not plr:GetAttribute("Moving") then
+				all += 1
+				if plr:GetAttribute("Ready") then n += 1 end
+			end
+		end
+		if n > 0 and n >= all then break end
+	end
+	State:SetAttribute("Building", nil)
+	State:SetAttribute("BuildEnds", nil)
+	arm(true)
+	T.refresh()
+end
+
 local function runNight()
 	local d = State:GetAttribute("Day")
 	inNight = true
@@ -439,6 +477,8 @@ local function runNight()
 	Roam.clear()
 	Titans.clear()
 	task.wait(1.6) -- the screen fades while everyone is brought to the tree
+	State:SetAttribute("BuildEnds", workspace:GetServerTimeNow() + C.BuildTime)
+	State:SetAttribute("Building", true) -- before the phase, so no screen goes into first person for a moment
 	State:SetAttribute("Phase", "Night")
 	Z.setGates(C.PlanksPerGate)
 	T.refresh()
@@ -447,9 +487,8 @@ local function runNight()
 	Barrier.set(true) -- once everyone is in the arena
 	for _, plr in Players:GetPlayers() do
 		W.refill(plr)
-		if W.ammo[plr] then W.hold(plr, W.ammo[plr].held) end
 	end
-	task.wait(5)
+	task.wait(1)
 	Ledger.night()
 	local won = Z.runNight(d)
 	local reward = 60 + d * 30

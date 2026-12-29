@@ -10,15 +10,14 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 ## Rules
 - One Claude edits the Studio place at a time. ChatGPT (Codex) makes models and stays out of the game file.
 - Work in small steps. After each one: test, save to Roblox, push to GitHub, tick it here.
-- Never save a half-finished change over a working version. Last known good: version 175. Don't publish 167 to 171.
+- Never save a half-finished change over a working version. Last known good: version 179. Don't publish 167 to 171.
 - Publishing and creating Robux passes need the user's yes.
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-2026-12-29, 13:20 UTC: section 1 is written in the open Studio place and a full night was tested on desktop. It is NOT saved to Roblox yet. Next: small layout fixes, tutorial, phone size, depot, then save, export and push.
-If the Studio place was closed without saving, section 1 has to be written again from version 175.
+2026-12-29: section 1 is finished, saved as version 179 and pushed. Left in it: the Ready button with two players. Next: section 2, starting with fresh runs.
 
-## 1. Turret and night overhaul (in progress)
+## 1. Turret and night overhaul (done, one test left)
 - [x] Cauldron: two different crops make one turret (User). The first is the body, the second the shot, and turning them around gives another turret, so there are 56 mixes. Same crop twice is refused by the server
 - [x] Plain turrets are still built from one crop, without the cauldron (Pick)
 - [x] Essence: optional, rare third ingredient with a bonus ability, from crates, chests and rare harvests (User). Harvest odds are now 1% to 4%
@@ -26,8 +25,9 @@ If the Studio place was closed without saving, section 1 has to be written again
 - [x] Ready button, also H (User)
 - [x] First person only during waves. Hold Ctrl to free the mouse (User)
 - [x] Tested on desktop: mixing by day and night, refusals, a full night with a Ready start and a break that ran out by itself
-- [ ] Test: tutorial, phone size, depot, two players
-- [ ] Save, export, push, and bring AGENTS.md up to date
+- [x] Tested the tutorial, phone size and the depot
+- [x] Saved, exported, pushed, AGENTS.md up to date
+- [ ] Test the Ready button with two players
 
 ## 2. One long run
 - [ ] Every run starts fresh: farm, coins, crops, ordinary turrets, essences

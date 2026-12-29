@@ -17,17 +17,18 @@ folder.Parent = workspace
 
 function T.cap() return C.Tree.turretCap + (State:GetAttribute("TreeLevel") - 1) * C.Tree.capPerLevel end
 
+local LOCKED = "Turrets are locked while a wave is on. You can build again when it is cleared"
 local function show(t)
 	t.model:SetAttribute("Level", t.level)
-	local day = State:GetAttribute("Phase") == "Day"
+	local open = C.canBuild() -- locked while a wave is on
 	t.up.ObjectText = t.def.name .. C.TurretRank[t.level]
 	t.fix.ObjectText = t.up.ObjectText
 	if t.level < C.TurretMaxLevel then
 		local need, coins = C.turretUpgrade(t.def, t.level)
 		t.up.ActionText = "Upgrade: " .. need .. " " .. C.Crops[t.def.crop].name .. " + " .. coins .. "c"
 	end
-	t.up.Enabled = t.level < C.TurretMaxLevel
-	t.fix.ActionText, t.fix.Enabled = "Pack up", day
+	t.up.Enabled = open and t.level < C.TurretMaxLevel
+	t.fix.ActionText, t.fix.Enabled = "Pack up", open
 end
 function T.refresh() State:SetAttribute("Turrets", #T.list) State:SetAttribute("TurretCap", T.cap()) for _, t in T.list do show(t) end end
 
@@ -68,6 +69,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, owner: numb
 	t.fix = prompt(Enum.KeyCode.F, Enum.KeyCode.ButtonY, 0.5, -75)
 	function acts.up(plr)
 		if t.gone or t.level >= C.TurretMaxLevel or not Data.get(plr) then return end
+		if not C.canBuild() then return Data.toast(plr, LOCKED, "bad") end
 		local need, coins = C.turretUpgrade(def, t.level)
 		local p = Data.get(plr)
 		if not p then return end
@@ -86,7 +88,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, owner: numb
 	end
 	function acts.pack(plr, sure)
 		if t.gone or not Data.get(plr) then return end
-		if State:GetAttribute("Phase") == "Day" then
+		if C.canBuild() then
 			if t.level > 1 and not sure then
 				-- upgrades are not paid back, so ask first
 				local lost = 0
@@ -123,6 +125,7 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	local def = C.turret(id)
 	local p = Data.get(plr)
 	if not def or not p then return false end
+	if not C.canBuild() then return false, LOCKED end
 	if #T.list >= T.cap() then return false, "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it" end
 	local ok, why = C.canPlace(pos)
 	if not ok then return false, why end
@@ -149,7 +152,8 @@ end
 function T.manage(plr, model, what: string, pos: Vector3?, yaw: number?)
 	local t = nil
 	for _, o in T.list do if o.model == model then t = o end end
-	if not t or State:GetAttribute("Phase") ~= "Day" then return false end
+	if not t then return false end
+	if not C.canBuild() then return false, LOCKED end
 	if what == "up" then return t.acts.up(plr) == true end
 	if what == "pack" then return t.acts.pack(plr, pos == true) == true end
 	if what ~= "move" or typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or not (math.abs(yaw) < 1e4) then return false end
@@ -164,7 +168,11 @@ function T.manage(plr, model, what: string, pos: Vector3?, yaw: number?)
 	return true, t.def.name .. " moved"
 end
 
-local function has(t, power) return t.def.powers and t.def.powers[power] end
+-- how strong one ability is on this turret, or nil. Mixes hold a number, the old tiers one strength for all
+local function has(t, power): number?
+	local v = t.def.powers and t.def.powers[power]
+	return v == true and t.def.tier.power or v or nil
+end
 
 
 -- Damages one zombie, then adds whatever powers a mixed turret has.
@@ -172,28 +180,32 @@ local function strike(t, z, dmg, near)
 	if z.dead then return end
 	local def, P = t.def, C.Powers
 	if not def.mix then return Z.damage(z, dmg, nil, BY) end
-	local n = def.tier.power
-	if has(t, "lettuce") and not (z.slowUntil > os.clock() and z.slow < P.slow) then z.slow, z.slowUntil = P.slow, os.clock() + P.slowTime * n end
-	if has(t, "tomato") then
+	local n = has(t, "lettuce")
+	if n and not (z.slowUntil > os.clock() and z.slow < P.slow) then z.slow, z.slowUntil = P.slow, os.clock() + P.slowTime * n end
+	n = has(t, "tomato")
+	if n then
 		-- a fast gun must not cancel a stronger poison that is still working
 		local burn = dmg * P.venom * n / 4 / math.max(def.rate, 0.25)
 		if z.burnUntil < os.clock() or burn >= z.burn then z.burn, z.burnUntil, z.burnBy = burn, os.clock() + 4, true end
 	end
 	-- slow guns grip more often, so every body gets the same use out of it
-	if has(t, "pumpkin") and not z.def.boss and not z.def.treeOnly and math.random() < P.grip * n * math.clamp(def.rate, 0.2, 2) then z.rootUntil = os.clock() + P.gripTime end
+	n = has(t, "pumpkin")
+	if n and not z.def.boss and not z.def.treeOnly and math.random() < P.grip * n * math.clamp(def.rate, 0.2, 2) then z.rootUntil = os.clock() + P.gripTime end
 	Z.damage(z, dmg, nil, BY)
-	if has(t, "cabbage") and not near then
+	n = has(t, "cabbage")
+	if n and not near then
 		for _, o in table.clone(Z.alive) do
 			if o ~= z and (o.pos - z.pos).Magnitude < P.blastRadius then Z.damage(o, dmg * P.blast * n, nil, BY) end
 		end
 	end
-	if z.dead and has(t, "chili") then
+	n = has(t, "chili")
+	if z.dead and n then
 		Net.Fx:FireAllClients("Boom", z.pos + Vector3.new(0, 3, 0), P.wildfireRadius, C.RareSeeds.chili.color)
 		Z.splash(z.pos, P.wildfireRadius, z.max * P.wildfire * n, nil, BY)
 	end
 end
 local function burst(t, at, radius, dmg, each)
-	if has(t, "cabbage") then radius *= 1 + C.Powers.blast end -- Blast widens attacks that already hit an area
+	if has(t, "cabbage") then radius *= 1 + C.Powers.blast * math.min(1.2, has(t, "cabbage")) end -- Blast widens attacks that already hit an area
 	for _, z in table.clone(Z.alive) do
 		local d = ((z.pos - at) * Vector3.new(1, 0, 1)).Magnitude
 		if d < radius then
@@ -331,17 +343,18 @@ function T.start()
 						if found then
 							t.next = now - t.next < 0.2 and t.next + t.def.rate or now + t.def.rate -- counted from when it was due, so none is lost to the clock
 							fire(t, found, best)
-							if has(t, "carrot") then
+							local twin, sun = has(t, "carrot"), has(t, "sunflower")
+							if twin then
 								-- the twin shot looks for a different zombie
 								local reach, other = t.def.range, nil
 								for _, z in Z.alive do
 									local d = ((z.pos - t.pos) * Vector3.new(1, 0, 1)).Magnitude
 									if z ~= found and d < reach then reach, other = d, z end
 								end
-								if other then fire(t, other, reach, math.min(1, C.Powers.twin * t.def.tier.power)) end
+								if other then fire(t, other, reach, math.min(1, C.Powers.twin * twin)) end
 							end
-							if has(t, "sunflower") then
-								local n = t.def.tier.power * t.def.rate
+							if sun then
+								local n = sun * t.def.rate
 								Z.healTree(C.Powers.treeHeal * n)
 							end
 						end

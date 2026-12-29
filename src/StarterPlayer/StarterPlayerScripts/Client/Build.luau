@@ -101,12 +101,13 @@ local function drawFoot()
 		or arena and "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to move or upgrade it."
 		or "Turrets stand in the arena. Go there first."
 	words(foot, tip, 6, 2, 278, 46, 15, col.text, LEFT, true)
-	press(0, 52, 288, arena and col.wood or col.leaf, arena and "Back to the farm" or "Go to the arena", false, function()
+	if Kit.night() then press(0, 52, 288, col.plum, "Mix crops", false, function() Menus.mix() end)
+	else press(0, 52, 288, arena and col.wood or col.leaf, arena and "Back to the farm" or "Go to the arena", false, function()
 		local ok, why = Kit.call("hop")
 		if ok then Kit.sound("thud") elseif why then Hud.toast(why, "bad") end
 		task.wait(0.4)
 		B.draw()
-	end)
+	end) end
 	press(0, 94, 288, above and col.honey or col.sky, above and "Normal view" or "View from above", false, function() B.view(not above) end)
 end
 
@@ -143,7 +144,7 @@ function B.draw()
 		local v = Kit.icon(Look.key(id), { Position = px(6, 4), Size = px(54, 54), ZIndex = 2, Parent = b })
 		Kit.badge(id, { Position = px(40, 34), Size = px(26, 26), ZIndex = 3, Parent = b })
 		if not ok then v.ImageTransparency = 0.5 end
-		local name = words(b, d.name, 66, 5, 166, 24, 17, ok and (d.mix and color:Lerp(col.text, 0.35) or col.text) or col.dim)
+		local name = words(b, d.mix and d.name:gsub(" Turret$", "") or d.name, 66, 5, 166, 24, 17, ok and (d.mix and color:Lerp(col.text, 0.35) or col.text) or col.dim)
 		name.TextTruncate, name.TextWrapped = Enum.TextTruncate.AtEnd, false
 		if d.mix then
 			local what = words(b, "", 66, 27, 202, 30, 14, col.dim, LEFT, true)
@@ -198,7 +199,7 @@ end)
 
 function B.show(on: boolean)
 	if on and (Kit.hub() or Menus.talking() or Hud.busy) then return end
-	if on and Kit.night() then return Hud.toast("You can only build in the day", "bad") end
+	if on and Kit.fighting() then return Hud.toast("Turrets are locked while a wave is on. You can build again when it is cleared", "bad") end
 	if on == B.on then return end
 	B.on = on
 	Kit.gui:SetAttribute("Building", on)
@@ -256,10 +257,16 @@ end)
 local dirty = false
 function B.refresh() dirty = true end
 for _, n in { "Turrets", "TurretCap" } do Kit.State:GetAttributeChangedSignal(n):Connect(B.refresh) end
-local function leave() if Kit.night() or Kit.armed() or Kit.hub() then B.show(false) end end
+local function leave() if Kit.armed() or Kit.hub() then B.show(false) end end
 Kit.State:GetAttributeChangedSignal("Phase"):Connect(leave)
 Kit.State:GetAttributeChangedSignal("Role"):Connect(leave)
 Kit.armedChanged.Event:Connect(leave)
+-- the build panel opens by itself for the two minutes before the first wave
+Kit.State:GetAttributeChangedSignal("Phase"):Connect(function()
+	if not Kit.night() then return end
+	task.wait(4) -- the screen is dark and the banner is up
+	if Kit.night() and Kit.State:GetAttribute("Building") and not B.on and not Kit.drawn and Menus.open() == nil then B.show(true) end
+end)
 task.spawn(function()
 	local was = nil
 	while true do

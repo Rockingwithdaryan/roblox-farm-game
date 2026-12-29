@@ -260,8 +260,10 @@ function Kit.icon(key: string, props)
 	return v
 end
 
--- The badge of a mixed turret's tier, for the corner of its picture
+-- The corner of a mixed turret's picture: the crop it shoots, or the tier of an old find
 function Kit.badge(id: string, props)
+	local crop = id:match("^mix_%a+_(%a+)_x")
+	if crop then return Kit.picture("C_" .. crop:upper(), props) end
 	local tier = not id:match("^mix_wild") and id:match("^mix_.+_(%d)$")
 	return tier and Kit.picture("TIER_" .. tier, props)
 end
@@ -327,22 +329,25 @@ function Kit.sound(name: string, at: Vector3?, pitch: number?)
 end
 
 function Kit.night(): boolean return Kit.State:GetAttribute("Phase") == "Night" end
--- Weapons are always out at night, and can be drawn in the day too.
+-- A wave is on: first person, weapons out, turrets locked. Before the first wave and between waves it is building time.
+function Kit.fighting(): boolean return Kit.night() and not Kit.State:GetAttribute("Building") end
+-- Weapons are always out during a wave, and can be drawn at other times too.
 Kit.drawn = false
 -- Running: held on a keyboard or gamepad, switched on and off by a tap on a phone, so the thumb stays free to look around
 Kit.running = false
 function Kit.sprinting(): boolean return Kit.running or Kit.Inputs.Common.Sprint:GetState() == true end
 Kit.armedChanged = Instance.new("BindableEvent")
-function Kit.armed(): boolean return Kit.night() or Kit.drawn end
+function Kit.armed(): boolean return Kit.fighting() or Kit.drawn end
 -- True in the depot, the lobby everyone joins before a farm.
 function Kit.hub(): boolean return Kit.State:GetAttribute("Role") == "Lobby" end
 function Kit.draw(on: boolean)
-	if Kit.drawn == on or Kit.night() or Kit.hub() then return end
+	if Kit.drawn == on or Kit.fighting() or Kit.hub() then return end
 	Kit.drawn = on
 	Kit.armedChanged:Fire()
 	task.spawn(Kit.call, "draw", on)
 end
 Kit.State:GetAttributeChangedSignal("Phase"):Connect(function() Kit.drawn = false end)
+Kit.State:GetAttributeChangedSignal("Building"):Connect(function() Kit.drawn = false Kit.armedChanged:Fire() end)
 function Kit.count(id: string): number return Kit.profile and Kit.profile.items[id] or 0 end
 function Kit.call(...) return Kit.Net.Call:InvokeServer(...) end
 

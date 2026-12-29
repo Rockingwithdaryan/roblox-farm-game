@@ -133,15 +133,16 @@ function W.equip(plr, id)
 	return true
 end
 
--- Weapons are always out at night. In the day each player draws or puts theirs away.
+-- Weapons are always out during a wave. In the day each player draws or puts theirs away.
+local function fight(): boolean return State:GetAttribute("Phase") == "Night" and not State:GetAttribute("Building") end
 function W.armed(plr): boolean
-	return State:GetAttribute("Phase") == "Night" or (W.ammo[plr] ~= nil and W.ammo[plr].drawn == true)
+	return fight() or (W.ammo[plr] ~= nil and W.ammo[plr].drawn == true)
 end
 function W.draw(plr, on: boolean): boolean
 	local a = W.ammo[plr]
 	if not a then return false end
 	a.drawn = on
-	if State:GetAttribute("Phase") == "Day" then W.hold(plr, on and a.held or nil) end
+	if not fight() then W.hold(plr, on and a.held or nil) end
 	return true
 end
 

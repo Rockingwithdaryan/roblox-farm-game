@@ -113,7 +113,7 @@ N.Tips = {
 	"Every ruined place has a stash and a letter. The letter sparkles on a small box beside the stash.",
 	"Furniture and decorations are in your inventory, under Decor. Wren in Mossbrook sells more.",
 	"The market in Mossbrook pays a quarter more than the bin by the field.",
-	"Gold outlines mean ripe. Any harvest can also drop a jar of that crop's Essence. Essences are for the cauldron, not for planting.",
+	"Gold outlines mean ripe. Once in a while a harvest hides a jar of Essence. Add it to a mix at the cauldron for a bonus ability. You can't plant it.",
 	"Turrets only stand in the arena. Put them between a gate and the tree.",
 	"Strip the wrecks along the roads each morning. Scrap pays for the workshop in the shed.",
 	"Something big walks in Crystal Hollow, among the mushrooms. Bring a full magazine.",

@@ -719,10 +719,14 @@ function Night.start()
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
 	Kit.armedChanged.Event:Connect(phase)
 	phase()
+	-- Hold Ctrl to free the mouse in first person. A Modal button does that; letting go locks the view again
+	local freeing = Kit.make("TextButton", { Name = "FreeMouse", Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, Text = "", Modal = true, Visible = false, Parent = Kit.gui })
 	local lastLook = workspace.CurrentCamera.CFrame.LookVector
 	local aimed = 0 -- how much climb has been applied to the camera
 	RunService:BindToRenderStep("NightView", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		Hud.spread = math.max(0, Hud.spread - dt * 50)
+		Night.free = Kit.armed() and not UIS:GetFocusedTextBox() and (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl))
+		if freeing.Visible ~= Night.free then freeing.Visible = Night.free end
 		if not view then
 			scope(false)
 			queued, Night.aiming, Night.aimTap = false, false, false
@@ -742,7 +746,7 @@ function Night.start()
 		local root = Kit.player.Character:FindFirstChild("HumanoidRootPart")
 		local speed = root and (root.AssemblyLinearVelocity * V(1, 0, 1)).Magnitude or 0
 		local reloading = now < reloadEnd and reload
-		local aiming = (actions.Aim:GetState() or Night.aimTap) and not d.melee and not reloading and not Night.blocked
+		local aiming = (actions.Aim:GetState() or Night.aimTap) and not Night.free and not d.melee and not reloading and not Night.blocked
 		-- running lowers the gun, and it can't fire until it is back up
 		local running = Kit.sprinting() and speed > 20 and not aiming
 		run += ((running and 1 or 0) - run) * math.min(1, dt * (running and 9 or 13))
@@ -757,7 +761,8 @@ function Night.start()
 			cam.CFrame = CF(cam.CFrame.Position) * CFrame.fromOrientation(math.clamp(pitch - lookY * turnBy, rad(-78), rad(78)), yaw - lookX * turnBy, 0)
 			lookX, lookY = 0, 0
 		end
-		local held = actions.Fire:GetState() or Night.thumb
+		if Night.free then queued = false end -- a click is for the screen, not the gun
+		local held = not Night.free and (actions.Fire:GetState() or Night.thumb)
 		if not held and not d.act and Night.autofire and UIS.PreferredInput == Enum.PreferredInput.Touch and now > nextShot and onZombie(d) then queued = true end
 		if held or queued or aiming then Kit.running = false end
 		local ready = d.melee or (not running and run < 0.3)

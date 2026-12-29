@@ -291,7 +291,7 @@ local chosen
 function Menus.crates()
 	if Menus.open() == "crates" then return Menus.close() end
 	if Menus.talking() or Hud.busy then return end
-	if Kit.night() then return Hud.toast("Crates can be opened by day, after the fight", "bad") end
+	if Kit.night() then return Hud.toast("Crates can be opened by day, after the night", "bad") end
 	if Kit.night() or opening then return end
 	Menus.crateMenu()
 end

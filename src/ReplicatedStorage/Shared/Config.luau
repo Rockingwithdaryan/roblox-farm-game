@@ -72,13 +72,13 @@ C.TurretSpacing = 7.5
 C.TurretPay = 0.8 -- the share of a zombie's coins that everyone gets when a turret stops it
 
 -- ESSENCES AND MIXED TURRETS ---------------------------------------
--- Any harvest can drop the crop's Essence, a glowing jar (rare_<crop> in the code; players used to call it a rare seed and tried to plant it).
--- Two go in the cauldron: the first decides which turret comes out, the second its bonus, and the wheel decides the tier.
+-- Two different crops go in the cauldron: the first is the BODY, the second the SHOT it fires. The same pair always gives the same turret.
+-- An Essence (rare_<crop> in the code) is a rare third ingredient that adds a bonus ability. Essences come from crates, chests and, seldom, a harvest.
 function C.ripens(id: string): string
 	local n = C.Crops[id].days
 	return n == 1 and "Ripe the next morning" or "Ripe after " .. n .. " nights"
 end
-C.RareDrop = { least = 0.04, most = 0.16 } -- chance per harvested plant, cheapest crop to priciest
+C.RareDrop = { least = 0.01, most = 0.04 } -- chance per harvested plant, cheapest crop to priciest
 C.RareSeeds = {
 	carrot = { name = "Twinroot Essence", power = "Twin Shot", desc = "Hits a second zombie with every shot.", color = rgb(255, 150, 50) },
 	lettuce = { name = "Frostleaf Essence", power = "Frost", desc = "Every hit slows zombies.", color = rgb(140, 225, 255) },
@@ -89,7 +89,8 @@ C.RareSeeds = {
 	sunflower = { name = "Dawnpetal Essence", power = "Radiance", desc = "Heals the Heart Tree as it fires.", color = rgb(255, 205, 120) },
 	pumpkin = { name = "Ironrind Essence", power = "Iron Grip", desc = "Some hits pin a zombie to the ground.", color = rgb(255, 130, 200) },
 }
--- weight: how common it is. luck: how much pricier seeds raise it. stat: damage and health. power: strength of the seed's power.
+-- The old tiers. The cauldron doesn't make them any more: they are finds, from crates, the trader and events.
+-- stat: damage and health. power: strength of the bonus.
 C.Tiers = {
 	{ name = "Sturdy", weight = 50, luck = 0, stat = 1.5, range = 1, power = 1, size = 1, color = rgb(170, 190, 150) },
 	{ name = "Blooming", weight = 28, luck = 0.5, stat = 2, range = 1.05, power = 1.25, size = 1.05, color = rgb(90, 200, 255) },
@@ -113,30 +114,49 @@ function C.rareChance(crop: string): number
 	local t = math.clamp((C.Crops[crop].seed - first.seed) / (last.seed - first.seed), 0, 1)
 	return math.min(1, (C.RareDrop.least + (C.RareDrop.most - C.RareDrop.least) * t) * C.deal("essence"))
 end
--- The chance of each tier, as shares of 1. Pricier seeds shift it toward the top.
-function C.mixOdds(a: string, b: string): { number }
-	local luck = (table.find(C.CropOrder, a) + table.find(C.CropOrder, b)) / (2 * #C.CropOrder)
-	local out, total = {}, 0
-	for i, t in C.Tiers do out[i] = t.weight * (1 + t.luck * luck) total += out[i] end
-	local remaining = 1000
-	for i in out do
-		local tickets = i == #out and remaining or math.round(out[i] * 1000 / total)
-		out[i] = tickets / 1000
-		remaining -= tickets
-	end
-	return out
-end
 function C.mixId(body: string, power: string, tier: number): string return "mix_" .. body .. "_" .. power .. "_" .. tier end
 
--- Stats of any turret: a plain crop id, or a mixed one such as mix_corn_chili_4.
--- Five pairs bloom into something special on the top tier, whichever seed goes in first: { model, name }
+-- WHAT EACH CROP DOES IN A MIX. Every crop has one clear job as the body and one as the shot, so all 56 mixes feel different.
+-- body: rate, range and damage multiply the shot's numbers. power: that crop's own ability at part strength. text finishes "Cabbage body: ..."
+C.Bodies = {
+	carrot = { rate = 0.8, text = "fires faster" },
+	lettuce = { power = 0.6, text = "hits slow zombies" },
+	cabbage = { power = 0.7, text = "hits explode a little" },
+	tomato = { power = 0.6, text = "hits poison zombies" },
+	corn = { range = 1.4, text = "reaches much farther" },
+	chili = { power = 0.8, text = "zombies it kills burst into flames" },
+	sunflower = { power = 0.6, text = "heals the Heart Tree as it fires" },
+	pumpkin = { damage = 1.45, rate = 1.05, text = "hits much harder" },
+}
+-- as a shot a crop works like its own turret, except the pumpkin, which is thrown
+C.Shots = {
+	carrot = "fast, accurate carrots", lettuce = "leaf bursts that slow groups", cabbage = "heavy exploding cabbages", tomato = "tomatoes that keep burning",
+	corn = "a stream of kernels", chili = "fire at close range", sunflower = "sunbeams that pierce", pumpkin = "giant pumpkins that crush a group",
+}
+C.PumpkinShot = { mode = "lob", range = 62, rate = 2.8, damage = 78, splash = 15 }
+C.Mix = { stat = 1.3, essence = 1.6, bloom = 2, power = 1.25, crops = 0.6, coins = 0.6 } -- strength of a mix, with an Essence, with a special pair; how strong the Essence's ability is; and the share of both turrets' prices it costs
+function C.crossId(body: string, shot: string, essence: string?): string return "mix_" .. body .. "_" .. shot .. "_x" .. (essence or "") end
+-- what a mix takes: crops for the body, crops for the shot, coins
+function C.mixCost(body: string, shot: string): (number, number, number)
+	local a, b = C.Turrets[body], C.Turrets[shot]
+	return math.ceil(a.need * C.Mix.crops), math.ceil(b.need * C.Mix.crops), math.floor((a.coins + b.coins) * C.Mix.coins / 5 + 0.5) * 5
+end
+-- Turrets are built by day, and at night only before the first wave and in the breaks. During a wave they are locked.
+C.BuildTime, C.BreakTime = 120, 30
+function C.canBuild(): boolean
+	local s = game:GetService("ReplicatedStorage").State
+	return s:GetAttribute("Phase") == "Day" or s:GetAttribute("Building") == true
+end
+
+-- Stats of any turret: a plain crop id, a mix such as mix_cabbage_carrot_x or mix_cabbage_carrot_xtomato (with an Essence), or an old find such as mix_corn_chili_4.
+-- Five pairs bloom into something special with an Essence, whichever crop is the body: { model, name }
 C.Blooms = {
 	chili_tomato = { "TR_DRAGONFRUIT", "Dragonfruit" }, cabbage_lettuce = { "TR_FROSTLOTUS", "Frost Lotus" }, chili_corn = { "TR_THUNDERORCHID", "Thunder Orchid" },
 	corn_sunflower = { "TR_SOLARBLOOM", "Solar Bloom" }, pumpkin_sunflower = { "TR_VOIDROSE", "Void Rose" },
 }
 function C.bloom(id: string): any
-	local a, b, n = id:match("^mix_(%a+)_(%a+)_(%d)$")
-	return (tonumber(n) or 0) >= #C.Tiers and C.Blooms[a < b and a .. "_" .. b or b .. "_" .. a] or nil
+	local a, b, n = id:match("^mix_(%a+)_(%a+)_(%w+)$")
+	return n and ((tonumber(n) or 0) >= #C.Tiers or n:match("^x%a")) and C.Blooms[a < b and a .. "_" .. b or b .. "_" .. a] or nil
 end
 -- Bonus roll is independent of the regular tier, in units of 1/10000.
 C.Wild = {}
@@ -168,13 +188,40 @@ function C.wildBonus(ticket)
 	end
 end
 function C.wildLabel()
-	return string.format("Bonus plant per mix: 4 Legendary at %.1f%% each, 4 Mythic at %.1f%% each.",C.Wild[C.WildOrder[1]].weight/100,C.Wild[C.WildOrder[5]].weight/100)
+	return string.format("Every mix with an Essence can also give a bonus plant: 4 Legendary at %.1f%% each, 4 Mythic at %.1f%% each.",C.Wild[C.WildOrder[1]].weight/100,C.Wild[C.WildOrder[5]].weight/100)
 end
 local mixed = {}
+local function cross(id: string): any
+	local body, shot, extra = id:match("^mix_(%a+)_(%a+)_x(%a*)$")
+	if not body or body == shot or not C.Turrets[body] or not C.Turrets[shot] or extra ~= "" and not C.RareSeeds[extra] then return nil end
+	local b, bloom, essence = C.Bodies[body], C.bloom(id), extra ~= "" and C.RareSeeds[extra] or nil
+	local d = table.clone(C.Turrets[shot])
+	if shot == "pumpkin" then for k, v in C.PumpkinShot do d[k] = v end end
+	local stat = bloom and C.Mix.bloom or essence and C.Mix.essence or C.Mix.stat
+	d.mix, d.body, d.shot, d.essence = true, body, shot, essence and extra or nil
+	d.crop, d.need = body, C.Turrets[body].need -- upgrades take the body's crop
+	d.coins = math.floor((C.Turrets[body].coins + C.Turrets[shot].coins) * (essence and 0.75 or 0.6) / 5 + 0.5) * 5
+	d.damage *= stat * (b.damage or 1)
+	if d.dot then d.dot *= stat * (b.damage or 1) end
+	d.rate *= (b.rate or 1) * (extra == "corn" and C.Powers.frenzy or 1)
+	d.range *= b.range or 1
+	d.powers = {}
+	if b.power then d.powers[body] = b.power end
+	if essence and extra ~= "corn" then d.powers[extra] = (d.powers[extra] or 0) + C.Mix.power end
+	d.tierIndex = bloom and 4 or essence and 3 or 1
+	d.tier = { name = essence and "Infused" or "Mixed", color = essence and essence.color or C.Crops[body].color, size = essence and 1.12 or 1.04, range = 1, power = 1, stat = stat }
+	d.glow = C.Crops[shot].color
+	d.name = (essence and essence.power .. " " or "") .. (bloom and bloom[2] or C.Crops[shot].name .. " " .. C.Crops[body].name .. " Turret")
+	d.powerText = essence and essence.power or b.text
+	d.desc = "Shoots " .. C.Shots[shot] .. ", and " .. b.text .. "." .. (essence and " " .. essence.desc or "")
+	return d
+end
 function C.turret(id: string): any
 	if C.Turrets[id] then return C.Turrets[id] end
 	if C.Wild[id] then return C.Wild[id] end
 	if mixed[id] then return mixed[id] end
+	local new = cross(id)
+	if new then mixed[id] = new return new end
 	local body, power, n = id:match("^mix_(%a+)_(%a+)_(%d)$")
 	local tier = C.Tiers[tonumber(n)] or tonumber(n) == 6 and C.Prismatic
 	if not tier or not C.Turrets[body] or not C.RareSeeds[power] then return nil end
@@ -213,6 +260,14 @@ end
 function C.bonuses(d, lines: boolean?): string
 	if d.wild then return C.tone(d.desc, d.tier.color:Lerp(Color3.new(1, 1, 1), 0.25)) end
 	local list = {}
+	if d.shot then
+		local white = Color3.new(1, 1, 1)
+		local function add(short, long, color) table.insert(list, C.tone(lines and long or short, color:Lerp(white, 0.35))) end
+		add(C.Crops[d.shot].name .. " shots", "Shoots " .. C.Shots[d.shot] .. ".", C.Crops[d.shot].color)
+		add(C.Bodies[d.body].text, C.Crops[d.body].name .. " body: " .. C.Bodies[d.body].text .. ".", C.Crops[d.body].color)
+		if d.essence then add(C.RareSeeds[d.essence].power, C.RareSeeds[d.essence].power .. ": " .. C.RareSeeds[d.essence].desc, C.RareSeeds[d.essence].color) end
+		return table.concat(list, lines and "\n" or " + ")
+	end
 	for _, id in C.CropOrder do
 		local r = C.RareSeeds[id]
 		if d.powers[id] then table.insert(list, C.tone(lines and r.power .. ": " .. r.desc or r.power, r.color:Lerp(Color3.new(1, 1, 1), 0.25))) end
@@ -468,7 +523,7 @@ C.Party = { 1, 1.6, 2.15, 2.65 } -- how much bigger a wave is for 1 to 4 players
 C.FirstNightsTree = { 0.4, 0.7, 0.85 } -- and how hard they hit the tree
 C.FirstDay = { hour = 7.5, quick = 2, waitHour = 16.5, waitMost = 600 }
 -- The tutorial, saved as profile.tutorial: 0 is new, Done is finished. Gifts are given once, when that step is reached.
-C.Tutorial = { Done = 99, gifts = { [5] = { rare_carrot = 1, rare_lettuce = 1 }, [99] = { crate_rusty = 1, coins = 100 } } }
+C.Tutorial = { Done = 99, gifts = { [5] = { carrot = 3, cabbage = 3, rare_lettuce = 1, coins = 100 }, [99] = { crate_rusty = 1, coins = 100 } } }
 function C.learning(p): boolean return p ~= nil and p.nights <= 1 and (p.tutorial or 0) < C.Tutorial.Done end
 C.MarketBonus = 1.25 -- the town pays this much more than the shipping bin
 C.MaxAlive = 40

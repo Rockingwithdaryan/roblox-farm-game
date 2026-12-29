@@ -103,7 +103,7 @@ table.insert(Menus.extra, 1, { "Radio", "Y", col.honey, function() Menus.radio()
 
 -- TRADERS ------------------------------------------------------------------------------------------
 local function about(id: string): string
-	if id:match("^rare_") then return "Mix it with another Essence at the cauldron" end
+	if id:match("^rare_") then return "Add it to a mix at the cauldron for a bonus ability" end
 	if id:match("^mix_") then return C.bonuses(C.turret(id)) end
 	local seed = id:match("^seed_(.+)")
 	if seed then return C.Crops[seed].days .. " watered nights to grow. Sells for " .. C.Crops[seed].sell .. " coins each" end
