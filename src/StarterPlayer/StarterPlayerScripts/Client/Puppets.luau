@@ -8,7 +8,7 @@ local Kit = require(script.Parent.Kit)
 local Tracks = require(RS.Shared.BossTracks)
 local Glow = require(script.Parent.Glow)
 local Moves = require(script.Parent.BossMoves)
-local hardened = 0
+local UIS = game:GetService("UserInputService")
 local P = { live = {} }
 local folder = Instance.new("Folder")
 folder.Name = "Puppets"
@@ -149,6 +149,8 @@ local function addZombie(root)
 	end
 	if def.tint and not def.plain and not ruin then
 		local glow = Instance.new("Highlight")
+		glow.Enabled = false
+		ruin = glow
 		glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency = def.tint, def.tint, def.rare and 0.35 or 0.62, def.rare and 0 or 0.7
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
 		glow.Parent = rig.model
@@ -178,13 +180,19 @@ local function addZombie(root)
 	if root:GetAttribute("Hard") then
 		local red = Color3.fromRGB(255, 58, 40)
 		Glow.wear(rig.belly or rig.parts[1], red, 9, 0.7)
-		if hardened < 12 and not ruin then
-			hardened += 1
+		if not ruin then
 			local glow = Instance.new("Highlight")
+			glow.Enabled = false
+			ruin = glow
 			glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency, glow.DepthMode = red, red, 0.72, 0.15, Enum.HighlightDepthMode.Occluded
 			glow.Parent = rig.model
-			glow.Destroying:Once(function() hardened -= 1 end)
 		end
+	end
+	if root:GetAttribute("Elite") then
+		local gold = Color3.fromRGB(255, 196, 70)
+		Glow.wear(rig.belly or rig.parts[1], gold, 16, 1.2)
+		local name = Kit.make("BillboardGui", { Size = UDim2.fromScale(20, 2.2), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y + 2.6, 0), MaxDistance = 260, Parent = rig.model, Adornee = root })
+		Kit.make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = "Wandering Elite", TextScaled = true, Font = Kit.head, TextColor3 = gold, Outline = 2.5, Parent = name })
 	end
 	if def.boss then Glow.wear(rig.belly or rig.parts[1], def.tint or Color3.fromRGB(255, 150, 60), 7, 1) end
 	root:GetAttributeChangedSignal("Rage"):Connect(function()
@@ -192,6 +200,8 @@ local function addZombie(root)
 		Glow.wear(rig.belly or rig.parts[1], hot, 26, 1.3)
 		if ruin then ruin.FillColor, ruin.FillTransparency = hot, 0.8 return end
 		local glow = Instance.new("Highlight")
+		ruin = glow
+		if P.live[root] then P.live[root].ruin = glow end
 		glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency, glow.DepthMode = hot, hot, 0.82, 0.2, Enum.HighlightDepthMode.Occluded
 		glow.Parent = rig.model
 	end)
@@ -258,7 +268,7 @@ local function addZombie(root)
 end
 
 -- The engine draws only so many outlines, fewer on a phone, so the nearest ones get them.
-local MOST, FAR = 16, 260
+local FAR = 260
 task.spawn(function()
 	while true do
 		task.wait(0.3)
@@ -266,18 +276,27 @@ task.spawn(function()
 		for _, z in P.live do
 			if z.ruin then
 				local d = (z.cf.Position - eye).Magnitude
-				if d < FAR then table.insert(near, { z.ruin, z.def.mini and d - 1000 or d }) else z.ruin.Enabled = false end
+				if d < FAR then table.insert(near, { z.ruin, (z.def.mini or z.def.boss) and d - 1000 or d }) else z.ruin.Enabled = false end
 			end
 		end
 		table.sort(near, function(a, b) return a[2] < b[2] end)
-		for i, q in near do q[1].Enabled = i <= MOST end
+		local most = UIS.PreferredInput == Enum.PreferredInput.Touch and 4 or Glow.detail < 0.5 and 5 or 10
+		for i, q in near do q[1].Enabled = i <= most end
 	end
 end)
 
 local function addNpc(root)
 	local id = root:GetAttribute("Npc")
-	local d = N.List[id]
+	-- people who are not in N.List (a trader, a survivor, someone walking through town) say who they are themselves
+	local d = N.List[id] or { asset = root:GetAttribute("Asset") or "NPC_PELL", name = root:GetAttribute("Label") or "", role = root:GetAttribute("Role") or "", guide = true }
 	local rig = build(d.asset)
+	local dye = root:GetAttribute("Tint")
+	local function paint()
+		dye = root:GetAttribute("Tint")
+		if dye then for _, o in rig.model:GetDescendants() do if o:IsA("BasePart") and not o.Name:find("head") then o.Color = dye end end end
+	end
+	paint()
+	root:GetAttributeChangedSignal("Tint"):Connect(paint)
 	rig.model.Name = id
 	local b, _, sub = tag(rig, d.name, Kit.color.gold, root)
 	local function hearts()
@@ -285,6 +304,7 @@ local function addNpc(root)
 		sub.Text = d.role .. (h > 0 and "  \u{2665}" .. h or "")
 	end
 	hearts()
+	root:GetAttributeChangedSignal("Role"):Connect(function() sub.Text = root:GetAttribute("Role") end)
 	P.live[root] = { root = root, rig = rig, cf = root.CFrame, phase = math.random() * 6, speed = 0, born = 0, npc = id, tag = b, hearts = hearts, look = 0, wave = -9 }
 	rig.model.Parent = folder
 end

@@ -205,13 +205,12 @@ function L.run()
 	for _, plr in Players:GetPlayers() do task.spawn(arrive, plr) end
 	table.insert(conns, Players.PlayerRemoving:Connect(function(plr)
 		leave(plr)
-		Data.save(plr)
+		Data.save(plr, nil, true)
 		Data.profiles[plr] = nil
 	end))
 	game:BindToClose(function()
 		if not on then return end
-		for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr) end
-		task.wait(2)
+		Data.close()
 	end)
 
 	-- only what makes sense here. Farming, shops in town and weapons wait for the farm

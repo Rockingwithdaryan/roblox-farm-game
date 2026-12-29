@@ -407,13 +407,6 @@ return function()
 			if i % 4 == 0 then B.light(c:FindFirstChildWhichIsA("BasePart", true), rgb(130, 150, 255), 50, 1.6) end
 		end
 	end
-	-- the elder grove: one oak far older than the rest
-	do
-		local y = ground(-850, 850)
-		put(marks, "N_OAK", -850, 850, 0, 6, false, 5)
-		part(marks, "Trunk", V(70, 16, 16), CF(-850, y + 34, 850) * CFrame.Angles(0, 0, rad(90)), nil, nil, "Cylinder", { Transparency = 1, CastShadow = false })
-		for i = 0, 11 do local a = i / 12 * 6.283 local x, z = -850 + math.cos(a) * 62, 850 + math.sin(a) * 62 part(marks, "StandingStone", V(6, rng:NextNumber(10, 19), 4), CFrame.lookAt(V(x, ground(x, z) + 6, z), V(-850, ground(x, z) + 6, 850)) * CFrame.Angles(rng:NextNumber(-0.1, 0.1), 0, rng:NextNumber(-0.1, 0.1)), rgb(120, 126, 122), M.Slate) end
-	end
 	for i = 0, 17 do
 		part(marks, "Dock", V(5.2, 0.8, 14), CF(476 + i * 5, 2.6, 960), rgb(150 + (i % 3) * 8, 106, 68), M.WoodPlanks)
 		if i % 4 == 1 then for _, z in { 953.6, 966.4 } do part(marks, "Pile", V(1.6, 22, 1.6), CF(476 + i * 5, -4, z), rgb(98, 64, 42), M.Wood) end end

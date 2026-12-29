@@ -13,7 +13,7 @@ local make, col = Kit.make, Kit.color
 
 local Menus = {}
 local current, redraw, anchor = nil, nil, nil
-local roaming = { bag = true, quests = true, crates = true, odds = true, looks = true, relics = true, robux = true, map = true } -- menus that stay open while walking
+local roaming = { bag = true, quests = true, crates = true, odds = true, looks = true, relics = true, robux = true, map = true, radio = true, pack = true } -- menus that stay open while walking
 
 -- The one window every menu uses. The sign hangs over its top edge. Most menus fill the list; quests and crates draw on the canvas.
 local SMALL = Vector2.new(760, 530)
@@ -45,8 +45,17 @@ local function cover()
 	pcall(function() game:GetService("GuiService").TouchControlsEnabled = not on end)
 end
 frame:GetPropertyChangedSignal("Visible"):Connect(cover)
+-- with a controller, something on the page has to be picked, or its buttons can't be reached
+local GuiService = game:GetService("GuiService")
+local function pick()
+	if UIS.PreferredInput ~= Enum.PreferredInput.Gamepad then return end
+	local at = GuiService.SelectedObject
+	if not at or not at:IsDescendantOf(frame) then GuiService:Select(frame) end
+end
 function Menus.close()
 	if not current then return end
+	local at = GuiService.SelectedObject
+	if at and at:IsDescendantOf(frame) then GuiService.SelectedObject = nil end
 	current, redraw, anchor = nil, nil, nil
 	frame.Visible = false
 end
@@ -82,6 +91,7 @@ local function show(id: string, name: string, text: string, draw, size: Vector2?
 		clear()
 		draw(canvas)
 		list.CanvasPosition = keep
+		if frame.Visible then pick() end
 	end
 	local full = size or SMALL
 	grow.Scale = id == "map" and 1 or room(full.X, full.Y + 50, 1.6)
@@ -250,8 +260,8 @@ function Menus.shed()
 				{ text = not cost and "Finished" or ok and "Upgrade" or "Need scrap", w = 120, off = not ok, scrap = cost and cost.scrap, fn = function() ask("shed", "build", id) end },
 			})
 		end
-		row("F_SCRAP", "Scrap  x" .. have, "Save it for the upgrades above, or sell what you don't need. " .. C.Scrap.coins .. " coins each", {
-			{ text = "Sell " .. math.clamp(have, 1, 5), w = 120, pay = math.clamp(have, 1, 5) * C.Scrap.coins, color = col.honey, off = have < 1, fn = function() ask("shed", "melt") end },
+		row("F_SCRAP", "Scrap  x" .. have, "Save it for the upgrades above, or sell what you don't need. " .. C.scrapPrice() .. " coins each", {
+			{ text = "Sell " .. math.clamp(have, 1, 5), w = 120, pay = math.clamp(have, 1, 5) * C.scrapPrice(), color = col.honey, off = have < 1, fn = function() ask("shed", "melt") end },
 		})
 	end)
 end
@@ -504,7 +514,7 @@ local function shop(id: string)
 		if d.shop == "seeds" then
 			for _, item in C.CropOrder do
 				local c = C.Crops[item]
-				local price = C.price(c.seed, hearts)
+				local price = C.seedPrice(item, hearts)
 				local locked = hearts < c.hearts
 				row("S_" .. item:upper(), c.name .. " Seeds", locked and "Marla sells these at " .. c.hearts .. (c.hearts == 1 and " heart" or " hearts") .. ". Give her gifts" or string.format("%s. One plant gives %d, worth %d coins. You have %d", C.ripens(item), c.yield, c.yield * c.sell, Kit.count("seed_" .. item)), {
 					{ text = "Buy 1", off = locked or p.coins < price, w = 80, cost = price, fn = function() ask("buy", id, item, 1) end },
@@ -646,12 +656,12 @@ end
 function Menus.redraw() if redraw then redraw() end end
 function Menus.same(): boolean return false end -- set by Bag: nothing in the inventory changed
 function Menus.refresh()
-	if current == "bag" and Menus.same() or current == "map" then return end
+	if current == "bag" and Menus.same() or current == "map" or current == "pack" then return end
 	if redraw then redraw() end
 end
 
 function Menus.start()
-	Kit.State.AttributeChanged:Connect(function(name) if current == "shed" and name:match("^Shed_") then Menus.refresh() end end)
+	Kit.State.AttributeChanged:Connect(function(name) if current == "shed" and name:match("^Shed_") or name:match("^Deal_") or current == "radio" and (name == "News" or name == "Marks") then Menus.refresh() end end)
 	-- a labelled button with its key beside the name
 	-- the buttons down the right side: a picture, its key, and its name beside it
 	local side = make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -14), Size = UDim2.fromOffset(50, 300), BackgroundTransparency = 1, Parent = Kit.gui })
@@ -667,7 +677,8 @@ function Menus.start()
 		local b = make("TextButton", { Name = text, AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, AutoButtonColor = false, Parent = side })
 		local plate = Kit.picture("slot", { Size = UDim2.fromScale(1, 1), Parent = b }, 0.42)
 		local on = Kit.picture("slot_selected", { Size = UDim2.fromScale(1, 1), Visible = false, Parent = b }, 0.42)
-		Kit.picture(art, { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(34, 34), ZIndex = 2, Parent = b })
+		if Kit.Art.ITEMS[art] then Kit.picture(art, { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(34, 34), ZIndex = 2, Parent = b })
+		else make("TextLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(32, 32), Text = "📻", TextScaled = true, ZIndex = 2, Parent = b }) end
 		local cap = Kit.key({ Position = UDim2.fromOffset(-12, 27), ZIndex = 3, Parent = b }, key, pad)
 		make("UIScale", { Scale = 0.72, Parent = cap })
 		if pad == "" then

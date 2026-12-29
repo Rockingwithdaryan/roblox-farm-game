@@ -48,6 +48,7 @@ local mix=button(176,"Mix seeds")
 local horde=button(305,"12 zombies • V")
 local arena=button(348,"Go to arena")
 local boss=button(391,"Next mini boss • N")
+local world=button(434,"Events and weather")
 -- Flight and super speed, for looking around the map in Studio. Z flies, C is super speed.
 local UIS=game:GetService("UserInputService")
 local FLY,FLY_FAST,RUN=140,340,130
@@ -119,7 +120,7 @@ local function update(on)
  skins(on)
  toggle.Text=on and "Hacks • ON" or "Hacks • OFF"
  toggle.BackgroundColor3=on and Color3.fromRGB(29,113,76) or Color3.fromRGB(45,36,33)
- build.Visible=on mix.Visible=on horde.Visible=on arena.Visible=on boss.Visible=on place(on)
+ build.Visible=on mix.Visible=on horde.Visible=on arena.Visible=on boss.Visible=on world.Visible=on place(on)
 end
 local d=p:WaitForChild("PlayerScripts"):WaitForChild("Client")
 local kit=require(d.Kit)
@@ -136,6 +137,23 @@ toggle.Activated:Connect(function()
 end)
 build.Activated:Connect(function() unarm() menus.build() end)
 mix.Activated:Connect(function() unarm() menus.mix() end)
+-- picks today's event, weather, market news or tonight's special night, and brings it at once
+world.Activated:Connect(function()
+ unarm()
+ local Ev=require(RS.Shared.Events)
+ local function list(title,what,order,from,back)
+  menus.show("test",title,"Studio only. It starts right away.",function()
+   for _,id in order do menus.row(from[id].icon or "*",from[id].name or id,from[id].say or from[id].desc or from[id].now or "",{{text="Start",w=100,fn=function() event:FireServer("world",{[what]=id}) menus.close() end}}) end
+  end)
+ end
+ menus.show("test","Events and weather","Studio only.",function()
+  menus.row("🗺️","Go to today's event","Takes you beside its mark",{{text="Go",w=100,fn=function() event:FireServer("world",{go=true}) menus.close() end}})
+  menus.row("📦","Day event","",{{text="Pick",w=100,fn=function() list("Day event","kind",Ev.DayOrder,Ev.Day) end}})
+  menus.row("⛅","Weather","",{{text="Pick",w=100,fn=function() list("Weather","weather",Ev.WeatherOrder,Ev.Weather) end}})
+  menus.row("📈","Market news","",{{text="Pick",w=100,fn=function() list("Market","market",Ev.MarketOrder,Ev.Market) end}})
+  menus.row("🌙","Tonight","",{{text="Pick",w=100,fn=function() list("Tonight","night",C.EventOrder,C.Events) end}})
+ end)
+end)
 event.OnClientEvent:Connect(function(on)
  update(on)
  night.held="popper"

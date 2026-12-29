@@ -53,7 +53,7 @@ C.Turrets = {
 	lettuce = { name = "Lettuce Turret", need = 5, coins = 50, hp = 130, range = 50, rate = 0.8, damage = 7, mode = "slow", splash = 9, slow = 0.5, desc = "Leaf bursts that slow groups." },
 	cabbage = { name = "Cabbage Turret", need = 5, coins = 90, hp = 170, range = 84, rate = 2.2, damage = 48, mode = "lob", splash = 12, desc = "Lobs heavy exploding cabbages." },
 	tomato = { name = "Tomato Turret", need = 6, coins = 140, hp = 140, range = 60, rate = 1.4, damage = 16, mode = "burn", splash = 8, dot = 12, desc = "Acid splats that keep burning." },
-	corn = { name = "Corn Turret", need = 7, coins = 160, hp = 150, range = 92, rate = 0.14, damage = 7, mode = "dart", desc = "A kernel gatling gun." },
+	corn = { name = "Corn Turret", need = 7, coins = 160, hp = 150, range = 92, rate = 0.2, damage = 7, mode = "dart", desc = "A kernel gatling gun." },
 	chili = { name = "Chili Turret", need = 7, coins = 200, hp = 170, range = 30, rate = 0.25, damage = 13, mode = "cone", desc = "Breathes fire at close range." },
 	sunflower = { name = "Sunflower Turret", need = 4, coins = 260, hp = 140, range = 70, rate = 1.6, damage = 60, mode = "beam", heal = 0.4, desc = "Sunbeams that pierce, and every shot heals the Heart Tree a little." },
 	pumpkin = { name = "Pumpkin Turret", need = 3, coins = 300, hp = 600, range = 24, rate = 2.6, damage = 70, mode = "slam", splash = 20, desc = "Slams the ground and slows everything around it." },
@@ -105,10 +105,13 @@ C.Powers = { -- numbers at power 1
 	frenzy = 0.75, wildfire = 0.2, wildfireRadius = 11, treeHeal = 1.2, grip = 0.14, gripTime = 1.1,
 }
 
+-- Today's market and weather (Server.Events sets them as Deal_... on State). 1 is an ordinary day.
+-- The server and the menus read the same number, so the price on screen is always the price paid.
+function C.deal(what: string): number return game:GetService("ReplicatedStorage").State:GetAttribute("Deal_" .. what) or 1 end
 function C.rareChance(crop: string): number
 	local first, last = C.Crops[C.CropOrder[1]], C.Crops[C.CropOrder[#C.CropOrder]]
 	local t = math.clamp((C.Crops[crop].seed - first.seed) / (last.seed - first.seed), 0, 1)
-	return C.RareDrop.least + (C.RareDrop.most - C.RareDrop.least) * t
+	return math.min(1, (C.RareDrop.least + (C.RareDrop.most - C.RareDrop.least) * t) * C.deal("essence"))
 end
 -- The chance of each tier, as shares of 1. Pricier seeds shift it toward the top.
 function C.mixOdds(a: string, b: string): { number }
@@ -433,12 +436,22 @@ function C.boss(day: number): string? return day % C.BossEvery == 0 and (day / C
 -- SPECIAL NIGHTS: announced at dawn. speed and pay multiply, count multiplies the size of each wave.
 C.EventChance = 0.45
 C.EventFrom = 4 -- the first night that can be a special one
-C.EventOrder = { "blood", "fog", "stampede", "gilded" }
+C.EventOrder = { "blood", "fog", "stampede", "gilded", "shadow", "crawl", "outbreak", "blackout", "march", "siege", "eclipse" }
+-- weight: how often. from: the first night it can come. hard: never together with hard weather or a hard daytime event.
+-- mix: how many times more often a kind of zombie comes. The wave gets smaller or bigger to match, so its health in total stays that of an ordinary night times force.
+-- tip: what the morning radio tells players to do about it
 C.Events = {
-	blood = { name = "Blood Moon", desc = "Zombies are faster, and every kill pays double.", speed = 1.18, pay = 2, color = rgb(255, 70, 60) },
-	fog = { name = "Dead Fog", desc = "You can't see far. Kills pay 50% more.", pay = 1.5, color = rgb(170, 190, 180) },
-	stampede = { name = "Stampede", desc = "Everything comes through one gate.", count = 1.35, oneGate = true, pay = 1.2, color = rgb(255, 170, 80) },
-	gilded = { name = "Gilded Night", desc = "Golden zombies carry crates. Catch them.", golden = 5, color = rgb(255, 210, 70) },
+	blood = { name = "Blood Moon", icon = "🔴", weight = 10, hard = true, tip = "Bigger, faster waves. Repair the gates and bring turrets that slow", desc = "Zombies are faster, and every kill pays double.", speed = 1.18, force = 1.1, pay = 2, color = rgb(255, 70, 60) },
+	fog = { name = "Dead Fog", icon = "🌫️", weight = 12, tip = "You won't see them coming. Trust the turrets and watch the compass", desc = "You can't see far. Kills pay 50% more.", pay = 1.5, color = rgb(170, 190, 180) },
+	stampede = { name = "Stampede", icon = "🐾", weight = 12, tip = "They all come through one gate in each wave. Keep room to move your fight", desc = "Everything comes through one gate.", force = 1.2, oneGate = true, pay = 1.2, color = rgb(255, 170, 80) },
+	gilded = { name = "Golden Horde", icon = "🪙", weight = 10, tip = "Look for golden zombies and don't let one get away", desc = "Golden zombies carry crates. Catch them.", golden = 5, color = rgb(255, 210, 70) },
+	shadow = { name = "Shadow Night", icon = "👤", weight = 9, from = 5, tip = "Shadows are fast but weak. Bring quick turrets and stay near them", desc = "Shadows hunt in packs tonight.", mix = { shadow = 7 }, pay = 1.3, color = rgb(150, 120, 235) },
+	crawl = { name = "Crawling Nightmare", icon = "🕷️", weight = 9, from = 5, tip = "Lots of low, quick targets. Turrets that hit many at once do best", desc = "The ground is full of crawlers.", mix = { crawler = 7 }, pay = 1.3, color = rgb(190, 150, 90) },
+	outbreak = { name = "Explosive Outbreak", icon = "💥", weight = 9, from = 6, tip = "Shoot bloaters from far away. One blast can clear the ones around it", desc = "Bloaters everywhere. Keep your distance.", mix = { bloater = 7 }, pay = 1.4, color = rgb(160, 225, 90) },
+	blackout = { name = "Blackout", icon = "🔦", weight = 9, from = 5, tip = "Every lamp goes out. Fight close to the Heart Tree, it still glows", desc = "The lamps are dead. Only the tree gives light.", dark = true, pay = 1.4, color = rgb(130, 150, 190) },
+	march = { name = "Giant March", icon = "🦶", weight = 7, from = 10, hard = true, tip = "Giants walk straight to the tree. Plant turrets with strong single hits", desc = "Giants march on the Heart Tree.", mix = { brute = 8 }, pay = 1.5, color = rgb(230, 130, 90) },
+	siege = { name = "Siege Night", icon = "🛡️", weight = 7, from = 11, hard = true, tip = "Armored Husks. Aim for the head, and upgrade the turrets you have", desc = "Armored Husks come from every gate.", mix = { husk = 6 }, allGates = true, pay = 1.5, color = rgb(140, 165, 120) },
+	eclipse = { name = "Eclipse", icon = "🌑", weight = 2, from = 14, hard = true, tip = "The worst night there is. Repair every gate and plant everything you own", desc = "Everything at once, in the dark. Survivors earn an Army Crate.", dark = true, mix = { shadow = 2.5, bloater = 2, husk = 2, screamer = 2, brute = 1.6 }, speed = 1.06, force = 1.15, pay = 2, crate = "army", color = rgb(255, 120, 60) },
 }
 -- RUINS BY DAY: zombies wait in the ruined places. danger is set for each place in Places.Points.
 C.Ruins = {
@@ -466,7 +479,7 @@ C.RepairCoins = 8
 -- One line on each kind for the "who is coming" card
 C.ZombieTips = {
 	shambler = "Slow. Aim for the head", crawler = "Low and quick", shadow = "Very fast, but weak", brute = "Only attacks the tree", bloater = "Explodes. Keep away",
-	husk = "Armored. Shoot the head", screamer = "Calls more zombies", gilded = "Pays 10 times the coins",
+	husk = "Armored. Shoot the head", screamer = "Calls more zombies", gilded = "Pays 12 times the coins",
 }
 -- Turrets and crops are never attacked. Zombies want the players and the tree.
 C.BossEvery = 5
@@ -513,8 +526,9 @@ function C.hearts(points: number): number
 	return math.clamp(math.floor((points or 0) / C.PointsPerHeart), 0, C.MaxHearts)
 end
 function C.price(base: number, hearts: number): number
-	return math.max(1, math.floor(base * (1 - hearts * C.DiscountPerHeart) + 0.5))
+	return math.max(1, math.floor(base * (1 - hearts * C.DiscountPerHeart) * C.deal("shops") + 0.5))
 end
+function C.seedPrice(crop: string, hearts: number): number return C.price(C.Crops[crop].seed * C.deal("seed_" .. crop), hearts) end
 
 -- ITEMS -------------------------------------------------------------------------
 function C.itemName(id: string): string
@@ -537,7 +551,7 @@ function C.itemName(id: string): string
 end
 function C.sellPrice(id: string, town: boolean?): number?
 	local d = C.Crops[id] or C.Forage[id]
-	return d and (town and math.floor(d.sell * C.MarketBonus + 0.5) or d.sell)
+	return d and (town and math.floor(d.sell * C.MarketBonus * C.deal("sell_" .. id) + 0.5) or d.sell)
 end
 
 -- SLEEP, SCRAP AND THE WORKSHOP -----------------------------------------------------
@@ -555,7 +569,11 @@ C.Shed = {
 	press = { name = "Ammo Press", icon = "P_AMMO", step = 0.3, desc = "Carry %d%% more spare ammo" },
 }
 C.ShedCosts = { { scrap = 8 }, { scrap = 18 }, { scrap = 32 }, { scrap = 50 }, { scrap = 75 } } -- scrap only, never coins
-function C.shedCost(id: string, level: number): any return level < (C.Shed[id].max or #C.ShedCosts) and C.ShedCosts[level + 1] or nil end
+function C.shedCost(id: string, level: number): any
+	if level >= (C.Shed[id].max or #C.ShedCosts) then return nil end
+	return { scrap = math.ceil(C.ShedCosts[level + 1].scrap * C.deal("shed") - 0.001) }
+end
+function C.scrapPrice(): number return math.floor(C.Scrap.coins * C.deal("scrap") + 0.5) end
 function C.shed(id: string): number return (game:GetService("ReplicatedStorage").State:GetAttribute("Shed_" .. id) or 0) * C.Shed[id].step end
 function C.reserve(id: string): number return math.floor(C.Weapons[id].reserve * (1 + C.shed("press"))) end
 

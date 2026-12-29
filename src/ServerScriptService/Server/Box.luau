@@ -123,6 +123,7 @@ local function build(at: Vector3): Model
 	return m
 end
 
+function Box.leave(_plr) end
 function Box.setup(prompt)
 	local spot = workspace.Farm.Spots.Crate
 	build(spot.Position)
@@ -179,6 +180,15 @@ function Box.setup(prompt)
 		if turn == mine then hand(false) end
 	end)
 	rest()
+	-- whoever leaves in the middle of a spin still gets what they paid for
+	function Box.leave(plr)
+		if owner ~= plr or not prize or state == "idle" then return end
+		local w, p = prize, Data.get(plr)
+		turn += 1
+		if p then if p.weapons[w.id] ~= nil then Data.coins(plr, L.Box.back, "box duplicates") else W.grant(plr, w.id) end end
+		Net.Fx:FireAllClients("BoxShut")
+		rest()
+	end
 	odds = Instance.new("ProximityPrompt")
 	odds.ActionText, odds.ObjectText, odds.KeyboardKeyCode, odds.GamepadKeyCode = "See every weapon", "Exact odds", Enum.KeyCode.F, Enum.KeyCode.ButtonY
 	odds.UIOffset, odds.MaxActivationDistance, odds.RequiresLineOfSight, odds.Parent = Vector2.new(0, -75), 12, false, spot

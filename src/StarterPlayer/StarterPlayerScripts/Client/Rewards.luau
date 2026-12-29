@@ -630,7 +630,8 @@ local function goal(): (Vector3?, string?, string?)
 	if not s then return nil end
 	if n >= s.n then
 		for _, r in workspace.Npcs:GetChildren() do if r:GetAttribute("Npc") == s.who then return r.Position, "Talk to " .. N.List[s.who].name, "npc" end end
-		return nil, "Talk to " .. N.List[s.who].name
+		local home = N.List[s.who].home -- too far away to be loaded
+		return home, "Talk to " .. N.List[s.who].name, home and "npc" or nil
 	end
 	if s.what == "note" then
 		for _, q in P.Points do if q.id == s.detail then return Vector3.new(q.x, 20, q.z), s.goal, "place" end end

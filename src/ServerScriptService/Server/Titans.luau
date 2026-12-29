@@ -574,6 +574,7 @@ local function walk(z, dt, now, people)
 	Roam.step(z, dt, now, people)
 end
 local lairs = {}
+T.done = {} -- the bosses beaten at home today
 function T.clear()
 	for _, z in table.clone(Z.alive) do
 		if z.def.mini and z.roam or z.def.prop then
@@ -596,7 +597,7 @@ function T.start()
 			if State:GetAttribute("Phase") ~= "Day" or State:GetAttribute("Hour") >= C.DuskHour - 0.05 then continue end
 			local people = Z.people()
 			for i, l in C.Lairs do
-				if lairs[i] then continue end
+				if lairs[i] or T.done[tostring(i)] then continue end
 				local here = V(l.x, 0, l.z)
 				local near = false
 				for _, q in people do near = near or flat(q.pos - here).Magnitude < 210 end
@@ -604,7 +605,7 @@ function T.start()
 				if at then
 					local mine = {}
 					lairs[i] = mine
-					mine.z = T.release(l.kind, at, C.LairHP, function() mine.z = nil end)
+					mine.z = T.release(l.kind, at, C.LairHP, function() mine.z = nil T.done[tostring(i)] = true end)
 					for _, q in people do if flat(q.pos - here).Magnitude < 260 then Net.Push:FireClient(q.plr, "Lair", mine.z.def.name, l.place) end end
 				end
 			end

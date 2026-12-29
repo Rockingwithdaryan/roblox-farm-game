@@ -174,6 +174,10 @@ function Kit.tall(): number
 	return UIS.PreferredInput == Enum.PreferredInput.Touch and v.X / v.Y < 1.62 and 1.18 or 1
 end
 
+-- How much bigger a small panel has to be on this touch screen, so its buttons fit a thumb: 1 on a computer, about 1.7 on a phone
+function Kit.thumb(): number
+	return UIS.PreferredInput == Enum.PreferredInput.Touch and math.clamp(0.92 / scale.Scale, 1.15, 1.7) or 1
+end
 -- Words that name a key, reworded for a touch screen
 local TAPS = {
 	{ "By day press I, then double click it", "By day tap Inventory, then tap it twice" }, { "[Pp]ress K for your crates", "tap Crates" }, { "Press K to open it", "Tap Crates to open it" }, { " %(press J%)", " (tap Quests)" },
@@ -282,11 +286,27 @@ local files = {
 	pop = { "action_jump.mp3", 2.4, 0.25 }, dig = { "action_jump_land.mp3", 1, 0.5 }, water = { "impact_water.mp3", 1.5, 0.3 }, coin = { "volume_slider.ogg", 1.6, 0.6 },
 	click = { "volume_slider.ogg", 1.1, 0.4 }, boom = { "impact_explosion_03.mp3", 1, 0.5 }, shot = { "impact_explosion_03.mp3", 3.4, 0.22 }, thud = { "action_jump_land.mp3", 0.7, 0.8 },
 	hurt = { "ouch.ogg", 0.9, 0.4 }, groan = { "action_falling.ogg", 0.4, 0.12 }, swing = { "action_jump.mp3", 1.3, 0.35 }, bell = { "volume_slider.ogg", 0.35, 1 },
+	-- from the Creator Store (Pro Sound Effects, free to use). The fourth number is how long it is kept
+	thunder = { "9120018411", 1, 0.7, 10 }, caw = { "9114009761", 1, 0.3, 5 }, static = { "9118027586", 1, 0.4, 3 }, voice = { "9125774615", 1, 0.3, 7 },
+	anvil = { "9113447467", 1, 0.3, 3 }, creak = { "9116638731", 0.8, 0.22, 9 },
 }
+local playing, MOST = 0, 22 -- a big fight could ask for hundreds at once
+local function asset(id: string): string return id:match("^%d+$") and "rbxassetid://" .. id or "rbxasset://sounds/" .. id end
+-- a sound that goes on: wind, rain, crickets. Turn it up and down with its Volume
+function Kit.loop(id: string, speed: number?)
+	local player = Instance.new("AudioPlayer")
+	player.Asset, player.Looping, player.Volume, player.PlaybackSpeed = asset(id), true, 0, speed or 1
+	local out, w = Instance.new("AudioDeviceOutput"), Instance.new("Wire")
+	w.SourceInstance, w.TargetInstance = player, out
+	out.Parent, w.Parent, player.Parent = player, player, SoundService
+	return player
+end
 function Kit.sound(name: string, at: Vector3?, pitch: number?)
 	local f = files[name]
+	if playing >= MOST or at and (at - workspace.CurrentCamera.CFrame.Position).Magnitude > 320 then return end
+	playing += 1
 	local player = Instance.new("AudioPlayer")
-	player.Asset = "rbxasset://sounds/" .. f[1]
+	player.Asset = asset(f[1])
 	player.PlaybackSpeed, player.Volume = f[2] * (pitch or 1) * (0.94 + math.random() * 0.12), f[3]
 	local holder: Instance = SoundService
 	local out
@@ -303,7 +323,7 @@ function Kit.sound(name: string, at: Vector3?, pitch: number?)
 	player.Parent, w.Parent = holder, player
 	out.Parent = at and holder or player
 	player:Play()
-	task.delay(3, function() if at then holder:Destroy() else player:Destroy() end end)
+	task.delay(f[4] or 3, function() playing -= 1 if at then holder:Destroy() else player:Destroy() end end)
 end
 
 function Kit.night(): boolean return Kit.State:GetAttribute("Phase") == "Night" end

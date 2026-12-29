@@ -304,7 +304,7 @@ function Hud.got(q)
 end
 
 -- WHO IS COMING: a card under the wave plate with every kind in the wave and how to deal with it
-local coming = group({ AnchorPoint = V2(1, 0), Position = U(1, -12, 0, 118), Size = px(236, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false }, 1)
+local coming = group({ AnchorPoint = V2(1, 0), Position = U(1, -12, 0, 118), Size = px(236, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false }, 1.25)
 Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), ImageTransparency = 0.08, Parent = coming }, 0.42)
 local comingIn = make("Frame", { Position = px(12, 8), Size = px(212, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = coming }, { Kit.list(nil, 3) })
 make("UIPadding", { PaddingBottom = UDim.new(0, 14), Parent = comingIn })
@@ -315,7 +315,7 @@ function Hud.nextWave(_w: number, _total: number, kinds, head: string, hold: num
 	for _, c in comingIn:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
 	make("TextLabel", { LayoutOrder = 0, Size = U(1, 0, 0, 22), Font = Kit.head, TextSize = 17, TextColor3 = col.gold, Text = head, TextXAlignment = LEFT, Outline = 1.5, ZIndex = 3, Parent = comingIn })
 	for i, q in kinds do
-		if i > (touch() and 4 or 7) then break end
+		if i > (touch() and 3 or 7) then break end
 		local d = C.Zombies[q[1]]
 		local r = make("Frame", { LayoutOrder = i, Size = U(1, 0, 0, 38), BackgroundTransparency = 1, Parent = comingIn })
 		Kit.icon("Z_" .. (d.model or (d.look or q[1]):upper()), { Size = px(36, 36), ZIndex = 3, Parent = r })
@@ -541,6 +541,14 @@ local function places()
 		if not seen[p.name] and (root.Position - Vector3.new(p.x, root.Position.Y, p.z)).Magnitude < p.r then
 			seen[p.name] = true
 			Hud.banner(p.name, p.sub, Color3.fromRGB(240, 206, 140), 3.4)
+		end
+	end
+	-- the towns and the landmarks of the map have names too
+	for _, p in Places.Map.marks do
+		local far = p.id == "town" and 190 or 105
+		if not seen[p.name] and math.abs(root.Position.X - p.x) < far and math.abs(root.Position.Z - p.z) < far then
+			seen[p.name] = true
+			if p.x * p.x + p.z * p.z > 640000 or p.id == "mill" then Hud.banner(p.name, p.sub, Color3.fromRGB(240, 206, 140), 3.4) end
 		end
 	end
 	chores(here)

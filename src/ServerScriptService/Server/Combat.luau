@@ -35,9 +35,16 @@ Z.refill = function() for _, plr in Players:GetPlayers() do W.refill(plr) end en
 -- Zombies in the ruins sometimes carry spare rounds, because ammo only refills by itself at night.
 function W.scavenge(plr)
 	local a = W.ammo[plr]
-	local g = a and a.guns[a.held]
+	if not a then return end
+	-- with the axe out, the rounds are for the first gun that has room
+	local p, id = Data.get(plr), a.held
+	if not a.guns[id] and p then
+		id = p.kit.one
+		if not a.guns[id] or a.guns[id].reserve >= C.reserve(id) then id = p.kit.two or id end
+	end
+	local g = id and a.guns[id]
 	if not g then return end
-	g.reserve = math.min(C.reserve(a.held), g.reserve + C.Weapons[a.held].mag)
+	g.reserve = math.min(C.reserve(id), g.reserve + C.Weapons[id].mag)
 	W.push(plr)
 end
 
@@ -216,10 +223,13 @@ function W.start()
 		end
 		-- fire-rate budget: allows small network bunching, never sustained speed-ups
 		local now = os.clock()
-		a.tokens = math.min(3, a.tokens + (now - a.last) / d.rate)
-		a.last = now
-		if a.tokens < 0.8 then return end
-		a.tokens -= 1
+		a.pace = a.pace or {}
+		local pace = a.pace[a.held] or { 1, now } -- every weapon has its own, so switching never makes one faster
+		a.pace[a.held] = pace
+		pace[1] = math.min(3, pace[1] + (now - pace[2]) / d.rate)
+		pace[2] = now
+		if pace[1] < 0.8 then return end
+		pace[1] -= 1
 		local g = a.guns[a.held]
 		if not d.melee then
 			if not g or g.mag <= 0 or a.reloading then return W.push(plr) end

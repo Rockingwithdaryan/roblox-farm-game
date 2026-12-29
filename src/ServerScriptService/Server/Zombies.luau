@@ -19,7 +19,9 @@ local function flat(v: Vector3) return Vector3.new(v.X, 0, v.Z) end
 
 -- TREE -------------------------------------------------------------------
 function Z.treeMax() return C.Tree.baseHP + (State:GetAttribute("TreeLevel") - 1) * C.Tree.hpPerLevel end
-function Z.healTree(n) State:SetAttribute("TreeHP", math.clamp(State:GetAttribute("TreeHP") + n, 0, Z.treeMax())) end
+function Z.healTree(n)
+	if (State:GetAttribute("TreeHP") or 0) <= 0 then return end -- a dead tree stays dead
+	State:SetAttribute("TreeHP", math.clamp(State:GetAttribute("TreeHP") + n, 0, Z.treeMax())) end
 function Z.addSun(n) State:SetAttribute("Sun", math.clamp(State:GetAttribute("Sun") + n, 0, C.Tree.pulseNeed)) end
 
 function Z.pulse(plr)
@@ -125,7 +127,7 @@ local powers = {
 	harvest = { "Max Ammo: refills every gun", Color3.fromRGB(110, 220, 110) },
 	reaper = { "Reaper's Hour: one hit kills for 20 seconds", Color3.fromRGB(255, 80, 70) },
 	double = { "Double Coins: for 25 seconds", Color3.fromRGB(255, 210, 60) },
-	nova = { "Nova Seed: destroys every zombie on the field", Color3.fromRGB(120, 200, 255) },
+	nova = { "Nova Seed: wipes out every zombie. Bosses are badly hurt", Color3.fromRGB(120, 200, 255) },
 	mend = { "Carpenter's Blessing: repairs all four gates", Color3.fromRGB(230, 170, 100) },
 }
 local function dropPower(pos)
@@ -261,7 +263,8 @@ function Z.damage(z, amount: number, plr, opt)
 		end
 	else
 		for _, other in Players:GetPlayers() do
-			local coins = math.ceil(z.def.coins * z.pay * (opt.turret and C.TurretPay or 0.5))
+			-- double coins and a special night's pay count for turrets too
+			local coins = math.ceil(z.def.coins * z.pay * (opt.turret and C.TurretPay or 0.5) * Z.payRate * (os.clock() < Z.double and 2 or 1))
 			Data.coins(other, coins, opt.turret and "turret kills" or "other kills")
 			if opt.turret then
 				local t = Z.tally[other]
@@ -375,7 +378,7 @@ end
 local function think(z, dt, now, people)
 	if not z.gate then return end -- not one of the night's own
 	local def = z.def
-	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true, turret = z.burnBy }) if z.dead then return end end
+	if z.burnUntil > now then Z.damage(z, z.burn * dt, not z.burnBy and z.burnFrom or nil, { dot = true, turret = z.burnBy }) if z.dead then return end end
 	-- thrown, pushed or crowded into the tree's planter: back out to where it can be shot
 	local out = flat(z.pos)
 	local least = C.PlanterRadius + 1.6
@@ -515,27 +518,46 @@ function Z.people()
 	return list
 end
 
-local function pick(day, wave)
-	local pool = {}
+-- How likely each kind is. mix: a special night makes some of them many times as common
+local function crowd(day: number, mix)
+	local list, sum, health = {}, 0, 0
 	for kind, d in C.Zombies do
 		if not d.boss and not d.rare and day >= (d.from or 1) then
 			local w = ({ shambler = 10, crawler = 3 + day * 0.2, shadow = 1.6 + day * 0.25, brute = 0.6 + day * 0.12, bloater = 1 + day * 0.12, husk = 1 + day * 0.15, screamer = 0.8 + day * 0.05 })[kind]
-			for _ = 1, math.ceil(w) do table.insert(pool, kind) end
+			if w then
+				w = math.ceil(w) * (mix and mix[kind] or 1)
+				list[kind] = w
+				sum += w
+				health += w * d.hp * (d.armor and 1.4 or 1)
+			end
 		end
 	end
-	return pool[math.random(#pool)]
+	return list, sum, health / math.max(sum, 1)
+end
+local function pick(day: number, mix): string
+	local list, sum = crowd(day, mix)
+	local r = math.random() * sum
+	for kind, w in list do
+		r -= w
+		if r <= 0 then return kind end
+	end
+	return "shambler"
 end
 
 -- Who comes in a wave, decided ahead so that players can be told. Returns the kinds in order and { { kind, count } }
 local function plan(day: number, wave: number, waves: number, event)
-	local total = math.floor(C.waveSize(day, wave, math.max(1, #Players:GetPlayers())) * (event.count or 1))
+	-- a night full of tougher kinds sends fewer of them, so the whole wave has about as much health as usual, times event.force
+	local _, _, usual = crowd(day)
+	local _, _, tonight = crowd(day, event.mix)
+	local normal = C.waveSize(day, wave, math.max(1, #Players:GetPlayers()))
+	local total = math.max(3, math.floor(normal * math.clamp(usual / tonight * (event.force or 1), 0.3, 1.5) + 0.5))
 	local list, count, shown = {}, {}, {}
 	local function add(kind) if not count[kind] then count[kind] = 0 end count[kind] += 1 end
 	local boss, mini = wave == waves and C.boss(day) or nil, C.mini(day, wave, waves)
 	if boss then add(boss) end
 	if mini then add(mini) end
 	for _ = 1, total do
-		local kind = math.random() < C.GildedChance * (event.golden or 1) and "gilded" or pick(day, wave)
+		local kind = math.random() < C.GildedChance * (event.golden or 1) and "gilded" or pick(day, event.mix)
 		table.insert(list, kind)
 		add(kind)
 	end
@@ -583,7 +605,7 @@ function Z.runNight(day: number): boolean
 		-- early nights open one or two lanes, later nights open all four
 		local lanes = { 1, 2, 3, 4 }
 		for i = 4, 2, -1 do local j = math.random(i) lanes[i], lanes[j] = lanes[j], lanes[i] end
-		local open = event.oneGate and 1 or C.lanes(day, wave)
+		local open = event.oneGate and 1 or event.allGates and 4 or C.lanes(day, wave)
 		local names = {}
 		for i = 1, open do table.insert(names, C.Gates[lanes[i]].name) end
 		State:SetAttribute("Lanes", table.concat(names, ", "))

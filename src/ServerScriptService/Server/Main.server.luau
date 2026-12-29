@@ -6,6 +6,7 @@ local Server = script.Parent
 local Data = require(Server.Data)
 local Ledger = require(Server.Ledger)
 local Farm = require(Server.Farm)
+local Box = require(Server.Box)
 local Z = require(Server.Zombies)
 local T = require(Server.Turrets)
 local W = require(Server.Combat)
@@ -14,12 +15,13 @@ local Rewards = require(Server.Rewards)
 local Roam = require(Server.Roam)
 local Scavenge = require(Server.Scavenge)
 local Titans = require(script.Parent.Titans)
+local Events = require(Server.Events)
 local State = RS.State
 local Net = RS.Net
 local Travel = require(Server.Travel)
 local Lobby = require(Server.Lobby)
 
-for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "Sun", Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "", HouseLevel = 1, HouseWall = 1, HouseFloor = 1 } do
+for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "clear", Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "", HouseLevel = 1, HouseWall = 1, HouseFloor = 1 } do
 	if k ~= "Phase" then State:SetAttribute(k, v) end
 end
 Data.start()
@@ -86,22 +88,33 @@ end
 Roam.start()
 Scavenge.start()
 Titans.start()
+Events.start()
 T.start()
 W.start()
 
+local inNight = false -- a night is being fought. Whoever leaves now comes back to its first wave, with the tree as hurt as it is
 local over = false -- the tree died: there is no farm left to save
 local function world()
 	if over then return nil end
-	local w = { day = State:GetAttribute("Day"), treeLevel = State:GetAttribute("TreeLevel"), treeHP = State:GetAttribute("TreeHP"), treeMax = Z.treeMax(), sun = State:GetAttribute("Sun") }
+	local w = { day = State:GetAttribute("Day"), treeLevel = State:GetAttribute("TreeLevel"), treeHP = math.max(1, State:GetAttribute("TreeHP")), treeMax = Z.treeMax(), sun = State:GetAttribute("Sun") }
 	Farm.export(w)
 	Scavenge.export(w)
 	T.export(w)
+	Events.export(w)
+	w.night = inNight or nil
+	if State:GetAttribute("Phase") == "Day" and not inNight then
+		-- how far this day has come and what was already taken, so that joining again doesn't fill everything up
+		w.hour = State:GetAttribute("Hour")
+		w.today = { order = Town.order, packs = Roam.done, lairs = Titans.done }
+		Farm.today(w.today)
+	end
 	return w
 end
 
 local ready = Instance.new("BindableEvent")
 local started = false
 
+local resume, nightFirst = nil, false -- a saved day that was not over yet, or a night to start again
 local arrive
 local function onCharacter(plr, char)
 	local hum = char:WaitForChild("Humanoid")
@@ -136,8 +149,13 @@ local function onPlayer(plr)
 	-- The farm belongs to whoever led the group. Anyone who arrives first waits for them.
 	Data.leader = Data.leader or Travel.leader(plr)
 	local waited = 0
-	while not Data.host and Data.leader and Data.leader ~= plr.UserId and waited < 30 and plr.Parent do waited += task.wait(0.25) end
+	while not Data.host and Data.leader and Data.leader ~= plr.UserId and waited < 100 and plr.Parent do waited += task.wait(0.25) end
 	if not plr.Parent then return end
+	-- the one who owns this farm never came: nobody else's farm is put at risk instead
+	if not Data.host and Data.leader and Data.leader ~= plr.UserId then
+		Data.toast(plr, "The group's leader didn't arrive. The bus takes you back", "bad")
+		return Travel.lobby(plr)
+	end
 	if not Data.host then Data.host = plr end
 	if plr == Data.host and p.world and not started then
 		local w = p.world
@@ -158,6 +176,9 @@ local function onPlayer(plr)
 		end
 		T.import(w)
 		T.refresh()
+		Events.import(w)
+		nightFirst = w.night == true
+		if not nightFirst and w.today and w.hour then resume = { hour = w.hour, today = w.today } end
 	elseif plr == Data.host and not started then
 		Farm.furnish()
 	end
@@ -173,18 +194,46 @@ end
 Players.PlayerAdded:Connect(onPlayer)
 for _, plr in Players:GetPlayers() do task.spawn(onPlayer, plr) end
 Players.PlayerRemoving:Connect(function(plr)
-	Data.save(plr, world())
+	local host = plr == Data.host
+	Box.leave(plr)
+	local w = world()
+	-- the farm leaves with its owner: from now on nobody can take anything from it
+	if host then Data.frozen = true end
+	Data.save(plr, w, true)
 	Data.profiles[plr] = nil
 	W.ammo[plr] = nil
+	if not host or over then return end
+	for try = 1, 3 do
+		for _, q in Players:GetPlayers() do
+			if not q:GetAttribute("Moving") then
+				Data.toast(q, "The owner of this farm left, so the farm closes. The bus takes you back to the depot", "bad")
+				task.spawn(Travel.lobby, q)
+			end
+		end
+		task.wait(25)
+		if #Players:GetPlayers() == 0 then return end
+	end
+	for _, q in Players:GetPlayers() do q:Kick("The owner of this farm left. Your own progress is saved.") end
 end)
 game:BindToClose(function()
-	local w = world()
-	for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr, w) end
-	task.wait(2)
+	Data.close(started and world() or nil)
+end)
+-- and every couple of minutes, so a crash costs little
+task.spawn(function()
+	while true do
+		task.wait(140)
+		if started and not over and not Data.frozen then
+			for _, plr in Players:GetPlayers() do
+				if not over and not Data.frozen and Data.profiles[plr] then task.spawn(Data.save, plr, plr == Data.host and world() or nil) end
+				task.wait(1.5)
+			end
+		end
+	end
 end)
 
 -- Requests from clients ------------------------------------------------------
 local calls = Town.calls
+for name, fn in Events.calls do calls[name] = fn end
 function calls.plot(plr, name, seed) return Farm.interact(plr, name, seed) end
 function calls.sleep(plr)
 	-- only from the bedside
@@ -199,7 +248,8 @@ function calls.sleep(plr)
 	return false
 end
 function calls.place(plr, kind, id, pos, yaw)
-	if typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or yaw ~= yaw or type(id) ~= "string" then return false end
+	if typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or not (math.abs(yaw) < 1e4) or type(id) ~= "string" then return false end
+	yaw %= 2 * math.pi
 	local char = plr.Character
 	if not char or (char:GetPivot().Position - pos).Magnitude > (kind == "turret" and C.TurretReach or 60) then return false, "Too far away" end
 	if kind == "turret" then return T.place(plr, id, pos, yaw) end
@@ -212,7 +262,7 @@ function calls.reload(plr) return W.reload(plr) end
 function calls.play(plr) plr:SetAttribute("Playing", true) return true end
 function calls.tutorial(plr, n)
 	local p = Data.get(plr)
-	if type(n) ~= "number" or n ~= n or n % 1 ~= 0 or n <= p.tutorial or n > C.Tutorial.Done or not C.learning(p) then return false end
+	if type(n) ~= "number" or n ~= n or n % 1 ~= 0 or n <= p.tutorial or n > C.Tutorial.Done or not C.learning(p) and p.tutorial == 0 then return false end
 	-- skipping ahead still pays every gift on the way, once
 	for at, gift in C.Tutorial.gifts do
 		if at > p.tutorial and at <= n then for id, k in gift do if id == "coins" then Data.coins(plr, k, "tutorial") else Data.give(plr, id, k) end end end
@@ -223,9 +273,24 @@ function calls.tutorial(plr, n)
 	return true
 end
 -- the bus back to the depot
-function calls.depot(plr) return Travel.lobby(plr, world()) end
+function calls.depot(plr)
+	if State:GetAttribute("Phase") ~= "Day" then return false, "The bus only runs by day" end
+	local w = nil
+	if plr == Data.host then
+		w = world()
+		Data.frozen = true
+	end
+	return Travel.lobby(plr, w)
+end
 function calls.hello(plr) Data.touch(plr) W.push(plr) return true end
+local rates = setmetatable({}, { __mode = "k" })
 Net.Call.OnServerInvoke = function(plr, name, ...)
+	-- far more than anyone can press
+	local now, q = os.clock(), rates[plr] or { 80, os.clock() }
+	rates[plr] = q
+	q[1], q[2] = math.min(80, q[1] + (now - q[2]) * 30), now
+	if q[1] < 1 then return false end
+	q[1] -= 1
 	local fn = type(name) == "string" and calls[name]
 	if not fn or not Data.get(plr) or plr:GetAttribute("Moving") then return false end
 	return fn(plr, ...)
@@ -283,14 +348,16 @@ end
 local fought = false -- a night has just ended, so everyone is still in the arena
 local function runDay()
 	local d = State:GetAttribute("Day")
+	local back = resume -- the rest of a day that was saved half way
+	resume = nil
 	rushing = false
 	table.clear(asleep)
-	Farm.resetWrecks()
+	Farm.resetWrecks(back and back.today.wrecks)
+	Roam.done, Titans.done = back and back.today.packs or {}, back and back.today.lairs or {}
 	for _, plr in Players:GetPlayers() do plr:SetAttribute("Rested", nil) end
-	State:SetAttribute("Weather", (d > 1 and math.random() < 0.25) and "Rain" or "Sun")
-	local kinds = C.EventOrder
-	State:SetAttribute("Event", (d >= C.EventFrom and not C.boss(d) and math.random() < C.EventChance) and kinds[math.random(#kinds)] or nil)
+	Events.dawn(d, back ~= nil) -- the weather, the market, today's event, tonight, and what the radio says about them
 	local first = State:GetAttribute("Day") == 1 and C.FirstDay.hour or C.DawnHour
+	if back then first = math.clamp(back.hour, first, C.DuskHour) end
 	State:SetAttribute("Hour", first)
 	State:SetAttribute("Phase", "Day")
 	for _, plr in Players:GetPlayers() do Rewards.newDay(plr) end
@@ -298,8 +365,8 @@ local function runDay()
 	Barrier.set(false)
 	if fought then fought = false gather(true) end
 	T.refresh()
-	Town.newDay()
-	Farm.spawnForage()
+	Town.newDay(back and back.today.order)
+	Farm.spawnForage(back and back.today.wild)
 	Net.Push:FireAllClients("Dawn", d)
 	local hour, warned, last = first, false, os.clock()
 	local lastCall = false
@@ -334,6 +401,7 @@ local function runDay()
 		State:SetAttribute("Hour", hour)
 		Farm.tick(dt * speed)
 		Town.tick(dt)
+		Events.tick(dt, hour)
 		if not held then Z.addSun(dt * speed / C.HourSeconds * C.Tree.sunPerHour) end
 		if not warned and not rushing and hour > C.WarnHour then
 			warned = true
@@ -359,7 +427,9 @@ end
 
 local function runNight()
 	local d = State:GetAttribute("Day")
+	inNight = true
 	Net.Push:FireAllClients("Dusk", d)
+	Events.dusk()
 	Roam.clear()
 	Titans.clear()
 	task.wait(1.6) -- the screen fades while everyone is brought to the tree
@@ -387,16 +457,26 @@ local function runNight()
 				p.best = math.max(p.best, d)
 				Data.give(plr, "crate_rusty", 1)
 				Data.note(plr, "night")
+				-- the lessons end after the second night, and their gift is paid all the same
+				if p.nights > 1 and p.tutorial > 0 and p.tutorial < C.Tutorial.Done then calls.tutorial(plr, C.Tutorial.Done) end
 			end
 		end
 		Z.healTree(Z.treeMax() * C.Tree.dawnHeal)
+		Events.survived()
+		-- the night counts from this moment, even for someone who closes the game on the next screen
+		State:SetAttribute("Day", d + 1)
+		State:SetAttribute("Ripe", Farm.dawn())
+		Scavenge.dawn()
+		inNight = false
+		local w = world()
+		for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr, w) end
 	else
 	end
-	Ledger.report(won, Z.tally, treeLeft)
+	Ledger.report(won, Z.tally, treeLeft, d)
 	if not won then
 		-- the farm belongs to the host, so only their save starts over. Friends still have their own tree
 		local host = Data.host
-		if host and Data.get(host) then Data.get(host).world = world() Data.fallen(host) end
+		if host and Data.profiles[host] then Data.profiles[host].world = world() Data.fallen(host) end
 		over = true
 		for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr) end
 		for _, plr in Players:GetPlayers() do Net.Push:FireClient(plr, "NightOver", false, d, plr == host) end
@@ -426,14 +506,9 @@ local function runNight()
 		while true do task.wait(60) end
 	end
 	task.wait(5)
-	State:SetAttribute("Day", d + 1)
-	State:SetAttribute("Ripe", Farm.dawn())
-	Scavenge.dawn()
 	State:SetAttribute("Wave", 0)
 	State:SetAttribute("Left", 0)
 	for _, plr in Players:GetPlayers() do W.draw(plr, false) W.hold(plr, nil) end
-	local w = world()
-	for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr, w) end
 	fought = true
 	if won then task.delay(11, function() Net.Push:FireAllClients("Found", "rusty") end) end
 	Net.Push:FireAllClients("Homeward")
@@ -442,6 +517,11 @@ end
 
 if not started then ready.Event:Wait() end
 while true do
-	runDay()
+	if nightFirst then
+		nightFirst = false
+		Events.dawn(State:GetAttribute("Day"), true)
+	else
+		runDay()
+	end
 	runNight()
 end

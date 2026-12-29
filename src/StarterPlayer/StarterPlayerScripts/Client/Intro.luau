@@ -340,13 +340,13 @@ local function lesson(at: number)
 	-- 4: tend and harvest
 	if at < 4 then
 		part(4)
-		local base = table.clone(Hud.steps)
-		say("Look how much they grew! When a crop gets a gold outline, it is ripe. " .. (TOUCH() and "Tap" or "Click") .. " it to harvest.")
+		local base, since = table.clone(Hud.steps), os.clock()
+		say(not saves and "Your crops need a night or two. When one gets a gold outline, it is ripe. " .. (TOUCH() and "Tap" or "Click") .. " it to harvest." or "Look how much they grew! When a crop gets a gold outline, it is ripe. " .. (TOUCH() and "Tap" or "Click") .. " it to harvest.")
 		if not untilDone(function()
 			lead(not near(FIELD, 50) and FIELD or nil, "Field")
 			local b, dry = count("harvest", base), thirsty()
 			return { "Your first harvest", { dry > 0 and b < 4 and "Water the dry crops  " .. dry .. " left" or "Crops are watered", dry == 0 or b >= 4 }, { "Harvest 4 crops  " .. math.min(b, 4) .. "/4", b >= 4 } }
-		end, function() return count("harvest", base) >= 4 or barren() end) then return end
+		end, function() return count("harvest", base) >= 4 or barren() or not saves and os.clock() - since > 9 end) then return end
 		reach(4)
 	end
 	-- 5: sell, mix a turret from two gifts, and plant it in the arena
@@ -421,7 +421,7 @@ local function lesson(at: number)
 		local base = table.clone(Hud.steps)
 		local ok
 		if way == "explore" then
-			say("The Radio Mast stands far to the southwest, on the other side of the arena. Climb it for the view and the stash. New places are named when you walk in, and the story in your Quests leads you through them.")
+			say("The Radio Mast stands far to the southwest, on the other side of the arena. There is a stash by its foot. New places are named when you walk in, and the story in your Quests leads you through them.")
 			ok = trip("SiteRadio", "Radio Mast", RADIO, RADIO)
 		elseif way == "sell" then
 			say("Take the east road to Mossbrook. The market pays a quarter more than the bin beside the field. Sell something there, then I'll show you who lives in town.")

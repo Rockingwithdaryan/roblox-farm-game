@@ -85,9 +85,19 @@ local function boss(plr)
  local at=char:GetPivot().Position+char:GetPivot().LookVector*Vector3.new(34,0,34)-Vector3.new(0,3,0)
  table.insert(Titans.extra,Titans.release(C.MiniOrder[nextBoss],at,1,function() end))
 end
+local Events=require(H.Events)
 local event=Instance.new("RemoteEvent")
 event.Name="OrchardStudioToggle"
-event.OnServerEvent:Connect(function(plr,on)
+event.OnServerEvent:Connect(function(plr,on,q)
+ if on=="world" and type(q)=="table" and backup[plr] then
+  if q.go then
+   for _,m in game:GetService("HttpService"):JSONDecode(RS.State:GetAttribute("Marks") or "[]") do
+    local hit=workspace:Raycast(Vector3.new(m.x,300,m.z-14),Vector3.new(0,-500,0))
+    if plr.Character and hit then plr.Character:PivotTo(CFrame.new(hit.Position+Vector3.new(0,5,0))) end
+   end
+  else Events.test(q) end
+  return
+ end
  if on=="boss" and Run:IsStudio() and backup[plr] then boss(plr) return end
  if on=="horde" and Run:IsStudio() and backup[plr] then horde(plr) return end
  if not Run:IsStudio() or typeof(on)~="boolean" or (backup[plr]~=nil)==on then return end

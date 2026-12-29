@@ -38,6 +38,7 @@ local function stuck(plr, why: string?)
 	tries[plr] = nil
 	if not plr.Parent or not plr:GetAttribute("Moving") then return end
 	plr:SetAttribute("Moving", nil)
+	Data.stayed(plr)
 	if STUDIO then
 		warn("Teleport not possible in this test:", why)
 		T.stay:Fire()
@@ -60,21 +61,25 @@ Players.PlayerRemoving:Connect(function(plr) tries[plr] = nil end)
 local function go(list, to: string, leader: number?, world): boolean
 	-- everything is saved before anyone leaves, and nothing here saves over it afterwards
 	local left, failed = #list, false
+	for _, plr in list do Data.held[plr] = true end -- from here on nothing they do counts
 	for _, plr in list do
 		task.spawn(function()
-			if not Data.save(plr, world) then failed = true end
+			if not Data.save(plr, world, true) then failed = true end
 			left -= 1
 		end)
 	end
 	while left > 0 do task.wait(0.05) end
 	if failed then
-		for _, plr in list do Data.toast(plr, "Your progress could not be saved, so the bus waited. Please try again", "bad") end
+		for _, plr in list do
+			Data.stayed(plr)
+			Data.toast(plr, "Your progress could not be saved, so the bus waited. Please try again", "bad")
+		end
 		return false
 	end
 	local data = { to = to, leader = leader }
 	if STUDIO then
 		data.profiles = {}
-		for _, plr in list do data.profiles[tostring(plr.UserId)] = Data.get(plr) end
+		for _, plr in list do data.profiles[tostring(plr.UserId)] = Data.profiles[plr] end
 	end
 	local options = Instance.new("TeleportOptions")
 	if to == "Farm" then options.ReservedServerId = HttpService:GenerateGUID(false) end

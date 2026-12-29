@@ -9,6 +9,7 @@ local rgb = Color3.fromRGB
 
 local Fx = {}
 local Puppets = require(script.Parent.Puppets)
+local Weather = require(script.Parent.Weather)
 local bin = Instance.new("Folder")
 bin.Name = "Fx"
 bin.Parent = workspace
@@ -31,10 +32,13 @@ function Fx.part(size, cf, color, mat, shape)
 end
 local BALL = Enum.PartType.Ball
 
+local pieces = 0 -- flying right now
 function Fx.burst(pos: Vector3, color: Color3, n: number, speed: number, size: number?)
+	n = math.min(math.ceil(n * G.detail * (G.lowParticles and 0.4 or 1)), 110 - pieces)
 	for _ = 1, n do
 		local s = (size or 0.5) * (0.6 + math.random() * 0.8)
 		local p = Fx.part(Vector3.one * s, CFrame.new(pos) * CFrame.Angles(math.random() * 6, math.random() * 6, 0), color, Enum.Material.SmoothPlastic)
+		pieces += 1
 		local v = Vector3.new(math.random() - 0.5, 0.4 + math.random() * 0.7, math.random() - 0.5).Unit * speed * (0.5 + math.random())
 		task.spawn(function()
 			local t, at = 0, pos
@@ -46,6 +50,7 @@ function Fx.burst(pos: Vector3, color: Color3, n: number, speed: number, size: n
 				p.CFrame = CFrame.new(at) * p.CFrame.Rotation * CFrame.Angles(dt * 8, dt * 5, 0)
 				p.Transparency = math.max(0, t / 0.7 * 2 - 1)
 			end
+			pieces -= 1
 			p:Destroy()
 		end)
 	end
@@ -460,9 +465,9 @@ function Fx.start()
 	-- outdoor lamps burn low by day. They stream in as the player moves, so new ones are caught too
 	local lamps, bulbs = {}, {}
 	local function dimLamp(l, t)
-		local night = Kit.night()
-		Kit.tween(l, t, { Brightness = lamps[l] * (night and 1 or 0.15) })
-		for p, color in bulbs[l] do Kit.tween(p, t, { Color = night and color or rgb(70, 58, 40) }) end
+		local lit = Fx.lamps or 1
+		Kit.tween(l, t, { Brightness = lamps[l] * lit })
+		for p, color in bulbs[l] do Kit.tween(p, t, { Color = lit > 0.5 and color or rgb(70, 58, 40) }) end
 	end
 	local function lamp(l)
 		if not l:IsA("PointLight") or lamps[l] then return end
@@ -484,55 +489,34 @@ function Fx.start()
 	for _, l in workspace:GetDescendants() do lamp(l) end
 	local function phase()
 		local night = Kit.night()
+		local look = Weather.look(night)
+		Fx.lamps = look.lamps or (night and 1 or 0.15)
+		local function with(base, more) for k, v in more or {} do base[k] = v end return base end
 		-- days are dusty and washed out, nights are cold and dim
-		if grade then Kit.tween(grade, 2.5, { Saturation = night and -0.15 or -0.28, Contrast = night and 0.08 or 0.12, TintColor = night and rgb(236, 242, 255) or rgb(250, 236, 214) }) end
-		if clouds then Kit.tween(clouds, 2.5, { Cover = night and 0.5 or 0.74, Color = night and rgb(84, 88, 120) or rgb(186, 166, 140) }) end
+		if grade then Kit.tween(grade, 2.5, with({ Saturation = night and -0.15 or -0.28, Contrast = night and 0.08 or 0.12, TintColor = night and rgb(236, 242, 255) or rgb(250, 236, 214) }, look.grade)) end
+		if clouds then Kit.tween(clouds, 2.5, with({ Cover = night and 0.5 or 0.74, Color = night and rgb(84, 88, 120) or rgb(186, 166, 140) }, look.sky)) end
 		if night then
 			-- the barrier rises over the farm for the night. Up close Client.Barrier draws it
 			Kit.tween(dome, 3, { Size = Vector3.one * (C.WallRadius * 2 + 12), Transparency = 0.82 }, Enum.EasingStyle.Quart)
-			Kit.tween(Lighting, 2.5, { Ambient = rgb(74, 82, 100), OutdoorAmbient = rgb(88, 98, 122), Brightness = 1.9, ExposureCompensation = 0.4 })
-			Kit.tween(atmos, 2.5, { Density = 0.36, Haze = 1.4, Color = rgb(78, 88, 108), Decay = rgb(28, 32, 44) })
+			Kit.tween(Lighting, 2.5, with({ Ambient = rgb(74, 82, 100), OutdoorAmbient = rgb(88, 98, 122), Brightness = 1.9, ExposureCompensation = 0.4 }, look.light))
+			Kit.tween(atmos, 2.5, with({ Density = 0.36, Haze = 1.4, Color = rgb(78, 88, 108), Decay = rgb(28, 32, 44) }, look.air))
 			Kit.tween(glow, 2, { Brightness = 0.2, Color = rgb(150, 170, 200) })
-			-- special nights look different
-			local event = Kit.State:GetAttribute("Event")
-			if event == "fog" then Kit.tween(atmos, 4, { Density = 0.66, Haze = 6, Color = rgb(112, 124, 118), Decay = rgb(60, 70, 66) })
-			elseif event == "blood" then
-				Kit.tween(Lighting, 4, { Ambient = rgb(112, 58, 60), OutdoorAmbient = rgb(136, 66, 68) })
-				Kit.tween(atmos, 4, { Color = rgb(150, 52, 50), Decay = rgb(70, 16, 18) })
-			elseif event == "gilded" then Kit.tween(Lighting, 4, { OutdoorAmbient = rgb(124, 112, 88) }) end
 		else
 			Kit.tween(dome, 2.2, { Size = Vector3.new(12, 0.1, 12), Transparency = 1 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-			local rain = Kit.State:GetAttribute("Weather") == "Rain"
-			Kit.tween(Lighting, 2.5, { Ambient = rgb(80, 75, 68), OutdoorAmbient = rgb(116, 107, 94), Brightness = rain and 1.3 or 1.9, ExposureCompensation = 0 })
-			Kit.tween(atmos, 2.5, { Density = rain and 0.44 or 0.36, Haze = rain and 2.8 or 2.2, Color = rgb(206, 182, 148), Decay = rgb(130, 104, 78) })
+			Kit.tween(Lighting, 2.5, with({ Ambient = rgb(80, 75, 68), OutdoorAmbient = rgb(116, 107, 94), Brightness = 1.9, ExposureCompensation = 0 }, look.light))
+			Kit.tween(atmos, 2.5, with({ Density = 0.36, Haze = 2.2, Color = rgb(206, 182, 148), Decay = rgb(130, 104, 78) }, look.air))
 			Kit.tween(glow, 2, { Brightness = 0.25, Color = rgb(236, 190, 170) })
 		end
 		for l in lamps do dimLamp(l, 2.5) end
 		-- 66 of these overlap, so each one stays faint or the whole farm turns pink
 		for _, l in blossom do Kit.tween(l, 2.5, { Brightness = night and 0.12 or 0.1 }) end
 	end
+	Weather.changed = function() if not Kit.hub() then phase() end end
+	Weather.start()
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
 	Kit.State:GetAttributeChangedSignal("Role"):Connect(function() if not Kit.hub() then phase() end end)
 	if not Kit.hub() then phase() end
 
-	local drops = Fx.part(Vector3.new(90, 1, 90), CFrame.new(), Color3.new(), nil)
-	drops.Transparency = 1
-	local rain = Instance.new("ParticleEmitter")
-	rain.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	rain.Color, rain.Size = ColorSequence.new(rgb(170, 200, 230)), NumberSequence.new(0.22)
-	rain.Squash = NumberSequence.new(3)
-	rain.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
-	rain.EmissionDirection, rain.Speed, rain.Lifetime, rain.Rate = Enum.NormalId.Bottom, NumberRange.new(80), NumberRange.new(0.8), 500
-	rain.Transparency = NumberSequence.new(0.4)
-	rain.Enabled, rain.Parent = false, drops
-	-- ash drifts through the air on dry days
-	local ash = Instance.new("ParticleEmitter")
-	ash.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	ash.Color, ash.Size = ColorSequence.new(rgb(120, 112, 104)), NumberSequence.new(0.16, 0.1)
-	ash.EmissionDirection, ash.Speed, ash.Lifetime, ash.Rate = Enum.NormalId.Bottom, NumberRange.new(2, 5), NumberRange.new(7, 10), 60
-	ash.Acceleration, ash.SpreadAngle, ash.RotSpeed = Vector3.new(1.5, 0, 0.6), Vector2.new(60, 60), NumberRange.new(-90, 90)
-	ash.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.25), NumberSequenceKeypoint.new(0.85, 0.35), NumberSequenceKeypoint.new(1, 1) })
-	ash.Parent = drops
 
 	local blades = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Landmarks")
 	local hour = Kit.State:GetAttribute("Hour") or 6
@@ -543,15 +527,6 @@ function Fx.start()
 		hour += (target - hour) * math.min(1, dt * 2)
 		local hub = Kit.hub() -- the depot has its own light and a roof
 		Lighting.ClockTime = hub and 17.6 or hour % 24
-		local wet = not hub and not night and Kit.State:GetAttribute("Weather") == "Rain"
-		if Fx.lastParticleSetting ~= G.lowParticles then
-			Fx.lastParticleSetting = G.lowParticles
-			rain.Rate = G.lowParticles and 100 or 500
-			ash.Rate = G.lowParticles and 12 or 60
-		end
-		rain.Enabled = wet
-		ash.Enabled = not hub and not night and not wet
-		if not night then drops.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, wet and 34 or 22, 0)) end
 		local garden=workspace:FindFirstChild("Turrets")
 		if garden and (not Fx.nextBloom or os.clock()>Fx.nextBloom) then
 			Fx.nextBloom=os.clock()+1

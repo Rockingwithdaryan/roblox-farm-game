@@ -2,6 +2,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Data = require(script.Parent.Data)
+local Ev = require(game:GetService("ReplicatedStorage").Shared.Events)
 local Ledger = require(script.Parent.Ledger)
 local Assets = RS.Assets
 local State = RS.State
@@ -91,7 +92,7 @@ function Farm.interact(plr, name: string, seed: string?)
 	if (char:GetPivot().Position - p.part.Position).Magnitude > 26 then return false, "Too far away" end
 	if p.state == "wild" then
 		p.state = "tilled"
-		p.wet = State:GetAttribute("Weather") == "Rain"
+		p.wet = Ev.wet()
 		paint(p)
 		return true, "till"
 	end
@@ -127,6 +128,7 @@ function Farm.interact(plr, name: string, seed: string?)
 	end
 	if not p.wet then
 		p.wet = true
+		if p.warm then p.twice = true end -- watered again after the heat dried it: it grows for two nights
 		paint(p)
 		Data.note(plr, "water", p.crop)
 		return true, "water"
@@ -137,7 +139,7 @@ function Farm.interact(plr, name: string, seed: string?)
 end
 
 function Farm.tick(dt)
-	local rain = State:GetAttribute("Weather") == "Rain"
+	local rain = Ev.wet()
 	for _, p in Farm.plots do
 		if p.crop and p.stage < 3 then
 			if rain and not p.wet then p.wet = true paint(p) end
@@ -155,19 +157,33 @@ function Farm.tick(dt)
 	end
 end
 
+-- A heatwave dries every field in the afternoon. The first watering still counts. Returns how many crops went dry.
+function Farm.heat(): number
+	local n = 0
+	for _, p in Farm.plots do
+		if p.crop and p.stage < 3 and p.wet and not p.quick then
+			p.wet, p.warm = false, true
+			paint(p)
+			n += 1
+		end
+	end
+	return n
+end
+
 -- Every dawn, crops that were watered grow by a day. The rest wait. Returns how many are ripe.
 function Farm.dawn(): number
 	local ripe = 0
 	for _, p in Farm.plots do
 		if p.crop and p.stage < 3 then
-			if p.wet then
-				p.grow = math.floor(p.grow + 1e-4) + 1
+			if p.wet or p.warm then
+				p.grow = math.floor(p.grow + 1e-4) + (p.twice and 2 or 1)
 				p.stage = math.clamp(math.floor(p.grow / (p.quick and 1 or C.Crops[p.crop].days) * 3 + 1e-4), 1, 3)
 				p.wet = p.stage < 3 and math.random() < C.shed("pipes")
 				drawPlant(p)
 			end
 			paint(p)
 		end
+		p.warm, p.twice = nil, nil
 		if p.crop and p.stage >= 3 then ripe += 1 end
 	end
 	return ripe
@@ -199,6 +215,12 @@ end
 
 -- Wrecks: each one can be stripped for scrap once a day.
 local wrecks = {}
+local stripped, left = {}, {} -- today's stripped wrecks, and the wild plants still standing: { spot = kind }
+function Farm.today(t)
+	t.wrecks, t.wild = {}, {}
+	for i in stripped do table.insert(t.wrecks, i) end
+	for i in left do table.insert(t.wild, i) end
+end
 function Farm.setupWrecks()
 	for _, m in workspace.Map:GetDescendants() do
 		if m:IsA("Model") and m:GetAttribute("Wreck") then
@@ -206,9 +228,11 @@ function Farm.setupWrecks()
 			p.ActionText, p.ObjectText, p.HoldDuration = "Strip for scrap", m:GetAttribute("Wreck"), 1.2
 			p.MaxActivationDistance, p.RequiresLineOfSight = 14, false
 			p.Parent = m.PrimaryPart
+			local index = #wrecks + 1
 			p.Triggered:Connect(function(plr)
-				if not p.Enabled then return end
+				if not p.Enabled or not Data.get(plr) then return end
 				p.Enabled = false
+				stripped[index] = true
 				local n = math.random(C.Scrap.least, C.Scrap.most)
 				Data.give(plr, "scrap", n)
 				Net.Push:FireClient(plr, "Gain", "scrap", n, m.PrimaryPart.Position + Vector3.new(0, 3, 0))
@@ -219,10 +243,20 @@ function Farm.setupWrecks()
 		end
 	end
 end
-function Farm.resetWrecks() for _, p in wrecks do p.Enabled = true end end
+function Farm.resetWrecks(done)
+	table.clear(stripped)
+	for _, i in done or {} do stripped[i] = true end
+	for i, p in wrecks do p.Enabled = not stripped[i] end
+end
 
 -- Decorations -----------------------------------------------------------
-function Farm.addDecor(id: string, pos: Vector3, yaw: number)
+-- owner: the player who put it there. It goes back to them, or to the host when they aren't here
+local function keeper(owner: number?, plr)
+	local o = owner and game:GetService("Players"):GetPlayerByUserId(owner)
+	return o and Data.get(o) and o or Data.host and Data.get(Data.host) and Data.host or plr
+end
+Farm.keeper = keeper
+function Farm.addDecor(id: string, pos: Vector3, yaw: number, owner: number?)
 	local m = Assets["D_" .. id:upper()]:Clone()
 	Farm.anchor(m, true)
 	local _, size = m:GetBoundingBox()
@@ -236,7 +270,7 @@ function Farm.addDecor(id: string, pos: Vector3, yaw: number)
 		l.Color, l.Range, l.Brightness = Color3.fromRGB(255, 200, 120), 32, 1.6
 		l.Parent = m:FindFirstChildWhichIsA("BasePart", true)
 	end
-	local rec = { id = id, pos = pos, yaw = yaw, model = m }
+	local rec = { id = id, pos = pos, yaw = yaw, model = m, owner = owner }
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText, prompt.ObjectText = "Pick up", C.Decor[id].name
 	prompt.HoldDuration, prompt.MaxActivationDistance = 0.8, 7
@@ -247,11 +281,13 @@ function Farm.addDecor(id: string, pos: Vector3, yaw: number)
 		Farm.bedPrompt(prompt.Parent, C.Decor[id].name)
 	end
 	prompt.Triggered:Connect(function(plr)
-		if rec.gone or State:GetAttribute("Phase") ~= "Day" then return end
+		if rec.gone or State:GetAttribute("Phase") ~= "Day" or not Data.get(plr) then return end
 		rec.gone = true
 		table.remove(Farm.decor, table.find(Farm.decor, rec))
 		m:Destroy()
-		Data.give(plr, "decor_" .. id, 1)
+		local to = keeper(rec.owner, plr)
+		Data.give(to, "decor_" .. id, 1)
+		if to ~= plr then Data.toast(plr, C.Decor[id].name .. " went back to " .. to.DisplayName) end
 	end)
 	table.insert(Farm.decor, rec)
 end
@@ -264,7 +300,7 @@ function Farm.placeDecor(plr, id, pos, yaw)
 	if #Farm.decor >= C.House.maxDecor then return false, "There is no room for more decorations" end
 	if not Data.take(plr, "decor_" .. id, 1) then return false, "You don't have one" end
 	if not C.Decor[id].wall then pos = Vector3.new(pos.X, C.houseRoom(pos, level) or C.Ground, pos.Z) end
-	Farm.addDecor(id, pos, yaw)
+	Farm.addDecor(id, pos, yaw, plr.UserId)
 	return true, "Placed"
 end
 
@@ -314,11 +350,15 @@ end
 local wild = Instance.new("Folder")
 wild.Name = "Forage"
 wild.Parent = workspace
-function Farm.spawnForage()
+function Farm.spawnForage(saved)
 	wild:ClearAllChildren()
+	table.clear(left)
+	local old = saved and {}
+	for _, i in saved or {} do old[i] = true end
 	local spots = workspace.Map.ForageSpots:GetChildren()
-	for _, s in spots do
-		if math.random() < 0.75 then
+	for i, s in spots do
+		if old and old[i] or not old and math.random() < 0.75 then
+			left[i] = true
 			local id = s:GetAttribute("Kind")
 			local m = Assets["F_" .. id:upper()]:Clone()
 			Farm.anchor(m, false)
@@ -336,8 +376,9 @@ function Farm.spawnForage()
 			light.Parent = part
 			local taken = false
 			prompt.Triggered:Connect(function(plr)
-				if taken then return end
+				if taken or not Data.get(plr) then return end
 				taken = true
+				left[i] = nil
 				local n = math.random(1, 2)
 				Data.give(plr, id, n)
 				Net.Push:FireClient(plr, "Gain", id, n, part.Position)
@@ -399,9 +440,9 @@ function Farm.export(w)
 	for i in C.Fields do w.fields[i] = Farm.open[i] == true end
 	w.byDay = 2 -- which set of growing times these plots were saved with
 	for name, p in Farm.plots do
-		if p.state ~= "wild" then w.plots[name] = { p.crop or "", p.stage, math.floor(p.grow * 100) / 100, p.wet, p.quick or nil } end
+		if p.state ~= "wild" then w.plots[name] = { p.crop or "", p.stage, math.floor(p.grow * 100) / 100, p.wet or p.warm == true, p.quick or false, p.warm == true, p.twice == true } end
 	end
-	for _, d in Farm.decor do table.insert(w.decor, { d.id, math.floor(d.pos.X * 10) / 10, math.floor(d.pos.Z * 10) / 10, d.yaw, math.floor(d.pos.Y * 10) / 10 }) end
+	for _, d in Farm.decor do table.insert(w.decor, { d.id, math.floor(d.pos.X * 10) / 10, math.floor(d.pos.Z * 10) / 10, d.yaw, math.floor(d.pos.Y * 10) / 10, d.owner }) end
 	w.shed = {}
 	for _, id in C.ShedOrder do w.shed[id] = State:GetAttribute("Shed_" .. id) or 0 end
 	w.house = { State:GetAttribute("HouseLevel"), State:GetAttribute("HouseWall"), State:GetAttribute("HouseFloor") }
@@ -417,7 +458,8 @@ function Farm.import(w)
 		local p = Farm.plots[name]
 		if p then
 			p.state, p.crop, p.stage, p.grow, p.wet = "tilled", s[1] ~= "" and s[1] or nil, s[2], s[3], s[4]
-			p.quick = s[5]
+			p.quick = s[5] or nil
+			p.warm, p.twice = s[6] or nil, s[7] or nil
 			-- growing times have changed since: keep how grown it looks, and let it finish on the new times. Ripe stays ripe
 			if p.crop and not p.quick and w.byDay ~= 2 then p.grow = p.stage / 3 * C.Crops[p.crop].days end
 			drawPlant(p)
@@ -426,7 +468,7 @@ function Farm.import(w)
 	end
 	for _, d in w.decor or {} do
 		local pos = Vector3.new(d[2], d[5] or C.Ground, d[3])
-		if not C.inArena(pos) then Farm.addDecor(d[1], pos, d[4])
+		if not C.inArena(pos) then Farm.addDecor(d[1], pos, d[4], d[6])
 		-- saved before the farm moved out of the arena: the house took its furniture along, the rest goes back in the bag
 		elseif math.abs(d[2] - 132) < 72 and math.abs(d[3] + 140) < 28 then Farm.addDecor(d[1], pos + Vector3.new(334, 0, -150), d[4])
 		elseif Data.host and C.Decor[d[1]] then Data.give(Data.host, "decor_" .. d[1], 1) end

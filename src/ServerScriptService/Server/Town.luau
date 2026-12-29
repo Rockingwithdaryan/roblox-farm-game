@@ -15,6 +15,7 @@ local Net = RS.Net
 
 local Town = { roots = {}, order = {} }
 local folder = workspace:WaitForChild("Npcs")
+local Folk = require(script.Parent.Folk)
 
 local function day() return State:GetAttribute("Day") end
 local function hearts(plr, id) return C.hearts(Data.get(plr).friends[id]) end
@@ -38,6 +39,7 @@ local function befriend(plr, id, n)
 	end
 end
 
+Town.befriend = befriend
 local function near(plr, id)
 	local root, char = Town.roots[id], plr.Character
 	return State:GetAttribute("Phase") == "Day" and root and char and (char:GetPivot().Position - root.Position).Magnitude < 24
@@ -70,12 +72,15 @@ function Town.setup()
 		root.Parent = folder
 		Town.roots[id] = root
 	end
+	Folk.start(Town.roots)
 end
 
--- They potter about inside their shops and face the door when they stop.
+-- Everyone with a shop, and the people in the streets, are moved by Server.Folk. Only the guide is left here.
 function Town.tick(dt)
+	Folk.tick(dt, State:GetAttribute("Hour"))
 	for id, root in Town.roots do
 		local d = N.List[id]
+		if d.at then continue end
 		local goal = (os.clock() + #id * 7) % 46 > 34 and d.stroll or d.home
 		local to = (goal - root.Position) * Vector3.new(1, 0, 1)
 		if to.Magnitude > 0.6 then
@@ -86,7 +91,25 @@ function Town.tick(dt)
 	end
 end
 
-function Town.newDay()
+function Town.special(): (string?, number?, number?) return nil end -- set by Events
+function Town.newDay(saved)
+	Folk.reset()
+	if saved and C.Crops[saved.item or ""] then
+		Town.order = { item = saved.item, count = saved.count, coins = saved.coins, done = saved.done or {}, big = saved.big }
+		State:SetAttribute("OrderItem", saved.item)
+		State:SetAttribute("OrderCount", saved.count)
+		State:SetAttribute("OrderCoins", saved.coins)
+		return
+	end
+	-- a food shortage asks for a big load instead
+	local big, count, pay = Town.special()
+	if big then
+		Town.order = { item = big, count = count, coins = pay, done = {}, big = true }
+		State:SetAttribute("OrderItem", big)
+		State:SetAttribute("OrderCount", count)
+		State:SetAttribute("OrderCoins", pay)
+		return
+	end
 	local pool = {}
 	-- only crops there has been time to grow
 	for i, id in C.CropOrder do if i <= 2 or C.Crops[id].days < day() then table.insert(pool, id) end end
@@ -128,7 +151,7 @@ function calls.buy(plr, id, item, amount)
 		if not d then return false end
 		if h < d.hearts then return false, "Needs " .. d.hearts .. " hearts" end
 		local n = math.min(whole(amount), 50)
-		if not Data.spend(plr, C.price(d.seed, h) * n, "seeds") then return false, "Not enough coins" end
+		if not Data.spend(plr, C.seedPrice(item, h) * n, "seeds") then return false, "Not enough coins" end
 		Data.give(plr, "seed_" .. item, n)
 		return true, "+" .. n .. " " .. d.name .. " Seeds"
 	elseif shop == "weapons" then
@@ -176,9 +199,9 @@ end
 function calls.order(plr)
 	local o = Town.order
 	if not near(plr, "pell") then return false end
-	if o.done[plr.UserId] then return false, "Already delivered today" end
+	if o.done[tostring(plr.UserId)] then return false, "Already delivered today" end
 	if not Data.take(plr, o.item, o.count) then return false, "Needs " .. o.count .. " " .. C.Crops[o.item].name end
-	o.done[plr.UserId] = true
+	o.done[tostring(plr.UserId)] = true
 	Data.coins(plr, o.coins, "Pell's order")
 	Data.note(plr, "order")
 	for _, id in N.Order do befriend(plr, id, id == "pell" and 50 or 10) end
@@ -271,7 +294,7 @@ function calls.shed(plr, action, id)
 	if action == "melt" then
 		local n = math.min(5, Data.count(plr, "scrap"))
 		if n < 1 or not Data.take(plr, "scrap", n) then return false, "No scrap left" end
-		Data.coins(plr, n * C.Scrap.coins, "scrap sold")
+		Data.coins(plr, n * C.scrapPrice(), "scrap sold")
 		return true
 	end
 	local d = action == "build" and type(id) == "string" and C.Shed[id]

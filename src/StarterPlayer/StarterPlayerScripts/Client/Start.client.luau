@@ -4,6 +4,7 @@ local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS:WaitForChild("Shared"):WaitForChild("Config"))
 local Loot = require(game:GetService("ReplicatedStorage").Shared.Loot)
+local Events = require(RS.Shared.Events)
 local State = RS:WaitForChild("State")
 if not State:GetAttribute("Phase") then State:GetAttributeChangedSignal("Phase"):Wait() end
 local Client = script.Parent
@@ -26,6 +27,7 @@ local Compass = require(Client:WaitForChild("Compass"))
 local Build = require(Client:WaitForChild("Build"))
 local Allies = require(Client:WaitForChild("Allies"))
 local Scavenge = require(Client:WaitForChild("Scavenge"))
+local Radio = require(Client:WaitForChild("Radio"))
 local make, col = Kit.make, Kit.color
 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
@@ -47,6 +49,15 @@ function push.Profile(p)
 	Rewards.refresh()
 	Night.refresh()
 	Puppets.refreshHearts()
+end
+function push.Purse(n)
+	local p = Kit.profile
+	if not p then return end
+	if n > p.coins and not Kit.night() then Kit.sound("coin") end
+	p.coins = n
+	Hud.refresh()
+	Menus.refresh()
+	Build.refresh()
 end
 function push.Ammo(a)
 	Kit.ammo = a
@@ -91,6 +102,10 @@ function push.LastWarn()
 	task.delay(0.6, function() Kit.sound("bell", nil, 0.8) end)
 end
 push.AskSleep = Menus.sleep
+function push.AskPack(...) Menus.packUp(...) end
+function push.Trader() Menus.trader() end
+function push.Radio() Menus.radio() end
+push.EventPaid = Radio.paid
 -- a stash or a treasure chest. items: { { name, icon, count } }
 function push.Stash(n, items, rare, look)
 	local parts = { n .. " coins" }
@@ -136,8 +151,9 @@ function push.Dusk(day)
 end
 function push.Dawn(day)
 	Intro.dawn()
-	Hud.banner("Day " .. day, State:GetAttribute("Weather") == "Rain" and "You are back on the farm, and rain waters every crop today" or (State:GetAttribute("Ripe") or 0) > 0 and "You are back on the farm. " .. State:GetAttribute("Ripe") .. (State:GetAttribute("Ripe") == 1 and " crop is" or " crops are") .. " ripe and ready to harvest" or "You are back on the farm. Plant, water, explore or build up the arena", col.gold)
+	Hud.banner("Day " .. day, Events.wet() and "You are back on the farm, and rain waters every crop today" or (State:GetAttribute("Ripe") or 0) > 0 and "You are back on the farm. " .. State:GetAttribute("Ripe") .. (State:GetAttribute("Ripe") == 1 and " crop is" or " crops are") .. " ripe and ready to harvest" or "You are back on the farm. Plant, water, explore or build up the arena", col.gold)
 	Kit.sound("coin", nil, 0.6)
+	Radio.dawn()
 	local e = C.Events[State:GetAttribute("Event") or ""]
 	if e then task.delay(4, function() Hud.banner("Tonight: " .. e.name, e.desc, e.color, 3.6) end) end
 end
@@ -193,6 +209,8 @@ Barrier.start()
 require(Client:WaitForChild("Spots")).start()
 require(Client:WaitForChild("Caches")).start()
 Scavenge.start()
+require(Client:WaitForChild("EventFx")).start()
+require(Client:WaitForChild("Life")).start()
 local function hello() task.spawn(function() while not Kit.call("hello") do task.wait(0.5) end end) end
 hello()
 Lobby.arrive()
@@ -242,13 +260,21 @@ local nightPads = { pad("icon_target", 150, 60, 96, "Night", "Fire"), pad("icon_
 local dayPads = { pad("icon_turn", 166, 0, 58, "Day", "Rotate"), pad("icon_close", 98, 0, 58, "Day", "Cancel") }
 local runPad = pad("icon_run", 0, 100, 60, "Common", "Sprint")
 Kit.Inputs.Common.Sprint.Touch.UIButton = nil
+-- Aim is a switch on a phone: one tap aims, the next lets go
+Kit.Inputs.Night.Aim.Touch.UIButton = nil
+local aimGlow = make("UIStroke", { Color = col.gold, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false, Parent = nightPads[4] })
+nightPads[4].Activated:Connect(function() Night.aimTap = not Night.aimTap end)
 local runGlow = make("UIStroke", { Color = col.gold, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false, Parent = runPad })
 runPad.Activated:Connect(function() Kit.running = not Kit.running end)
-game:GetService("RunService").Heartbeat:Connect(function() if runGlow.Enabled ~= Kit.running then runGlow.Enabled = Kit.running end end)
+game:GetService("RunService").Heartbeat:Connect(function() if runGlow.Enabled ~= Kit.running then runGlow.Enabled = Kit.running end if aimGlow.Enabled ~= (Night.aimTap == true) then aimGlow.Enabled = Night.aimTap == true end end)
 -- A thumb on the fire button also turns the view, so aiming and shooting take one thumb
 local thumb, thumbAt
 nightPads[1].InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.Touch then thumb, thumbAt, Night.thumb = input, input.Position, true end
+end)
+-- so does a thumb on the aim button, without firing
+nightPads[4].InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch and not thumb then thumb, thumbAt = input, input.Position end
 end)
 UIS.TouchMoved:Connect(function(input)
 	if input ~= thumb then return end

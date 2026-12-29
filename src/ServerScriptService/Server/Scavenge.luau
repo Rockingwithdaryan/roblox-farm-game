@@ -78,9 +78,11 @@ function M.search(plr, model: Model)
 end
 
 -- PUZZLES --------------------------------------------------------------------------
+local prompts = {} -- by puzzle
 local function solve(id: string, plr)
 	if M.solved[id] then return end
 	M.solved[id] = true
+	for _, p in prompts[id] or {} do p.Enabled = false end
 	State:SetAttribute("Solved_" .. id, true)
 	for _, d in Tags:GetTagged("ScavGate") do if d:GetAttribute("Puzzle") == id then d:Destroy() end end
 	for _, l in Tags:GetTagged("ScavLamp") do
@@ -108,6 +110,7 @@ function start.repair(parts, id: string)
 		noise(plr, at.Position, 90)
 	end)
 	p.Enabled = not M.solved[id]
+	prompts[id] = { p }
 end
 function start.switches(parts, id: string)
 	-- the order is new on every farm server, and the clue shows it
@@ -136,10 +139,12 @@ function start.switches(parts, id: string)
 		end)
 		all[color].Enabled = not M.solved[id]
 	end
+	prompts[id] = all
 end
 function start.key(parts, id: string)
 	local q = S.Puzzles[id]
 	local card, found = rng:NextInteger(1, 3), false
+	prompts[id] = {}
 	for i = 1, 3 do
 		local desk = parts["Guard" .. i]
 		local p
@@ -154,6 +159,7 @@ function start.key(parts, id: string)
 			Data.toast(nil, q.found, "good")
 		end)
 		p.Enabled = not M.solved[id]
+		table.insert(prompts[id], p)
 	end
 	local p
 	p = prompt(parts.Reader, q.use, q.name, 0.8, function(plr)
@@ -162,6 +168,7 @@ function start.key(parts, id: string)
 		solve(id, plr)
 	end)
 	p.Enabled = not M.solved[id]
+	table.insert(prompts[id], p)
 end
 
 -- SAVING AND DAYS --------------------------------------------------------------------

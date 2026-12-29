@@ -29,6 +29,7 @@ end
 local function say(...) print("[Playtest]", ...) end
 local function clock(s: number): string return string.format("%d:%02d", s // 60, s % 60) end
 
+function L.say(text: string) if C.Track then say(text) end end
 function L.coins(plr, n: number, source: string?)
 	if not C.Track or n == 0 then return end
 	local b, k = book(plr), source or "other"
@@ -45,11 +46,11 @@ end
 function L.damage(source: string, n: number) if C.Track then add(fight, source, n) end end
 function L.night() table.clear(fight) L.at = os.clock() end
 
-function L.report(won: boolean, tally, treeLeft: number)
+function L.report(won: boolean, tally, treeLeft: number, night: number?)
 	if not C.Track then return end
 	local total = (fight.turret or 0) + (fight.player or 0) + (fight.other or 0)
 	local function share(k) return math.floor((fight[k] or 0) / math.max(1, total) * 100 + 0.5) .. "%" end
-	say(string.format("===== Night %d %s, %s long, %d players, %d of %d turrets, event %s", State:GetAttribute("Day"), won and "SURVIVED" or "LOST", clock(os.clock() - (L.at or born)), #Players:GetPlayers(), State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0, State:GetAttribute("Event") or "none"))
+	say(string.format("===== Night %d %s, %s long, %d players, %d of %d turrets, event %s", (night or State:GetAttribute("Day")), won and "SURVIVED" or "LOST", clock(os.clock() - (L.at or born)), #Players:GetPlayers(), State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0, State:GetAttribute("Event") or "none"))
 	say(string.format("damage to zombies %d: turrets %s, players %s, other %s. Tree took %d and ended at %d of %d", total, share("turret"), share("player"), share("other"), fight.tree or 0, math.max(0, treeLeft), State:GetAttribute("TreeMax")))
 	for plr, b in people do
 		if plr.Parent then

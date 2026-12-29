@@ -29,7 +29,31 @@ for _, m in all do
 	for _, l in C.Lairs do if math.abs(l.x - m.x) < 130 and math.abs(l.z - m.z) < 130 then m.boss = C.Zombies[l.kind] end end
 end
 local RISK = { rgb(150, 214, 110), rgb(255, 181, 46), rgb(242, 96, 80) }
-local function tint(m): Color3 return m.danger and RISK[m.danger] or col.gold end
+-- today's event and what else the server marks (State.Marks). They come and go, and some of them move
+local function refreshLive()
+	for i = #all, 1, -1 do if all[i].live then byId[all[i].id] = nil table.remove(all, i) end end
+	local ok, list = pcall(game:GetService("HttpService").JSONDecode, game:GetService("HttpService"), Kit.State:GetAttribute("Marks") or "[]")
+	for _, q in ok and list or {} do
+		local m = { id = q.id, name = q.name, sub = q.sub, x = q.x, z = q.z, glyph = q.icon, tone = Color3.fromHex(q.color), icon = "icon_target", live = true }
+		table.insert(all, m)
+		byId[m.id] = m
+	end
+	if A.pin and A.pin.live then
+		local m = byId[A.pin.id]
+		if m then A.pin.name, A.pin.x, A.pin.z = m.name, m.x, m.z else A.pin = nil end
+	end
+end
+function A.find(id: string) return byId[id] end
+function A.live() return all[#all].live and all[#all] or nil end
+local function face(m, props)
+	if m.glyph then
+		props.ImageColor3 = nil
+		props.Text, props.TextScaled = m.glyph, true
+		return make("TextLabel", props)
+	end
+	return Kit.picture(m.danger and "icon_skull" or m.icon, props)
+end
+local function tint(m): Color3 if m.tone then return m.tone end return m.danger and RISK[m.danger] or col.gold end
 
 local function root(): BasePart? return Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart") end
 local function spot(x: number, z: number): (number, number) return (x + HALF) / HALF / 2, (z + HALF) / HALF / 2 end
@@ -42,7 +66,7 @@ local function away(m): (number, string)
 	return math.sqrt(dx * dx + dz * dz), WAYS[math.floor(math.deg(math.atan2(dx, -dz)) / 45 + 0.5) % 8 + 1]
 end
 function A.track(m)
-	if not m or A.pin and A.pin.id == m.id then A.pin = nil else A.pin = { id = m.id, name = m.name, x = m.x, z = m.z } end
+	if not m or A.pin and A.pin.id == m.id then A.pin = nil else A.pin = { id = m.id, name = m.name, x = m.x, z = m.z, live = m.live } end
 	Kit.sound("click")
 end
 
@@ -51,7 +75,7 @@ local function lay()
 	mid = V2(math.clamp(mid.X, half, 1 - half), math.clamp(mid.Y, half, 1 - half))
 	local s = SIDE * zoom
 	sheet.Size, sheet.Position = px(s, s), px(SIDE / 2 - mid.X * s, SIDE / 2 - mid.Y * s)
-	for _, b in marks do b.label.TextSize = b.m.icon ~= "icon_pin" and 16 or (zoom >= 1.4 or b.over) and 15 or 12 end
+	for _, b in marks do b.label.TextSize = b.m.icon ~= "icon_pin" and 16 or (zoom >= 1.4 or b.over) and 15 or UIS.PreferredInput == Enum.PreferredInput.Touch and 15 or 12 end
 end
 -- keeps the point under the pointer where it is
 local function magnify(by: number, at: Vector2?)
@@ -82,7 +106,7 @@ local function detail()
 		return
 	end
 	Kit.picture("portrait_frame", { Position = px(14, 14), Size = px(66, 66), ZIndex = 2, Parent = side })
-	Kit.picture(m.icon, { Position = px(27, 27), Size = px(40, 40), ZIndex = 3, Parent = side })
+	if m.glyph then face(m, { Position = px(27, 27), Size = px(40, 40), ZIndex = 3, Parent = side }) else Kit.picture(m.icon, { Position = px(27, 27), Size = px(40, 40), ZIndex = 3, Parent = side }) end
 	words(side, m.name, 92, 14, 334, 30, 25, tint(m))
 	words(side, m.sub, 92, 44, 334, 42, 17, col.text, LEFT, true).TextYAlignment = Enum.TextYAlignment.Top
 	local far, way = away(m)
@@ -162,7 +186,7 @@ local function draw(page)
 		local x, y = spot(m.x, m.z)
 		local big = m.icon ~= "icon_pin"
 		local b = make("TextButton", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = px(big and 36 or 28, big and 36 or 28), BackgroundColor3 = rgb(27, 31, 37), BackgroundTransparency = 0.15, Round = 18, Line = tint(m), ZIndex = big and 5 or 4, Parent = sheet })
-		Kit.picture(m.danger and "icon_skull" or m.icon, { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), ImageColor3 = m.danger and tint(m):Lerp(Color3.new(1, 1, 1), 0.45) or Color3.new(1, 1, 1), ZIndex = 2, Parent = b })
+		face(m, { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), ImageColor3 = m.danger and tint(m):Lerp(Color3.new(1, 1, 1), 0.45) or Color3.new(1, 1, 1), ZIndex = 2, Parent = b })
 		if m.boss then
 			local s = make("Frame", { Position = U(1, -10, 0, -8), Size = px(18, 18), BackgroundColor3 = m.boss.tint, Round = 9, ZIndex = 3, Parent = b })
 			Kit.picture("leader_crown", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = px(14, 14), Parent = s })
@@ -171,7 +195,7 @@ local function draw(page)
 		if m.chest and p and p.chests[m.chest] and (not m.note or p.notes[m.id]) then Kit.picture("check_done", { Position = U(1, -10, 1, -10), Size = px(15, 15), ZIndex = 3, Parent = b }) end
 		local label = make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(x, 0, y, big and 19 or 14), Size = px(170, 17), Font = Kit.head, TextSize = big and 16 or 12, Text = m.name, TextColor3 = big and col.text or tint(m):Lerp(col.text, 0.5), Outline = 2, ZIndex = 7, Parent = sheet })
 		local flag = Kit.picture("map_marker", { AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 0, 6), Size = px(34, 34), Visible = false, ZIndex = 4, Parent = b })
-		local it = { m = m, label = label, flag = flag }
+		local it = { m = m, label = label, flag = flag, b = b, big = big }
 		table.insert(marks, it)
 		b.MouseEnter:Connect(function() it.over = true b.ZIndex, label.ZIndex = 8, 8 lay() end)
 		b.MouseLeave:Connect(function() it.over = false b.ZIndex, label.ZIndex = big and 5 or 4, 7 lay() end)
@@ -229,12 +253,12 @@ local function draw(page)
 	side = make("Frame", { Position = px(636, 44), Size = px(440, 280), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
 	local list = make("ScrollingFrame", { Position = px(636, 332), Size = px(446, 300), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = page }, { make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
 	local near = table.clone(all)
-	table.sort(near, function(a, b) return away(a) < away(b) end)
+	table.sort(near, function(a, b) if a.live ~= b.live then return a.live == true end return away(a) < away(b) end)
 	for i, m in near do
 		local far, way = away(m)
 		local b = make("TextButton", { LayoutOrder = i, Size = px(430, 42), BackgroundColor3 = col.slot, Round = 9, Parent = list })
 		local on = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Round = 9, Line = col.gold, Visible = false, Parent = b })
-		Kit.picture(m.danger and "icon_skull" or m.icon, { Position = px(9, 7), Size = px(28, 28), ImageColor3 = m.danger and tint(m):Lerp(Color3.new(1, 1, 1), 0.45) or Color3.new(1, 1, 1), ZIndex = 2, Parent = b })
+		face(m, { Position = px(9, 7), Size = px(28, 28), ImageColor3 = m.danger and tint(m):Lerp(Color3.new(1, 1, 1), 0.45) or Color3.new(1, 1, 1), ZIndex = 2, Parent = b })
 		words(b, m.name, 46, 0, 220, 41, 18, m.danger and tint(m):Lerp(col.text, 0.55) or col.text)
 		words(b, far < 60 and "Here" or string.format("%d m %s", far / 3, way), 254, 0, 146, 41, 15, col.dim, RIGHT, true)
 		local flag = Kit.picture("map_marker", { Position = px(403, 9), Size = px(24, 24), Visible = false, ZIndex = 3, Parent = b })
@@ -273,6 +297,27 @@ function Menus.map()
 	if Kit.night() then return Hud.toast("No time for the map at night. Follow the compass at the top") end
 	Menus.show("map", "Map", "", draw, V2(1106, 654))
 end
+function A.open(id: string)
+	if Menus.open() ~= "map" then Menus.map() end
+	if Menus.open() == "map" and byId[id] then choose(id, true) end
+end
+Kit.State:GetAttributeChangedSignal("Marks"):Connect(function()
+	local before = {}
+	for _, m in all do if m.live then before[m.id] = true end end
+	refreshLive()
+	if Menus.open() ~= "map" then return end
+	local same = true
+	for _, m in all do if m.live then same = same and before[m.id] == true before[m.id] = nil end end
+	if not same or next(before) then return Menus.redraw() end
+	for _, it in marks do
+		if it.m.live then
+			it.m = byId[it.m.id]
+			local x, y = spot(it.m.x, it.m.z)
+			it.b.Position, it.label.Position = UDim2.fromScale(x, y), U(x, 0, y, 19)
+		end
+	end
+end)
+refreshLive()
 Kit.Inputs.Common.Map.Pressed:Connect(Menus.map)
 -- the picture is fetched ahead, so the map is there the first time it opens
 task.delay(8, function()

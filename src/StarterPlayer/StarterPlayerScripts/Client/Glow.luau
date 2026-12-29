@@ -288,6 +288,7 @@ function G.start()
 		for _, id in Art do table.insert(list, id) end
 		game:GetService("ContentProvider"):PreloadAsync(list)
 	end)
+	local crawl = 0
 	local slow, phone = 1 / 60, UIS.TouchEnabled and not UIS.KeyboardEnabled
 	-- the shake is taken off again before the camera moves, so it never changes where the player aims
 	RunService:BindToRenderStep("GlowUndo", Enum.RenderPriority.Camera.Value - 1, function()
@@ -299,6 +300,9 @@ function G.start()
 		local cam = workspace.CurrentCamera
 		slow += (math.min(dt, 0.1) - slow) * 0.02
 		G.detail = math.min(phone and 0.55 or 1, math.clamp((1 / slow - 18) / 30, 0.25, 1))
+		-- still slow with the fewest particles: the shadows of the sun go too
+		crawl = slow > 1 / 26 and crawl + dt or 0
+		if crawl > 8 then crawl = -1e9 game:GetService("Lighting").GlobalShadows = false end
 		if trauma > 0.01 then
 			local n, t = trauma * trauma, os.clock() * 22
 			shaken = CFrame.Angles(math.noise(t, 0) * n * 0.11, math.noise(0, t) * n * 0.11, math.noise(t, t) * n * 0.14)

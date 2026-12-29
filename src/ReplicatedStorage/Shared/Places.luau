@@ -89,7 +89,7 @@ P.Map = {
 		{ id = "hollow", name = "Crystal Hollow", sub = "Glowing mushrooms and crystals", icon = "icon_petal", x = 0, z = -1225 },
 		{ id = "graves", name = "Graveyard", sub = "The old crypt still stands", icon = "icon_moon", x = 0, z = 1250 },
 		{ id = "ruins", name = "Old Ruins", sub = "A broken ring of stone", icon = "icon_star", x = -1210, z = 15 },
-		{ id = "mill", name = "Old Windmill", sub = "It has not turned in years", icon = "icon_gear", x = 430, z = -760 },
+		{ id = "mill", name = "Old Windmill", sub = "It still turns, for nobody", icon = "icon_gear", x = 430, z = -760 },
 	},
 }
 return P

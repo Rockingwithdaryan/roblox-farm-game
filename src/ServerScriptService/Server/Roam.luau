@@ -8,7 +8,7 @@ local W = require(script.Parent.Combat)
 local State, Net = RS.State, RS.Net
 local V = Vector3.new
 
-local Roam = { packs = {} }
+local Roam = { packs = {}, done = {} } -- done: the places cleared today
 local solid = RaycastParams.new()
 solid.FilterType, solid.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { workspace.Map, workspace.Terrain }
 local land = RaycastParams.new()
@@ -21,7 +21,7 @@ local function flat(v: Vector3) return V(v.X, 0, v.Z) end
 local function spot(p, wide: number?): Vector3?
 	wide = wide or 5 -- how much room it needs
 	for _ = 1, 30 do
-		local a, d = math.random() * math.pi * 2, math.sqrt(math.random()) * math.min(p.r, 120) * 0.85
+		local a, d = math.random() * math.pi * 2, math.sqrt(math.random()) * math.min(p.r, 210) * 0.85
 		local x, z = p.x + math.cos(a) * d, p.z + math.sin(a) * d
 		local r = workspace:Raycast(V(x, 400, z), V(0, -500, 0), land)
 		if r and r.Material ~= Enum.Material.Water and #workspace:GetPartBoundsInBox(CFrame.new(r.Position + V(0, 5.5, 0)), V(wide, 7, wide), around) == 0 then
@@ -32,21 +32,38 @@ local function spot(p, wide: number?): Vector3?
 	return nil
 end
 
+-- Scenes: the first zombies of a place stand like this until something wakes them. They remember what they used to do.
+local SCENES = {}
+do
+	local rows, queue = {}, {}
+	for row = 0, 1 do for i = 0, 5 do table.insert(rows, V(-1105 + i * 12 + row * 6, 8, -1213 - row * 6)) end end
+	SCENES.drivein = { at = rows, look = V(0, 0, 1), most = 6 } -- in rows before the screen
+	for i = 0, 7 do table.insert(queue, V(656.5 + i % 2 * 11, 8, -926 - i // 2 * 4.5)) end
+	SCENES.store = { at = queue, look = V(0, 0, 1), most = 7 } -- waiting at the checkouts
+end
 local function wake(p)
 	local day, d = State:GetAttribute("Day"), C.Ruins[p.danger]
 	local pack = { place = p, left = 0, list = {} }
 	Roam.packs[p.id] = pack
+	if Roam.done[p.id] then pack.clear = true return end
 	local kinds = {}
 	for _, k in d.kinds do if day + 2 >= (C.Zombies[k].from or 1) then table.insert(kinds, k) end end
 	-- the first morning is for learning, so the places are quieter
 	local easy = day <= 1
 	for _ = 1, easy and d.first or d.count do
-		local at = spot(p)
+		local scene, at = SCENES[p.id], nil
+		if scene and pack.left < scene.most then
+			local s = scene.at[pack.left + 1]
+			local floor = workspace:Raycast(s, V(0, -12, 0), solid)
+			at = floor and floor.Position
+		else scene = nil end
+		at = at or spot(p)
 		if at then
 			local z = Z.make(kinds[math.random(#kinds)], day, at, CFrame.Angles(0, math.random() * 6, 0).LookVector, easy and 1 or d.hp)
 			z.root:SetAttribute("Ruin", true) -- Client.Puppets outlines it in red
 			if not easy then z.damage *= d.hurt z.speed *= 1.1 end
 			z.home, z.stage, z.wait = at, "roam", 0
+			if scene then z.still, z.face = scene.look, scene.look z.root.CFrame = CFrame.lookAlong(z.pos, scene.look) end
 			pack.left += 1
 			table.insert(pack.list, z)
 			z.roam = function(_, plr)
@@ -54,6 +71,7 @@ local function wake(p)
 				if plr and math.random() < 0.3 then W.scavenge(plr) end
 				if pack.left > 0 then return end
 				pack.clear = true
+				Roam.done[p.id] = true
 				for _, q in Z.people() do
 					if (flat(q.pos) - V(p.x, 0, p.z)).Magnitude < p.r + 80 then
 						Data.note(q.plr, "clear", p.id)
@@ -96,6 +114,7 @@ local function step(z, dt, now, people)
 		if prey then speed *= mini and 1.35 or 1.25 end
 	end
 	if prey then
+		z.still = nil
 		goal = flat(prey.pos)
 		if z.kind == "screamer" and not z.screamed then
 			z.screamed = true
@@ -119,19 +138,30 @@ local function step(z, dt, now, people)
 			z.root.CFrame = CFrame.lookAlong(z.pos, z.face)
 			return
 		end
+	elseif z.still then return
 	else
-		-- shuffle about near home
-		speed *= 0.35
+		-- shuffle about near home. In a hurry they walk there first
+		if z.hurry and (flat(z.home) - flat(z.pos)).Magnitude < 14 then z.hurry = nil end
+		speed *= z.hurry and 0.85 or 0.35
 		if now > z.wait then
 			z.wait = now + math.random(4, 9)
 			local a = math.random() * math.pi * 2
-			z.aim = flat(z.home) + V(math.cos(a), 0, math.sin(a)) * math.random(4, 22)
+			z.aim = flat(z.home) + V(math.cos(a), 0, math.sin(a)) * (z.hurry and 0 or math.random(4, 22))
 		end
 		goal = z.aim
 	end
 	if not goal then return end
 	local to = goal - flat(z.pos)
-	if to.Magnitude < 1 then return end
+	if to.Magnitude < 1 then
+		-- left alone, they all turn toward the Heart Tree
+		local tree = -flat(z.pos)
+		if not prey and tree.Magnitude > 1 and z.face:Dot(tree.Unit) < 0.995 then
+			local f = z.face:Lerp(tree.Unit, 0.12)
+			z.face = f.Magnitude > 0.05 and f.Unit or tree.Unit
+			z.root.CFrame = CFrame.lookAlong(z.pos, z.face)
+		end
+		return
+	end
 	local move = to.Unit
 	for _, o in Z.alive do
 		if o ~= z and o.roam then

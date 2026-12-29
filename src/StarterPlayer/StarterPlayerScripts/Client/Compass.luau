@@ -55,6 +55,10 @@ local function set(m, d: number, color: Color3, stay: boolean): ()
 	m.turn.Position = U(0.5, s * 25, 0.5, -1)
 end
 local pin, story = mark("map_marker", 150), mark("quest_marker", 60)
+-- today's event, while the player looks its way
+local today = mark("icon_target", 150)
+today.pic.Visible = false
+local glyph = make("TextLabel", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = px(20, 20), TextScaled = true, Text = "", ZIndex = 2, Parent = today.f })
 local gates = {}
 for i, g in C.Gates do
 	local m = mark("icon_shield", 90)
@@ -92,7 +96,7 @@ end
 local function fit()
 	local t = UIS.PreferredInput == Enum.PreferredInput.Touch
 	box.Position = U(0.5, 0, 0, t and 86 * Kit.tall() or 74)
-	size.Scale = t and (Kit.tall() > 1 and 1.2 or 1.1) or 1
+	size.Scale = t and 1.2 or 1
 end
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
 fit()
@@ -122,17 +126,24 @@ RunService.PreRender:Connect(function()
 		return gap(heading(d), now), d.Magnitude
 	end
 	if night then
-		pin.f.Visible, story.f.Visible = false, false
+		pin.f.Visible, story.f.Visible, today.f.Visible = false, false, false
 		look()
 		local lanes = Kit.State:GetAttribute("Lanes") or ""
 		local left = (Kit.State:GetAttribute("Left") or 0) > 0
+		local piled = { [-1] = 0, [1] = 0 } -- gates past the same end of the strip stand under each other
 		for i, g in C.Gates do
 			local m = gates[i]
 			local n = busy[g.name] or 0
 			local red = n > 0 or (hot[g.name] or 0) > os.clock()
 			local amber = left and lanes:find(g.name, 1, true) ~= nil
 			local color = red and rgb(255, 74, 58) or amber and col.gold or col.dim
-			set(m, to(m.at), color, red or amber)
+			local d = to(m.at)
+			set(m, d, color, red or amber)
+			if m.f.Visible and m.turn.Visible then
+				local s = math.sign(d)
+				m.f.Position += UDim2.fromOffset(0, piled[s] * 46)
+				piled[s] += 1
+			end
 			if m.red ~= red then m.red = red Kit.Art.apply(m.pic, red and "icon_skull" or "icon_shield") end
 			m.pic.ImageTransparency, m.disc.BackgroundTransparency = (red or amber) and 0 or 0.4, (red or amber) and 0.1 or 0.45
 			m.disc.BackgroundColor3 = red and rgb(96, 20, 16) or rgb(27, 31, 37)
@@ -151,6 +162,12 @@ RunService.PreRender:Connect(function()
 		pin.text.Text = far < 40 and "You are here" or string.format("%s %dm", Atlas.pin.name, far / 3)
 		pin.text.Visible = true
 	else pin.f.Visible = false end
+	local e = Atlas.live()
+	if e and not (Atlas.pin and Atlas.pin.id == e.id) then
+		local d, far = to(Vector3.new(e.x, 0, e.z))
+		set(today, d, e.tone, false)
+		glyph.Text, today.text.Text = e.glyph, string.format("%dm", far / 3)
+	else today.f.Visible = false end
 	if goalAt then
 		local d, far = to(goalAt)
 		set(story, d, col.gold, true)

@@ -58,8 +58,9 @@ local function along(hits, origin: Vector3, tip: Vector3, reach: number, wide: n
 	end
 	return out
 end
-local function burn(z, amount, time)
+local function burn(z, amount, time, plr)
 	z.burn, z.burnUntil, z.burnBy = math.max(z.burnUntil > os.clock() and z.burn or 0, amount), os.clock() + time, nil
+	z.burnFrom = plr
 end
 local function slow(z, share, time) z.slow, z.slowUntil = z.def.boss and math.max(share, 0.7) or share, os.clock() + time end
 local function where(plr): Vector3?
@@ -219,7 +220,7 @@ function act.breath(plr, d, origin, tip, _, _, dmg)
 		local to = mid(z) - origin
 		if to.Magnitude < 9 or to.Unit:Dot(look) > 0.84 then
 			Z.damage(z, dmg, plr, {})
-			burn(z, dmg * 3, 4)
+			burn(z, dmg * 3, 4, plr)
 		end
 	end
 	local mine = own(plr)
@@ -277,7 +278,7 @@ function act.rain(plr, d, origin, tip, _, x, dmg)
 			local list = i % 2 == 0 and near(tip, r) or {}
 			if #list > 0 then at = V(0, tip.Y, 0) + flat(list[rng:NextInteger(1, #list)].pos) end
 			fx("Arrow", at)
-			Z.splash(at, 6, dmg, plr, {}, function(z) burn(z, dmg * 0.3, 4) end)
+			Z.splash(at, 6, dmg, plr, {}, function(z) burn(z, dmg * 0.3, 4, plr) end)
 			task.wait(0.09)
 		end
 	end)

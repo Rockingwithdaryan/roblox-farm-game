@@ -356,7 +356,7 @@ local function grant(plr, key: string)
 end
 -- Owned means bought. A free trial also counts as having the pass, but it must not give anything to keep.
 local function owned(plr, pass: number): boolean
-	local ok, own = pcall(function() return Market:GetPassOwnershipAsync(plr, pass) end)
+	local ok, own = pcall(function() return Market:UserOwnsGamePassAsync(plr.UserId, pass) end)
 	return ok and own ~= nil and own.Owned == true
 end
 -- Passes are checked on joining, so a purchase made on the website counts too.

@@ -434,6 +434,7 @@ end
 
 function Night.equip(id: string)
 	if not Kit.profile or not Kit.profile.weapons[id] then return end
+	Night.aimTap = false
 	Night.held = id
 	reloadEnd, reload = 0, nil
 	if Kit.armed() then buildView(id) end
@@ -638,11 +639,10 @@ local function phase()
 	Kit.Inputs.Day.Enabled = not night
 	Kit.player.CameraMode = night and Enum.CameraMode.LockFirstPerson or Enum.CameraMode.Classic
 	if night then
-		if Kit.profile and not table.find(Night.owned(), Night.held) then
-			-- the loadout changed. The first gun comes out
-			Night.held = Night.owned()[2] 
-			task.spawn(Kit.call, "equip", Night.held)
-		end
+		-- the loadout may have changed. The first gun comes out
+		if Kit.profile and not table.find(Night.owned(), Night.held) then Night.held = Night.owned()[2] end
+		-- the server is told every time, so that the gun on screen is always the gun that fires
+		if Kit.profile then task.spawn(Kit.call, "equip", Night.held) end
 		buildView(Night.held)
 		Arcana.reset(Night.held)
 		Hud.gun(Night.held, false)
@@ -725,7 +725,7 @@ function Night.start()
 		Hud.spread = math.max(0, Hud.spread - dt * 50)
 		if not view then
 			scope(false)
-			queued, Night.aiming = false, false
+			queued, Night.aiming, Night.aimTap = false, false, false
 			Arcana.reset(nil)
 			climb, aimed, run, aim = 0, 0, 0, 0
 			return
@@ -742,7 +742,7 @@ function Night.start()
 		local root = Kit.player.Character:FindFirstChild("HumanoidRootPart")
 		local speed = root and (root.AssemblyLinearVelocity * V(1, 0, 1)).Magnitude or 0
 		local reloading = now < reloadEnd and reload
-		local aiming = actions.Aim:GetState() and not d.melee and not reloading and not Night.blocked
+		local aiming = (actions.Aim:GetState() or Night.aimTap) and not d.melee and not reloading and not Night.blocked
 		-- running lowers the gun, and it can't fire until it is back up
 		local running = Kit.sprinting() and speed > 20 and not aiming
 		run += ((running and 1 or 0) - run) * math.min(1, dt * (running and 9 or 13))

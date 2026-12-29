@@ -165,6 +165,7 @@ local function touch(): boolean return UIS.PreferredInput == Enum.PreferredInput
 local bar = Kit.make("Frame", { Name = "PlaceBar", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(436, 98), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 14, Parent = Kit.gui })
 bar:SetAttribute("Solid", true)
 Kit.picture("card", { Size = UDim2.fromScale(1, 1), Parent = bar }, 0.5)
+local barScale = Kit.make("UIScale", { Parent = bar })
 local barText = Kit.make("TextLabel", { Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -28, 0, 36), TextSize = 16, TextWrapped = true, ZIndex = 4, Parent = bar })
 local placeB = Kit.button({ Position = UDim2.fromOffset(12, 43), Size = UDim2.fromOffset(180, 46), ZIndex = 5, Parent = bar }, Kit.color.leaf, "Place it", 20)
 local turnB = Kit.button({ Position = UDim2.fromOffset(200, 43), Size = UDim2.fromOffset(108, 46), ZIndex = 5, Parent = bar }, Kit.color.sky, "Turn", 18)
@@ -419,7 +420,8 @@ function Day.start()
 			placeB.Label.Text = placing.move and "Move it here" or "Place it"
 			placeB.Label.TextColor3 = set and ok and Kit.color.text or Kit.color.dim
 			placeB.Face.ImageTransparency = set and ok and 0 or 0.55
-			bar.Position = UDim2.new(0.5, touch() and Kit.gui:GetAttribute("Building") and -150 or 0, 1, (touch() or Kit.gui:GetAttribute("Building")) and -14 or -118)
+			bar.Position = UDim2.new(0.5, touch() and Kit.gui:GetAttribute("Building") and -152 or 0, 1, (touch() or Kit.gui:GetAttribute("Building")) and -14 or -118)
+			barScale.Scale = math.min(1.45, Kit.thumb())
 			bar.Visible = true
 			if pos then
 				local wall = placing.kind == "decor" and C.Decor[placing.id].wall

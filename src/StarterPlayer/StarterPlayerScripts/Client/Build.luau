@@ -30,16 +30,25 @@ words(panel, "Build", 48, 6, 90, 34, 24, col.gold)
 local tally = words(panel, "", 120, 8, 130, 32, 17, col.text, RIGHT)
 local shut = Kit.button({ Position = px(260, 8), Size = px(34, 32), ZIndex = 5, Parent = panel }, col.berry, "", 18)
 Kit.picture("close", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0.5, -1), Size = px(16, 16), Parent = shut })
+local bigger = make("UIScale", { Parent = panel })
 local list = make("ScrollingFrame", { Position = px(8, 46), Size = px(290, 338), BackgroundTransparency = 1, ScrollBarThickness = 6, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = panel }, { make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }), make("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4) }) })
 local foot = make("Frame", { Position = px(8, 390), Size = px(288, 134), BackgroundTransparency = 1, ZIndex = 3, Parent = panel })
 -- on a phone the panel stands on the right, so the thumb that walks stays free
 local function side()
 	local t = UIS.PreferredInput == Enum.PreferredInput.Touch
 	panel.AnchorPoint, panel.Position = V2(t and 1 or 0, 0), t and U(1, -12, 0, 20) or px(12, 134)
-	-- and it is shorter there, to end above the jump button
-	panel.Size, list.Size, foot.Position = px(304, t and 440 or 532), px(290, t and 246 or 338), px(8, t and 298 or 390)
+	-- and it is shorter and bigger there. The jump button is put away while building
+	bigger.Scale = Kit.thumb()
+	panel.Size, list.Size, foot.Position = px(304, t and 400 or 532), px(290, t and 206 or 338), px(8, t and 258 or 390)
 end
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(side)
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() task.defer(side) end)
+Kit.gui:GetAttributeChangedSignal("Building"):Connect(function()
+	side()
+	local t = Kit.player.PlayerGui:FindFirstChild("TouchGui")
+	local jump = t and t:FindFirstChild("JumpButton", true)
+	if jump then jump.Visible = not Kit.gui:GetAttribute("Building") end
+end)
 side()
 local ring = make("Highlight", { FillTransparency = 0.75, FillColor = col.gold, OutlineColor = col.gold, Enabled = false, Parent = workspace })
 
@@ -70,9 +79,9 @@ local function drawFoot()
 		local need, coins = C.turretUpgrade(d, level)
 		local crop = C.Crops[d.crop].name
 		local function act(what)
+			if what == "pack" then picked = nil end -- the server asks first when upgrades would be lost
 			local ok, why = Kit.call("turret", m, what)
 			if why then Hud.toast(why, ok and "good" or "bad") end
-			if what == "pack" and ok then picked = nil end
 			task.wait(0.1)
 			B.draw()
 		end
