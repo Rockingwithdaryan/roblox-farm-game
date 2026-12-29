@@ -47,7 +47,19 @@ The user's four answers (2026-12-29 13:41 UTC): turrets stay all run and are nev
 - [ ] 2h. **Playtest with 5 new people, no help given. Nothing bigger gets built before this**
 - [ ] 2i. Balance the mixes by shared rules, using what the playtest shows
 - [x] 2j. Better morning report: best turret, damage share, slowing and healing (`T.report` in `Server.Turrets`, `R.report` in `Client.Rewards`)
-- [ ] 2k. List systems made for a lasting farm with keep, speed up, simplify or hide. Delete nothing without the user's yes
+- [x] 2k. List systems made for a lasting farm (below). Suggestions only: nothing is changed or deleted without the user's yes
+
+| System | Now | Suggestion |
+| --- | --- | --- |
+| House upgrades | 2,500, 6,000 and 14,000 coins, lost with the run | Simplify: keep the house level for good, like looks, or hide the upgrades. Turrets always win against them in a run |
+| Decorations | Kept between runs | Keep |
+| Friendships | Kept, cheaper prices | Keep |
+| Tonics (perks) | 600 to 9,000 coins, lost with the run | Keep, look at the prices after the playtest |
+| Workshop | Scrap only, 5 levels each, lost with the run | Speed up: about half the scrap if testers reach only level 1 or 2 by day 10 |
+| Fields 2 to 4 | 900, 2,200 and 4,500 coins | Keep, check after the playtest |
+| Story quests | 11 chapters, kept between runs | Keep as they are until the user sends the story |
+| Daily jobs | Three each morning | Keep |
+
 
 ## 3. The Hollow Tree
 **ON HOLD (User, 2026-12-29 13:17 UTC): a rough idea only. Players can't do anything to the Hollow Tree yet. Don't build this until the user sends the lore, which comes much later.**
