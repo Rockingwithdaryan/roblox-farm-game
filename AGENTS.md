@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-29 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 188, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 193, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -50,6 +50,7 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 
 - Nothing is placed with one click. `Client.Day` keeps a see-through copy at `placing.spot` until "Place it" (or E) is pressed. On a phone the copy can be dragged. The bar under it says why a spot doesn't fit. Moving a turret and placing decorations work the same way.
 - `C.TurretSize` makes every turret model bigger (`TurretLook.make`), and `C.TurretSpacing` keeps them apart.
+- Every turret marks its own damage (`t.by`) and keeps tonight's work in `t.work`, which the morning report reads. New turret attacks must pass `t.by` to `Z.damage`, use `slowed(t, z)` after slowing and `mend(t, n)` for healing.
 - Turret kills pay everyone `C.TurretPay` of a zombie's coins and count in the night report. `turret`, `turretup` and `turretkill` are daily jobs. New jobs go at the end of `Q.Jobs`, because saves remember a job by its place.
 - Bram only upgrades weapons. New ones come from the mystery box and crates. Don't sell weapons in a shop again.
 - In `Npcs`, `hello` is what someone says the first time they meet a player, and `sells` is their line in the tutorial's "Meet the town" list.

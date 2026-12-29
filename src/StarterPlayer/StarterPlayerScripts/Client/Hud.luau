@@ -365,7 +365,7 @@ RunService.Heartbeat:Connect(function()
 	-- on a phone the build panel covers the right half, so the clock moves to the left
 	local aside = touch() and Kit.gui:GetAttribute("Building")
 	plan.AnchorPoint = V2(aside and 0 or 0.5, 0)
-	plan.Position = aside and U(0, 12, 0, 148) or U(0.5, 0, 0, (Hud.low or 132) + 2)
+	plan.Position = aside and U(0, 12, 0, 250) or U(0.5, 0, 0, (Hud.low or 132) + 2)
 	local left = math.max(0, math.ceil(ends - workspace:GetServerTimeNow()))
 	planTime.Text = string.format("%d:%02d", left // 60, left % 60)
 	planTime.TextColor3 = left <= 10 and col.bad or col.gold

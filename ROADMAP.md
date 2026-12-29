@@ -10,15 +10,16 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 ## Rules
 - One Claude edits the Studio place at a time. ChatGPT (Codex) makes models and stays out of the game file.
 - Work in small steps. After each one: test, save to Roblox, push to GitHub, tick it here.
-- Never save a half-finished change over a working version. Last version tested from start to end: 179 (commit `45b2b23`). Version 188 is newer, see the next section. Don't publish 167 to 171, 182 or 185.
+- Never save a half-finished change over a working version. Last version tested from start to end: 179 (commit `45b2b23`). Version 193 is newer, see the next section. Don't publish 167 to 171, 182 or 185.
 - Publishing and creating Robux passes need the user's yes.
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-2026-12-29, 14:50 UTC: version 188 is saved on Roblox and `src/` matches it.
-- **In it:** the whole run structure with the user's four answers (section 2, up to 2f). Tested in Studio: "Back to your run", a pause and the way back by the real bus, the first day with its first turret, day 2, Bram's sale of the unlocked weapon, building the unlocked turret, the ready vote and day skip with two players, the leader leaving while a friend plays on.
-- **Not tested:** the look of the changed depot pages, phone size of the new texts, losing a run on this version (it worked on 182), saves on published servers, night 25 and after, three or four players.
-- **Next:** 2d and 2e (measure real nights, then prices), then 2g and 2j, then the version for 5 new people.
+2026-12-29, 15:30 UTC: version 193 is saved on Roblox and `src/` matches it. **This is the version for the playtest with 5 new people (2h).**
+- **In it:** the whole run structure with the user's four answers, the playtest log and the new morning report (section 2, up to 2j without 2h and 2i).
+- **Tested in Studio:** the first day and first turret, day 2, buying and building the unlocks, "Back to your run", a pause and the way back by the real bus, losing a run, the ready vote, day skip and the leader leaving with two players, the depot page and the building and report screens on a small phone.
+- **Not tested:** saves on published servers, three or four players, night 25 and after, a whole run by a real person.
+- **Next:** the playtest. Its numbers are in the server log (F9, Server), lines starting with `[Playtest]`. Then 2i and 2k.
 
 How it works: `Server.Run` holds the rules. `profile.vault` is what a player owns for good, `profile.bring` the two picks, `profile.pack` what was won in the depot and waits for the next run, `profile.run` the run they are in, `profile.old` their farm from before (never read, never deleted). Everybody saves a copy of the farm they are on, so any of them can bring the run back for `C.Rejoin` seconds. If the leader leaves, the next player takes over the farm.
 
@@ -40,12 +41,12 @@ The user's four answers (2026-12-29 13:41 UTC): turrets stay all run and are nev
 - [x] 2b. Test losing a run, rejoining and two players
 - [x] 2c. Building only at 9 PM and between waves. When more than half are ready, 15 seconds are left; when all are ready it starts at once
 - [ ] 2d. Crops grow in 1 to 4 days (done). Check the prices in real play
-- [ ] 2e. Fewer but bigger waves and 20 second breaks (done: `C.FirstWaves`, `C.WaveBoost`, `C.BreakTime`). Measure how long nights really take
+- [x] 2e. Fewer but bigger waves and 20 second breaks (`C.FirstWaves`, `C.WaveBoost`, `C.BreakTime`). Fighting time without building, measured with turrets and a simulated shooter, one player: night 2 1:44, night 4 2:35, night 8 4:11, night 13 4:07, night 18 4:23. With a 4 minute day and 2 to 3 minutes of building a late day takes about 11 minutes. A tree at level 1 is not enough from night 13
 - [x] 2f. New first day: plant, harvest, "don't sell these", first turret at 9 PM, a scripted first wave from the east gate
-- [ ] 2g. Track first turret, first turret kill, night length, cause of defeat, mixes built and when players leave (`Server.Ledger`)
+- [x] 2g. Track first turret, first turret kill, night length, cause of defeat, mixes built and when players leave (`Server.Ledger`)
 - [ ] 2h. **Playtest with 5 new people, no help given. Nothing bigger gets built before this**
 - [ ] 2i. Balance the mixes by shared rules, using what the playtest shows
-- [ ] 2j. Better morning report: best turret, damage share, slowing and healing
+- [x] 2j. Better morning report: best turret, damage share, slowing and healing (`T.report` in `Server.Turrets`, `R.report` in `Client.Rewards`)
 - [ ] 2k. List systems made for a lasting farm with keep, speed up, simplify or hide. Delete nothing without the user's yes
 
 ## 3. The Hollow Tree

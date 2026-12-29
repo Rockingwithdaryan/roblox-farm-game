@@ -6,7 +6,7 @@ local C = require(game:GetService("ReplicatedStorage").Shared.Config)
 local State = game:GetService("ReplicatedStorage").State
 local L = {}
 local people = {} -- player -> { got, spent, did }: this day and night, and the whole visit
-local fight = {}
+local fight, hits, sides = {}, {}, {}
 local firsts = {}
 local born = os.clock()
 
@@ -43,8 +43,21 @@ function L.did(plr, what: string, detail: string?, n: number?)
 	firsts[what] = true
 	say("first " .. what .. " at " .. clock(os.clock() - book(plr).joined) .. " after joining, day " .. State:GetAttribute("Day"))
 end
+-- the first time something happens on this farm that no single player did
+function L.first(what: string)
+	if not C.Track or firsts[what] then return end
+	firsts[what] = true
+	say("first " .. what .. " at " .. clock(os.clock() - born) .. " after the farm opened, day " .. State:GetAttribute("Day"))
+end
+-- who hurt the tree, and from which side. After a lost night this is the cause
+function L.tree(kind: string, side: string?, n: number)
+	if not C.Track then return end
+	add(hits, kind, n)
+	add(sides, side or "?", n)
+end
+function L.rested(s: number) L.wait = (L.wait or 0) + s end
 function L.damage(source: string, n: number) if C.Track then add(fight, source, n) end end
-function L.night() table.clear(fight) L.at = os.clock() end
+function L.night() table.clear(fight) table.clear(hits) table.clear(sides) L.at, L.wait = os.clock(), 0 end
 
 function L.report(won: boolean, tally, treeLeft: number, night: number?)
 	if not C.Track then return end
@@ -52,6 +65,8 @@ function L.report(won: boolean, tally, treeLeft: number, night: number?)
 	local function share(k) return math.floor((fight[k] or 0) / math.max(1, total) * 100 + 0.5) .. "%" end
 	say(string.format("===== Night %d %s, %s long, %d players, %d of %d turrets, event %s", (night or State:GetAttribute("Day")), won and "SURVIVED" or "LOST", clock(os.clock() - (L.at or born)), #Players:GetPlayers(), State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0, State:GetAttribute("Event") or "none"))
 	say(string.format("damage to zombies %d: turrets %s, players %s, other %s. Tree took %d and ended at %d of %d", total, share("turret"), share("player"), share("other"), fight.tree or 0, math.max(0, treeLeft), State:GetAttribute("TreeMax")))
+	say("of that night " .. clock(L.wait or 0) .. " was building time, " .. (State:GetAttribute("Wave") or 0) .. " of " .. (State:GetAttribute("Waves") or 0) .. " waves")
+	if next(hits) then say((won and "the tree was hurt by " or "CAUSE OF DEFEAT: ") .. list(hits) .. ", sides " .. list(sides)) end
 	for plr, b in people do
 		if plr.Parent then
 			local t = tally[plr]
@@ -70,6 +85,6 @@ end
 Players.PlayerRemoving:Connect(function(plr)
 	local b = people[plr]
 	people[plr] = nil
-	if b and C.Track then say(plr.DisplayName .. " left on day " .. State:GetAttribute("Day") .. " after " .. clock(os.clock() - b.joined) .. ". All coins in " .. list(b.allGot) .. ", out " .. list(b.allSpent)) end
+	if b and C.Track then say(plr.DisplayName .. " left on day " .. State:GetAttribute("Day") .. " (" .. tostring(State:GetAttribute("Phase")) .. (State:GetAttribute("Building") and ", building" or State:GetAttribute("Phase") == "Night" and ", wave " .. (State:GetAttribute("Wave") or 0) or ", " .. C.clock(State:GetAttribute("Hour") or 0)) .. ")" .. " after " .. clock(os.clock() - b.joined) .. ". All coins in " .. list(b.allGot) .. ", out " .. list(b.allSpent)) end
 end)
 return L

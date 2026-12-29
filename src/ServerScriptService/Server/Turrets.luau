@@ -10,7 +10,6 @@ local Net = RS.Net
 
 local T = { list = {} }
 local Ledger = require(script.Parent.Ledger)
-local BY = { turret = true } -- marks damage done by a turret
 local folder = Instance.new("Folder")
 folder.Name = "Turrets"
 folder.Parent = workspace
@@ -115,6 +114,8 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, owner: numb
 	t.up.Triggered:Connect(function(plr) acts.up(plr) end)
 	t.fix.Triggered:Connect(function(plr) acts.pack(plr) end)
 	m.Parent = folder
+	t.by = { turret = t } -- goes with its damage, so the morning report knows which turret did it
+	t.work = { dealt = 0, kills = 0, held = 0, healed = 0 } -- tonight
 	table.insert(T.list, t)
 	show(t)
 	State:SetAttribute("Turrets", #T.list)
@@ -164,8 +165,24 @@ function T.manage(plr, model, what: string, pos: Vector3?, yaw: number?)
 		if o ~= t and (Vector3.new(pos.X, C.Ground, pos.Z) - o.pos).Magnitude < C.TurretSpacing then return false, "Too close to another turret" end
 	end
 	remove(t)
-	T.add(t.id, pos, yaw, t.level, t.owner)
+	T.add(t.id, pos, yaw, t.level, t.owner).work = t.work
 	return true, t.def.name .. " moved"
+end
+
+-- WHAT EACH TURRET DID TONIGHT, for the morning report: damage, kills, seconds it held zombies back, healing
+function T.fresh() for _, t in T.list do t.work = { dealt = 0, kills = 0, held = 0, healed = 0 } end end
+function T.report()
+	local best, sum = nil, { dealt = 0, kills = 0, held = 0, healed = 0 }
+	for _, t in T.list do
+		for k, n in t.work do sum[k] += n end
+		if t.work.dealt > 0 and (not best or t.work.dealt > best.work.dealt) then best = t end
+	end
+	return sum, best
+end
+local function slowed(t, z) z.slowBy, z.slowMark = t, z.slowUntil end
+local function mend(t, n)
+	if State:GetAttribute("TreeHP") < Z.treeMax() then t.work.healed += n end
+	Z.healTree(n)
 end
 
 -- how strong one ability is on this turret, or nil. Mixes hold a number, the old tiers one strength for all
@@ -179,29 +196,29 @@ end
 local function strike(t, z, dmg, near)
 	if z.dead then return end
 	local def, P = t.def, C.Powers
-	if not def.mix then return Z.damage(z, dmg, nil, BY) end
+	if not def.mix then return Z.damage(z, dmg, nil, t.by) end
 	local n = has(t, "lettuce")
-	if n and not (z.slowUntil > os.clock() and z.slow < P.slow) then z.slow, z.slowUntil = P.slow, os.clock() + P.slowTime * n end
+	if n and not (z.slowUntil > os.clock() and z.slow < P.slow) then z.slow, z.slowUntil = P.slow, os.clock() + P.slowTime * n slowed(t, z) end
 	n = has(t, "tomato")
 	if n then
 		-- a fast gun must not cancel a stronger poison that is still working
 		local burn = dmg * P.venom * n / 4 / math.max(def.rate, 0.25)
-		if z.burnUntil < os.clock() or burn >= z.burn then z.burn, z.burnUntil, z.burnBy = burn, os.clock() + 4, true end
+		if z.burnUntil < os.clock() or burn >= z.burn then z.burn, z.burnUntil, z.burnBy = burn, os.clock() + 4, t end
 	end
 	-- slow guns grip more often, so every body gets the same use out of it
 	n = has(t, "pumpkin")
 	if n and not z.def.boss and not z.def.treeOnly and math.random() < P.grip * n * math.clamp(def.rate, 0.2, 2) then z.rootUntil = os.clock() + P.gripTime end
-	Z.damage(z, dmg, nil, BY)
+	Z.damage(z, dmg, nil, t.by)
 	n = has(t, "cabbage")
 	if n and not near then
 		for _, o in table.clone(Z.alive) do
-			if o ~= z and (o.pos - z.pos).Magnitude < P.blastRadius then Z.damage(o, dmg * P.blast * n, nil, BY) end
+			if o ~= z and (o.pos - z.pos).Magnitude < P.blastRadius then Z.damage(o, dmg * P.blast * n, nil, t.by) end
 		end
 	end
 	n = has(t, "chili")
 	if z.dead and n then
 		Net.Fx:FireAllClients("Boom", z.pos + Vector3.new(0, 3, 0), P.wildfireRadius, C.RareSeeds.chili.color)
-		Z.splash(z.pos, P.wildfireRadius, z.max * P.wildfire * n, nil, BY)
+		Z.splash(z.pos, P.wildfireRadius, z.max * P.wildfire * n, nil, t.by)
 	end
 end
 local function burst(t, at, radius, dmg, each)
@@ -221,7 +238,7 @@ local function wildAttack(t,target,dmg)
 	local aim=target.pos
 	local function hit(z,n)
 		table.insert(points,z.pos+Vector3.yAxis*z.def.height*0.5)
-		Z.damage(z,n,nil, BY)
+		Z.damage(z,n,nil, t.by)
 	end
 	local function ordinary(z) return not z.def.treeOnly and not z.def.boss end
 	local function control(z)
@@ -231,7 +248,7 @@ local function wildAttack(t,target,dmg)
 	end
 	if name=="Brassbloom" then
 		table.insert(points,aim+Vector3.yAxis*target.def.height*0.5)
-		task.delay((aim-t.pos).Magnitude/160,function() if not target.dead then Z.damage(target,dmg,nil, BY) end end)
+		task.delay((aim-t.pos).Magnitude/160,function() if not target.dead then Z.damage(target,dmg,nil, t.by) end end)
 	elseif name=="Haymaker" then
 		t.right=not t.right
 		local v=aim-t.pos
@@ -268,8 +285,8 @@ local function wildAttack(t,target,dmg)
 			local delta=z.pos-t.pos
 			if name=="Pyrodrake" then
 				if delta.Magnitude<=t.def.range+1 and delta:Dot(dir)>=delta.Magnitude*0.88 then
-					if z.burnUntil<now or z.burn<=dmg then z.burn,z.burnUntil,z.burnBy=dmg,now+2,true end
-					Z.damage(z,dmg,nil, BY)
+					if z.burnUntil<now or z.burn<=dmg then z.burn,z.burnUntil,z.burnBy=dmg,now+2,t end
+					Z.damage(z,dmg,nil, t.by)
 				end
 			elseif dist<=10+t.level then
 				if name=="Briarlock" and control(z) then
@@ -277,7 +294,7 @@ local function wildAttack(t,target,dmg)
 					table.insert(roots,z.pos)
 				elseif name=="Rimebell" then
 					if dist<6 and control(z) then z.rootUntil=now+0.7 end
-					z.slow,z.slowUntil=0.48,now+2.1
+					z.slow,z.slowUntil=0.48,now+2.1 slowed(t,z)
 				elseif name=="Eclipse" and dist>0.2 and control(z) then
 					local pull=(aim-z.pos).Unit*math.min(7,dist*0.78)/5
 					for j=1,5 do task.delay(j*0.08,function() Z.shove(z,pull) end) end
@@ -299,18 +316,18 @@ local function fire(t, target, dist, share)
 		task.delay(dist / 160, function() strike(t, target, dmg) end)
 	elseif def.mode == "slow" then
 		task.delay(dist / 70, function()
-			burst(t, at, def.splash, dmg, function(z) z.slow, z.slowUntil = def.slow, os.clock() + 2.5 end)
+			burst(t, at, def.splash, dmg, function(z) z.slow, z.slowUntil = def.slow, os.clock() + 2.5 slowed(t, z) end)
 		end)
 	elseif def.mode == "lob" then
 		task.delay(0.9, function() burst(t, at, def.splash, dmg) end)
 	elseif def.mode == "burn" then
 		task.delay(0.6, function()
 			burst(t, at, def.splash, dmg, function(z)
-				z.burn, z.burnUntil, z.burnBy = def.dot * C.TurretLevelScale[t.level], os.clock() + 4, true -- burning still counts as the turret's work
+				z.burn, z.burnUntil, z.burnBy = def.dot * C.TurretLevelScale[t.level], os.clock() + 4, t -- burning still counts as the turret's work
 			end)
 		end)
 	elseif def.mode == "slam" then
-		burst(t, t.pos, def.splash * (def.mix and def.tier.range or 1), dmg, function(z) z.slow, z.slowUntil = 0.3, os.clock() + 1 end)
+		burst(t, t.pos, def.splash * (def.mix and def.tier.range or 1), dmg, function(z) z.slow, z.slowUntil = 0.3, os.clock() + 1 slowed(t, z) end)
 	else -- beam and cone hit everything in front
 		local dir = (at - t.pos) * Vector3.new(1, 0, 1)
 		dir = dir.Magnitude > 0.1 and dir.Unit or Vector3.zAxis
@@ -322,7 +339,7 @@ local function fire(t, target, dist, share)
 				strike(t, z, dmg, true)
 			end
 		end
-		if def.heal then Z.healTree(def.heal * t.level) end
+		if def.heal then mend(t, def.heal * t.level) end
 	end
 end
 
@@ -355,7 +372,7 @@ function T.start()
 							end
 							if sun then
 								local n = sun * t.def.rate
-								Z.healTree(C.Powers.treeHeal * n)
+								mend(t, C.Powers.treeHeal * n)
 							end
 						end
 					end

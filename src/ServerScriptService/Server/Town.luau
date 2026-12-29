@@ -265,6 +265,7 @@ function calls.mix(plr, body, shot, essence)
 	Data.give(plr, id, 1)
 	local bonus = essence and C.wildBonus(math.random(1, 10000)) or nil
 	if bonus then Data.give(plr, bonus, 1) end
+	Ledger.did(plr, "mix", id)
 	Data.note(plr, "mix")
 	if bonus then Data.toast(nil, plr.DisplayName .. " got a " .. C.turret(bonus).name .. " from the cauldron!", "gold") end
 	return true, id, bonus
@@ -284,6 +285,7 @@ function calls.rare(plr)
 	Data.take(plr, d.crop, need)
 	p.run.built = (p.run.built or 0) + 1
 	Data.give(plr, id, 1)
+	Ledger.did(plr, "rare turret", id)
 	return true, d.name .. " is ready to place"
 end
 

@@ -142,6 +142,22 @@ function push.Rested(n, percent)
 		Kit.sound("coin", nil, 0.8)
 	end)
 end
+-- at nightfall the camera looks where the character was turned to: at the gate on the first night
+Kit.State:GetAttributeChangedSignal("Phase"):Connect(function()
+	if Kit.State:GetAttribute("Phase") ~= "Night" then return end
+	task.wait(0.5)
+	local root = nil
+	for _ = 1, 40 do -- until the server has put the character in the arena, which can take a moment
+		root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+		if root and C.inArena(root.Position) then break end
+		task.wait(0.1)
+	end
+	task.wait(0.15)
+	if root and root.Parent and not Kit.fighting() then
+		local at = root.Position + Vector3.new(0, 2, 0)
+		workspace.CurrentCamera.CFrame = CFrame.lookAt(at - root.CFrame.LookVector * 13 + Vector3.new(0, 4, 0), at)
+	end
+end)
 function push.Dusk(day)
 	Kit.sound("bell")
 	Hud.fade(3.2)
@@ -149,7 +165,7 @@ function push.Dusk(day)
 end
 function push.Dawn(day)
 	Intro.dawn()
-	Hud.banner("Day " .. day, Events.wet() and "You are back on the farm, and rain waters every crop today" or (State:GetAttribute("Ripe") or 0) > 0 and "You are back on the farm. " .. State:GetAttribute("Ripe") .. (State:GetAttribute("Ripe") == 1 and " crop is" or " crops are") .. " ripe and ready to harvest" or "You are back on the farm. Plant, water, explore or build up the arena", col.gold)
+	Hud.banner("Day " .. day, Events.wet() and "You are back on the farm, and rain waters every crop today" or (State:GetAttribute("Ripe") or 0) > 0 and "You are back on the farm. " .. State:GetAttribute("Ripe") .. (State:GetAttribute("Ripe") == 1 and " crop is" or " crops are") .. " ripe and ready to harvest" or "You are back on the farm. Plant, water, shop or explore", col.gold)
 	Kit.sound("coin", nil, 0.6)
 	Radio.dawn()
 	local e = C.Events[State:GetAttribute("Event") or ""]

@@ -389,7 +389,7 @@ function Menus.relics()
 			local d, level, on = C.Weapons[k.id], p.weapons[k.id], C.slotOf(p, k.id) ~= nil
 			local own, b = p.vault.weapons[k.id]
 			if Kit.hub() then on = p.bring.weapon == k.id end
-			if own and Kit.hub() then b = { text = on and "Leave it" or "Unlock it", w = 130, color = on and col.wood or nil, fn = function() if Menus.ask("bring", "weapon", k.id) then Menus.refresh() end end }
+			if own and Kit.hub() then b = { text = on and "Leave it" or "Pick it", w = 130, color = on and col.wood or nil, fn = function() if Menus.ask("bring", "weapon", k.id) then Menus.refresh() end end }
 			elseif own and not level then b = { text = "Yours", w = 130, off = true }
 			elseif level then b = { text = on and "Equipped" or "Equip", w = 130, off = on, fn = function() if Menus.ask("loadout", d.melee and "melee" or "two", k.id) then Menus.refresh() end end }
 			else b = { text = L.cost(k) .. " petals", w = 130, color = col.honey, off = p.petals < L.cost(k), fn = function() Menus.ask("unlock", "weapon_" .. k.id) end } end
@@ -445,7 +445,7 @@ end
 function Menus.nextRun()
 	if Menus.open() == "run" then return Menus.close() end
 	if opening then return end
-	Menus.show("run", "Your next run", "Every run starts fresh. Unlock one legendary weapon and one rare turret for it.", function()
+	Menus.show("run", "Your next run", "Every run starts fresh. Pick one legendary weapon to buy and one rare turret to build in it.", function()
 		local p = Kit.profile
 		if p.canRejoin then
 			Menus.row("icon_bus", "Go back to your run", p.run and p.run.paused and "Paused on day " .. (p.day or 1) .. ". It waits for you, and a friend who paused with you can go back too. Starting a new run ends it." or "Day " .. (p.day or 1) .. ". You can return for " .. C.Rejoin / 60 .. " minutes after leaving. Starting a new run ends it.", { { text = "Go back", w = 130, color = col.honey, fn = function()
@@ -455,7 +455,7 @@ function Menus.nextRun()
 		end
 		local function pick(kind, id, icon, name, about, color)
 			local on = p.bring[kind] == id
-			Menus.tint(Menus.row(icon, name .. (on and "  \u{2713}" or ""), about, { { text = on and "Leave it" or "Unlock it", w = 130, color = on and col.wood or nil, fn = function()
+			Menus.tint(Menus.row(icon, name .. (on and "  \u{2713}" or ""), about, { { text = on and "Leave it" or "Pick it", w = 130, color = on and col.wood or nil, fn = function()
 				if Kit.call("bring", kind, id) then Kit.sound("coin") Menus.refresh() end
 			end } }), color)
 		end
@@ -674,17 +674,32 @@ end
 
 -- The morning report slides in from the left, and leaves by itself.
 function R.report(t)
-	local b, inside = Kit.board({ AnchorPoint = V2(0, 0.5), Position = U(0, -340, 0.6, 0), Size = UDim2.fromOffset(310, 264), ZIndex = 35, Parent = Kit.gui })
+	local b, inside = Kit.board({ AnchorPoint = V2(0, 0.5), Position = U(0, -340, 0.6, 0), Size = UDim2.fromOffset(330, 264), ZIndex = 35, Parent = Kit.gui })
 	make("UIScale", { Scale = 0.86, Parent = b })
 	make("TextLabel", { Position = UDim2.fromOffset(18, 10), Size = U(1, -36, 0, 30), Font = Kit.head, TextSize = 23, TextColor3 = t.won and col.gold or col.bad, TextXAlignment = Enum.TextXAlignment.Left, Text = "Night " .. t.day .. (t.won and " survived" or " lost"), Parent = inside })
-	local lines = { { "Zombies", t.kills }, { "Headshots", t.heads }, { "Stopped by turrets", t.turrets or 0 }, { "Coins from kills", t.coins }, { "Night bonus", t.reward }, { "Crates", t.won and "+1 Salvage" or "None" } }
+	local lines = { { "Your kills", t.kills }, { "Headshots", t.heads }, { "Turret kills", t.turrets or 0 }, { "Damage by turrets", (t.share or 0) .. "%" }, { "Damage by you", (t.mine or 0) .. "%" }, { "Coins from kills", t.coins }, { "Night bonus", t.reward }, { "Crates", t.won and "+1 Salvage" or "None" } }
+	-- what turrets did besides damage
+	if (t.healed or 0) > 0 then table.insert(lines, 6, { "Turrets healed the tree", t.healed }) end
+	if (t.held or 0) > 0 then table.insert(lines, 6, { "Zombies slowed for", t.held .. " s" }) end
+	-- a phone has room for less, above the thumbstick
+	local small = game:GetService("UserInputService").TouchEnabled and workspace.CurrentCamera.ViewportSize.Y < 500
+	if small then
+		for i = #lines, 1, -1 do if lines[i][1] == "Headshots" or lines[i][1] == "Coins from kills" or lines[i][1] == "Crates" then table.remove(lines, i) end end
+	end
+	local at = small and 0.44 or 0.6
+	local rows = #lines
+	if t.best then
+		make("TextLabel", { Position = UDim2.fromOffset(18, 16 + (rows + 1) * 32), Size = U(1, -36, 0, 24), TextSize = 17, TextColor3 = col.gold, Font = Kit.head, TextXAlignment = Enum.TextXAlignment.Left, Text = "Best turret", Parent = inside })
+		make("TextLabel", { Position = UDim2.fromOffset(18, 38 + (rows + 1) * 32), Size = U(1, -36, 0, 40), TextSize = 18, TextColor3 = col.text, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left, Text = t.best.name .. ": " .. t.best.kills .. (t.best.kills == 1 and " kill, " or " kills, ") .. t.best.share .. "% of all damage", Parent = inside })
+	end
+	b.Size = UDim2.fromOffset(330, 72 + rows * 32 + (t.best and 72 or 0))
 	for i, q in lines do
 		make("TextLabel", { Position = UDim2.fromOffset(18, 16 + i * 32), Size = U(1, -36, 0, 28), TextSize = 19, TextColor3 = col.dim, TextXAlignment = Enum.TextXAlignment.Left, Text = q[1], Parent = inside })
 		local v = make("TextLabel", { Position = UDim2.fromOffset(18, 16 + i * 32), Size = U(1, -36, 0, 28), Font = Kit.head, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Right, Text = "", Parent = inside })
-		task.delay(0.6 + i * 0.28, function() v.Text = tostring(q[2]) Kit.sound("click", nil, 0.8 + i * 0.12) end)
+		task.delay(0.6 + i * 0.2, function() v.Text = tostring(q[2]) Kit.sound("click", nil, 0.8 + i * 0.12) end)
 	end
-	Kit.tween(b, 0.5, { Position = U(0, 14, 0.6, 0) }, Enum.EasingStyle.Back)
-	task.delay(10, function() Kit.tween(b, 0.4, { Position = U(0, -340, 0.6, 0) }).Completed:Once(function() b:Destroy() end) end)
+	Kit.tween(b, 0.5, { Position = U(0, 14, at, 0) }, Enum.EasingStyle.Back)
+	task.delay(14, function() Kit.tween(b, 0.4, { Position = U(0, -340, 0.6, 0) }).Completed:Once(function() b:Destroy() end) end)
 end
 
 -- WHERE TO GO --------------------------------------------------------------------------------------

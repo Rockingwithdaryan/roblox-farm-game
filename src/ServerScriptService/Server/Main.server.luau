@@ -497,7 +497,7 @@ Z.rest = function(seconds: number, first: boolean?)
 	State:SetAttribute("Building", true)
 	arm(false)
 	T.refresh()
-	local waited = 0
+	local waited, from = 0, os.clock()
 	while workspace:GetServerTimeNow() < ends do
 		local dt = task.wait(0.2)
 		local n, all, new = 0, 0, false
@@ -520,6 +520,7 @@ Z.rest = function(seconds: number, first: boolean?)
 			State:SetAttribute("BuildEnds", ends)
 		end
 	end
+	Ledger.rested(os.clock() - from)
 	State:SetAttribute("Building", nil)
 	State:SetAttribute("BuildEnds", nil)
 	arm(true)
@@ -548,6 +549,7 @@ local function runNight()
 	end
 	task.wait(1)
 	Ledger.night()
+	T.fresh()
 	local won = Z.runNight(d)
 	local reward = 60 + d * 30
 	local treeLeft = State:GetAttribute("TreeHP")
@@ -588,7 +590,12 @@ local function runNight()
 		for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr) end
 		for _, plr in Players:GetPlayers() do Net.Push:FireClient(plr, "NightOver", false, d) end
 	else Net.Push:FireAllClients("NightOver", true, d, reward, d == C.RunNights) end
-	for plr, t in Z.tally do if plr.Parent then Net.Push:FireClient(plr, "Report", { won = won, day = d, kills = t.kills, turrets = t.turrets, heads = t.heads, coins = t.coins, reward = won and reward or 0 }) end end
+	local sum, best = T.report()
+	local all = sum.dealt
+	for _, t in Z.tally do all += t.dealt end
+	local star = best and { name = best.def.name .. C.TurretRank[best.level], kills = best.work.kills, share = math.floor(best.work.dealt / math.max(1, all) * 100 + 0.5) } or nil
+	local share = math.floor(sum.dealt / math.max(1, all) * 100 + 0.5)
+	for plr, t in Z.tally do if plr.Parent then Net.Push:FireClient(plr, "Report", { best = star, share = share, mine = math.floor(t.dealt / math.max(1, all) * 100 + 0.5), held = math.floor(sum.held), healed = math.floor(sum.healed), won = won, day = d, kills = t.kills, turrets = t.turrets, heads = t.heads, coins = t.coins, reward = won and reward or 0 }) end end
 	if not won then
 		-- GAME OVER: everyone goes back to the depot, and this server is done
 		task.wait(8)

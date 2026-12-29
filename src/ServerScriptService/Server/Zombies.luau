@@ -240,6 +240,8 @@ function Z.damage(z, amount: number, plr, opt)
 	if z.def.armor and not opt.head then amount *= 0.6 end -- helmets off: headshots do full damage
 	if z.guard then amount = z.guard(z, amount) end
 	if z.gate then Ledger.damage(opt.turret and "turret" or plr and "player" or "other", math.min(amount, z.hp)) end
+	local worth, from = math.min(amount, z.hp), type(opt.turret) == "table" and opt.turret or nil
+	if from then from.work.dealt += worth elseif plr and Z.tally[plr] and z.gate then Z.tally[plr].dealt += worth end
 	z.hp -= amount
 	if plr then
 		z.madUntil = os.clock() + 5 -- being shot pulls a zombie off the tree
@@ -248,6 +250,7 @@ function Z.damage(z, amount: number, plr, opt)
 	z.root:SetAttribute("HP", math.max(0, z.hp / z.max))
 	if z.hp > 0 then return end
 	z.dead = true
+	if from then from.work.kills += 1 Ledger.first("turret kill") end
 	Z.alive[tostring(z.id)] = nil
 	if z.def.prop then
 		z.root:Destroy()
@@ -337,6 +340,7 @@ local function hurtTree(z)
 	Net.Fx:FireAllClients("TreeHit", at, z.look)
 	local best, side = -1, nil
 	for _, g in C.Gates do if g.dir:Dot(out) > best then best, side = g.dir:Dot(out), g.name end end
+	Ledger.tree(z.kind, side, z.damage * C.TreeHarm * (C.FirstNightsTree[State:GetAttribute("Day")] or 1))
 	if os.clock() > (alarmAt[side] or 0) then
 		alarmAt[side] = os.clock() + 15
 		Net.Push:FireAllClients("TreeAlarm", side)
@@ -407,6 +411,7 @@ local function think(z, dt, now, people)
 		return
 	end
 	local factor = z.slowUntil > now and z.slow or 1
+	if factor < 1 and z.slowBy and z.slowMark == z.slowUntil then z.slowBy.work.held += dt end
 	local speed = z.speed * (def.treeOnly and math.max(0.65, factor) or factor)
 	local goal, reach, strike, tree
 	local dir = C.Gates[z.gate].dir
@@ -600,7 +605,7 @@ function Z.runNight(day: number): boolean
 	State:SetAttribute("Waves", waves)
 	local event = C.Events[State:GetAttribute("Event") or ""] or {}
 	Z.payRate, Z.tally = event.pay or 1, {}
-	for _, plr in Players:GetPlayers() do Z.tally[plr] = { kills = 0, heads = 0, coins = 0, turrets = 0 } end
+	for _, plr in Players:GetPlayers() do Z.tally[plr] = { kills = 0, heads = 0, coins = 0, turrets = 0, dealt = 0 } end
 	local lost = false
 	local running = true
 	task.spawn(function()
