@@ -40,6 +40,8 @@ If the Studio place was closed without saving, section 1 has to be written again
 - [ ] Retune crops, fields, prices and nights 1 to 25 for a 3 to 4 hour run
 
 ## 3. The Hollow Tree
+**ON HOLD (User, 2026-12-29 13:17 UTC): a rough idea only. Players can't do anything to the Hollow Tree yet. Don't build this until the user sends the lore, which comes much later.**
+
 The evil twin of the Heart Tree. A place called the Hollow Twin already exists at (-500, 1500), with a quest and a letter: check whether to build on it.
 - [ ] It grows bigger and stronger as the run goes on. The bigger it is, the more and stronger the zombies (User)
 - [ ] A special hollow zombie lives around it and attacks the Heart Tree every night (User)
@@ -47,12 +49,16 @@ The evil twin of the Heart Tree. A place called the Hollow Twin already exists a
 - [ ] Growth in five visible stages, one per chapter (Pick)
 
 ## 4. Day 25 and the end
+**ON HOLD (User, 2026-12-29 13:17 UTC): a rough idea only. Players can't do anything to the Hollow Tree yet. Don't build this until the user sends the lore, which comes much later.**
+
 - [ ] A gigantic, scary hollow boss grows out of the Hollow Tree, grabs the tree as a weapon and screams, causing a solar eclipse (User)
 - [ ] Night starts at once, with 3 to 4 minutes to prepare (User)
 - [ ] Killing the boss ends the story. Then endless mode, harder over time but not extremely hard (User)
 - [ ] Boss model, attacks and scene. Show the user the model first
 
 ## 5. Story mode
+**ON HOLD (User, 2026-12-29 13:17 UTC): a rough idea only. Players can't do anything to the Hollow Tree yet. Don't build this until the user sends the lore, which comes much later.**
+
 The mystery behind both trees, separate from the quests. **The user writes the story. Don't write it for them.** Only build what holds it: chapter starts, scenes, notes.
 
 ## 6. Later
