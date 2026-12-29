@@ -207,7 +207,7 @@ local function ground(z, at: Vector3): Vector3 return V(at.X, Roam.floor(at, z.p
 -- may a boss stand here? At night it stays on its own side of the hedge and off the tree
 local function free(z, p: Vector3): boolean
 	local far = flat(p).Magnitude
-	if z.roam then return flat(p - z.home).Magnitude < 90 and math.abs(Roam.floor(p, z.pos.Y) - z.pos.Y) < 7 end
+	if z.roam then return flat(p - z.home).Magnitude < ((z.huntUntil or 0) > os.clock() and 300 or 110) and math.abs(Roam.floor(p, z.pos.Y) - z.pos.Y) < 7 end
 	if flat(z.pos).Magnitude > C.WallRadius - 6 then return far > C.WallRadius + 8 end
 	if far > C.WallRadius - 12 or far < C.TreeRadius + 14 then return false end
 	for _, o in C.Obstacles do if flat(p - V(o[1], 0, o[2])).Magnitude < o[3] + 4 then return false end end
@@ -418,6 +418,84 @@ function sig.Eruption(z, turn)
 	open(z, 2.2)
 end
 
+-- PROJECTILES. Balls of light fly straight and low at one speed. They can be sidestepped, and walls stop them ------------------
+local BALL = 2.4 -- how close is a hit
+local function clean(z): number return z.kind == "kiln" and 30 or z.def.hurt end -- Kiln's own number is for each lick of flame
+local function shoot(z, from: Vector3, dir: Vector3, speed: number, long: number, n: number)
+	local wall = workspace:Raycast(from + V(0, 3.5, 0), dir * long, solid)
+	if wall then long = math.max(1, wall.Distance) end
+	task.spawn(function()
+		local d, began = 0, os.clock()
+		while d < long do
+			task.wait(0.05)
+			local to = math.min(long, (os.clock() - began) * speed)
+			for _, q in Z.people() do
+				local gap = flat(q.pos - from)
+				local along = math.clamp(gap:Dot(dir), d, to) -- the whole stretch flown since the last look
+				if (gap - dir * along).Magnitude < BALL and math.abs(q.pos.Y - from.Y - 3) < 5 then
+					hurt(q, n, from)
+					tell("OrbHit", q.pos, z.def.glow or z.def.tint)
+					return
+				end
+			end
+			d = to
+		end
+	end)
+	return long
+end
+-- a fan of balls, then another through the gaps of the first
+function sig.Volley(z, turn, dir)
+	local n, waves = late(z) and 9 or 7, late(z) and 3 or 2
+	z.busy = os.clock() + 1.2 + waves * 0.7
+	tell("Gather", z.pos + V(0, z.def.height * 0.55, 0), 0.8, z.def.glow or z.def.tint)
+	if not hold(z, turn, 0.8) then return end
+	for w = 1, waves do
+		local best, at = 90, nil
+		for _, p in marks(z, 90) do local d = flat(p - z.pos).Magnitude if d < best then best, at = d, p end end
+		if at and flat(at - z.pos).Magnitude > 0.5 then dir = flat(at - z.pos).Unit end
+		z.face = dir
+		place(z, z.pos)
+		local from, first = z.pos, -(n - 1) * 7 + (w % 2 == 0 and 7 or 0)
+		tell("Orbs", from, turned(dir, first), n, 14, 40, 78, z.def.glow or z.def.tint)
+		for i = 0, n - 1 do shoot(z, from, turned(dir, first + i * 14), 40, 78, clean(z) * 0.7) end
+		if not hold(z, turn, 0.7) then return end
+	end
+	open(z, 1.8)
+end
+-- quick shots, one after another, each aimed anew
+function sig.Salvo(z, turn, dir)
+	local n = late(z) and 7 or 5
+	z.busy = os.clock() + 1 + n * 0.32
+	tell("Gather", z.pos + V(0, z.def.height * 0.55, 0), 0.7, z.def.glow or z.def.tint)
+	if not hold(z, turn, 0.7) then return end
+	for _ = 1, n do
+		local best, at = 100, nil
+		for _, p in marks(z, 100) do local d = flat(p - z.pos).Magnitude if d < best then best, at = d, p end end
+		if at and flat(at - z.pos).Magnitude > 0.5 then dir = flat(at - z.pos).Unit end
+		z.face = dir
+		place(z, z.pos)
+		tell("Orbs", z.pos, dir, 1, 0, 62, 96, z.def.glow or z.def.tint)
+		shoot(z, z.pos, dir, 62, 96, clean(z) * 0.75)
+		if not hold(z, turn, 0.32) then return end
+	end
+	open(z, 1.8)
+end
+-- arms of light that turn round the boss. Walk round with them
+function sig.Spiral(z, turn, dir)
+	local arms, steps = late(z) and 4 or 3, 14
+	z.busy = os.clock() + 1.2 + steps * 0.2
+	tell("Gather", z.pos + V(0, z.def.height * 0.55, 0), 0.9, z.def.glow or z.def.tint)
+	if not hold(z, turn, 0.9) then return end
+	local from, way = z.pos, math.random() < 0.5 and 1 or -1
+	for s = 0, steps - 1 do
+		local first = turned(dir, 40 + s * 13 * way)
+		tell("Orbs", from, first, arms, 360 / arms, 34, 62, z.def.glow or z.def.tint)
+		for i = 0, arms - 1 do shoot(z, from, turned(first, i * 360 / arms), 34, 62, clean(z) * 0.6) end
+		if not hold(z, turn, 0.2) then return end
+	end
+	open(z, 2)
+end
+
 -- Called for every mini boss ten times a second, before it walks. Returns true while an attack keeps it in place
 function T.step(z, now: number, people): boolean
 	if not z.turn then z.turn, z.busy, z.nextSig, z.guard = 0, 0, now + 2.5, guard end
@@ -428,7 +506,7 @@ function T.step(z, now: number, people): boolean
 	-- half beaten, a boss gets angry: faster, attacks more often, and with one attack more
 	if not z.rage and late(z) then
 		z.rage = true
-		z.speed *= 1.2
+		z.speed *= C.Rage.speed
 		z.turn += 1
 		z.busy, z.nextSig = now + 1.5, now + 1.6
 		z.root:SetAttribute("Rage", true)
@@ -436,7 +514,7 @@ function T.step(z, now: number, people): boolean
 		tell("Rage", z.pos, z.def.height, z.def.name, (z.def.glow or z.def.tint))
 		return true
 	end
-	if now < z.nextSig then return false end
+	if now < math.max(z.nextSig, z.busy + (z.rage and 0.6 or 1.2)) then return false end -- always a breath after an attack
 	local best, at = 0, nil
 	for _, m in z.def.moves do if not m[3] or z.rage then best = math.max(best, m[2]) end end
 	local most = best
@@ -457,7 +535,7 @@ function T.step(z, now: number, people): boolean
 		if (not m[3] or z.rage) and dir.Magnitude <= m[2] then pick, z.last = m[1], n break end
 	end
 	if not pick then return false end
-	z.nextSig = now + 2 + z.def.cool * (z.rage and 0.7 or 1)
+	z.nextSig = now + (2 + z.def.cool) * (z.rage and C.Rage.rest or 1) -- counted from the start of the attack, which always plays out
 	z.turn += 1
 	clip(z, pick)
 	z.busy = now + 2
@@ -471,6 +549,7 @@ Z.titan = T.step
 function T.release(kind: string, at: Vector3, tough: number, gone: (any) -> ())
 	local z = Z.make(kind, State:GetAttribute("Day"), at, V(0, 0, 1), tough)
 	z.home, z.stage, z.wait = at, "roam", 0
+	z.root:SetAttribute("Ruin", true)
 	z.roam = function()
 		gone(z)
 		for _, q in Z.people() do
@@ -487,8 +566,8 @@ end
 local function walk(z, dt, now, people)
 	local near = math.huge
 	for _, q in people do near = math.min(near, flat(q.pos - z.pos).Magnitude) end
-	if near > 300 then return end
-	if near > 170 and z.hp < z.max then -- everyone left, so it heals
+	if near > 330 then return end
+	if near > 240 and z.hp < z.max and (z.huntUntil or 0) < now then -- everyone left, so it heals
 		z.hp = z.max
 		z.root:SetAttribute("HP", 1)
 	end

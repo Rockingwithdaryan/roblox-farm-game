@@ -160,13 +160,13 @@ function collect.turrets(p, out)
 	for id, n in p.items do
 		local d = id:match("^mix_") and C.turret(id)
 		if d then
-			table.insert(out, { id = id, icon = Look.key(id), name = d.name, n = n, color = d.tier.color, rank = math.min(6, d.tierIndex), group = d.tier.name, best = d.tierIndex * 1e4 + d.damage, sub = d.powerText, text = "Place it in the arena around the Heart Tree.",
+			table.insert(out, { id = id, icon = Look.key(id), name = d.name, n = n, color = d.tier.color, rank = math.min(6, d.tierIndex), group = d.tier.name, best = d.tierIndex * 1e4 + d.damage, sub = C.bonuses(d), text = C.bonuses(d, true),
 				stats = { { "Damage", math.floor(d.damage), math.sqrt(d.damage / 500), rgb(242, 96, 80) }, { "Shots a second", math.floor(10 / d.rate + 0.5) / 10, math.sqrt(1 / d.rate / 8), rgb(96, 208, 104) }, { "Range", math.floor(d.range), d.range / 80, rgb(64, 156, 255) } }, acts = { build(id) } })
 		end
 	end
 	for i, id in C.CropOrder do
 		local d = C.turret(id)
-		table.insert(out, { id = id, icon = Look.key(id), name = d.name, color = rgb(150, 190, 120), rank = 1, group = "crop", best = -i, sub = "Costs " .. d.need .. " " .. C.Crops[d.crop].name:lower() .. " and " .. d.coins .. " coins", text = d.desc,
+		table.insert(out, { id = id, icon = Look.key(id), name = d.name, color = rgb(150, 190, 120), rank = 1, group = "crop", best = -i, sub = "Costs " .. d.need .. " " .. C.Crops[d.crop].name:lower() .. " and " .. d.coins .. " coins", text = C.toned(d.desc),
 			stats = { { "Damage", math.floor(d.damage), math.sqrt(d.damage / 500), rgb(242, 96, 80) }, { "Shots a second", math.floor(10 / d.rate + 0.5) / 10, math.sqrt(1 / d.rate / 8), rgb(96, 208, 104) }, { "Range", math.floor(d.range), d.range / 80, rgb(64, 156, 255) } }, acts = { build(id) } })
 	end
 end
@@ -178,7 +178,7 @@ function collect.seeds(p, out)
 				text = C.ripens(id) .. " if you water it each day. One plant gives " .. c.yield .. ". Each " .. c.name:lower() .. " sells for " .. c.sell .. " coins.", acts = { { "Plant these", col.leaf, false, function() Menus.close() Hud.pick(id) end } } })
 		end
 		if Kit.count("rare_" .. id) > 0 then
-			table.insert(out, { id = "rare_" .. id, icon = "E_" .. id:upper(), name = r.name, n = Kit.count("rare_" .. id), color = r.color, rank = 4, group = "rare", best = 100 + i, sub = "Essence. Bonus: " .. r.power, text = r.desc .. " Essences are not planted. Mix two at the cauldron on the farm to make a turret.", acts = {} })
+			table.insert(out, { id = "rare_" .. id, icon = "E_" .. id:upper(), name = r.name, n = Kit.count("rare_" .. id), color = r.color, rank = 4, group = "rare", best = 100 + i, sub = "Essence. Bonus: " .. C.tone(r.power, r.color:Lerp(WHITE, 0.25)), text = C.tone(r.desc, r.color:Lerp(WHITE, 0.25)) .. " Essences are not planted. Mix two at the cauldron on the farm to make a turret.", acts = {} })
 		end
 	end
 end
@@ -356,7 +356,7 @@ local function draw(page)
 		Kit.tween(v, 0.25, { Size = px(260, h - 4) }, Enum.EasingStyle.Back)
 		local y = tall and h + 12 or h + 6
 		words(side, e.name, 12, y, 304, 30, 25, soft(e.color, 0.35), CENTER)
-		words(side, e.sub .. (e.n and "  x" .. e.n or ""), 12, y + 28, 304, 20, 16, col.dim, CENTER, true)
+		words(side, e.sub .. (e.n and "  x" .. e.n or ""), 12, y + 28, 304, 20, 16, col.dim, CENTER, true).RichText = true
 		y += tall and 54 or 48
 		local rival = e.versus and numbers(e.versus, p.weapons[e.versus] or 0)
 		if rival then words(side, "Compared with " .. C.Weapons[e.versus].name, 12, y - 5, 304, 18, 14, col.gold, CENTER) y += 16 end
@@ -371,7 +371,7 @@ local function draw(page)
 			y += tall and 22 or 18
 		end
 		local foot = high - 56
-		make("TextLabel", { Position = px(18, y + 2), Size = px(292, math.max(20, (#e.acts > 0 and foot or high - 12) - y - 4)), Text = e.text, TextSize = tall and 18 or 15, TextScaled = false, TextColor3 = col.text, TextWrapped = true, TextXAlignment = CENTER, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4, Parent = side })
+		make("TextLabel", { Position = px(18, y + 2), Size = px(292, math.max(20, (#e.acts > 0 and foot or high - 12) - y - 4)), RichText = true, Text = e.text, TextScaled = true, TextColor3 = col.text, TextWrapped = true, TextXAlignment = CENTER, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4, Parent = side }, { make("UITextSizeConstraint", { MaxTextSize = tall and 18 or 16, MinTextSize = 10 }) })
 		local w = (300 - (#e.acts - 1) * 8) / math.max(1, #e.acts)
 		for i, a in e.acts do
 			local fn = a[4]

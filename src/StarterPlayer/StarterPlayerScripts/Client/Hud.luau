@@ -56,11 +56,14 @@ art(goalBox, "icon_pin", 16, 18, 16, 16)
 local goalIn = make("Frame", { Position = px(48, 10), Size = px(176, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = goalBox })
 make("UIPadding", { PaddingBottom = UDim.new(0, 12), Parent = goalIn })
 make("Frame", { Size = px(1, 40), BackgroundTransparency = 1, Parent = goalIn }) -- never shorter than its marker
-local goalHead = make("TextLabel", { Size = U(1, 0, 0, 16), Font = Kit.head, TextSize = 14, TextColor3 = col.gold, Text = "Next step", TextXAlignment = LEFT, Parent = goalIn })
-local goal = make("TextLabel", { Position = px(0, 17), Size = U(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 15, TextColor3 = col.text, TextWrapped = true, RichText = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, Parent = goalIn })
+-- the player can fold it away. On a phone it folds by itself after a few seconds, and a tap brings it back
+local folded = false
+local foldB = make("TextButton", { AnchorPoint = V2(1, 0), Position = U(1, -7, 0, 6), Size = px(52, 26), BackgroundColor3 = rgb(27, 31, 37), BackgroundTransparency = 0.25, Round = 8, Line = col.line, Font = Kit.head, TextSize = 13, Text = "Hide", ZIndex = 6, Parent = goalBox })
+local goalHead = make("TextLabel", { Size = U(1, -56, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Font = Kit.head, TextSize = 14, TextColor3 = col.gold, Text = "Next step", TextXAlignment = LEFT, Parent = goalIn })
+local goal = make("TextLabel", { Position = px(0, 23), Size = U(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 15, TextColor3 = col.text, TextWrapped = true, RichText = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, Parent = goalIn })
 
 -- the tutorial's checklist takes the note's place while there is one: { title, { text, done }, ... }
-local checks = make("Frame", { Position = px(0, 20), Size = U(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false, Parent = goalIn }, { Kit.list(nil, 4) })
+local checks = make("Frame", { Position = px(0, 26), Size = U(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false, Parent = goalIn }, { Kit.list(nil, 4) })
 local checked = ""
 function Hud.checklist(list)
 	Hud.tutor = list
@@ -203,7 +206,7 @@ function Hud.toast(text: string, kind: string?)
 	local all = {}
 	for _, o in toasts:GetChildren() do if o:IsA("GuiObject") then table.insert(all, o) end end
 	if #all > 4 then for _, o in all do if o.LayoutOrder <= order - 4 then o:Destroy() end end end
-	task.delay(3.4, function()
+	task.delay(2.8, function()
 		if not t.Parent then return end
 		Kit.tween(label.UIStroke, 0.4, { Transparency = 1 })
 		Kit.tween(label, 0.4, { TextTransparency = 1 })
@@ -244,10 +247,10 @@ local function nextNews()
 		Hud.newsUp = true
 		local q = table.remove(news, 1)
 		local color = q.color or col.gold
-		local card = group({ AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0.36, 0), Size = px(470, 176), ZIndex = 45 }, 1)
+		local card = group({ AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0.32, 0), Size = px(470, 176), ZIndex = 45 }, 1)
 		local scale = card:FindFirstChildOfClass("UIScale")
 		groups[scale] = nil
-		local big = touch() and 0.9 or 1
+		local big = touch() and 0.85 or 0.8
 		scale.Scale = 0.4
 		Kit.picture("card", { Size = U(1, 0, 1, -22), Position = px(0, 22), ZIndex = 45, Parent = card }, 0.7)
 		local ribbon = make("Frame", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 0), Size = px(320, 42), BackgroundColor3 = color:Lerp(rgb(30, 20, 16), 0.45), Round = 10, Line = color, ZIndex = 46, Parent = card })
@@ -260,7 +263,7 @@ local function nextNews()
 		make("TextLabel", { Position = px(138, 88), Size = px(316, 74), TextSize = 18, TextWrapped = true, Text = Kit.say(q.text), TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 47, Parent = card })
 		Kit.tween(scale, 0.35, { Scale = big }, Enum.EasingStyle.Back)
 		Kit.sound("coin", nil, 0.7)
-		task.wait(#news > 1 and 2.6 or q.hold or 4.6)
+		task.wait(#news > 1 and 1.8 or q.hold or 3)
 		Kit.tween(scale, 0.25, { Scale = 0.3 }, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Wait()
 		card:Destroy()
 		Hud.newsUp = false
@@ -305,6 +308,7 @@ function Hud.treeHit() alarmAt = os.clock() end
 RunService.Heartbeat:Connect(function()
 	local on = Kit.night() and os.clock() - alarmAt < 3.5
 	alarm.Visible = on
+	alarm.Position = U(0.5, 0, 0, (Hud.low or 132) - 22)
 	if not on then return end
 	alarmText.Text = "The Heart Tree is under attack" .. (alarmSide and ": " .. alarmSide .. " side" or "") .. "!"
 	alarm.BackgroundColor3 = rgb(150, 26, 20):Lerp(rgb(226, 60, 40), math.sin(os.clock() * 8) * 0.5 + 0.5)
@@ -378,7 +382,7 @@ local function goals()
 	if not p then return end
 	if Kit.hub() then goalBox.Visible = false return end
 	if State:GetAttribute("Phase") == "Night" then
-		goal.Text = State:GetAttribute("Day") <= 2 and "Protect the Heart Tree. Nail planks back on the gates and aim for the head." or ""
+		goal.Text = State:GetAttribute("Day") <= 2 and Kit.say("Protect the Heart Tree. Hold E at a broken gate to repair it, and aim for the head.") or ""
 		goalBox.Visible = goal.Text ~= ""
 		goalHead.Text, goal.Visible, checks.Visible = "Survive", true, false
 		return
@@ -427,9 +431,20 @@ function Hud.goals()
 	-- a phone has no room to keep it up: it shows for a few seconds whenever it changes. Distances change all the time and don't count
 	local key = goalHead.Text .. checked .. goal.Text:gsub("%S+ %d+m", "")
 	if key ~= wrote then wrote, wroteAt = key, os.clock() end
-	if touch() and not Hud.tutor and os.clock() - wroteAt > 6 then goalBox.Visible = false end
+	local fold = folded or touch() and not Hud.tutor and os.clock() - wroteAt > 8
+	foldB.Text = fold and "Show" or "Hide"
+	if fold then
+		goalHead.Text, goal.Visible, checks.Visible = Hud.tutor and "Tutorial" or Kit.night() and "Survive" or "Quests", false, false
+	end
 	if covered or Kit.gui:GetAttribute("Building") then goalBox.Visible = false end
 end
+
+foldB.Activated:Connect(function()
+	Kit.sound("click")
+	folded = foldB.Text == "Hide"
+	wroteAt = os.clock()
+	Hud.goals()
+end)
 
 -- The seed bar steps aside while a menu or conversation is open.
 function Hud.cover(on: boolean)
@@ -456,11 +471,11 @@ function Hud.stay()
 	Hud.stayAt = os.clock()
 	stay.Size = px(570, 98)
 	Kit.tween(stay, 0.25, { ImageTransparency = 0, Size = px(480, 82) }, Enum.EasingStyle.Back)
-	toasts.Position = U(0.5, 0, 0, 218) -- messages move under it
+	toasts.Position = U(0.5, 0, 0, (Hud.low or 132) + 86) -- messages move under it
 	task.delay(3.6, function()
 		Kit.tween(stay, 0.5, { ImageTransparency = 1 })
 		task.wait(0.5)
-		toasts.Position = U(0.5, 0, 0, 132)
+		toasts.Position = U(0.5, 0, 0, Hud.low or 132)
 	end)
 end
 
@@ -512,7 +527,10 @@ game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(fu
 -- touch screens get bigger pieces, with health under the day and the weapons in the middle, clear of the thumbs
 local function fit()
 	local t = touch()
-	for scale, big in groups do scale.Scale = t and big or 1 end
+	local k = Kit.tall()
+	for scale, big in groups do scale.Scale = t and big * k or 1 end
+	-- the bars at the bottom stay between the thumbs
+	if k > 1 then for _, g in { seeds, arms, ammo } do g:FindFirstChildOfClass("UIScale").Scale = 1.45 end end
 	away.Position = t and U(1,14,0.5,-45) or U(1,12,0.5,0)
 	away.Size = t and px(110,42) or px(110,26)
 	awayBack.Visible = t
@@ -520,10 +538,13 @@ local function fit()
 	local ui = gui:FindFirstChildOfClass("UIScale")
 	local top = t and math.max(62, (game:GetService("GuiService"):GetGuiInset().Y + 2) / (ui and ui.Scale or 1)) or 62
 	dayGroup.Position = px(10, top)
-	health.AnchorPoint, health.Position = V2(0, t and 0 or 1), t and px(14, top + 90) or U(0, 14, 1, -10)
-	goalBox.Position = t and px(12, top + 140) or px(12, 134)
+	health.AnchorPoint, health.Position = V2(0, t and 0 or 1), t and px(14, top + 90 * k) or U(0, 14, 1, -10)
+	goalBox.Position = t and px(12, top + 140 * k) or px(12, 134)
+	Hud.low = t and math.floor(150 * k) or 132 -- where messages start, under the compass and what hangs from it
+	toasts.Position = U(0.5, 0, 0, Hud.low)
+	coming.Position = t and U(1, -12, 0, 62 + 72 * k) or U(1, -12, 0, 118)
 	arms.AnchorPoint, arms.Position = V2(t and 0.5 or 0, 1), t and U(0.5, -60, 1, -12) or U(0, 14, 1, -52)
-	ammo.AnchorPoint, ammo.Position = V2(0, 1), t and U(0.5, 76, 1, -12) or U(0, 290, 1, -4)
+	ammo.AnchorPoint, ammo.Position = V2(0, 1), t and U(0.5, k > 1 and 96 or 76, 1, -12) or U(0, 290, 1, -4)
 	if Kit.profile then place() end
 end
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(fit)

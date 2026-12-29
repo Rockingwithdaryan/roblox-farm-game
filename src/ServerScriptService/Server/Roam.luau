@@ -38,10 +38,14 @@ local function wake(p)
 	Roam.packs[p.id] = pack
 	local kinds = {}
 	for _, k in d.kinds do if day + 2 >= (C.Zombies[k].from or 1) then table.insert(kinds, k) end end
-	for _ = 1, d.count do
+	-- the first morning is for learning, so the places are quieter
+	local easy = day <= 1
+	for _ = 1, easy and d.first or d.count do
 		local at = spot(p)
 		if at then
-			local z = Z.make(kinds[math.random(#kinds)], day, at, CFrame.Angles(0, math.random() * 6, 0).LookVector, d.hp)
+			local z = Z.make(kinds[math.random(#kinds)], day, at, CFrame.Angles(0, math.random() * 6, 0).LookVector, easy and 1 or d.hp)
+			z.root:SetAttribute("Ruin", true) -- Client.Puppets outlines it in red
+			if not easy then z.damage *= d.hurt z.speed *= 1.1 end
 			z.home, z.stage, z.wait = at, "roam", 0
 			pack.left += 1
 			table.insert(pack.list, z)
@@ -62,6 +66,15 @@ local function wake(p)
 	end
 end
 
+-- A shot zombie knows who did it: it goes after them from any distance, and so does everything close by.
+function Z.hunt(z, plr)
+	local untilThen = os.clock() + 25
+	z.hunter, z.huntUntil = plr, untilThen
+	for _, o in Z.alive do
+		if o ~= z and o.roam and not o.def.prop and not o.def.mini and (o.pos - z.pos).Magnitude < 38 and (o.huntUntil or 0) < os.clock() then o.hunter, o.huntUntil = plr, untilThen end
+	end
+end
+
 local function step(z, dt, now, people)
 	local def = z.def
 	local mini = def.mini
@@ -75,6 +88,13 @@ local function step(z, dt, now, people)
 		if d < best and math.abs(q.pos.Y - roof) < 14 and (flat(q.pos) - flat(z.home)).Magnitude < 120 then best, prey = d, q end
 	end
 	local goal, speed = nil, z.speed
+	if not prey and (z.huntUntil or 0) > now then
+		for _, q in people do
+			local d = (q.pos - z.pos).Magnitude
+			if q.plr == z.hunter and d < 320 and (flat(q.pos) - flat(z.home)).Magnitude < 300 then best, prey = d, q end
+		end
+		if prey then speed *= mini and 1.35 or 1.25 end
+	end
 	if prey then
 		goal = flat(prey.pos)
 		if z.kind == "screamer" and not z.screamed then
@@ -85,7 +105,7 @@ local function step(z, dt, now, people)
 		if best < def.reach + 1 or def.ranged and best < 34 then
 			z.face = (goal - flat(z.pos)).Magnitude > 0.1 and (goal - flat(z.pos)).Unit or z.face
 			if now >= z.next then
-				z.next = now + def.rate
+				z.next = now + def.rate * (z.rage and C.Rage.swing or 1)
 				z.root:SetAttribute("Swing", (z.root:GetAttribute("Swing") or 0) + 1)
 				task.delay(0.3, function()
 					-- stepping back in time dodges the blow

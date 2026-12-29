@@ -8,7 +8,7 @@ local Spots = {}
 
 local function label(at: BasePart?, icon: string?, name: string, sub: string, color: Color3?, far: number, up: number)
 	local k = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 640, 0.7, 1) -- smaller on a phone
-	local b = make("BillboardGui", { Size = UDim2.fromOffset(230 * k, 46 * k), StudsOffsetWorldSpace = Vector3.new(0, up, 0), MaxDistance = far, ResetOnSpawn = false, Adornee = at, Parent = Kit.player:WaitForChild("PlayerGui") })
+	local b = make("BillboardGui", { Size = UDim2.fromOffset(300 * k, 46 * k), StudsOffsetWorldSpace = Vector3.new(0, up, 0), MaxDistance = far, ResetOnSpawn = false, Adornee = at, Parent = Kit.player:WaitForChild("PlayerGui") })
 	make("UIScale", { Scale = k, Parent = b })
 	if icon then Kit.picture(icon, { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(38, 38), Parent = b }) end
 	local x = icon and 44 or 0
@@ -36,7 +36,7 @@ function Spots.start()
 	spot("Shed", "icon_scrap", "Workshop", "Spend scrap on upgrades for the farm", 90, 12, "Day")
 	spot("Bench", "icon_turret", "Workbench", "Build turrets from your crops (B)", 60, 8, "Day")
 	spot("EastField", "icon_seeds", "More farmland", "Clear this field for " .. C.EastFieldCost .. " coins", 90, 14, "Day", Color3.fromRGB(150, 225, 120))
-	spot("Crate", "icon_weapon", "Mystery box", "Spin for a new weapon: " .. Loot.Box.cost .. " coins", 110, 20, nil, Color3.fromRGB(190, 160, 255))
+	spot("Crate", "icon_weapon", "Mystery box", "Hold E by the box: " .. Loot.Box.cost .. " coins", 110, 20, nil, Color3.fromRGB(190, 160, 255))
 	spot("Ammo", "icon_ammo", "Ammo", "Refill your guns", 70, 9, "Night")
 	spot("Tree", "icon_tree", "Offer crops to the tree", "Heals it and charges the Sunburst", 60, 8, nil, Color3.fromRGB(255, 170, 205))
 
@@ -69,7 +69,7 @@ function Spots.start()
 				local have = model and model:GetAttribute("Planks") or 0
 				g.gui.Enabled = night and not hub and have < C.PlanksPerGate
 				g.head.Text = have == 0 and g.name .. " gate is open!" or g.name .. " gate"
-				g.sub.Text = Kit.say(have .. " of " .. C.PlanksPerGate .. " planks. Hold E here to repair")
+				g.sub.Text = Kit.say(have .. " of " .. C.PlanksPerGate .. " planks. Hold E here to repair it")
 			end
 			task.wait(0.4)
 		end

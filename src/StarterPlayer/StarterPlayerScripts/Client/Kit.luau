@@ -168,11 +168,17 @@ function Kit.coin(props, size: number)
 	return c
 end
 
+-- A tablet's screen is nearly square, so the width decides how big everything is and there is height to spare: pieces of the screen grow by this much there
+function Kit.tall(): number
+	local v = workspace.CurrentCamera.ViewportSize
+	return UIS.PreferredInput == Enum.PreferredInput.Touch and v.X / v.Y < 1.62 and 1.18 or 1
+end
+
 -- Words that name a key, reworded for a touch screen
 local TAPS = {
 	{ "By day press I, then double click it", "By day tap Inventory, then tap it twice" }, { "[Pp]ress K for your crates", "tap Crates" }, { "Press K to open it", "Tap Crates to open it" }, { " %(press J%)", " (tap Quests)" },
 	{ "Press I for", "Tap Inventory for" }, { "Press M for", "Tap Map for" }, { "Press B to build", "Tap Build" }, { "Press Q for your watering can", "Tap the watering can at the bottom" }, { "Press H for", "Tap Decorate for" }, { "Press H to", "Tap Decorate to" },
-	{ "Press 1, 2, 3 or Q to switch", "Tap one to switch" }, { "Hold E here", "Hold the button here" }, { "Hold E to", "Hold the button to" }, { " %(%u%)", "" }, { "Click", "Tap" }, { "click", "tap" },
+	{ "Press 1, 2, 3 or Q to switch", "Tap one to switch" }, { "Hold E here", "Hold the button here" }, { "Hold E by", "Hold the button by" }, { "Hold E at", "Hold the button at" }, { "Hold E to", "Hold the button to" }, { " %(%u%)", "" }, { "Click", "Tap" }, { "click", "tap" },
 }
 function Kit.say(text: string): string
 	if UIS.PreferredInput ~= Enum.PreferredInput.Touch then return text end

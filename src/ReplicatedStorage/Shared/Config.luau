@@ -195,6 +195,27 @@ function C.turret(id: string): any
 	mixed[id] = d
 	return d
 end
+-- The same text with every ability in its own color, for labels with RichText on
+local TONES = {
+	{ "poison", rgb(196, 134, 255) }, { "slow%a*", rgb(140, 225, 255) }, { "[Ff]reez%a*", rgb(140, 225, 255) }, { "burn%a*", rgb(255, 128, 72) }, { "[Bb]urning", rgb(255, 128, 72) }, { "fire at", rgb(255, 128, 72) }, { "flames", rgb(255, 128, 72) },
+	{ "explod%a*", rgb(150, 255, 170) }, { "heals? [Tt]he Heart Tree", rgb(255, 205, 120) }, { "Heals the Heart Tree", rgb(255, 205, 120) }, { "pin a zombie", rgb(255, 150, 210) }, { "pierce", rgb(255, 235, 90) }, { "much faster", rgb(255, 235, 90) },
+	{ "second zombie", rgb(255, 170, 80) }, { "lightning", rgb(140, 170, 255) }, { "[Ss]naring roots", rgb(110, 245, 160) }, { "Gravity well", rgb(206, 130, 255) }, { "knockback", rgb(255, 120, 110) }, { "Devours", rgb(255, 120, 190) }, { "Rapid", rgb(255, 235, 90) },
+}
+function C.tone(text: string, color: Color3): string return '<font color="#' .. color:ToHex() .. '">' .. text .. "</font>" end
+function C.toned(text: string): string
+	for _, q in TONES do text = text:gsub(q[1], function(w) return C.tone(w, q[2]) end) end
+	return text
+end
+-- the names of a mixed turret's bonuses, each in its color. lines: also what each one does
+function C.bonuses(d, lines: boolean?): string
+	if d.wild then return C.tone(d.desc, d.tier.color:Lerp(Color3.new(1, 1, 1), 0.25)) end
+	local list = {}
+	for _, id in C.CropOrder do
+		local r = C.RareSeeds[id]
+		if d.powers[id] then table.insert(list, C.tone(lines and r.power .. ": " .. r.desc or r.power, r.color:Lerp(Color3.new(1, 1, 1), 0.25))) end
+	end
+	return table.concat(list, lines and "\n" or " + ")
+end
 function C.turretCrop(id: string): string return C.turret(id).crop end
 
 -- WEAPONS --------------------------------------------------------------
@@ -369,17 +390,17 @@ C.Zombies = {
 	husk = { name = "Halden Husk", look = "walker", tint = rgb(108, 124, 92), hp = 230, speed = 9, damage = 16, rate = 1.3, coins = 32, scale = 1, reach = 5, height = 6, from = 5, armor = true },
 	screamer = { name = "Screamer", look = "walker", tint = rgb(190, 120, 255), hp = 80, speed = 13, damage = 8, rate = 1, coins = 34, scale = 1, reach = 5, height = 5.4, from = 6 },
 	gilded = { name = "Gilded Walker", look = "walker", tint = rgb(255, 200, 50), hp = 160, speed = 15, damage = 6, rate = 1.4, coins = 120, scale = 1, reach = 5, height = 6, rare = true },
-	king = { name = "The Harvest King", model = "HARVEST", glow = rgb(255, 150, 50), hp = 3200, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true, cool = 7, hurt = 34, moves = { { "Quake", 38 }, { "Meteors", 60 }, { "Star", 36, true } } },
-	warden = { name = "The Rootbound Warden", look = "king", model = "ROOTBOUND", tint = rgb(120, 200, 255), hp = 3000, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "shadow", cool = 6, hurt = 32, moves = { { "Vines", 60 }, { "Star", 36 }, { "Storm", 46, true } } },
+	king = { name = "The Harvest King", model = "HARVEST", glow = rgb(255, 150, 50), hp = 4300, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true, cool = 7, hurt = 34, moves = { { "Quake", 38 }, { "Meteors", 60 }, { "Salvo", 80 }, { "Star", 36, true }, { "Spiral", 56, true } } },
+	warden = { name = "The Rootbound Warden", look = "king", model = "ROOTBOUND", tint = rgb(120, 200, 255), hp = 4100, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "shadow", cool = 6, hurt = 32, moves = { { "Vines", 60 }, { "Volley", 64 }, { "Star", 36 }, { "Storm", 46, true }, { "Salvo", 80, true } } },
 }
 -- MINI BOSSES (Server.Titans has their attacks, Shared.BossTracks their animations). moves: the attacks, how close a target must be for each, and true if it waits for half health.
 -- cool: seconds between attacks. hurt: damage of a clean hit
 for id, d in {
-	jackknuckle = { name = "Jackknuckle", tint = rgb(255, 92, 74), hp = 1700, speed = 13, damage = 20, rate = 1.3, coins = 260, reach = 9, height = 16, moves = { { "DoubleTake", 17 }, { "Leap", 52 }, { "Flurry", 19, true } }, cool = 3.6, hurt = 26 },
-	belladonna = { name = "Belladonna", tint = rgb(190, 110, 255), hp = 1850, speed = 8, damage = 18, rate = 1.8, coins = 280, reach = 9, height = 17, moves = { { "Sporefall", 58 }, { "Vines", 60 }, { "Star", 36, true } }, cool = 6, hurt = 26 },
-	wreckmaster = { name = "The Wreckmaster", tint = rgb(255, 176, 60), hp = 2300, speed = 9, damage = 24, rate = 1.9, coins = 320, reach = 10, height = 18, moves = { { "Derail", 44 }, { "Charge", 54 }, { "Quake", 34, true } }, cool = 5, hurt = 36 },
-	deadair = { name = "Dead Air", tint = rgb(90, 220, 255), hp = 2100, speed = 9, damage = 20, rate = 1.7, coins = 320, reach = 10, height = 19, moves = { { "Blackout", 40 }, { "Static", 60 }, { "Storm", 46, true } }, cool = 6, hurt = 30 },
-	kiln = { name = "Kiln", tint = rgb(255, 110, 40), hp = 2800, speed = 7.5, damage = 26, rate = 2.1, coins = 360, reach = 11, height = 21, moves = { { "Boilover", 27 }, { "Meteors", 60 }, { "Eruption", 18, true } }, cool = 5, hurt = 10 },
+	jackknuckle = { name = "Jackknuckle", tint = rgb(255, 92, 74), hp = 2300, speed = 13, damage = 20, rate = 1.3, coins = 260, reach = 9, height = 16, moves = { { "DoubleTake", 17 }, { "Salvo", 72 }, { "Leap", 52 }, { "Flurry", 19, true }, { "Volley", 60, true } }, cool = 3.6, hurt = 26 },
+	belladonna = { name = "Belladonna", tint = rgb(190, 110, 255), hp = 2500, speed = 8, damage = 18, rate = 1.8, coins = 280, reach = 9, height = 17, moves = { { "Sporefall", 58 }, { "Volley", 64 }, { "Vines", 60 }, { "Star", 36, true }, { "Spiral", 56, true } }, cool = 6, hurt = 26 },
+	wreckmaster = { name = "The Wreckmaster", tint = rgb(255, 176, 60), hp = 3100, speed = 9, damage = 24, rate = 1.9, coins = 320, reach = 10, height = 18, moves = { { "Derail", 44 }, { "Salvo", 72 }, { "Charge", 54 }, { "Quake", 34, true }, { "Volley", 60, true } }, cool = 5, hurt = 36 },
+	deadair = { name = "Dead Air", tint = rgb(90, 220, 255), hp = 2850, speed = 9, damage = 20, rate = 1.7, coins = 320, reach = 10, height = 19, moves = { { "Blackout", 40 }, { "Spiral", 56 }, { "Static", 60 }, { "Storm", 46, true }, { "Salvo", 72, true } }, cool = 6, hurt = 30 },
+	kiln = { name = "Kiln", tint = rgb(255, 110, 40), hp = 3800, speed = 7.5, damage = 26, rate = 2.1, coins = 360, reach = 11, height = 21, moves = { { "Boilover", 27 }, { "Volley", 64 }, { "Meteors", 60 }, { "Eruption", 18, true }, { "Spiral", 56, true } }, cool = 5, hurt = 10 },
 } do
 	d.look, d.boss, d.mini, d.plain, d.scale = id, true, true, true, 1
 	C.Zombies[id] = d
@@ -402,7 +423,9 @@ C.Lairs = {
 	{ kind = "wreckmaster", place = "the freight yard", x = 1090, z = 1290, r = 45 },
 	{ kind = "kiln", place = "the Old Ruins", x = -1210, z = 45, r = 40 },
 }
-C.LairHP = 1.2 -- they are a little tougher at home
+C.LairHP = 1.6 -- they are tougher at home
+-- Below half health a boss is enraged. speed: how much faster it walks. rest: how much of the pause between attacks is left. swing: the same for its plain blows
+C.Rage = { speed = 1.5, rest = 0.4, swing = 0.55 }
 C.GildedChance = 0.012 -- of each zombie in a night. It drops a crate
 -- Bosses take turns, one every fifth night.
 function C.boss(day: number): string? return day % C.BossEvery == 0 and (day / C.BossEvery % 2 == 1 and "king" or "warden") or nil end
@@ -417,9 +440,10 @@ C.Events = {
 }
 -- RUINS BY DAY: zombies wait in the ruined places. danger is set for each place in Places.Points.
 C.Ruins = {
-	{ count = 4, kinds = { "shambler", "shambler", "crawler", "crawler" }, hp = 1, crates = { "rusty" } },
-	{ count = 9, kinds = { "shambler", "shambler", "crawler", "shadow", "husk" }, hp = 1.2, crates = { "army" } },
-	{ count = 13, kinds = { "shambler", "shadow", "crawler", "husk", "screamer", "bloater" }, hp = 1.4, crates = { "army", "rusty" } },
+	-- first: how many on day 1. hp and hurt: how much tougher and stronger than on a night
+	{ count = 8, first = 4, hurt = 1.2, kinds = { "shambler", "shambler", "crawler", "crawler" }, hp = 1.4, crates = { "rusty" } },
+	{ count = 15, first = 7, hurt = 1.35, kinds = { "shambler", "shambler", "crawler", "shadow", "husk" }, hp = 1.8, crates = { "army" } },
+	{ count = 21, first = 10, hurt = 1.5, kinds = { "shambler", "shadow", "crawler", "husk", "screamer", "bloater" }, hp = 2.2, crates = { "army", "rusty" } },
 }
 -- THE FIRST DAYS: smaller waves on nights 1 and 2, one-night crops that a learning player plants ripen in FirstDay.quick hours, and the sun waits for anyone still in the tutorial.
 C.FirstNights = { 0.6, 0.8 }
@@ -432,6 +456,7 @@ C.MarketBonus = 1.25 -- the town pays this much more than the shipping bin
 C.MaxAlive = 40
 C.PlanksPerGate = 6
 C.PlankHP = 45
+C.PlankTime = 0.55 -- seconds of holding for each plank
 C.RepairCoins = 8
 -- One line on each kind for the "who is coming" card
 C.ZombieTips = {
@@ -520,7 +545,7 @@ C.Shed = {
 	pipes = { name = "Irrigation Pipes", icon = "C_LETTUCE", step = 0.25, max = 4, desc = "Each morning %d%% of your growing crops are already watered" },
 	press = { name = "Ammo Press", icon = "P_AMMO", step = 0.3, desc = "Carry %d%% more spare ammo" },
 }
-C.ShedCosts = { { scrap = 8, coins = 150 }, { scrap = 18, coins = 450 }, { scrap = 32, coins = 1100 }, { scrap = 50, coins = 2600 }, { scrap = 75, coins = 5500 } }
+C.ShedCosts = { { scrap = 8 }, { scrap = 18 }, { scrap = 32 }, { scrap = 50 }, { scrap = 75 } } -- scrap only, never coins
 function C.shedCost(id: string, level: number): any return level < (C.Shed[id].max or #C.ShedCosts) and C.ShedCosts[level + 1] or nil end
 function C.shed(id: string): number return (game:GetService("ReplicatedStorage").State:GetAttribute("Shed_" .. id) or 0) * C.Shed[id].step end
 function C.reserve(id: string): number return math.floor(C.Weapons[id].reserve * (1 + C.shed("press"))) end

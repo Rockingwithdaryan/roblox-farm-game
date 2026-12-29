@@ -36,8 +36,8 @@ local function reveal(w)
 	rank.Text, name.Text = r.name:upper(), d.name
 	local own = Kit.profile and Kit.profile.weapons[w.id] ~= nil
 	chance.Text = own and "You own it: " .. L.Box.back .. " coins and full ammo" or "Chance " .. L.percent(L.boxChance(w))
-	take.Text = own and "Hold E to collect" or "Hold E to take it"
-	if game:GetService("UserInputService").PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then take.Text = "Hold the button to take it" end
+	take.Text = "Hold E by the box to " .. (own and "collect" or "take it")
+	if game:GetService("UserInputService").PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then take.Text = "Hold the button by the box" end
 	card.Visible, grow.Scale = true, 0.5
 	Kit.tween(grow, 0.35, { Scale = 0.86 }, Enum.EasingStyle.Back)
 	local t = 0

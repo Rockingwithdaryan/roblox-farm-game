@@ -137,7 +137,9 @@ function B.draw()
 		local name = words(b, d.name, 66, 5, 166, 24, 17, ok and (d.mix and color:Lerp(col.text, 0.35) or col.text) or col.dim)
 		name.TextTruncate, name.TextWrapped = Enum.TextTruncate.AtEnd, false
 		if d.mix then
-			words(b, "x" .. Kit.count(id) .. "  " .. d.powerText, 66, 29, 200, 26, 13, col.dim, LEFT, true).TextTruncate = Enum.TextTruncate.AtEnd
+			local what = words(b, "", 66, 27, 202, 30, 14, col.dim, LEFT, true)
+			what.RichText, what.TextScaled, what.Text = true, true, "x" .. Kit.count(id) .. "  " .. C.bonuses(d)
+			make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 9, Parent = what })
 		else
 			local have = Kit.count(id)
 			Kit.picture("C_" .. id:upper(), { Position = px(66, 32), Size = px(20, 20), ZIndex = 3, Parent = b })

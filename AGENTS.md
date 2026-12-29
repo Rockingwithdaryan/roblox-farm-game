@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-27 (Claude)
 
-The place saved on Roblox is version 122 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 130 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -136,6 +136,18 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 - `ServerStorage.Tools.Guideposts` builds the town, selling and farmland signs. Run it again after `BuildMap`, `Homestead` or `Settlement`.
 - The first build's zombies (runner, spitter, king) are in `ServerStorage.ReplacedArt.FirstBuildZombies`. The Harvest King and the Rootbound Warden are now `Z_HARVEST` and `Z_ROOTBOUND`, made from `Z_GIANT` and other game models.
 
+## Multiplayer, crates and the ruins (from a PC and iPad playtest, 2026-12-29)
+
+- Other players' weapons: `W.hold` in `Server.Combat` welds the gun to the hand (a `Weld`, not a `WeldConstraint`, which drifts apart on other screens), and `Client.Allies` poses both arms with IKControls: aim, recoil, reload, melee swing, running. The look angle travels over `Net.Aim` as the attribute `Aim`; reloads are `ReloadFor` and `ReloadAt`.
+- To test two players in Studio: `StudioTestService:ExecuteMultiplayerTestAsync(2, "x")` from the command bar, `EndTest("done")` on the server.
+- A dropped crate goes to every player when one touches it, and after 20 seconds (`WAITS` in `Server.Rewards`) if nobody does. Survivor stashes are still opened by each player.
+- `calls.openAll` opens crates with the same roll as one crate.
+- Ruins: `C.Ruins` has the counts, health and damage. A zombie that is shot hunts the player (`Z.hunt`), and so do those near it. The root attribute `Ruin` gives the red outline in `Client.Puppets`.
+- Bosses have projectile attacks: `sig.Volley`, `sig.Salvo` and `sig.Spiral` in `Server.Titans`. `C.Rage` is how much faster an angry boss is, `C.LairHP` how much tougher in its lair.
+- Gates: hold E, one plank every `C.PlankTime`. The prompt is at chest height inside the gate. Bullets ignore the night barrier and the gate blockers (`ghosts` in `Client.Night`).
+- The workshop costs scrap only. Ability words are colored by `C.tone`, `C.toned` and `C.bonuses`.
+- Tablets: `Kit.tall()` makes the screen pieces bigger on nearly square touch screens, and menus grow with `Menus.room`. Roblox's thumbstick and jump button are hidden while a menu is open.
+
 ## The start of the game
 
 - First-time players can't skip the tutorial. Skip shows only in Studio and on a replay.
@@ -266,4 +278,4 @@ Interface pictures are listed by id in `Kit.images`. Remove one and the drawn ve
 - `G` draws or puts away a weapon in the day. It is always out at night.
 - Lines starting with `ContentId` in the Studio console are harmless.
 - Simulated mouse clicks in Studio ignore the 58 pixel top bar, so subtract 58 from a screenshot's y.
-- Not tested yet: multiplayer, phones and gamepads, saved progress and real purchases (both need a published game), running `BuildTerrain` again.
+- Not tested yet: more than two players, real phones and tablets (only simulated), gamepads, saved progress and real purchases (both need a published game), running `BuildTerrain` again.

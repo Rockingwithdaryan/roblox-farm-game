@@ -340,6 +340,50 @@ function T.Erupt(at, r, color)
 	G.shake(0.85, at, 100)
 	Kit.sound("boom", at, 0.5) Kit.sound("boom", at, 0.9)
 end
+-- balls of light, flying as Server.Titans works them out: n of them, gap degrees apart
+local flying = {}
+local function fly()
+	local now = os.clock()
+	for i = #flying, 1, -1 do
+		local q = flying[i]
+		local d = (now - q.at) * q.speed
+		if d >= q.long then
+			if q.wall then G.sparks(q.from + q.dir * q.long, q.color, 5, 26, 0.5) end
+			q.core:Destroy() q.glow:Destroy()
+			table.remove(flying, i)
+			continue
+		end
+		local p = q.from + q.dir * d
+		local s = 1 + math.sin(now * 22 + i) * 0.12
+		q.core.CFrame, q.glow.CFrame = CFrame.new(p), CFrame.new(p)
+		q.glow.Size = Vector3.one * 4.4 * s
+		if now > q.puff then
+			q.puff = now + (G.lowParticles and 0.16 or 0.07)
+			G.emit(p, 1, { tex = "spark", color = q.color, size = { 1.6, 0 }, life = { 0.25, 0.4 }, speed = { 0, 3 } })
+		end
+	end
+end
+game:GetService("RunService").PreRender:Connect(fly)
+function T.Orbs(from, first, n, gap, speed, long, color)
+	local params = RaycastParams.new()
+	params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { workspace.Map }
+	local at = from + V(0, 3.5, 0)
+	for i = 0, n - 1 do
+		local dir = CFrame.Angles(0, math.rad(gap * i), 0) * first
+		local wall = workspace:Raycast(at, dir * long, params)
+		local core = Fx.part(Vector3.one * 2.4, CFrame.new(at), color:Lerp(WHITE, 0.75), NEON, Enum.PartType.Ball)
+		local glow = Fx.part(Vector3.one * 4.4, CFrame.new(at), color, NEON, Enum.PartType.Ball)
+		glow.Transparency = 0.55
+		table.insert(flying, { from = at, dir = dir, speed = speed, long = wall and wall.Distance or long, wall = wall ~= nil, color = color, core = core, glow = glow, at = os.clock(), puff = 0 })
+	end
+	G.flash(at + V(0, 2, 0), color, 8, 0.15)
+	Kit.sound("shot", from, 0.5)
+end
+function T.OrbHit(at, color)
+	G.hit(at, color, 1)
+	G.shock(at, 1, 8, color, 0.3)
+	Kit.sound("pop", at, 0.7)
+end
 -- half beaten and furious
 function T.Rage(at, height, name, color)
 	local mid = at + V(0, height * 0.55, 0)

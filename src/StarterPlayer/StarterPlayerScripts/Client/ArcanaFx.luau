@@ -13,10 +13,10 @@ local A = {}
 local function fromOf(plr, origin)
 	if plr == Kit.player then return Fx.muzzle() end
 	local held = plr and plr.Character and plr.Character:FindFirstChild("HeldWeapon")
-	return held and held:GetPivot().Position or origin
+	return held and (Fx.gunpoint(plr) or held:GetPivot().Position) or origin
 end
 -- other players' muzzle light. Your own is drawn by Night the moment you fire
-local function shot(plr, from, dir, color, power) if plr ~= Kit.player then G.shot(from, dir, color, power) end end
+local function shot(plr, from, dir, color, power) if plr ~= Kit.player then Fx.fired(plr) G.shot(from, dir, color, power) end end
 local function rootOf(id) return workspace.Zombies:FindFirstChild(tostring(id)) end
 local function fade(p, time, props) props.Transparency = 1 Kit.tween(p, time, props).Completed:Once(function() p:Destroy() end) end
 local function somewhere(r) local a, far = math.random() * 6.283, math.sqrt(math.random()) * r return V(math.cos(a) * far, 0, math.sin(a) * far) end

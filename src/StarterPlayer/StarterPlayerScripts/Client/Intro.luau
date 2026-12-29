@@ -85,7 +85,7 @@ local card = make("Frame", { AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -
 Kit.picture("speech_panel", { Size = UDim2.fromScale(1, 1), Parent = card }, 0.74)
 local sheet = make("Frame", { Position = UDim2.fromOffset(18, 18), Size = U(1, -40, 1, -36), BackgroundTransparency = 1, ZIndex = 2, Parent = card })
 card:SetAttribute("Solid", true)
-make("UIScale", { Scale = 0.9, Parent = card })
+make("UIScale", { Scale = Kit.tall() > 1 and 1 or 0.9, Parent = card })
 local faceBox = make("Frame", { Position = UDim2.fromOffset(3, 4), Size = U(0, 112, 1, -8), BackgroundColor3 = rgb(72, 88, 92), Round = 10, ClipsDescendants = true, Parent = sheet })
 make("TextLabel", { Position = UDim2.fromOffset(150, 2), Size = U(1, -300, 0, 28), Font = Kit.head, TextSize = 23, TextColor3 = col.gold, TextXAlignment = Enum.TextXAlignment.Left, Text = "Juniper Vale", Parent = sheet })
 -- one lamp for each part of the lesson

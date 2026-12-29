@@ -390,12 +390,15 @@ function on.LevelUp(pos)
 	Kit.sound("coin", pos)
 end
 -- Crate weapons are drawn by Client.ArcanaFx, which adds to this table.
+function Fx.fired(_plr) end -- both set by Allies
+function Fx.gunpoint(_plr): Vector3? return nil end
 function Fx.muzzle(): Vector3 return workspace.CurrentCamera.CFrame.Position end -- set by Night
 function Fx.relic(_id: string, _from: Vector3, _dir: Vector3) end -- set by ArcanaFx
 function on.Shot(plr, id, tip)
 	local held = plr.Character and plr.Character:FindFirstChild("HeldWeapon")
+	Fx.fired(plr)
 	if not held or C.Weapons[id].melee then return end
-	local from = held:GetPivot().Position
+	local from = Fx.gunpoint(plr) or held:GetPivot().Position
 	Fx.beam(from, tip, C.Weapons[id].color, 0.14, 0.12)
 	G.shot(from, (tip - from).Unit, C.Weapons[id].color, 0.4)
 	Kit.sound("shot", from)

@@ -91,8 +91,8 @@ end
 
 local function fit()
 	local t = UIS.PreferredInput == Enum.PreferredInput.Touch
-	box.Position = U(0.5, 0, 0, t and 86 or 74)
-	size.Scale = t and 1.1 or 1
+	box.Position = U(0.5, 0, 0, t and 86 * Kit.tall() or 74)
+	size.Scale = t and (Kit.tall() > 1 and 1.2 or 1.1) or 1
 end
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
 fit()

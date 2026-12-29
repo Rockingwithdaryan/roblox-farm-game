@@ -43,21 +43,40 @@ function Z.setupGates()
 		local gate = { index = i, model = model, planks = 0, hp = 0, repairs = {} }
 		Z.gates[i] = gate
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText, prompt.ObjectText = "Nail a plank", g.name .. " Gate"
-		prompt.HoldDuration, prompt.MaxActivationDistance = 0.5, 13
+		prompt.ActionText, prompt.ObjectText = "Hold to repair", g.name .. " Gate"
+		prompt.MaxActivationDistance = 19
 		prompt.RequiresLineOfSight = false
 		prompt.Enabled = false
-		prompt.Parent = model.Blocker
-		gate.prompt = prompt
-		prompt.Triggered:Connect(function(plr)
-			if State:GetAttribute("Phase") ~= "Night" or gate.planks >= C.PlanksPerGate then return end
+		-- at chest height on the player's side of the gate, so nobody has to look up
+		local at = Instance.new("Attachment")
+		at.Name = "Repair"
+		at.Parent = model.Blocker
+		at.WorldPosition = Vector3.new(model.Blocker.Position.X, C.Ground + 4, model.Blocker.Position.Z) - g.dir * 3
+		prompt.Parent = at
+		gate.prompt, gate.menders = prompt, {}
+		local function plank(plr)
 			gate.planks += 1
 			Data.note(plr, "plank")
 			gate.hp = C.PlankHP * (1 + C.shed("gates"))
 			Z.drawGate(gate)
+			Net.Fx:FireAllClients("Plank", at.WorldPosition)
 			gate.repairs[plr] = (gate.repairs[plr] or 0) + 1
 			if gate.repairs[plr] <= 10 then Z.pay(plr, C.RepairCoins) end
+		end
+		-- planks go back on one after another for as long as the button is held
+		prompt.PromptButtonHoldBegan:Connect(function(plr)
+			local token = {}
+			gate.menders[plr] = token
+			while true do
+				task.wait(C.PlankTime)
+				local char = plr.Character
+				if gate.menders[plr] ~= token or not char or State:GetAttribute("Phase") ~= "Night" or gate.planks >= C.PlanksPerGate then break end
+				if (char:GetPivot().Position - at.WorldPosition).Magnitude > 24 then break end
+				plank(plr)
+			end
+			if gate.menders[plr] == token then gate.menders[plr] = nil Z.drawGate(gate) end
 		end)
+		prompt.PromptButtonHoldEnded:Connect(function(plr) gate.menders[plr] = nil Z.drawGate(gate) end)
 	end
 end
 
@@ -65,6 +84,8 @@ function Z.drawGate(gate)
 	local night = State:GetAttribute("Phase") == "Night"
 	gate.model.Blocker.CanCollide = night
 	gate.prompt.Enabled = night and gate.planks < C.PlanksPerGate
+	-- the circle fills up as the last plank goes on
+	if not next(gate.menders) then gate.prompt.HoldDuration = math.max(1, C.PlanksPerGate - gate.planks) * C.PlankTime + 0.15 end
 	gate.model:SetAttribute("Planks", gate.planks)
 	for i = 1, C.PlanksPerGate do
 		gate.model["Plank" .. i].Transparency = i <= gate.planks and 0 or 1
@@ -203,7 +224,10 @@ function Z.damage(z, amount: number, plr, opt)
 	if z.def.armor and not opt.head then amount *= 0.6 end -- helmets off: headshots do full damage
 	if z.guard then amount = z.guard(z, amount) end
 	z.hp -= amount
-	if plr then z.madUntil = os.clock() + 5 end -- being shot pulls a zombie off the tree
+	if plr then
+		z.madUntil = os.clock() + 5 -- being shot pulls a zombie off the tree
+		if z.roam and Z.hunt then Z.hunt(z, plr) end -- and by day it goes straight for whoever shot it
+	end
 	z.root:SetAttribute("HP", math.max(0, z.hp / z.max))
 	if z.hp > 0 then return end
 	z.dead = true
@@ -435,7 +459,7 @@ local function think(z, dt, now, people)
 		attacking = true
 		if tree then z.face = -here.Unit elseif dist > 0.1 then z.face = to.Unit end
 		if now >= z.next then
-			z.next = now + def.rate
+			z.next = now + def.rate * (z.rage and C.Rage.swing or 1)
 			z.root:SetAttribute("Swing", (z.root:GetAttribute("Swing") or 0) + 1)
 			task.delay(0.3, function() if not z.dead then strike() end end)
 		end

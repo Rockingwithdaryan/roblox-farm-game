@@ -124,8 +124,10 @@ local function titanPose(p, base: CFrame, now: number, dt: number, parts, frames
 end
 
 local function tag(rig, text, color, root)
-	local b = Kit.make("BillboardGui", { Size = UDim2.fromOffset(200, 44), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y + 1.25, 0), MaxDistance = 70, Parent = rig.model, Adornee = root })
+	local k = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 640, 0.62, 1) -- smaller on a phone
+	local b = Kit.make("BillboardGui", { Size = UDim2.fromOffset(200 * k, 44 * k), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y + 1.25, 0), MaxDistance = 70, Parent = rig.model, Adornee = root })
 	local plate = Kit.make("Frame", { AnchorPoint = Vector2.new(0.5,0), Position = UDim2.fromScale(0.5,0), Size = UDim2.fromOffset(178,43), BackgroundColor3 = Color3.fromRGB(35,26,22), BackgroundTransparency = 0.2, Round = 9, Parent = b })
+	Kit.make("UIScale", { Scale = k, Parent = plate })
 	local name = Kit.make("TextLabel", { Size = UDim2.new(1, 0, 0, 22), Font = Kit.head, TextSize = 18, Text = text, TextColor3 = color, Outline = 2, Parent = plate })
 	local sub = Kit.make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 21), TextSize = 14, Outline = 1.5, Parent = plate })
 	return b, name, sub
@@ -137,7 +139,15 @@ local function addZombie(root)
 	local look = def.look or kind
 	local rig = build("Z_" .. (def.model or look:upper()))
 	if look == "shadow" then Glow.shadow(rig.model) end
-	if def.tint and not def.plain then
+	-- in the ruins every zombie has a red line round it that shows through walls (P.outline below decides which)
+	local ruin
+	if root:GetAttribute("Ruin") then
+		ruin = Instance.new("Highlight")
+		ruin.FillColor, ruin.FillTransparency = def.tint or Color3.new(1, 0, 0), def.tint and not def.plain and 0.78 or 1
+		ruin.OutlineColor, ruin.OutlineTransparency, ruin.DepthMode, ruin.Enabled = Color3.fromRGB(255, 34, 34), 0, Enum.HighlightDepthMode.AlwaysOnTop, false
+		ruin.Parent = rig.model
+	end
+	if def.tint and not def.plain and not ruin then
 		local glow = Instance.new("Highlight")
 		glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency = def.tint, def.tint, def.rare and 0.35 or 0.62, def.rare and 0 or 0.7
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -168,7 +178,7 @@ local function addZombie(root)
 	if root:GetAttribute("Hard") then
 		local red = Color3.fromRGB(255, 58, 40)
 		Glow.wear(rig.belly or rig.parts[1], red, 9, 0.7)
-		if hardened < 12 then
+		if hardened < 12 and not ruin then
 			hardened += 1
 			local glow = Instance.new("Highlight")
 			glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency, glow.DepthMode = red, red, 0.72, 0.15, Enum.HighlightDepthMode.Occluded
@@ -180,11 +190,12 @@ local function addZombie(root)
 	root:GetAttributeChangedSignal("Rage"):Connect(function()
 		local hot = Color3.fromRGB(255, 70, 40)
 		Glow.wear(rig.belly or rig.parts[1], hot, 26, 1.3)
+		if ruin then ruin.FillColor, ruin.FillTransparency = hot, 0.8 return end
 		local glow = Instance.new("Highlight")
 		glow.FillColor, glow.OutlineColor, glow.FillTransparency, glow.OutlineTransparency, glow.DepthMode = hot, hot, 0.82, 0.2, Enum.HighlightDepthMode.Occluded
 		glow.Parent = rig.model
 	end)
-	local z = { root = root, rig = rig, kind = look, def = def, cf = root.CFrame, phase = math.random() * 6, born = os.clock(), swing = -9, flinch = 0, speed = 0, zombie = true }
+	local z = { root = root, rig = rig, ruin = ruin, kind = look, def = def, cf = root.CFrame, phase = math.random() * 6, born = os.clock(), swing = -9, flinch = 0, speed = 0, zombie = true }
 	rig.model:SetAttribute("Id", tonumber(root.Name))
 	rig.model.Name = root.Name
 	local bar = Kit.make("BillboardGui", { Size = UDim2.fromScale(z.def.boss and 9 or 3.4, z.def.boss and 0.7 or 0.36), StudsOffsetWorldSpace = Vector3.new(0, rig.size.Y + 0.9, 0), MaxDistance = 240, Enabled = false, Parent = rig.model, Adornee = root })
@@ -232,6 +243,7 @@ local function addZombie(root)
 	end)
 	root:GetAttributeChangedSignal("Dead"):Connect(function()
 		z.died = os.clock()
+		if ruin then ruin:Destroy() z.ruin = nil end
 		z.swallowed = root:GetAttribute("SwallowedAt")
 		bar.Enabled = false
 		for _, p in rig.parts do p.CanQuery = false end
@@ -244,6 +256,23 @@ local function addZombie(root)
 	rig.model.Parent = folder
 	P.live[root] = z
 end
+
+-- The engine draws only so many outlines, fewer on a phone, so the nearest ones get them.
+local MOST, FAR = 16, 260
+task.spawn(function()
+	while true do
+		task.wait(0.3)
+		local eye, near = workspace.CurrentCamera.CFrame.Position, {}
+		for _, z in P.live do
+			if z.ruin then
+				local d = (z.cf.Position - eye).Magnitude
+				if d < FAR then table.insert(near, { z.ruin, z.def.mini and d - 1000 or d }) else z.ruin.Enabled = false end
+			end
+		end
+		table.sort(near, function(a, b) return a[2] < b[2] end)
+		for i, q in near do q[1].Enabled = i <= MOST end
+	end
+end)
 
 local function addNpc(root)
 	local id = root:GetAttribute("Npc")

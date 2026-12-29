@@ -71,6 +71,24 @@ M.Meteors = { long = 2.6, at = function(t)
 	return { armR = turn(toss(0.7), 0, 6), armL = turn(toss(1.25), 0, -6), head = turn(k(t, 0, 0, 0.5, 22, 1.4, 22, 2, 0)), legL = turn(14), legR = turn(-14) },
 		turn(k(t, 0, 0, 0.5, 14, 0.75, -14, 1.05, 14, 1.3, -14, 2.2, 0), k(t, 0, 0, 0.5, -30, 0.75, 25, 1.05, 30, 1.3, -25, 2.2, 0))
 end }
+-- the three that throw balls of light
+M.Volley = { long = 2.8, at = function(t)
+	local up = k(t, 0, 0, 0.6, 1, 0.78, 0, 1.2, 0, 1.35, 0.7, 1.5, 0, 2.8, 0)
+	local out = k(t, 0.7, 0, 0.82, 1, 1.15, 0.5, 1.4, 0.4, 1.52, 1, 2.2, 0.4, 2.8, 0)
+	return { armL = turn(60 * up + 85 * out, 0, -80 * up - 34 * out), armR = turn(60 * up + 85 * out, 0, 80 * up + 34 * out), head = turn(20 * up - 10 * out) }, turn(14 * up - 16 * out, shiver(t, 1) * up)
+end }
+M.Salvo = { long = 3.2, at = function(t)
+	local w = k(t, 0, 0, 0.6, 1, 2.6, 1, 3.2, 0)
+	local n = (t - 0.7) / 0.32
+	local beat = t > 0.7 and t < 2.9 and 1 - n % 1 or 0
+	local left = n % 2 < 1
+	return { armL = turn((70 + (left and beat * 42 or 0)) * w, 0, -10 * w), armR = turn((70 + (left and 0 or beat * 42)) * w, 0, 10 * w), legL = turn(16 * w), legR = turn(-16 * w), head = turn(-4 * w) },
+		CFrame.new(0, -0.6 * w, 0) * turn(-6 * w + beat * 6 * w, (left and 10 or -10) * beat * w)
+end }
+M.Spiral = { long = 4.2, at = function(t)
+	local w = k(t, 0, 0, 0.8, 1, 3.6, 1, 4.2, 0)
+	return { armL = turn(12 * w, 0, -92 * w), armR = turn(12 * w, 0, 92 * w), head = turn(26 * w), legL = turn(-10 * w), legR = turn(10 * w) }, CFrame.new(0, (2.4 + math.sin(t * 6) * 0.4) * w, 0) * turn(0, k(t, 0.8, 0, 3.7, 720), 0)
+end }
 M.Eruption = { long = 2.6, at = function(t)
 	local hug = k(t, 0, 0, 0.5, 1, 1.2, 1, 1.32, 0)
 	local burst = k(t, 1.2, 0, 1.34, 1, 2, 1, 2.6, 0)

@@ -242,6 +242,49 @@ function R.open(id: string)
 	Kit.tween(row, 0.45, { Position = U(0.5, 0, 1, -36) }, Enum.EasingStyle.Back)
 end
 
+-- OPENING ALL OF THEM: one page with everything that came out, the best first
+function R.openAll()
+	if opening then return end
+	opening = true
+	local ok, all = Kit.call("openAll")
+	opening = false
+	if not ok then return Hud.toast(all or "Those crates would not open", "bad") end
+	-- the same prize twice is one card with a number
+	local cards, by, petals = {}, {}, 0
+	for _, q in all do
+		petals += q.petals or 0
+		local key = q.id .. (q.petals and "+" or "")
+		if by[key] then by[key].n += q.n by[key].times += 1 by[key].petals = q.petals and by[key].petals + q.petals
+		else by[key] = table.clone(q) by[key].times = 1 table.insert(cards, by[key]) end
+	end
+	table.sort(cards, function(a, b) if a.rarity == b.rarity then return a.id < b.id end return a.rarity > b.rarity end)
+	local fresh = true
+	Kit.sound("boom", nil, 1.3)
+	Menus.show("haul", "Opened " .. #all .. " crates", "", function(page)
+		words(page, "Everything is in your inventory." .. (petals > 0 and " Things you already owned became " .. petals .. " petals." or ""), 42, 44, 896, 26, 18, col.dim, CENTER, true)
+		local grid = make("ScrollingFrame", { Position = px(36, 78), Size = px(908, 386), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = page }, {
+			make("UIGridLayout", { CellSize = px(170, 182), CellPadding = px(8, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }), make("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 8) }) })
+		for i, q in cards do
+			local r = L.Rarity[q.rarity]
+			local cell = make("Frame", { LayoutOrder = i, BackgroundTransparency = 1, Parent = grid })
+			local card = make("Frame", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = cell })
+			Kit.picture("prize_card", { Size = UDim2.fromScale(1, 1), ImageColor3 = r.color:Lerp(Color3.new(1, 1, 1), 0.2), Parent = card }, 0.5)
+			words(card, r.name, 6, 8, 158, 22, 16, r.color:Lerp(Color3.new(1, 1, 1), 0.4), CENTER)
+			face(q.id, { Position = px(45, 32), Size = px(80, 80), ZIndex = 2, Parent = card })
+			local title = words(card, named(q.id, q.n), 8, 114, 154, 38, 17, nil, CENTER)
+			title.TextScaled = true
+			make("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 10, Parent = title })
+			words(card, q.petals and "Owned: +" .. q.petals .. " petals" or "Chance " .. L.percent(q.chance) .. (q.times > 1 and "  x" .. q.times or ""), 6, 153, 158, 20, 14, col.gold, CENTER, true)
+			if fresh then
+				local pop = make("UIScale", { Scale = 0, Parent = card })
+				Kit.tween(pop, 0.3, { Scale = 1 }, Enum.EasingStyle.Back, nil, math.min(i, 12) * 0.05)
+			end
+		end
+		fresh = false
+		push(page, 390, 476, 200, 52, col.leaf, "Done", 21, function() Menus.crateMenu() end)
+	end, V2(980, 556))
+end
+
 -- CRATES MENU ---------------------------------------------------------------------------
 local chosen
 function Menus.crates()
@@ -275,9 +318,12 @@ function Menus.crateMenu(id: string?)
 		Kit.icon("crate_" .. chosen, { Position = px(196, 226), Size = px(240, 190), ZIndex = 2, Parent = page })
 		words(page, c.name .. "  x" .. have, 42, 204, 548, 32, 25, c.band:Lerp(Color3.new(1, 1, 1), 0.3), CENTER)
 		words(page, c.desc .. " Crates are earned by playing, never sold.", 66, 418, 500, 40, 16, col.dim, CENTER, true)
-		push(page, 42, 474, 200, 54, col.honey, have > 0 and "Open 1" or "None to open", 21, function() R.open(chosen) end, have < 1)
-		push(page, 254, 474, 160, 54, col.sky, "Weapons", 19, function() Menus.relics() end)
-		push(page, 426, 474, 160, 54, col.plum, "Looks", 19, function() Menus.looks() end)
+		local every = 0
+		for _, key in L.CrateOrder do every += Kit.count("crate_" .. key) end
+		push(page, 42, 474, 132, 54, col.honey, have > 0 and "Open 1" or "None", 20, function() R.open(chosen) end, have < 1)
+		push(page, 182, 474, 168, 54, col.leaf, every > 1 and "Open all " .. every or "Open all", 20, function() R.openAll() end, every < 2)
+		push(page, 358, 474, 118, 54, col.sky, "Weapons", 17, function() Menus.relics() end)
+		push(page, 484, 474, 106, 54, col.plum, "Looks", 18, function() Menus.looks() end)
 
 		-- the real odds, always beside the crate: the same table the server rolls with
 		art(page, "choice_card", 612, 48, 326, 486, 0.62)
@@ -611,24 +657,24 @@ function R.start()
 	R.push = push
 	function push.Note(id) R.note(id) end
 	function push.Report(t) task.delay(4.4, R.report, t) end
-	function push.Found(id)
-		Hud.got({ head = "You got a crate!", icon = "crate_" .. id, name = L.Crates[id].name, color = L.Crates[id].band, hold = Kit.night() and 2.6 or 4.6,
-			text = Kit.night() and "Open it in the morning: press K for your crates." or "Press K to open it. Weapons, skins and Essences can be inside." })
+	-- by: who touched it, if it wasn't this player. auto: nobody did
+	function push.Found(id, by, auto)
+		Hud.got({ head = "You got a crate!", icon = "crate_" .. id, name = L.Crates[id].name, color = L.Crates[id].band, 			text = by and by .. " found it, so everyone gets one. " .. (Kit.night() and "Open it in the morning." or "Press K to open it.") or auto and "Nobody picked it up, so it was brought to you. " .. (Kit.night() and "Open it in the morning." or "Press K to open it.") or Kit.night() and "Open it in the morning: press K for your crates." or "Press K to open it. Weapons, skins and Essences can be inside." })
 	end
 	-- news waits until the note has been read
 	local function read() local t = os.clock() while sheet.Visible and os.clock() - t < 60 do task.wait(0.2) end end
 	function push.Step(title, sub)
 		read()
 		local job = title == "Job done"
-		Hud.got({ head = job and "Daily job done!" or "Quest step done!", icon = "icon_quests", name = job and "Collect your reward" or title, color = col.good, hold = Kit.night() and 2.6 or 5,
+		Hud.got({ head = job and "Daily job done!" or "Quest step done!", icon = "icon_quests", name = job and "Collect your reward" or title, color = col.good, hold = 2.4,
 			text = sub .. (job and " (press J)" or " for your reward") })
 	end
 	function push.Chapter(title, reward, nextAt)
 		read()
-		Hud.got({ head = "Quest complete!", icon = "icon_story", name = title, text = "Your reward: " .. reward, color = col.gold, hold = 5 })
+		Hud.got({ head = "Quest complete!", icon = "icon_story", name = title, text = "Your reward: " .. reward, color = col.gold })
 		Kit.sound("bell", nil, 1.6)
 		local s = Q.Story[nextAt]
-		if s then task.delay(5.5, function() Hud.banner(s.title, s.goal, rgb(240, 206, 140), 4) end) end
+		if s then task.delay(3.6, function() Hud.banner(s.title, s.goal, rgb(240, 206, 140), 3) end) end
 	end
 	function push.Cleared(name) Hud.clear[name] = true Hud.banner(name .. " is clear", "They'll be back tomorrow. So will the loot", col.good, 3.4) Kit.sound("bell", nil, 1.8) end
 	function push.Bought(key) Hud.banner(L.Shop[key].name, "Thank you! Everything in it is yours", L.Shop[key].color, 3.6) Kit.sound("coin", nil, 0.6) end

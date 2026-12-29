@@ -41,9 +41,8 @@ function calls.calm(plr, on, setting)
 end
 
 -- CRATES ---------------------------------------------------------------------------
-function calls.open(plr, id)
-	local p = Data.get(plr)
-	if type(id) ~= "string" or not L.Crates[id] or not Data.take(plr, "crate_" .. id, 1) then return false, "You don't have that crate" end
+local function openOne(plr, p, id: string)
+	if not Data.take(plr, "crate_" .. id, 1) then return nil end
 	local rarity, item = L.roll(id, rng)
 	local out = { id = item.id, n = item.n, rarity = rarity, chance = L.chance(id, rarity, true) }
 	if item.look then
@@ -63,11 +62,35 @@ function calls.open(plr, id)
 	Data.touch(plr)
 	Data.note(plr, "open", id)
 	local char = plr.Character
-	if char then Net.Fx:FireAllClients("Opened", char:GetPivot().Position, rarity) end
+	if char and (R.shownAt or 0) < os.clock() - 0.1 then
+		R.shownAt = os.clock()
+		Net.Fx:FireAllClients("Opened", char:GetPivot().Position, rarity)
+	end
 	if rarity >= 5 then
 		task.delay(5, function() Data.toast(nil, plr.DisplayName .. " pulled a " .. L.Rarity[rarity].name .. ": " .. C.itemName(item.id) .. "!", "gold") end)
 	end
+	return out
+end
+function calls.open(plr, id)
+	local p = Data.get(plr)
+	local out = p and type(id) == "string" and L.Crates[id] and openOne(plr, p, id)
+	if not out then return false, "You don't have that crate" end
 	return true, out
+end
+-- Every crate the player has, one after another, each with the same roll as a single one
+function calls.openAll(plr)
+	local p = Data.get(plr)
+	if not p then return false end
+	local all = {}
+	for _, id in L.CrateOrder do
+		while #all < 300 do
+			local out = openOne(plr, p, id)
+			if not out then break end
+			table.insert(all, out)
+		end
+	end
+	if #all == 0 then return false, "You have no crates" end
+	return true, all
 end
 
 -- Changes one slot of the loadout: melee, one or two. Not during a fight.
@@ -126,7 +149,8 @@ function calls.wear(plr, id)
 	return true
 end
 
--- A crate left on the ground. Everyone here gets their own, and any not picked up is sent to the bag.
+-- A crate left on the ground. As soon as one player touches it, everyone in the server gets one. If nobody does, it is collected for them.
+local WAITS = 20
 local drops = Instance.new("Folder")
 drops.Name = "Drops"
 drops.Parent = workspace
@@ -137,25 +161,18 @@ function R.drop(pos: Vector3, id: string)
 	m.Parent = drops
 	Net.Fx:FireAllClients("Drop", pos, id)
 	task.spawn(function()
-		local owed = {}
-		for _, plr in Players:GetPlayers() do owed[plr] = true end
-		for _ = 1, 100 do
+		local finder
+		for _ = 1, WAITS * 4 do
 			task.wait(0.25)
 			for _, q in Z.people() do
-				if owed[q.plr] and (q.pos - pos).Magnitude < 9 then
-					owed[q.plr] = nil
-					Data.give(q.plr, "crate_" .. id, 1)
-					Net.Push:FireClient(q.plr, "Gain", "crate_" .. id, 1, pos + Vector3.new(0, 4, 0))
-					Net.Push:FireClient(q.plr, "Found", id)
-				end
+				if (q.pos - pos).Magnitude < 9 then finder = q.plr break end
 			end
-			if not next(owed) then break end
+			if finder then break end
 		end
-		for plr in owed do
-			if plr.Parent then
-				Data.give(plr, "crate_" .. id, 1)
-				Data.toast(plr, "A " .. L.Crates[id].name .. " was brought to your bag", "gold")
-			end
+		for _, plr in Players:GetPlayers() do
+			Data.give(plr, "crate_" .. id, 1)
+			Net.Push:FireClient(plr, "Gain", "crate_" .. id, 1, pos + Vector3.new(0, 4, 0))
+			Net.Push:FireClient(plr, "Found", id, finder and finder ~= plr and finder.DisplayName or nil, finder == nil)
 		end
 		m:Destroy()
 	end)

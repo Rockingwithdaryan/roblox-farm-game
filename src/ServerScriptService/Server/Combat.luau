@@ -79,7 +79,7 @@ function W.take(plr, id: string): string?
 	return was
 end
 
--- Shows the held weapon to other players.
+-- Shows the held weapon to other players. Client.Allies moves their arms.
 function W.hold(plr, id)
 	local char = plr.Character
 	if not char then return end
@@ -90,18 +90,30 @@ function W.hold(plr, id)
 	if not hand then return end
 	local m = RS.Assets["W_" .. id:upper()]:Clone()
 	m.Name = "HeldWeapon"
+	m:SetAttribute("Weapon", id)
+	plr:SetAttribute("ReloadAt", nil)
 	local p = Data.get(plr)
 	Flair.paint(m, p and p.wear.wrap, true)
 	-- new models keep their pivot at the grip
 	local grip = m:GetAttribute("KeepPivot")
 	if not grip then m.WorldPivot = m:GetBoundingBox() end
-	m:PivotTo(hand.CFrame * CFrame.new(0, grip and 0.35 or -0.3, grip and 0 or -0.8))
+	-- a gun points along the forearm (down the hand), a blade or an axe stands straight up out of the fist
+	m:PivotTo(hand.CFrame * CFrame.new(0, -0.12, 0) * (C.Weapons[id].melee and CFrame.identity or CFrame.Angles(math.rad(-90), 0, 0)))
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored, d.CanCollide, d.CanQuery, d.Massless = false, false, false, true
-			local w = Instance.new("WeldConstraint")
+			-- not a WeldConstraint: that measures the gap anew on every screen, where the hand has moved on, and the gun ended up floating beside the player
+			local w = Instance.new("Weld")
+			w.C0 = hand.CFrame:ToObjectSpace(d.CFrame)
 			w.Part0, w.Part1, w.Parent = hand, d, d
 		end
+	end
+	-- the grip moves along with the gun, for the muzzle flash on other screens
+	local grip = m:GetPivot()
+	local body = m:FindFirstChildWhichIsA("BasePart", true)
+	if body then
+		body.PivotOffset = body.CFrame:ToObjectSpace(grip)
+		m.PrimaryPart = body
 	end
 	m.Parent = char
 end
@@ -133,7 +145,11 @@ function W.reload(plr)
 	if not g or g.mag >= d.mag or g.reserve <= 0 or a.reloading then return false end
 	local token = {}
 	a.reloading = token
-	task.delay(d.reload * (p.perks.quickpick and 0.6 or 1) * (g.mag > 0 and C.QuickReload or 1) - 0.08, function()
+	local long = d.reload * (p.perks.quickpick and 0.6 or 1) * (g.mag > 0 and C.QuickReload or 1)
+	-- so that others can see it
+	plr:SetAttribute("ReloadFor", long)
+	plr:SetAttribute("ReloadAt", workspace:GetServerTimeNow())
+	task.delay(long - 0.08, function()
 		if a.reloading ~= token then return end
 		a.reloading = nil
 		local n = math.min(d.mag - g.mag, g.reserve)
@@ -177,6 +193,10 @@ local function unleash(plr, d, from, look, hit, dmg, mult)
 	end
 end
 function W.start()
+	-- how far up or down each player looks, for the arms others see
+	Net.Aim.OnServerEvent:Connect(function(plr, n)
+		if type(n) == "number" and n == n then plr:SetAttribute("Aim", math.clamp(math.round(n), -80, 80)) end
+	end)
 	Net.Shot.OnServerEvent:Connect(function(plr, origin, tip, hits, x)
 		local p, a = Data.get(plr), W.ammo[plr]
 		local char = plr.Character

@@ -277,8 +277,7 @@ function calls.shed(plr, action, id)
 	local cost = C.shedCost(id, level)
 	if not cost then return false, "This project is finished" end
 	if Data.count(plr, "scrap") < cost.scrap then return false, "Not enough scrap. Strip the wrecks along the roads" end
-	if not Data.spend(plr, cost.coins) then return false, "Not enough coins" end
-	Data.take(plr, "scrap", cost.scrap)
+	if not Data.take(plr, "scrap", cost.scrap) then return false end
 	State:SetAttribute("Shed_" .. id, level + 1)
 	if Town.onShed then Town.onShed(id) end
 	Data.toast(nil, d.name .. " level " .. level + 1 .. " built!", "good")

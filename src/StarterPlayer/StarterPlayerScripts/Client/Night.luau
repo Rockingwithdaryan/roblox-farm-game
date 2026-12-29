@@ -417,6 +417,21 @@ function Night.reload()
 	task.spawn(Kit.call, "reload")
 end
 
+-- What a shot passes through. The night barrier and the doorways of the gates are solid while they are up, and a solid part always stops a ray
+-- (CanQuery only counts on parts that can be walked through), so they have to be named here.
+local function ghosts()
+	local out = { Kit.player.Character }
+	for _, q in { workspace.CurrentCamera, workspace:FindFirstChild("Fx") or false, workspace:FindFirstChild("NightWall") or false } do if q then table.insert(out, q) end end
+	local gates = workspace:FindFirstChild("Farm") and workspace.Farm:FindFirstChild("Gates")
+	for _, g in gates and gates:GetChildren() or {} do
+		local b = g:FindFirstChild("Blocker")
+		if b then table.insert(out, b) end
+	end
+	-- friends don't stop bullets either
+	for _, plr in game:GetService("Players"):GetPlayers() do if plr ~= Kit.player and plr.Character then table.insert(out, plr.Character) end end
+	return out
+end
+
 local function zombieOf(part)
 	local m = part
 	while m and m.Parent ~= Puppets.folder do m = m.Parent end
@@ -484,7 +499,7 @@ local function shoot()
 			local s = d.spread * (1 - aim * (d.pellets and 0.3 or 0.65))
 			local dir = (cam * CFrame.Angles(rad((math.random() - 0.5) * s), rad((math.random() - 0.5) * s), 0)).LookVector
 			local params = RaycastParams.new()
-			local skip = { Kit.player.Character, workspace.CurrentCamera, workspace:FindFirstChild("Fx") }
+			local skip = ghosts()
 			params.FilterDescendantsInstances = skip
 			local at, left = origin, d.pierce or 1
 			local stop = origin + dir * d.range
@@ -548,7 +563,7 @@ end
 -- What lies along the view: the point it stops at and up to most zombies on the way.
 function act.trace(range: number, most: number)
 	local cam = workspace.CurrentCamera.CFrame
-	local skip = { Kit.player.Character, workspace.CurrentCamera, workspace:FindFirstChild("Fx") }
+	local skip = ghosts()
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = skip
 	local at, stop, hits, head = cam.Position, cam.Position + cam.LookVector * range, {}, false
@@ -618,7 +633,7 @@ local function onZombie(d): boolean
 		return false
 	end
 	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { Kit.player.Character, workspace.CurrentCamera, workspace:FindFirstChild("Fx") }
+	params.FilterDescendantsInstances = ghosts()
 	local r = workspace:Spherecast(cam.Position, 0.35, cam.LookVector * math.min(d.range, 160), params)
 	return r ~= nil and zombieOf(r.Instance) ~= nil
 end

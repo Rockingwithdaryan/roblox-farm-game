@@ -24,6 +24,7 @@ require(Client:WaitForChild("TitanFx"))
 require(Client:WaitForChild("Atlas"))
 local Compass = require(Client:WaitForChild("Compass"))
 local Build = require(Client:WaitForChild("Build"))
+local Allies = require(Client:WaitForChild("Allies"))
 local make, col = Kit.make, Kit.color
 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
@@ -101,7 +102,7 @@ end
 -- a weapon taken from the mystery box goes straight into your hands during a fight
 function push.BoxTaken(id, where, had)
 	local w = C.Weapons[id]
-	Hud.got({ head = had and "You already own this" or "New weapon!", icon = "W_" .. id:upper(), name = w.name, color = Loot.Rarity[w.rarity] and Loot.Rarity[w.rarity].color, hold = 4,
+	Hud.got({ head = had and "You already own this" or "New weapon!", icon = "W_" .. id:upper(), name = w.name, color = Loot.Rarity[w.rarity] and Loot.Rarity[w.rarity].color,
 		text = had and "You got " .. Loot.Box.back .. " coins back and full ammo." or where == "bag" and "It is in your inventory. By day press I, then double click it to carry it." or "It is in your hands now, and yours to keep. Your weapons are at the bottom left: press 1, 2, 3 or Q to switch." })
 	task.spawn(function()
 		for _ = 1, 12 do -- the new loadout arrives a moment later
@@ -150,7 +151,7 @@ function push.Lair(name, place)
 	Hud.banner(name, "Walks in " .. place .. ". Beat it for a crate", col.bad, 4)
 	Kit.sound("groan", nil, 0.6)
 end
-function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Nail planks back on the gates (E), refill your ammo or try the mystery box", col.good, 2.2) end
+function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Hold E at a gate to repair it, refill your ammo or try the mystery box", col.good, 2.2) end
 function push.NightOver(won, day, n)
 	if won then Hud.banner("You survived night " .. day, "+" .. n .. " coins", col.gold, 4)
 	else Hud.banner("The Heart Tree fell dark", n .. " crops withered. It will recover by morning", col.bad, 4) end
@@ -180,6 +181,7 @@ require(Client:WaitForChild("Glow")).start()
 Fx.start()
 Puppets.start()
 Night.start()
+Allies.start()
 Day.start()
 Menus.start()
 Rewards.start()
@@ -256,8 +258,11 @@ local function pads()
 	for _, b in dayPads do b.Visible = false end -- the bar in Client.Day has these buttons now
 	-- by day it sits beside the jump button, clear of the side buttons and the talk box
 	runPad.Position = Kit.armed() and UDim2.fromOffset(0, 100) or UDim2.fromOffset(70, 166)
-	touch.Position = UDim2.new(1, -24, 1, -170)
+	-- Roblox's jump button is bigger and higher on a tablet
+	local v = workspace.CurrentCamera.ViewportSize
+	touch.Position = UDim2.new(1, -24, 1, Kit.armed() and math.min(v.X, v.Y) > 500 and -232 or -170)
 end
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(pads)
 Kit.gui:GetAttributeChangedSignal("Placing"):Connect(pads)
 Kit.gui:GetAttributeChangedSignal("Building"):Connect(pads)
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(pads)
