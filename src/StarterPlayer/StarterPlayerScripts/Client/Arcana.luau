@@ -10,7 +10,7 @@ require(script.Parent.ArcanaFx)
 local make, col = Kit.make, Kit.color
 local V = Vector3.new
 
-local A = { pull = 0, gone = 0 } -- pull: how far a shot is drawn back. gone: until when the scythe is out of the hands
+local A = { pull = 0, drawn = 0, gone = 0 } -- pull: how far a shot is drawn back. gone: until when the scythe is out of the hands
 local hold, streak, again, cool, wasAim = 0, 0, 0, 0, false
 local marks, lockAt = {}, 0
 local current -- the weapon's id
@@ -40,7 +40,7 @@ function A.reset(id: string?)
 	id = id or nil
 	if not id and not current then return end
 	local d = id and C.Weapons[id]
-	hold, streak, again, wasAim, A.pull, A.gone = 0, 0, 0, false, 0, 0
+	hold, streak, again, wasAim, A.pull, A.gone, A.drawn = 0, 0, 0, false, 0, 0, 0
 	clearMarks()
 	hideCircle()
 	show(0)
@@ -126,7 +126,7 @@ function on.rain(d, act, dt, held)
 			act.send(at, {}, x)
 		end
 	end
-	A.pull = hold * 0.6
+	A.drawn = hold -- how far the string is back (Client.Night)
 	show(hold, d.color)
 end
 function on.glob(_, act, _, _, pressed)
@@ -254,7 +254,7 @@ function on.hammer(d, act, _, _, _, aim)
 end
 
 function A.step(d, act, dt: number, held: boolean, pressed: boolean, aim: boolean, free: boolean)
-	if not free and hold > 0 then hold = 0 clearMarks() hideCircle() show(0) A.pull = 0 return end
+	if not free and hold > 0 then hold = 0 clearMarks() hideCircle() show(0) A.pull, A.drawn = 0, 0 return end
 	on[d.act](d, act, dt, held, pressed, aim)
 end
 

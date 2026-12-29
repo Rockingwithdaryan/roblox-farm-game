@@ -65,7 +65,7 @@ local function track(keys, t: number)
 end
 
 -- the pieces of a gun that move on their own (see Shared.GunParts)
-local moves = { mag = true, slide = true, pump = true, drum = true, round = true, bolt = true, lever = true, barrel = true }
+local moves = { mag = true, slide = true, pump = true, drum = true, round = true, bolt = true, lever = true, barrel = true, arrow = true, string = true }
 local rackedAt = -9 -- when the slide was last let go
 -- the drum turned out on its hinge. n: 0 shut, 1 open
 local function swung(hinge: Vector3, n: number) return CF(hinge) * turn(0, 0, 78 * n) * CF(-hinge) end
@@ -79,7 +79,7 @@ local style = {
 	whiteout = "bolt", basilisk = "rifle", ripsaw = "rifle", leviathan = "rifle", requiem = "rifle", cindermaw = "shells", eventide = "rifle", encore = "rifle", hivequeen = "rifle", sunfall = "bow",
 }
 -- guns with tall pieces near the eye are carried further out
-local carry = { whiteout = V(0.1, -0.35, -1.5), encore = V(0.1, -0.1, -0.5), ripsaw = V(0.1, -0.15, -0.5), requiem = V(0.1, -0.2, -0.6), cindermaw = V(0.05, -0.05, -0.2) }
+local carry = { sunfall = Vector3.new(-0.2, 0.12, -1.15), whiteout = V(0.1, -0.35, -1.5), encore = V(0.1, -0.1, -0.5), ripsaw = V(0.1, -0.15, -0.5), requiem = V(0.1, -0.2, -0.6), cindermaw = V(0.05, -0.05, -0.2) }
 -- aiming: how far below the eye the middle of the gun sits, for guns with a scope or horns on top
 local sights = { whiteout = -0.96, cindermaw = -1.35, encore = -1.2, requiem = -1.3, ripsaw = -1.45, basilisk = -1.05, eventide = -1.05, hivequeen = -1.25, leviathan = -1.15, sunfall = -0.35 }
 local STILL = CF()
@@ -97,12 +97,10 @@ local function makeReload(id: string, empty: boolean, shells: number)
 	local kind = style[id]
 	local o = { gun = {}, left = {}, sounds = {} }
 	if kind == "bow" then
-		-- the string hand reaches back for a fresh bundle of arrows
-		local down = CF(0.1, -0.35, 0.1) * turn(-12, 0, 8)
-		o.gun = { { 0, STILL }, { 0.2, down }, { 0.7, down }, { 0.85, STILL } }
+		-- the bow sinks a little while the hand is at the quiver. The hand and the arrow are moved by bowstring, below
+		local down = CF(0.05, -0.2, 0.05) * turn(-8, 0, 6)
+		o.gun = { { 0, STILL }, { 0.25, down }, { 0.55, down }, { 0.8, STILL } }
 		o.left = { { 0, rest } }
-		o.right = { { 0, right }, { 0.25, right + V(0.6, 0.5, 1.4) }, { 0.45, right + V(0.6, 0.7, 1.5) }, { 0.7, right + V(0, 0, -0.5) }, { 0.9, right } }
-		o.sounds = { { 0.24, "swing", 1.3 }, { 0.45, "click", 0.7 }, { 0.72, "click", 1.1 }, { 0.88, "swing", 0.8 } }
 	elseif kind == "rifle" or kind == "pistol" then
 		local small = kind == "pistol"
 		-- the hand wraps the lower half of the magazine
@@ -292,6 +290,33 @@ local function ownArms(view: Model)
 	m.Parent = view
 	return arms
 end
+-- THE BOW. The hand draws the string and the arrow back together, lets go, takes the next arrow from a quiver behind the
+-- shoulder and puts it on the string. t (0 to 1) is how far along that is, nil while an arrow is on the string.
+local FETCH = { { 0.12, "swing", 1.5 }, { 0.42, "click", 0.7 }, { 0.5, "swing", 1.9 }, { 0.92, "click", 1.3 } }
+-- returns where the hand is, where the arrow is (false: none) and how far back the string is, all in the bow's own space
+local function bowstring(b, cf: CFrame, cam: CFrame, t: number?, since: number, stocked: boolean)
+	local onString = b.nock + V(0, -0.1, 0.03)
+	local far = 0.85 * (1 - (1 - Arcana.drawn) ^ 2)
+	if not t then
+		b.last, b.heard = far, 0
+		return onString + V(0, 0, far), stocked and CF(0, 0, far), far
+	end
+	for _, q in FETCH do if t >= q[1] and b.heard < q[1] and (stocked or q[1] < 0.2) then Kit.sound(q[2], nil, q[3]) end end
+	b.heard = t
+	local quiver = cf:PointToObjectSpace(cam * V(1.45, 0.1, 0.25))
+	local by = cf:PointToObjectSpace(cam * V(1.7, -0.5, -1.45)) -- out to the side on the way, so the hand never fills the view
+	local let = onString + V(0, 0, b.last)
+	local hand = track({ { 0, let }, { 0.1, let + V(0.06, -0.04, 0.22) }, { 0.24, by }, { 0.36, quiver }, { 0.42, quiver - V(0, 0.12, 0) }, { 0.48, quiver }, { 0.62, by }, { 0.82, onString + V(0.08, 0.14, 0.3) }, { 0.94, onString }, { 1, onString } }, t)
+	local arrow: any = false
+	if t > 0.42 and stocked then
+		-- it hangs point down in the quiver, and swings level on its way to the string
+		local hang = cf.Rotation:Inverse() * cam.Rotation * turn(-88, 0, 0) * cam.Rotation:Inverse() * cf.Rotation
+		local u = math.clamp((t - 0.46) / 0.36, 0, 1)
+		arrow = CF(hand + V(0, 0.1, -0.03)) * hang:Lerp(STILL, u * u * (3 - 2 * u)) * CF(-b.nock)
+	end
+	-- the string snaps forward and trembles out
+	return hand, arrow, b.last * math.exp(-since * 26) * math.cos(since * 70)
+end
 local function buildView(id)
 	clearView()
 	local model = GunParts.clone("W_" .. id:upper())
@@ -302,6 +327,7 @@ local function buildView(id)
 	if big then center *= LAID end
 	local kept = model:GetAttribute("KeepPivot") and center:PointToObjectSpace(model:GetPivot().Position)
 	local parts, offsets, groups, where, box = {}, {}, {}, {}, {}
+	local bow
 	local function add(p, offset, group)
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 		table.insert(parts, p)
@@ -311,6 +337,13 @@ local function buildView(id)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			add(d, center:Inverse() * d.CFrame, moves[(d.Name:gsub("%d", ""))] and d.Name or "gun")
+			local half = d.Name:match("^string(%d)")
+			if half then
+				-- each half of a bow's string runs from a tip of the bow to the arrow
+				local o = center:Inverse() * d.CFrame
+				bow = bow or { last = 0, heard = 0, push = 0 }
+				bow["tip" .. half], bow.nock = o * V(0, 0, -d.Size.Z / 2), o * V(0, 0, d.Size.Z / 2)
+			end
 			-- where each moving piece sits
 			local at = d:GetAttribute("At")
 			if at then where[d.Name], box[d.Name] = center:PointToObjectSpace(model:GetPivot() * at), d:GetAttribute("Box") end
@@ -382,7 +415,7 @@ local function buildView(id)
 	end
 	if C.Weapons[id].relic and parts[1] then Glow.wear(parts[1], C.Weapons[id].color, 9, 0.16) end
 	model.Parent = workspace.CurrentCamera
-	view = { model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box, ready = big and big.ready, held = big and g, far = big and big.far or Vector3.zero, tilt = style[id] == "bow" and turn(0, 0, -58) or STILL }
+	view = { model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box, ready = big and big.ready, held = big and g, bow = bow, far = big and big.far or Vector3.zero, tilt = style[id] == "bow" and turn(0, 0, -58) or STILL }
 	axeFrom, axeNow = view.ready or UPRIGHT, view.ready or UPRIGHT
 	draw = 1
 end
@@ -813,15 +846,8 @@ function Night.start()
 					else piece[key] = false end
 				end
 			end
-			for _, q in reload.sounds do if t >= q[1] and reload.last < q[1] then Kit.sound(q[2], nil, q[3]) end end
+			for _, q in reload.sounds or {} do if t >= q[1] and reload.last < q[1] then Kit.sound(q[2], nil, q[3]) end end
 			reload.last = t
-		elseif style[Night.held] == "bow" then
-			-- the string snaps forward, then the next arrow is drawn
-			local t = since / d.rate
-			if t < 1 then
-				local n = t < 0.08 and t / 0.08 or t < 0.4 and 1 or math.max(0, 1 - (t - 0.4) / 0.45)
-				right = CF(right.Position + V(0.1 * n, -0.1 * n, -0.95 * n)) * right.Rotation
-			end
 		elseif style[Night.held] == "shells" or style[Night.held] == "bolt" then
 			-- pump the shotgun or work the bolt after each shot
 			local t = (now - lastShot - 0.14) / math.min(0.5, d.rate - 0.2)
@@ -833,6 +859,27 @@ function Night.start()
 				cf *= CF(0, -0.03 * back, 0.08 * back) * turn(4 * back, 0, -9 * back)
 				if not view.cycled then view.cycled = true Kit.sound("click", nil, 0.6) end
 			elseif t >= 1 then view.cycled = false end
+		end
+		local bow = view.bow
+		if bow then
+			local a = Kit.ammo[Night.held]
+			local stocked = reloading or a ~= nil and a.mag > 0
+			local t = nil
+			if reloading then t = math.clamp((now - reloadStart) / (reloadEnd - reloadStart), 0, 1)
+			elseif since < d.rate + (stocked and 0 or 0.15) then t = stocked and since / d.rate or math.min(0.1, since / d.rate) end -- after the last arrow the hand waits for the reload
+			bow.push += ((t and 0 or Arcana.drawn) * 0.4 - bow.push) * math.min(1, dt * 14)
+			cf *= CF(0, 0, -bow.push) -- the other arm straightens
+			local hand, arrow, far = bowstring(bow, cf, cam.CFrame, t, since, stocked)
+			right, piece.arrow = CF(hand) * right.Rotation, arrow
+			local nock = bow.nock + V(0, 0, far)
+			for i, g in view.groups do
+				local tip = g == "string1" and bow.tip1 or g == "string2" and bow.tip2
+				if tip then
+					local p = view.parts[i]
+					p.Size = V(p.Size.X, p.Size.Y, (tip - nock).Magnitude)
+					piece[g] = CFrame.lookAt((tip + nock) / 2, tip) * view.offsets[i]:Inverse()
+				end
+			end
 		end
 		if d.melee then
 			local t = (now - swing) / CHOP

@@ -380,8 +380,10 @@ local function draw(page)
 		end
 	end
 
-	local rings = {}
+	local rings, round = {}, 0
 	local function fill()
+		round += 1
+		local mine = round
 		for _, c in grid:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
 		rings = {}
 		local items = listed(all)
@@ -389,7 +391,8 @@ local function draw(page)
 		for _, e in items do if e.id == chosen[tab] then at = e end end
 		at = at or items[1]
 		chosen[tab] = at and at.id
-		for i, e in items do
+		-- the cards in sight come at once, the rest a few at a time, so the page never holds the game up
+		local function card(i, e)
 			local b = make("TextButton", { LayoutOrder = i, BackgroundTransparency = 1, Parent = grid })
 			local face = make("Frame", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = b })
 			local pop = make("UIScale", { Parent = face })
@@ -430,6 +433,17 @@ local function draw(page)
 					if first and not first[3] and not (e.skin and not e.own) then first[4]() return end
 				end
 				detail(e)
+			end)
+		end
+		local atOnce = (scroll[tab] or 0) > 0 and #items or math.min(8, #items)
+		for i = 1, atOnce do card(i, items[i]) end
+		if atOnce < #items then
+			task.spawn(function()
+				for i = atOnce + 1, #items do
+					if i % 4 == 1 then RunService.Heartbeat:Wait() end
+					if mine ~= round or not grid.Parent then return end
+					card(i, items[i])
+				end
 			end)
 		end
 		if #items == 0 then

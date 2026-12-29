@@ -1,6 +1,6 @@
-## Checkpoint, 2026-12-27 (Claude)
+## Checkpoint, 2026-12-28 (Claude)
 
-The place saved on Roblox is version 130 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 134 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -147,6 +147,13 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 - Gates: hold E, one plank every `C.PlankTime`. The prompt is at chest height inside the gate. Bullets ignore the night barrier and the gate blockers (`ghosts` in `Client.Night`).
 - The workshop costs scrap only. Ability words are colored by `C.tone`, `C.toned` and `C.bonuses`.
 - Tablets: `Kit.tall()` makes the screen pieces bigger on nearly square touch screens, and menus grow with `Menus.room`. Roblox's thumbstick and jump button are hidden while a menu is open.
+
+## Keys, the quest box and the bow (2026-12-28)
+
+- The I key reaches the game by more than one route (`Menus.start`), so one press arrives twice. `bagAt` is set again **after** the page is drawn. Before that, a slow draw outlasted the wait and the second arrival closed the inventory at once. In Studio each arrival prints "I was pressed" with what was open. `Client.Bag` draws the first eight cards at once and the rest over the next frames.
+- The quest box folds into a square (`squeeze` in `Client.Hud`). A red dot shows when the quest changed while it was folded. On touch screens it folds by itself.
+- `W_SUNFALL` is made of the parts `body`, `arrow`, `string1` (upper) and `string2` (lower). `bowstring` in `Client.Night` draws the string, takes the next arrow from behind the shoulder and puts it on the string. Keep those names if the bow is replaced. The one-piece bow is in `ServerStorage.ReplacedArt`.
+- The Studio hacks panel stands left of the side buttons, so it no longer covers them.
 
 ## The start of the game
 

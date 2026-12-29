@@ -56,10 +56,37 @@ art(goalBox, "icon_pin", 16, 18, 16, 16)
 local goalIn = make("Frame", { Position = px(48, 10), Size = px(176, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = goalBox })
 make("UIPadding", { PaddingBottom = UDim.new(0, 12), Parent = goalIn })
 make("Frame", { Size = px(1, 40), BackgroundTransparency = 1, Parent = goalIn }) -- never shorter than its marker
--- the player can fold it away. On a phone it folds by itself after a few seconds, and a tap brings it back
-local folded = false
-local foldB = make("TextButton", { AnchorPoint = V2(1, 0), Position = U(1, -7, 0, 6), Size = px(52, 26), BackgroundColor3 = rgb(27, 31, 37), BackgroundTransparency = 0.25, Round = 8, Line = col.line, Font = Kit.head, TextSize = 13, Text = "Hide", ZIndex = 6, Parent = goalBox })
-local goalHead = make("TextLabel", { Size = U(1, -56, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Font = Kit.head, TextSize = 14, TextColor3 = col.gold, Text = "Next step", TextXAlignment = LEFT, Parent = goalIn })
+-- the player can fold it into a small square with its arrow button, and the whole square opens it again.
+-- On a phone it folds by itself after a few seconds
+local folded, small, folding = false, false, 0
+local SQUARE = 52
+local foldB = make("TextButton", { AnchorPoint = V2(1, 0), Position = U(1, 0, 0, 0), Size = px(46, 40), BackgroundTransparency = 1, Text = "", ZIndex = 6, Parent = goalBox })
+local arrow = make("Frame", { AnchorPoint = V2(0.5, 0.5), Position = U(1, -21, 0, 19), Size = px(16, 16), BackgroundTransparency = 1, Rotation = 180, ZIndex = 7, Parent = goalBox })
+for side = -1, 1, 2 do make("Frame", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, side * 3.4, 0.5, 0), Size = px(11, 3.5), Rotation = -45 * side, BackgroundColor3 = col.gold, Round = 2, ZIndex = 7, Parent = arrow }) end
+local newDot = make("Frame", { Position = U(1, -15, 0, 5), Size = px(10, 10), BackgroundColor3 = col.berry, Round = 5, Visible = false, ZIndex = 7, Parent = goalBox }) -- something changed while it was folded
+local function squeeze(on: boolean)
+	if on == small then return end
+	small = on
+	folding += 1
+	local turn = folding
+	local scale = goalBox.AbsoluteSize.X / goalBox.Size.X.Offset
+	local high = goalBox.AbsoluteSize.Y / scale
+	newDot.Visible = false
+	goalBox.AutomaticSize, goalBox.Size, goalBox.ClipsDescendants = Enum.AutomaticSize.None, px(goalBox.Size.X.Offset, high), true
+	Kit.tween(arrow, 0.22, { Rotation = on and 0 or 180, Position = on and U(1, -13, 1, -12) or U(1, -21, 0, 19) })
+	foldB.Size = on and UDim2.fromScale(1, 1) or px(46, 40)
+	task.spawn(function()
+		goalIn.Visible = true
+		if not on then game:GetService("RunService").Heartbeat:Wait() end -- its text is measured again
+		if folding ~= turn then return end
+		Kit.tween(goalBox, 0.22, { Size = on and px(SQUARE, SQUARE) or px(236, math.max(SQUARE, goalIn.AbsoluteSize.Y / scale + 10)) })
+		task.wait(0.24)
+		if folding ~= turn then return end
+		goalBox.ClipsDescendants = false
+		if on then goalIn.Visible = false else goalBox.AutomaticSize, goalBox.Size = Enum.AutomaticSize.Y, px(236, 0) end
+	end)
+end
+local goalHead = make("TextLabel", { Size = U(1, -24, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Font = Kit.head, TextSize = 14, TextColor3 = col.gold, Text = "Next step", TextXAlignment = LEFT, Parent = goalIn })
 local goal = make("TextLabel", { Position = px(0, 23), Size = U(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 15, TextColor3 = col.text, TextWrapped = true, RichText = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, Parent = goalIn })
 
 -- the tutorial's checklist takes the note's place while there is one: { title, { text, done }, ... }
@@ -239,7 +266,7 @@ function Hud.banner(text: string, sub: string?, color: Color3?, hold: number?)
 end
 
 -- SOMETHING NEW: a big card in the middle of the screen, one after another. { head, icon, name, text, color }
-local news, showing = {}, false
+local news, showing, newsCard = {}, false, nil
 local function nextNews()
 	showing = true
 	while #news > 0 do
@@ -250,6 +277,7 @@ local function nextNews()
 		local card = group({ AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0.32, 0), Size = px(470, 176), ZIndex = 45 }, 1)
 		local scale = card:FindFirstChildOfClass("UIScale")
 		groups[scale] = nil
+		newsCard = card
 		local big = touch() and 0.85 or 0.8
 		scale.Scale = 0.4
 		Kit.picture("card", { Size = U(1, 0, 1, -22), Position = px(0, 22), ZIndex = 45, Parent = card }, 0.7)
@@ -266,6 +294,7 @@ local function nextNews()
 		task.wait(#news > 1 and 1.8 or q.hold or 3)
 		Kit.tween(scale, 0.25, { Scale = 0.3 }, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Wait()
 		card:Destroy()
+		newsCard = nil
 		Hud.newsUp = false
 	end
 	showing = false
@@ -430,18 +459,18 @@ function Hud.goals()
 	seeds.Visible = not covered and not Kit.armed() and not Kit.hub() and not Kit.gui:GetAttribute("Building")
 	-- a phone has no room to keep it up: it shows for a few seconds whenever it changes. Distances change all the time and don't count
 	local key = goalHead.Text .. checked .. goal.Text:gsub("%S+ %d+m", "")
-	if key ~= wrote then wrote, wroteAt = key, os.clock() end
-	local fold = folded or touch() and not Hud.tutor and os.clock() - wroteAt > 8
-	foldB.Text = fold and "Show" or "Hide"
-	if fold then
-		goalHead.Text, goal.Visible, checks.Visible = Hud.tutor and "Tutorial" or Kit.night() and "Survive" or "Quests", false, false
+	if key ~= wrote then
+		if folded and wrote ~= "" then newDot.Visible = true end
+		wrote, wroteAt = key, os.clock()
 	end
+	local fold = folded or touch() and not Hud.tutor and os.clock() - wroteAt > 8
+	squeeze(fold)
 	if covered or Kit.gui:GetAttribute("Building") then goalBox.Visible = false end
 end
 
 foldB.Activated:Connect(function()
 	Kit.sound("click")
-	folded = foldB.Text == "Hide"
+	folded = not small
 	wroteAt = os.clock()
 	Hud.goals()
 end)
@@ -453,6 +482,7 @@ function Hud.cover(on: boolean)
 	local shown = not on and not Kit.armed() and not Kit.hub()
 	seeds.Visible = shown
 	banner.Visible, under.Visible = not on, not on
+	if newsCard then newsCard.Visible = not on or Kit.night() end -- it doesn't lie over an open page
 	health.Visible = not on and not Kit.hub()
 	Hud.goals()
 end

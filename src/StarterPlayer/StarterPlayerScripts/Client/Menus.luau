@@ -705,9 +705,13 @@ function Menus.start()
 	-- So every way in is listened to and only the first one counts. Without this the inventory opened and closed again at once.
 	local bagAt = 0
 	function bagKey()
+		if game:GetService("RunService"):IsStudio() then print("I was pressed. Open menu:", current, "busy:", Menus.talking(), "typing:", UIS:GetFocusedTextBox() ~= nil) end
 		if os.clock() - bagAt < 0.25 or UIS:GetFocusedTextBox() then return end
 		bagAt = os.clock()
 		Menus.bag()
+		-- counted from when the page is up. Drawing it can take longer than the wait above on a busy computer, and then the
+		-- second arrival of the same press, which had been waiting its turn, closed the inventory the moment it opened
+		bagAt = os.clock()
 	end
 	UIS.InputBegan:Connect(function(input) if input.KeyCode == Enum.KeyCode.I then bagKey() end end)
 	-- I also zooms Roblox's own camera, so that is stopped here
