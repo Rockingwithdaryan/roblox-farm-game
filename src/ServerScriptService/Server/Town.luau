@@ -146,7 +146,7 @@ function calls.buy(plr, id, item, amount)
 		if not d then return false end
 		if not Data.spend(plr, C.price(d.price, h)) then return false, "Not enough coins" end
 		Data.give(plr, "decor_" .. item, 1)
-		return true, "+1 " .. d.name .. ". Press H to place it"
+		return true, "+1 " .. d.name .. ". It is in your inventory, under Decor"
 	elseif shop == "tonics" then
 		local d = C.Perks[item]
 		if not d then return false end
@@ -319,7 +319,6 @@ function Town.setupSpots()
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
 	if spots:FindFirstChild("Market") then prompt(spots.Market, "Sell your crops", "Town Market", 0, function(plr) Net.Push:FireClient(plr, "Open", "market") end) end
 	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
-	prompt(spots.Bench, "Build turrets", "Workbench", 0, function(plr) Net.Push:FireClient(plr, "Open", "build") end)
 	prompt(spots.Mixer, "Mix two Essences", "Cauldron", 0, function(plr)
 		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "The cauldron sleeps at night", "bad") end
 	end)

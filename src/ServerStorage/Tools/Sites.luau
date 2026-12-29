@@ -715,16 +715,7 @@ function S.build()
 	end
 	-- loot: which entry of the list in Server.Farm
 	function c.chest(name, at, loot, face)
-		local m = RS.Assets.P_CHEST:Clone()
-		m:ScaleTo(m:GetScale() * 1.4)
-		m:PivotTo(CF(at) * (face and face.Rotation or CF()))
-		local box, size = m:GetBoundingBox()
-		m:PivotTo(m:GetPivot() + V(0, at.Y - (box.Y - size.Y / 2), 0))
-		for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.Anchored = true end end
-		m.Name = "Site" .. name
-		m:SetAttribute("Loot", loot)
-		glow(m:FindFirstChildWhichIsA("BasePart", true), rgb(255, 210, 110), 22, 1.6)
-		m.Parent = map.Chests
+		require(RS.Shared.Caches:Clone()).make("Site" .. name, CF(at) * (face and face.Rotation or CF()), loot, map.Chests)
 	end
 	-- grass blades poke through floors, so the ground here is mown (LeafyGrass has no blades and the same color)
 	for _, s in P.Points do

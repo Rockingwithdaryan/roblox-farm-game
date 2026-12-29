@@ -266,15 +266,39 @@ function calls.daily(plr)
 end
 
 -- NOTES ------------------------------------------------------------------------------
+-- A small box beside the chest, where there is room for it. Returns the middle of its top, facing the same way as the chest.
+local function letterStand(chest: Model): CFrame
+	local home = chest:GetPivot()
+	local skip = RaycastParams.new()
+	skip.FilterDescendantsInstances = { chest, drops }
+	local over = OverlapParams.new()
+	over.FilterDescendantsInstances = { chest, drops, workspace.Terrain }
+	local best = home * CFrame.new(5, 0, -1.5)
+	for _, q in { { 5, -1 }, { -5, -1 }, { 5, -3 }, { -5, -3 }, { 4, -5 }, { -4, -5 }, { 6.5, 0 }, { -6.5, 0 }, { 0, -7 } } do
+		local at = home * CFrame.new(q[1], 0, q[2])
+		local r = workspace:Raycast(at.Position + Vector3.new(0, 3, 0), Vector3.new(0, -6, 0), skip)
+		if r and math.abs(r.Position.Y - home.Y) < 1.6 then
+			at += Vector3.new(0, r.Position.Y - home.Y, 0)
+			if #workspace:GetPartBoundsInBox(at * CFrame.new(0, 2.2, 0), Vector3.new(2, 3.4, 2), over) == 0 then best = at break end
+		end
+	end
+	local wood = Color3.fromRGB(112, 86, 62)
+	for _, q in { { Vector3.new(1.9, 1.5, 1.9), 0.75, wood, Enum.Material.WoodPlanks }, { Vector3.new(2.1, 0.18, 2.1), 1.58, Color3.fromRGB(84, 64, 48), Enum.Material.Wood }, { Vector3.new(2.02, 0.16, 2.02), 0.14, Color3.fromRGB(84, 64, 48), Enum.Material.Wood } } do
+		local b = Instance.new("Part")
+		b.Name, b.Anchored, b.Size, b.CFrame, b.Color, b.Material, b.Parent = "LetterBox", true, q[1], best * CFrame.new(0, q[2], 0), q[3], q[4], drops
+	end
+	return best * CFrame.new(0, 1.67, 0)
+end
 local function placeNotes()
 	for _, q in P.Points do
 		local chest = workspace.Map.Chests:FindFirstChild(q.chest)
 		if chest and Q.Notes[q.id] then
-			local box, size = chest:GetBoundingBox()
+			local stand = letterStand(chest)
 			local part = Instance.new("Part")
-			part.Name, part.Size, part.Color, part.Material = "Note", Vector3.new(1.7, 2.2, 0.08), Color3.fromRGB(226, 208, 170), Enum.Material.SmoothPlastic
+			part.Name, part.Size, part.Color, part.Material = "Note", Vector3.new(1.35, 1.75, 0.06), Color3.fromRGB(226, 208, 170), Enum.Material.SmoothPlastic
 			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
-			part.CFrame = CFrame.new(box.Position + Vector3.new(0, size.Y / 2 + 1.7, 0)) * CFrame.Angles(0, 0.6, math.rad(8))
+			-- propped up on the box, leaning back a little, facing whoever comes up to the chest
+			part.CFrame = stand * CFrame.new(0, 0.82, 0.12) * CFrame.Angles(math.rad(-16), 0, math.rad(3))
 			-- written on both sides, with a wax seal and glitter around it, so it reads as a letter
 			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 				local g = Instance.new("SurfaceGui")
@@ -297,13 +321,13 @@ local function placeNotes()
 			glitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 			glitter.Color = ColorSequence.new(Color3.fromRGB(255, 236, 160), Color3.fromRGB(255, 190, 90))
 			glitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.55), NumberSequenceKeypoint.new(1, 0) })
-			glitter.Rate, glitter.Lifetime, glitter.Speed = 16, NumberRange.new(0.8, 1.7), NumberRange.new(0.6, 2)
+			glitter.Rate, glitter.Lifetime, glitter.Speed = 9, NumberRange.new(0.8, 1.7), NumberRange.new(0.6, 2)
 			glitter.SpreadAngle, glitter.LightEmission, glitter.Rotation = Vector2.new(180, 180), 1, NumberRange.new(0, 360)
 			glitter.Parent = part
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ActionText, prompt.ObjectText, prompt.HoldDuration = "Read", "Letter", 0.3
 			prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.F, Enum.KeyCode.ButtonY
-			prompt.MaxActivationDistance, prompt.RequiresLineOfSight, prompt.UIOffset = 11, false, Vector2.new(0, -80)
+			prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 9, false
 			prompt.Parent = part
 			prompt.Triggered:Connect(function(plr)
 				local p = Data.get(plr)

@@ -79,7 +79,7 @@ local style = {
 	whiteout = "bolt", basilisk = "rifle", ripsaw = "rifle", leviathan = "rifle", requiem = "rifle", cindermaw = "shells", eventide = "rifle", encore = "rifle", hivequeen = "rifle", sunfall = "bow",
 }
 -- guns with tall pieces near the eye are carried further out
-local carry = { sunfall = Vector3.new(-0.2, 0.12, -1.15), whiteout = V(0.1, -0.35, -1.5), encore = V(0.1, -0.1, -0.5), ripsaw = V(0.1, -0.15, -0.5), requiem = V(0.1, -0.2, -0.6), cindermaw = V(0.05, -0.05, -0.2) }
+local carry = { marshal = Vector3.new(0, 0.24, 0), sunfall = Vector3.new(-0.2, 0.12, -1.15), whiteout = V(0.1, -0.35, -1.5), encore = V(0.1, -0.1, -0.5), ripsaw = V(0.1, -0.15, -0.5), requiem = V(0.1, -0.2, -0.6), cindermaw = V(0.05, -0.05, -0.2) }
 -- aiming: how far below the eye the middle of the gun sits, for guns with a scope or horns on top
 local sights = { whiteout = -0.96, cindermaw = -1.35, encore = -1.2, requiem = -1.3, ripsaw = -1.45, basilisk = -1.05, eventide = -1.05, hivequeen = -1.25, leviathan = -1.15, sunfall = -0.35 }
 local STILL = CF()
@@ -238,6 +238,11 @@ local function clearView()
 	workspace.CurrentCamera.FieldOfView = 70
 end
 -- Copies the arms off the player's character. Returns { right = { { part, offset }, ... }, left = ... }
+-- very light skin glows this close to the eye, so it is held a little darker
+local function soft(c: Color3): Color3
+	local top = math.max(c.R, c.G, c.B)
+	return top > 0.62 and Color3.new(c.R * 0.62 / top, c.G * 0.62 / top, c.B * 0.62 / top) or c
+end
 local function ownArms(view: Model)
 	local character = Kit.player.Character
 	local arms = { right = {}, left = {} }
@@ -250,7 +255,11 @@ local function ownArms(view: Model)
 	hum.Parent = m
 	for _, class in { "Shirt", "BodyColors" } do
 		local worn = character and character:FindFirstChildOfClass(class)
-		if worn then worn:Clone().Parent = m end
+		if worn then
+			local c = worn:Clone()
+			if class == "BodyColors" then c.LeftArmColor3, c.RightArmColor3 = soft(c.LeftArmColor3), soft(c.RightArmColor3) end
+			c.Parent = m
+		end
 	end
 	for group, side in { right = "Right", left = "Left" } do
 		local chain = {}
@@ -276,6 +285,7 @@ local function ownArms(view: Model)
 				at *= a and b and CF(a.Position) * CF(-b.Position) or CF(0, (chain[i - 1].Size.Y + p.Size.Y) / 2, 0)
 			elseif #chain == 1 then at = CF(0, p.Size.Y * 0.36, 0) end
 			local c = p:Clone()
+			c.Color = soft(c.Color)
 			for _, d in c:GetDescendants() do
 				if d:IsA("JointInstance") or d:IsA("Constraint") or d:IsA("Attachment") or d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("TouchTransmitter") then d:Destroy() end
 			end
@@ -367,9 +377,11 @@ local function buildView(id)
 		right = arm("right", g.X, g.Z - 0.35, g.Y)
 		left = arm("left", g.X, g.Z + 0.75, g.Y)
 	elseif kept and not melee then
-		right = arm("right", g.X, g.Z + 0.12, g.Y - 0.3)
-		if size.Z > 2.6 then left = arm("left", g.X - 0.1, g.Z - math.min(1.15, size.Z * 0.28), g.Y - 0.2)
-		else left = arm("left", g.X - 0.16, g.Z + 0.06, g.Y - 0.5) end -- a second hand steadies the pistol
+		-- the pivot of a pistol sits halfway up its grip, and the hand closes right under the slide
+		local small = size.Z <= 2.6
+		right = arm("right", g.X, g.Z + 0.12, g.Y - (small and (id == "popper" and 0 or -0.06) or 0.3))
+		if not small then left = arm("left", g.X - 0.1, g.Z - math.min(1.15, size.Z * 0.28), g.Y - 0.2)
+		else left = arm("left", g.X - 0.16, g.Z + 0.06, g.Y - (id == "popper" and 0.18 or 0.12)) end -- a second hand steadies the pistol
 	elseif melee then
 		-- both hands around the lower half of the handle
 		right = arm("right", GRIP.X, GRIP.Z - 0.42, GRIP.Y)

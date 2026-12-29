@@ -291,7 +291,7 @@ local function lesson(at: number)
 		if not untilDone(function() return { "Getting started", { "Meet Juniper", true }, { TOUCH() and "Tap the running figure to sprint" or "Hold Left Shift to run", Kit.sprinting() or near(FIELD, 40) }, { "Walk to the field", near(FIELD, 24) } } end, function() return near(FIELD, 24) or count("till", {}) > 0 end) then return end
 		reach(1)
 	end
-	-- 2: dig and plant, then the watering can
+	-- 2: dig and plant, then water
 	if at < 2 then
 		part(2)
 		local base = table.clone(Hud.steps)
@@ -302,11 +302,11 @@ local function lesson(at: number)
 			local a, b = count("till", base), count("plant", base)
 			return { "Plant your first crops", { "Dig 4 patches of soil  " .. math.min(a, 4) .. "/4", a >= 4 }, { "Plant 4 seeds  " .. math.min(b, 4) .. "/4", b >= 4 } }
 		end, function() return count("plant", base) >= 4 or barren() end) then return end
-		say(TOUCH() and "Blue drops mean thirsty. Tap the watering can at the bottom, then drag your finger over the crops. It waters several at once!" or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "Blue drops mean thirsty. Press R1 for your watering can, then hold it over the crops. It waters several at once!" or "Blue drops mean thirsty. Press Q to take out your watering can, then hold the mouse button over the crops. It waters several at once!")
+		say(TOUCH() and "A blue drop means a crop is thirsty. Tap the drop and it is watered for the whole day. You can also drag your finger from crop to crop." or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "A blue drop means a crop is thirsty. Aim at it and press once, and it is watered for the whole day." or "A blue drop means a crop is thirsty. Click the drop and it is watered for the whole day. Hold the button to do a whole row.")
 		if not untilDone(function()
 			lead(not near(FIELD, 50) and FIELD or nil, "Field")
 			local dry = thirsty()
-			return { "Water your crops", { TOUCH() and "Tap the watering can" or "Take out the watering can (Q)", Hud.can or dry == 0 }, { dry > 0 and "Water the thirsty crops  " .. dry .. " left" or "Water the thirsty crops", dry == 0 } }
+			return { "Water your crops", { dry > 0 and (TOUCH() and "Tap the blue drops  " or "Click the blue drops  ") .. dry .. " left" or "Water the thirsty crops", dry == 0 } }
 		end, function() return thirsty() == 0 end) then return end
 		reach(2)
 	end

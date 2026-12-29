@@ -73,7 +73,6 @@ C.TurretPay = 0.8 -- the share of a zombie's coins that everyone gets when a tur
 -- ESSENCES AND MIXED TURRETS ---------------------------------------
 -- Any harvest can drop the crop's Essence, a glowing jar (rare_<crop> in the code; players used to call it a rare seed and tried to plant it).
 -- Two go in the cauldron: the first decides which turret comes out, the second its bonus, and the wheel decides the tier.
-C.CanReach = 1 -- the watering can wets this many tiles around the one pointed at
 function C.ripens(id: string): string
 	local n = C.Crops[id].days
 	return n == 1 and "Ripe the next morning" or "Ripe after " .. n .. " nights"
@@ -579,7 +578,7 @@ C.YardObstacles = {
 	{ 425, -190, 24 }, { 345, -165, 9 }, -- the plaza, the mixing cauldron
 	{ 466, -290, 40 }, { 420, -290, 28 }, { 512, -290, 28 }, -- the house and room for its wings
 	{ 350, -275, 38 }, { 350, -309, 38 }, { 433, -200, 6 }, -- barn, Juniper
-	{ 384, -236, 9 }, { 403, -144, 9 }, { 466, -160, 13 }, -- workbench, bin, notice board
+	{ 403, -144, 9 }, { 466, -160, 13 }, -- bin, notice board
 	{ 552, -78, 11 }, { 552, -100, 11 }, { 552, -124, 11 }, -- camp
 	{ 397, -204, 5 }, { 405, -215, 5 }, { 417, -221, 5 }, { 442, -213, 3 }, -- prize stands, signpost
 }

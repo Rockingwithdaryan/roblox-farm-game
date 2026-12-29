@@ -8,6 +8,7 @@ local R = require(script.Parent and script.Parent:FindFirstChild("Ruins") and sc
 local part, model = R.part, R.model
 local WOOD, IRON, DARK, PINK, GOLD, CREAM = rgb(104, 82, 62), rgb(92, 94, 98), rgb(38, 38, 42), rgb(255, 132, 190), rgb(255, 190, 80), rgb(255, 238, 208)
 local side = A(0, 0, rad(90))
+local RUST, LAMP = rgb(122, 74, 54), rgb(214, 164, 104) -- no bright colors here: it is a camp at the end of the world
 local MID, GROUND = V(425, 2, -190), 2 -- the middle of the plaza
 
 local function light(p, color, range, bright)
@@ -39,14 +40,14 @@ local function show(p, key, cf, high, spin)
 	if spin then a:AddTag("Spin") end
 	return a
 end
--- bulbs on a sagging wire
+-- old bulbs on a sagging wire. Most of them are dead
 local function bulbs(p, a: Vector3, b: Vector3, n: number)
 	local last = a
 	for i = 1, n do
 		local u = i / n
 		local at = a:Lerp(b, u) - V(0, math.sin(u * math.pi) * 3, 0)
 		part(p, V(0.12, 0.12, (at - last).Magnitude), CFrame.lookAt((at + last) / 2, at), DARK, M.SmoothPlastic, nil, { CanCollide = false, CanQuery = false, CastShadow = false })
-		if i < n then part(p, V(0.7, 0.7, 0.7), CF(at - V(0, 0.45, 0)), i % 2 == 0 and GOLD or PINK, M.Neon, "Ball", { CanCollide = false, CanQuery = false, CastShadow = false }) end
+		if i < n then part(p, V(0.7, 0.7, 0.7), CF(at - V(0, 0.45, 0)), i % 5 == 2 and LAMP or rgb(70, 66, 62), i % 5 == 2 and M.Neon or M.Glass, "Ball", { CanCollide = false, CanQuery = false, CastShadow = false }) end
 		last = at
 	end
 end
@@ -58,17 +59,16 @@ function S.build()
 	p.Name = "Arrival"
 	local flat = { CanCollide = false, CanQuery = false, CastShadow = false }
 
-	-- the plaza: a round of old concrete with a glowing blossom in the middle
+	-- the plaza: a round of old concrete with a worn, painted blossom in the middle
 	part(p, V(0.5, 44, 44), CF(MID - V(0, 0.1, 0)) * side, rgb(94, 90, 88), M.Concrete, "Cylinder", { CastShadow = false })
 	part(p, V(0.5, 38, 38), CF(MID - V(0, 0.05, 0)) * side, rgb(74, 70, 72), M.Cobblestone, "Cylinder", { CastShadow = false })
-	part(p, V(0.5, 25, 25), CF(MID) * side, PINK, M.Neon, "Cylinder", { CastShadow = false, CanCollide = false, CanQuery = false })
+	part(p, V(0.5, 25, 25), CF(MID) * side, RUST, M.CorrodedMetal, "Cylinder", { CastShadow = false, CanCollide = false, CanQuery = false })
 	part(p, V(0.5, 24, 24), CF(MID + V(0, 0.03, 0)) * side, rgb(58, 52, 58), M.Slate, "Cylinder", { CastShadow = false })
 	for i = 0, 4 do
 		local f = CF(MID + V(0, 0.07, 0)) * A(0, rad(i * 72), 0)
-		part(p, V(0.5, 6.6, 6.6), f * CF(0, 0, -5) * side, PINK:Lerp(rgb(150, 70, 110), 0.35), M.SmoothPlastic, "Cylinder", flat)
+		part(p, V(0.5, 6.6, 6.6), f * CF(0, 0, -5) * side, rgb(112, 74, 82), M.Concrete, "Cylinder", flat)
 	end
-	part(p, V(0.5, 5, 5), CF(MID + V(0, 0.11, 0)) * side, GOLD, M.Neon, "Cylinder", flat)
-	light(part(p, V(1, 1, 1), CF(MID + V(0, 3, 0)), PINK, nil, nil, { Transparency = 1, CanCollide = false, CanQuery = false }), rgb(255, 170, 200), 34, 1.1)
+	part(p, V(0.5, 5, 5), CF(MID + V(0, 0.11, 0)) * side, rgb(128, 104, 66), M.CorrodedMetal, "Cylinder", flat)
 
 	-- the arch over the way in from the main road
 	local arch = CF(425, GROUND, -46)
@@ -76,12 +76,12 @@ function S.build()
 		part(p, V(4, 3, 4), arch * CF(x, 1.5, 0), rgb(120, 116, 110), M.Concrete)
 		part(p, V(1.6, 20, 1.6), arch * CF(x, 12, 0), WOOD, M.Wood)
 		part(p, V(2.2, 0.8, 2.2), arch * CF(x, 21.8, 0), IRON, M.CorrodedMetal)
-		light(part(p, V(1.6, 1.6, 1.6), arch * CF(x, 23, 0), GOLD, M.Neon, "Ball", { CastShadow = false }), GOLD, 26, 1.2)
+		light(part(p, V(1.6, 1.6, 1.6), arch * CF(x, 23, 0), LAMP, M.Neon, "Ball", { CastShadow = false }), LAMP, 20, 0.7)
 	end
 	part(p, V(30, 1.2, 1.2), arch * CF(0, 21, 0), WOOD, M.Wood)
 	part(p, V(30, 0.8, 0.8), arch * CF(0, 14, 0), WOOD, M.Wood)
 	local board = part(p, V(25, 6.2, 0.7), arch * CF(0, 17.5, 0.2), rgb(48, 40, 40), M.WoodPlanks)
-	for _, y in { -3.2, 3.2 } do part(p, V(25.6, 0.35, 0.9), board.CFrame * CF(0, y, 0), PINK, M.Neon, nil, { CastShadow = false }) end
+	for _, y in { -3.2, 3.2 } do part(p, V(25.6, 0.35, 0.9), board.CFrame * CF(0, y, 0), RUST, M.CorrodedMetal, nil, { CastShadow = false }) end
 	words(board, Enum.NormalId.Back, { { text = "FARM TO SURVIVE", at = UDim2.fromScale(0.04, 0.06), size = UDim2.fromScale(0.92, 0.62), color = GOLD }, { text = "Grow by day. Fight by night. Keep the tree alive.", at = UDim2.fromScale(0.06, 0.68), size = UDim2.fromScale(0.88, 0.24) } })
 	words(board, Enum.NormalId.Front, { { text = "THE LAST FARM", at = UDim2.fromScale(0.06, 0.1), size = UDim2.fromScale(0.88, 0.8), color = GOLD } })
 	-- strings of lights around the plaza
@@ -95,7 +95,7 @@ function S.build()
 	-- where to go
 	local post = CF(442, GROUND, -213)
 	part(p, V(1, 13, 1), post * CF(0, 6.5, 0), WOOD, M.Wood)
-	for i, q in { { "HOUSE  \u{2192}", rgb(74, 124, 62), 0.6 }, { "\u{2190}  WORKBENCH", rgb(58, 104, 150), -0.4 }, { "\u{2193}  TOWN", rgb(190, 110, 40), 0.8 }, { "\u{2193}  ARENA", rgb(186, 74, 124), 0 } } do
+	for i, q in { { "HOUSE  \u{2192}", rgb(78, 88, 66), 0.6 }, { "\u{2193}  TOWN", rgb(122, 88, 56), 0.8 }, { "\u{2193}  ARENA", rgb(112, 66, 56), 0 } } do
 		local b = part(p, V(9, 2.1, 0.5), post * CF(q[3], 13.4 - i * 2.4, 0.6) * A(0, 0, rad((i % 2 * 2 - 1) * 1.5)), q[2], M.WoodPlanks)
 		words(b, Enum.NormalId.Back, { { text = q[1], at = UDim2.fromScale(0.04, 0.12), size = UDim2.fromScale(0.92, 0.76) } }, 40)
 	end
@@ -114,19 +114,19 @@ function S.build()
 	end
 	words(sheet, Enum.NormalId.Front, list, 34)
 	for i, key in { "C_CARROT", "T_CARROT", "Z_WALKER", "TR_THUNDERORCHID" } do show(p, key, how * CF(10 - (i - 1) * 6.6, 9.4, -1.7), 3.5) end
-	for _, x in { -8, 8 } do light(part(p, V(1.6, 0.4, 0.8), how * CF(x, 13.6, -1.6), CREAM, M.Neon, nil, flat), CREAM, 18, 1.3) end
+	for _, x in { -8, 8 } do light(part(p, V(1.6, 0.4, 0.8), how * CF(x, 13.6, -1.6), CREAM, M.Neon, nil, flat), CREAM, 16, 0.8) end
 
 	-- things worth playing for, turning on their stands
 	for i, q in { { "W_CINDERMAW", "Cindermaw", "Found in crates", rgb(255, 176, 60), 6 }, { "TR_VOIDROSE", "Void Rose", "Mix two Essences", rgb(190, 110, 255), 6 }, { "CR_LEGENDARY", "Royal Crate", "Beat a boss", rgb(255, 204, 80), 5 } } do
 		local at = CFrame.lookAt(MID + V(({ -28, -20, -8 })[i], 0, ({ -14, -25, -31 })[i]), MID)
 		part(p, V(1.2, 7.4, 7.4), at * CF(0, 0.6, 0) * side, rgb(96, 92, 90), M.Concrete, "Cylinder")
 		part(p, V(1.6, 5.4, 5.4), at * CF(0, 1.8, 0) * side, rgb(66, 62, 64), M.Slate, "Cylinder")
-		part(p, V(0.2, 5.7, 5.7), at * CF(0, 2.6, 0) * side, q[4], M.Neon, "Cylinder", flat)
+		part(p, V(0.2, 5.7, 5.7), at * CF(0, 2.6, 0) * side, RUST, M.CorrodedMetal, "Cylinder", flat)
 		local glow = part(p, V(1, 1, 1), at * CF(0, 6, -2), q[4], nil, nil, { Transparency = 1, CanCollide = false, CanQuery = false })
-		light(glow, q[4], 18, 1.6)
+		light(glow, LAMP, 14, 0.6)
 		show(p, q[1], at * CF(0, 6.4, 0) * A(0, rad(70), 0), q[5], true)
 		local plate = part(p, V(6, 1.7, 0.3), at * CF(0, 1.5, -3.9) * A(rad(-14), 0, 0), rgb(44, 38, 40), M.Metal)
-		words(plate, Enum.NormalId.Front, { { text = q[2], at = UDim2.fromScale(0.04, 0.04), size = UDim2.fromScale(0.92, 0.56), color = q[4] }, { text = q[3], at = UDim2.fromScale(0.04, 0.58), size = UDim2.fromScale(0.92, 0.36) } }, 50)
+		words(plate, Enum.NormalId.Front, { { text = q[2], at = UDim2.fromScale(0.04, 0.04), size = UDim2.fromScale(0.92, 0.56), color = LAMP }, { text = q[3], at = UDim2.fromScale(0.04, 0.58), size = UDim2.fromScale(0.92, 0.36) } }, 50)
 	end
 
 	-- the bus that brought everyone here, beside the way in. Their camp is in Homestead

@@ -131,30 +131,6 @@ function Farm.interact(plr, name: string, seed: string?)
 	return false, left <= 1 and "Watered for today. It is ripe tomorrow morning" or "Watered for today. Water it again tomorrow"
 end
 
--- The watering can: wets every dry crop around the plot pointed at.
-function Farm.water(plr, name: string)
-	if State:GetAttribute("Phase") ~= "Day" then return false, "The soil sleeps at night" end
-	local p = type(name) == "string" and Farm.plots[name]
-	local char = plr.Character
-	if not p or not char then return false end
-	if (char:GetPivot().Position - p.part.Position).Magnitude > 30 then return false, "Too far away" end
-	local field, col, row = name:match("^(%a+)_(%d+)_(%d+)$")
-	local wet = {}
-	for c = col - C.CanReach, col + C.CanReach do
-		for r = row - C.CanReach, row + C.CanReach do
-			local q = Farm.plots[string.format("%s_%d_%d", field, c, r)]
-			if q and q.crop and q.stage < 3 and not q.wet then
-				q.wet = true
-				paint(q)
-				Data.note(plr, "water", q.crop)
-				table.insert(wet, q.part.Position)
-			end
-		end
-	end
-	if #wet == 0 then return false, p.crop and "These have had their water today" or "Nothing here needs water" end
-	return true, "water", wet
-end
-
 function Farm.tick(dt)
 	local rain = State:GetAttribute("Weather") == "Rain"
 	for _, p in Farm.plots do
@@ -385,10 +361,10 @@ local loot = {
 	{ coins = 600, items = { scrap = 14, rare_cabbage = 1 } }, { coins = 1300, items = { sunstone = 6, rare_sunflower = 1, crate_army = 1 } },
 }
 function Farm.setupChests()
-	for i, chest in workspace.Map.Chests:GetChildren() do
-		local part = chest:FindFirstChildWhichIsA("BasePart", true)
+	for _, chest in workspace.Map.Chests:GetChildren() do
+		local part = chest.base
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText, prompt.ObjectText = "Open", chest:GetAttribute("Loot") and "Survivor's Stash" or "Treasure Chest"
+		prompt.ActionText, prompt.ObjectText = "Open", chest.Name:sub(1, 4) == "Site" and "Survivor's Stash" or "Treasure Chest"
 		prompt.HoldDuration, prompt.MaxActivationDistance = 0.6, 11
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = part
@@ -398,7 +374,7 @@ function Farm.setupChests()
 			if not p then return end
 			if p.chests[key] then return Data.toast(plr, "You already emptied this chest") end
 			p.chests[key] = true
-			local l = loot[chest:GetAttribute("Loot") or (i - 1) % 6 + 1]
+			local l = loot[chest:GetAttribute("Loot")]
 			Data.coins(plr, l.coins)
 			local found, rare = {}, false
 			for id, n in l.items do
@@ -406,7 +382,7 @@ function Farm.setupChests()
 				table.insert(found, { id, n })
 				rare = rare or id:match("^rare_") ~= nil
 			end
-			Net.Push:FireClient(plr, "Stash", l.coins, found, rare)
+			Net.Push:FireClient(plr, "Stash", l.coins, found, rare, chest:GetAttribute("Look"))
 		end)
 	end
 end

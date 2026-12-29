@@ -15,7 +15,7 @@ local V2, U, px = Vector2.new, UDim2.new, UDim2.fromOffset
 local LEFT, RIGHT, CENTER = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 local WHITE = Color3.new(1, 1, 1)
 
-local TABS = { { "weapons", "Weapons", "icon_weapon" }, { "skins", "Skins", "icon_petal" }, { "turrets", "Turrets", "icon_turret" }, { "seeds", "Seeds", "icon_seeds" }, { "goods", "Goods", "icon_basket" } }
+local TABS = { { "weapons", "Weapons", "icon_weapon" }, { "skins", "Skins", "icon_petal" }, { "turrets", "Turrets", "icon_turret" }, { "seeds", "Seeds", "icon_seeds" }, { "goods", "Goods", "icon_basket" }, { "decor", "Decor", "icon_house" } }
 local SORTS = { weapons = { "Rarity", "Power", "Name" }, skins = { "Rarity", "Name" }, any = { "Best", "Amount", "Name" } }
 local EMPTY = {
 	weapons = "No weapon matches", skins = "No skin matches", turrets = "No turret matches",

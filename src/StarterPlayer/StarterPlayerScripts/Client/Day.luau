@@ -51,7 +51,20 @@ local outline = Instance.new("SelectionBox")
 outline.LineThickness, outline.SurfaceTransparency = 0.05, 0.85
 outline.Parent = workspace
 
+local drops = {} -- the water icons over thirsty crops
 local function plotAt(at: Vector2?)
+	-- pressing a water icon counts as pressing its crop
+	local p, cam = at or pointer(), workspace.CurrentCamera
+	local best, near = nil, math.huge
+	for _, d in drops do
+		if d.Enabled and d.Adornee and d.Adornee.Parent then
+			local v, seen = cam:WorldToViewportPoint(d.Adornee.Position + Vector3.new(0, 3.4, 0))
+			local r = math.max(14, cam.ViewportSize.Y / (2 * math.tan(math.rad(cam.FieldOfView / 2)) * math.max(v.Z, 1)))
+			local off = (Vector2.new(v.X, v.Y) - p).Magnitude
+			if seen and off < r and v.Z < near then best, near = d.Adornee, v.Z end
+		end
+	end
+	if best then return best end
 	local r = cast({ workspace.Farm.Plots, workspace.Terrain }, at)
 	local part = r and r.Instance
 	if part and part.Parent == workspace.Farm.Plots then return part end
@@ -79,12 +92,11 @@ local function describe(plot): string
 	local click = UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap" or "Click"
 	if not crop then
 		if plot:GetAttribute("State") == "wild" then return click .. " to dig" end
-		if Hud.can then return "Empty. Pick a seed to plant here" end
 		return click .. " to plant " .. C.Crops[Hud.seed].name:lower()
 	end
 	local name = C.Crops[crop].name
 	if plot:GetAttribute("Ripe") then return name .. " is ripe! " .. click .. " to harvest" end
-	if not plot:GetAttribute("Wet") then return name .. " is thirsty. " .. (Hud.can and "Hold to water" or "Use the watering can (Q)") end
+	if not plot:GetAttribute("Wet") then return name .. " is thirsty. " .. click .. " to water" end
 	if plot:GetAttribute("Quick") then return name .. ": ripe in about a minute" end
 	local left = plot:GetAttribute("Left") or 1
 	return name .. (left <= 1 and ": ripe tomorrow morning" or ": ripe in " .. left .. " days")
@@ -93,7 +105,6 @@ local tag = Kit.make("BillboardGui", { Size = UDim2.fromOffset(280, 30), StudsOf
 local tagText = Kit.make("TextLabel", { Size = UDim2.fromScale(1, 1), Font = Kit.head, TextSize = 17, Outline = 2, Parent = tag })
 
 -- drops float over thirsty crops nearby
-local drops = {}
 local function thirst()
 	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 	local n = 0
@@ -114,61 +125,35 @@ local function thirst()
 	for i = n + 1, #drops do drops[i].Enabled = false end
 end
 
--- the can itself, in the right hand
-local can
-local function holdCan()
-	local char = Kit.player.Character
-	local hand = char and (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"))
-	local want = Hud.can and hand and not Kit.armed() and not Kit.hub() and not placing
-	if can and (not want or can.Parent ~= char) then can:Destroy() can = nil end
-	if not want or can then return end
-	can = Instance.new("Model")
-	can.Name = "WateringCan"
-	local tin, dark = Color3.fromRGB(104, 142, 150), Color3.fromRGB(74, 98, 104)
-	local at = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - 0.85, -0.25)
-	local function piece(size, cf, color, shape)
-		local p = Instance.new("Part")
-		p.Size, p.CFrame, p.Color, p.Material = size, at * cf, color, Enum.Material.Metal
-		p.Shape = shape or Enum.PartType.Block
-		p.CanCollide, p.CanQuery, p.CanTouch, p.Massless, p.CastShadow = false, false, false, true, false
-		local w = Instance.new("WeldConstraint")
-		w.Part0, w.Part1, w.Parent = hand, p, p
-		p.Parent = can
-		return p
-	end
-	local up = CFrame.Angles(0, 0, math.rad(90))
-	piece(Vector3.new(1.3, 1.25, 1.25), up, tin, Enum.PartType.Cylinder)
-	piece(Vector3.new(0.16, 1.35, 1.35), CFrame.new(0, 0.62, 0) * up, dark, Enum.PartType.Cylinder)
-	piece(Vector3.new(0.16, 1.35, 1.35), CFrame.new(0, -0.6, 0) * up, dark, Enum.PartType.Cylinder)
-	piece(Vector3.new(0.2, 0.2, 1.7), CFrame.new(0, 0.2, -1.1) * CFrame.Angles(math.rad(38), 0, 0), dark)
-	piece(Vector3.new(0.18, 0.62, 0.62), CFrame.new(0, 0.78, -1.8) * CFrame.Angles(math.rad(38), 0, 0) * CFrame.Angles(0, math.rad(90), 0), tin, Enum.PartType.Cylinder)
-	piece(Vector3.new(0.14, 0.14, 1.3), CFrame.new(0, 1.05, 0.05), dark)
-	piece(Vector3.new(0.14, 0.5, 0.14), CFrame.new(0, 0.84, -0.55), dark)
-	piece(Vector3.new(0.14, 0.5, 0.14), CFrame.new(0, 0.84, 0.65), dark)
-	can.Parent = char
-end
-
+local asked = {} -- when each plot was last watered from here, so one press never counts twice
+local function thirstyPlot(plot): boolean return plot:GetAttribute("Crop") ~= nil and not plot:GetAttribute("Wet") and not plot:GetAttribute("Ripe") end
 local function work(plot, sweeping: boolean?)
-	if busy or not plot then return end
+	if not plot then return end
 	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	if (root.Position - plot.Position).Magnitude > 25 then return Hud.toast("Walk a little closer") end
+	if thirstyPlot(plot) then
+		-- one press waters a crop for the day. It doesn't wait for the server, so a sweep over a row misses none
+		if os.clock() - (asked[plot] or -9) < 1 then return end
+		asked[plot], lastPlot = os.clock(), plot
+		gesture.t, gesture.kind = os.clock(), "water"
+		effects.water(plot.Position + Vector3.new(0, 0.5, 0))
+		local ok, what = Kit.call("plot", plot.Name, Hud.seed)
+		if ok then Hud.did(what) elseif what then Hud.toast(what) end
+		return
+	end
+	-- the answer to a press on a dry crop is still on its way
+	if os.clock() - (asked[plot] or -9) < 0.6 then return end
+	if busy then return end
 	busy = true
 	lastPlot = plot
-	local ok, what, wet
-	if Hud.can and not plot:GetAttribute("Ripe") then
-		if sweeping and plot:GetAttribute("Wet") then busy = false return end
-		ok, what, wet = Kit.call("water", plot.Name)
-		if sweeping and not ok then what = nil end
-	else
-		ok, what = Kit.call("plot", plot.Name, Hud.seed)
-	end
+	local ok, what = Kit.call("plot", plot.Name, Hud.seed)
 	busy = false
 	if ok then
 		gesture.t, gesture.kind = os.clock(), what
 		Hud.did(what)
-		for _, at in wet or { plot.Position } do effects[what](at + Vector3.new(0, 0.5, 0)) end
-	elseif what then
+		effects[what](plot.Position + Vector3.new(0, 0.5, 0))
+	elseif what and not sweeping then
 		Hud.toast(what)
 	end
 end
@@ -362,13 +347,8 @@ function Day.start()
 	actions.Rotate.Pressed:Connect(function() if Kit.armed() then return end yaw += math.rad(45) end)
 	-- the first press lifts it off the chosen spot, the second puts it away
 	actions.Cancel.Pressed:Connect(function() if placing and placing.spot and not touch() then placing.spot = nil else Day.stop() end end)
-	actions.Can.Pressed:Connect(function()
-		if Kit.armed() or Kit.hub() or Kit.gui:GetAttribute("Building") then return end
-		Day.stop()
-		Hud.takeCan()
-	end)
-	task.spawn(function() while true do thirst() holdCan() task.wait(0.25) end end)
-	-- a finger dragged over the field waters as it goes, and the view holds still while it does
+	task.spawn(function() while true do thirst() task.wait(0.2) end end)
+	-- a finger that starts on a thirsty crop and is dragged waters as it goes, and the view holds still while it does
 	local sweep, held, grip
 	local function inset() return game:GetService("GuiService"):GetGuiInset() end
 	UIS.TouchStarted:Connect(function(input, used)
@@ -387,8 +367,10 @@ function Day.start()
 			end
 			return
 		end
-		if used or not Hud.can or Kit.armed() or placing then return end
-		if plotAt(Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset()) then
+		if used or Kit.armed() or placing then return end
+		local plot = plotAt(Vector2.new(input.Position.X, input.Position.Y) + inset())
+		local me = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+		if plot and me and thirstyPlot(plot) and (me.Position - plot.Position).Magnitude < 25 then
 			local cam = workspace.CurrentCamera
 			sweep, held = input, cam.CFrame - cam.Focus.Position
 		end
@@ -402,9 +384,9 @@ function Day.start()
 			if placing then choose(Vector2.new(input.Position.X, input.Position.Y) + inset() + grip) end
 			return
 		end
-		if used or not Hud.can or Kit.armed() or placing then return end
-		local plot = plotAt(Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset())
-		if plot and plot ~= lastPlot and not plot:GetAttribute("Ripe") then task.spawn(work, plot, true) end
+		if used or input ~= sweep or Kit.armed() or placing then return end
+		local plot = plotAt(Vector2.new(input.Position.X, input.Position.Y) + inset())
+		if plot and plot ~= lastPlot and thirstyPlot(plot) then task.spawn(work, plot, true) end
 	end)
 	UIS.TouchTapInWorld:Connect(function(pos, used)
 		if used or Kit.armed() then return end

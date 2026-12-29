@@ -177,7 +177,6 @@ end)
 -- Requests from clients ------------------------------------------------------
 local calls = Town.calls
 function calls.plot(plr, name, seed) return Farm.interact(plr, name, seed) end
-function calls.water(plr, name) return Farm.water(plr, name) end
 function calls.sleep(plr)
 	-- only from the bedside
 	local char = plr.Character

@@ -38,7 +38,7 @@ Written by Claude on 2026-12-28. Read `AGENTS.md` first: it explains the whole g
 3. `BuildMap` and `Ruins.build()` since they were made to use `Settlement`. Save a copy first.
 4. Late nights and bosses with this version, more than one player, real phones and gamepads, saved progress and purchases (both need a published game), the end of the tutorial, and how the Whiteout's shake looks.
 
-Optional: the five `CC_` field caches in `Assets` are meant as looks for the chests in the ruins (`Farm.setupChests`). They are not used yet.
+Optional: the five `CC_` field caches in `Assets` are the chests in the ruins since 2026-12-28 (`Shared.Caches`). Still needed: `CC_SWITCHYARD` and the six opening sounds, imported into Roblox.
 
 The owner took the Forge GUI models out again (see `AGENTS.md`). Use new models only after the owner has approved them.
 

@@ -91,10 +91,11 @@ function push.LastWarn()
 end
 push.AskSleep = Menus.sleep
 -- a stash or a treasure chest. items: { { name, icon, count } }
-function push.Stash(n, items, rare)
+function push.Stash(n, items, rare, look)
 	local parts = { n .. " coins" }
 	for _, q in items do table.insert(parts, q[2] .. " " .. C.itemName(q[1])) end
-	Hud.got({ head = "Stash opened!", icon = "icon_gift", name = "You found", text = table.concat(parts, ", ") .. (rare and ". Essences go in the cauldron on your farm." or "."), color = col.good })
+	task.wait(1) -- the lid comes up first
+	Hud.got({ head = "Stash opened!", icon = "CC_" .. look, name = "You found", text = table.concat(parts, ", ") .. (rare and ". Essences go in the cauldron on your farm." or "."), color = col.good })
 end
 function push.Homeward()
 	Hud.fade(2.8)
@@ -188,6 +189,7 @@ Rewards.start()
 Rewards.refresh()
 Barrier.start()
 require(Client:WaitForChild("Spots")).start()
+require(Client:WaitForChild("Caches")).start()
 local function hello() task.spawn(function() while not Kit.call("hello") do task.wait(0.5) end end) end
 hello()
 Lobby.arrive()

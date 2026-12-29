@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-28 (Claude)
 
-The place saved on Roblox is version 134 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 138 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -100,6 +100,15 @@ On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old m
 
 `ServerStorage.Tools.Outskirts` builds eight more, all with buildings to walk into: Maple Court, Sundown Motel, SaveMore, Crane Heights, the Marigold (a cargo ship), Checkpoint Nine, Vale Elementary and Orchard Station. `Sites.build()` runs it. To add a place: a function in `Outskirts` or `Sites`, a row in `Places.Points`, a row in `loot` in `Server.Farm` (its number is the chest's `Loot`), and a note in `Shared.Quests`. The tutorial says how many places there are (`Client.Intro`).
 
+## Chests in the ruins (2026-12-28)
+
+- All 32 are the Field Caches models, `CC_` in `Assets` (`CC_ORCHARD`, `CC_LASTSTOP`, `CC_HALDEN`, `CC_NORTHLINE`, `CC_FOUNDERS`). `Shared.Caches` says which chest gets which look, holds the lid and latch timing, and `Caches.make` builds one. `Client.Caches` opens them on each player's own screen, with the dust and the sound.
+- Missing: `CC_SWITCHYARD` was never imported, so its three chests (SiteRadio, SiteCity, SiteWestTower) use the Halden look. The six WAV files are not uploaded, so built-in sounds stand in. Put the sound ids in `Caches.Sounds`.
+- Several chests were moved by hand so the lid has room (SiteCrash, SiteSuburb, SiteWestClinic, SiteFuel, SiteRadio, Chest4). Running `Sites`, `Outskirts` or `BuildMap` puts them back in the old spots.
+- Letters lean on a small box beside the chest (`letterStand` in `Server.Rewards`).
+- There is no turret workbench. Players press B. The arrival plaza has muted colors and mostly dead bulbs, on the owner's wish.
+- Pistols are held at the grip (`buildView` in `Client.Night`). Very light skin is drawn a little darker on the first person arms (`soft`), because it glowed at night.
+
 ## The town, and the owner's building models
 
 - `ServerStorage.Tools.Settlement` gives Mossbrook, Reedwater and the farm buildings their look: brick and concrete shops with things on the roof, homes, the rain tower square, paving, and the container gate. `Settlement.build()` redoes all of it, including `Farm.House` and `ServerStorage.HouseLevels`. `BuildMap` runs it last, and `Ruins.build()` takes the paving from it. Those two have not been run since that was added.
@@ -129,8 +138,8 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 
 - Night starts at `C.DuskHour` (9 PM), with warnings at `C.WarnHour` and `C.LastWarnHour`. Sleeping asks first, and is off during the tutorial.
 - Crops grow overnight: `days` in `C.Crops` is how many watered nights each needs. While a player is learning on day 1 they ripen in about a minute.
-- The watering can is the first slot of the hotbar (Q, or R1). Hold the mouse and sweep: it waters 3 by 3. The server side is `calls.water`.
-- Decorations have their own page (H), not the inventory.
+- There is no watering can (removed on the owner's wish). A blue drop shows over a thirsty crop: one press on the drop or the crop waters it for the day, and holding and sweeping does a row (`thirstyPlot` and `plotAt` in `Client.Day`).
+- Decorations are the "Decor" tab of the inventory. There is no Decorate button or H key.
 - `Client.Spots` puts the floating labels over places, gates and power-ups. The map streams, so it must never wait for a part.
 - `Hud.got` is the big card for new things (crates, stashes, Essences, weapons, quests). `Hud.nextWave` lists the coming zombies, `Hud.treeAlarm` warns of attacks on the tree, `Hud.chores` is the to-do list inside a ruined place.
 - `ServerStorage.Tools.Guideposts` builds the town, selling and farmland signs. Run it again after `BuildMap`, `Homestead` or `Settlement`.
@@ -183,7 +192,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 
 ## The farm and the arena
 
-- Two areas. The **arena** is the ring around the Heart Tree (`C.inArena`), with the four gates, the planter, the ammo and the mystery box. The **farm** (`C.Yard`, `C.inYard`) lies northeast of it, through the arch: fields, house, shed, workbench, cauldron and spawn plaza. `ServerStorage.Tools.Homestead` builds the farm.
+- Two areas. The **arena** is the ring around the Heart Tree (`C.inArena`), with the four gates, the planter, the ammo and the mystery box. The **farm** (`C.Yard`, `C.inYard`) lies northeast of it, through the arch: fields, house, shed, cauldron and spawn plaza. `ServerStorage.Tools.Homestead` builds the farm.
 - `Server.Main` moves everyone: to the arena at nightfall (`gather(false)`), back to the farm at dawn (`gather(true)`). Players can walk between them all day.
 - Turrets can only stand in the arena (`C.canPlace`), decorations only on the farm (`C.canPlaceYard`).
 - There is no altar. Crops and the Sunburst are given at the tree's planter (`Farm.Spots.Tree` to `Tree4`).
@@ -269,6 +278,7 @@ Put a Model in `ReplicatedStorage.Assets` with the right name and the game uses 
 | `AC_`, `LS_`, `WR_`, `RD_`, `PR_` | Ashfall towers, fuel stop, wrecks, road and paving tiles, wasteland props | one part named `Look`; run `Ruins.build()` to see changes |
 | `MT_` | Ashfall storefronts for the six Mossbrook buildings | one part named `Look`, with an open doorway; `Builder.front` fits it |
 | `CR_` | Loot crates: COMMON, UNCOMMON, RARE, EPIC, LEGENDARY (and KEY, not used yet) | child model `lid` with its pivot on the hinge; glowing parts have `glow` in their name |
+| `CC_` | Chests in the ruins | `base`, and a model `lid` holding `lid` and `latch` |
 | `N_`, `P_`, `HT_` | Nature, props, Heart Tree pieces | none; run `BuildMap` to see changes |
 
 A brand new turret, weapon or decoration also needs an entry in `Config`.

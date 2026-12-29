@@ -134,18 +134,16 @@ local function slot(parent, x: number, size: number, i: number | string, key: st
 	local b = make("TextButton", { Position = px(x, 0), Size = px(size, size), BackgroundTransparency = 1, AutoButtonColor = false, Parent = parent })
 	local off = Kit.picture("slot", { Size = UDim2.fromScale(1, 1), Parent = b }, 0.42)
 	local on = Kit.picture("slotOn", { Size = UDim2.fromScale(1, 1), Visible = false, Parent = b }, 0.42)
-	if key == "can" then Kit.picture("icon_watering_can", { Size = U(1, -8, 1, -8), Position = px(4, 4), ZIndex = 2, Parent = b })
-	else Kit.icon(key, { Size = U(1, -10, 1, -12), Position = px(5, 5), ZIndex = 2, Parent = b }) end
+	Kit.icon(key, { Size = U(1, -10, 1, -12), Position = px(5, 5), ZIndex = 2, Parent = b })
 	local n = make("TextLabel", { AnchorPoint = V2(1, 1), Position = U(1, -3, 1, 1), Size = px(size, 16), Font = Kit.head, TextSize = 13, TextXAlignment = RIGHT, Outline = 1.5, ZIndex = 3, Parent = b })
 	make("TextLabel", { Position = px(5, 1), Size = px(12, 14), Font = Kit.head, TextSize = 11, TextColor3 = col.dim, Outline = 1.5, Text = tostring(i), ZIndex = 3, Parent = b })
 	b.Activated:Connect(fn)
 	return { button = b, count = n, off = off, on = on }
 end
 local function mark(s, on: boolean) s.off.Visible, s.on.Visible = not on, on end
-local seeds = group({ AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -14), Size = px(#C.CropOrder * 54 + 62, 50) }, 1.4)
+local seeds = group({ AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -14), Size = px(#C.CropOrder * 54 - 4, 50) }, 1.4)
 local slots = {}
-local canSlot = slot(seeds, 0, 50, "Q", "can", function() Hud.takeCan() end)
-for i, id in C.CropOrder do slots[id] = slot(seeds, 66 + (i - 1) * 54, 50, i, "S_" .. id:upper(), function() Hud.pick(id) end) end
+for i, id in C.CropOrder do slots[id] = slot(seeds, (i - 1) * 54, 50, i, "S_" .. id:upper(), function() Hud.pick(id) end) end
 local seedName = make("TextLabel", { AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 0, -4), Size = px(300, 18), Font = Kit.head, TextSize = 15, Outline = 2, Parent = seeds })
 
 local arms = group({ AnchorPoint = V2(0, 1), Position = U(0, 14, 1, -52), Size = px(400, 60), Visible = false })
@@ -358,16 +356,7 @@ function Hud.hurt()
 	Kit.tween(vignette, 0.5, { BackgroundTransparency = 1 })
 end
 
--- The watering can is a tool of its own, first in the bar. Picking a seed puts it away.
-Hud.can = false
-function Hud.takeCan(on: boolean?)
-	Hud.can = if on == nil then not Hud.can else on
-	Kit.sound("click")
-	Hud.refresh()
-	if Hud.can then Hud.did("can") end
-end
 function Hud.pick(id: string)
-	Hud.can = false
 	Hud.seed = id
 	Kit.sound("click")
 	Hud.refresh()
@@ -393,10 +382,9 @@ function Hud.refresh()
 		local s, n = slots[id], Kit.count("seed_" .. id)
 		s.count.Text = tostring(n)
 		s.count.TextColor3 = n > 0 and col.text or col.bad
-		mark(s, not Hud.can and Hud.seed == id)
+		mark(s, Hud.seed == id)
 	end
-	mark(canSlot, Hud.can)
-	seedName.Text = Hud.can and (touch() and "Watering Can: hold and drag over crops" or "Watering Can: hold the mouse over crops") or C.Crops[Hud.seed].name .. " Seeds"
+	seedName.Text = C.Crops[Hud.seed].name .. " Seeds"
 	drawArms()
 	Hud.goals()
 end
@@ -426,7 +414,7 @@ local function goals()
 	elseif State:GetAttribute("Day") <= 2 then
 		if not s.till then text = touch() and "Tap soil in the field to till it" or "Click the soil in the field to till it"
 		elseif not s.plant then text = touch() and "Pick a seed below, then tap tilled soil" or "Click tilled soil to plant a seed. Keys 1 to 8 pick the seed"
-		elseif not s.water then text = touch() and "Tap the watering can below, then drag over your crops. Watered crops grow overnight" or "Press Q for the watering can, then hold the mouse over your crops. Watered crops grow overnight"
+		elseif not s.water then text = touch() and "Tap the blue drop over a crop to water it. Watered crops grow overnight" or "Click the blue drop over a crop to water it. Watered crops grow overnight"
 		elseif State:GetAttribute("Turrets") == 0 then text = touch() and "Tap Build, pick the Carrot Turret and place it in the arena near a gate" or "Press B to build. Pick the Carrot Turret and place it in the arena near a gate"
 		elseif not s.harvest then text = "Harvest ripe crops, then sell them at the bin by the field or keep them for turrets"
 		elseif hour < 18 then text = "There is daylight left. Explore the ruins for treasure and scrap, or visit the shops in Mossbrook"
@@ -531,7 +519,7 @@ local function chores(p)
 	if p then
 		list = { p.name }
 		if p.chest then table.insert(list, { "Find and open the survivor's stash", prof.chests[p.chest] == true }) end
-		if Notes[p.id] then table.insert(list, { "Find the letter. It sparkles", prof.notes ~= nil and prof.notes[p.id] ~= nil }) end
+		if Notes[p.id] then table.insert(list, { "Read the letter beside the stash", prof.notes ~= nil and prof.notes[p.id] ~= nil }) end
 		if p.danger then table.insert(list, { "Defeat the zombies here", Hud.clear[p.name] == true }) end
 		if #list < 2 then list = nil end
 	end

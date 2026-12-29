@@ -551,27 +551,13 @@ local function shop(id: string)
 	end)
 end
 
--- Decorations have a page of their own (H), apart from the inventory.
-function Menus.decor()
-	show("decor", "Decorations", "Furniture for your house and pieces for the farm. Place one, then " .. Kit.say("click") .. " where it goes.", function()
-		local any = false
-		for _, id in C.DecorOrder do
-			local d, have = C.Decor[id], Kit.count("decor_" .. id)
-			if have > 0 then
-				any = true
-				row("D_" .. id:upper(), d.name .. "  x" .. have, d.wall and "Hangs on a wall in your house" or d.indoor and "Furniture for your house" or "For the farm or your house", { { text = "Place", w = 110, fn = function() Menus.close() Day.place("decor", id) end } })
-			end
-		end
-		if not any then row("icon_house", "Nothing to place yet", "Wren in Mossbrook sells furniture and decorations.", {}) end
-	end)
-end
 -- Sleeping skips the day, so the bed asks first.
 function Menus.sleep(hours: number, coins: number, percent: number, dry: number)
 	local dusk = C.clock(C.DuskHour)
 	show("sleep", "Sleep?", "This skips the whole day! You wake up in the arena at " .. dusk .. " to fight.", function()
 		row("icon_bed", "Sleep until " .. dusk, string.format("Skips %d hours. Bonus: +%d coins and +%d%% weapon damage tonight", hours, coins, percent), { { text = "Sleep", w = 130, color = col.berry, fn = function() Menus.close() Kit.call("sleep") end } })
 		row("icon_run", "Stay up", "Use the daylight to farm, explore and build turrets", { { text = "Stay up", w = 130, fn = function() Menus.close() end } })
-		if dry > 0 then row("icon_watering_can", dry .. (dry == 1 and " crop is" or " crops are") .. " still thirsty", "Crops only grow overnight if you water them first", {}) end
+		if dry > 0 then row("icon_water", dry .. (dry == 1 and " crop is" or " crops are") .. " still thirsty", "Crops only grow overnight if you water them first", {}) end
 	end)
 end
 
@@ -699,7 +685,6 @@ function Menus.start()
 	local bagKey
 	local bag = corner("Inventory", "I", "Up", "icon_bag", function() Menus.bag() end)
 	local build = corner("Build", "B", "Left", "icon_turret", function() Menus.toggleBuild() end)
-	local decor = corner("Decorate", "H", "", "icon_house", function() Menus.decor() end)
 	local map = corner("Map", "M", "", "icon_map", function() Menus.map() end)
 	-- One press of I can arrive here two or three times (the action below, the input action, the plain key), and which ones do differs between computers.
 	-- So every way in is listened to and only the first one counts. Without this the inventory opened and closed again at once.
@@ -723,20 +708,16 @@ function Menus.start()
 	local extra = {}
 	for i, q in Menus.extra or {} do extra[i] = corner(q[1], q[2], "", q[5], q[4]) end
 	Menus.side = side
-	Kit.Inputs.Common.Decor.Pressed:Connect(function()
-		if Kit.hub() or Kit.night() then return end
-		if current == "decor" then Menus.close() else Menus.decor() end
-	end)
 	Kit.Inputs.Common.Bag.Pressed:Connect(function() bagKey() end)
 	local function phase()
 		-- the depot has the shop, the farm has the bag and weapons
 		local hub, free = Kit.hub(), not Kit.armed()
 		bag.Visible, weapon.Visible = free, free and not hub
-		build.Visible, map.Visible, decor.Visible = free and not hub, free and not hub, free and not hub
+		build.Visible, map.Visible = free and not hub, free and not hub
 		for _, b in extra do b.Visible = free and (hub or b.Name ~= "Shop") end
 		local up, over = 0, 0
 		local most = UIS.PreferredInput == Enum.PreferredInput.Touch and 4 or 99 -- two columns on a phone
-		for _, b in { bag, build, decor, map, weapon, table.unpack(extra) } do
+		for _, b in { bag, build, map, weapon, table.unpack(extra) } do
 			if b.Visible then
 				b.Position = UDim2.new(1, over, 1, -up)
 				up += 56
@@ -744,7 +725,7 @@ function Menus.start()
 			end
 		end
 		if UIS.PreferredInput == Enum.PreferredInput.Touch and (Kit.gui:GetAttribute("Building") or Kit.gui:GetAttribute("Placing")) then
-			for _, b in { bag, build, decor, map, weapon, table.unpack(extra) } do b.Visible = false end -- the build panel and its buttons need the room
+			for _, b in { bag, build, map, weapon, table.unpack(extra) } do b.Visible = false end -- the build panel and its buttons need the room
 		end
 		if Kit.armed() or Kit.night() then Menus.close() endTalk() wheel.Visible = false end
 	end

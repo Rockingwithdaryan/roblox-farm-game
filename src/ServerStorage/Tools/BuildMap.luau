@@ -238,7 +238,6 @@ return function()
 	local function spot(n, x, z, reach, y) part(spots, n, V(1, 1, 1), CF(x, y or 5, z), nil, nil, nil, ghost):SetAttribute("Reach", reach) end
 	-- the farm: these stand in the yard, everything after them in the arena
 	put(farm, "P_BIN", 403, -144, facing(403, -144, 425, -186), 1.5, true, 0, 2) spot("Bin", 403, -144, 15)
-	put(farm, "P_WORKBENCH", 384, -236, facing(384, -236, 425, -186), 1.5, true, 0, 2) spot("Bench", 384, -236, 15)
 	spot("Crate", -80, -80, 12) -- Server.Box builds the mystery box here
 	put(farm, "P_AMMO", -80, 80, 0, 1.3, true, 0, 2) spot("Ammo", -80, 80, 12)
 	-- inside the shed: the workshop bench
@@ -267,11 +266,11 @@ return function()
 		part(mo, "Pot", V(4.6, 7.4, 7.4), cf * CF(0, 4.4, 0) * flat, iron, M.Metal, "Cylinder")
 		part(mo, "Belly", V(2.6, 8.2, 8.2), cf * CF(0, 4.2, 0) * flat, iron, M.Metal, "Cylinder")
 		part(mo, "Lip", V(0.7, 8.4, 8.4), cf * CF(0, 6.8, 0) * flat, rgb(214, 166, 72), M.Metal, "Cylinder")
-		local brew = part(mo, "Brew", V(0.3, 6.9, 6.9), cf * CF(0, 7.1, 0) * flat, rgb(190, 110, 255), M.Neon, "Cylinder", noHit)
-		B.light(brew, rgb(200, 130, 255), 26, 2)
+		local brew = part(mo, "Brew", V(0.3, 6.9, 6.9), cf * CF(0, 7.1, 0) * flat, rgb(150, 84, 56), M.Slate, "Cylinder", noHit)
+		B.light(brew, rgb(224, 140, 90), 16, 0.7)
 		local pe = Instance.new("ParticleEmitter")
-		pe.Texture, pe.LightEmission, pe.Rate = "rbxasset://textures/particles/sparkles_main.dds", 0.8, 14
-		pe.Color, pe.Size = ColorSequence.new(rgb(220, 150, 255), rgb(255, 190, 224)), NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
+		pe.Texture, pe.LightEmission, pe.Rate = "rbxasset://textures/particles/sparkles_main.dds", 0.4, 5
+		pe.Color, pe.Size = ColorSequence.new(rgb(226, 160, 110), rgb(150, 110, 90)), NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
 		pe.Lifetime, pe.Speed, pe.SpreadAngle, pe.EmissionDirection, pe.Parent = NumberRange.new(1, 2), NumberRange.new(3, 6), Vector2.new(20, 20), Enum.NormalId.Right, brew
 		for _, x in { -7, 7 } do
 			part(mo, "Post", V(1.5, 14, 1.5), cf * CF(x, 7, 2.5), rgb(98, 64, 42), M.Wood)
@@ -281,7 +280,7 @@ return function()
 		for i, t in C.Tiers do
 			local x = (i - 3) * 2.7
 			part(mo, "Cord", V(0.15, 1.6, 0.15), cf * CF(x, 13, 2.5), rgb(70, 42, 28), M.Fabric, nil, noHit)
-			part(mo, "Gem", V(1.5, 1.5, 1.5), cf * CF(x, 11.6, 2.5) * CFrame.Angles(rad(45), 0, rad(35)), t.color, M.Neon, nil, noHit)
+			part(mo, "Gem", V(1.5, 1.5, 1.5), cf * CF(x, 11.6, 2.5) * CFrame.Angles(rad(45), 0, rad(35)), t.color:Lerp(rgb(70, 64, 60), 0.65), M.Slate, nil, noHit)
 		end
 		mo.Parent = farm
 		spot("Mixer", mx, mz, 15, 9)
@@ -489,8 +488,9 @@ return function()
 	local ch = folder(map, "Chests")
 	for i, p in { { -1270, 40 }, { 0, -1400 }, { 0, 1345, 6 }, { 438, -748, 17 }, { 553, 960, 3 }, { -1250, -1200 }, { -1400, 1300 }, { 1400, -1000 }, { 1300, 1150 }, { -850, 815 }, { P.Town.X + 335, 60 }, { -600, -520 } } do
 		local c = put(ch, "P_CHEST", p[1], p[2], facing(p[1], p[2], 0, 0), 1.4, true, 0.2, p[3])
-		c.Name = "Chest" .. i
-		B.light(c:FindFirstChildWhichIsA("BasePart", true), rgb(255, 210, 110), 22, 1.6)
+		local box, size = c:GetBoundingBox()
+		require(RS.Shared.Caches:Clone()).make("Chest" .. i, CFrame.lookAlong(box.Position - V(0, size.Y / 2, 0), c:GetPivot().LookVector * V(1, 0, 1)), (i - 1) % 6 + 1, ch)
+		c:Destroy() -- the first chest model is only used to find the ground
 	end
 
 	-- a small copy of the tree for menus
