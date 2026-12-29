@@ -21,6 +21,7 @@ S.Tables = {
 	lab = { { 78, "coins", 14, 30 }, { 8, "rare_carrot", 1, 1 }, { 6, "rare_lettuce", 1, 1 }, { 4, "rare_cabbage", 1, 1 }, { 4, "rare_tomato", 1, 1 } },
 	-- behind the puzzles
 	garage = { { 70, "scrap", 7, 11 }, { 30, "coins", 40, 70 } },
+	armory = { { 50, "ammo" }, { 26, "scrap", 8, 12 }, { 22, "coins", 50, 90 }, { 2, "crate_rusty", 1, 1 } },
 	pharmacy = { { 40, "bandage" }, { 30, "moonpetal", 1, 2 }, { 30, "coins", 30, 60 } },
 	vault = { { 60, "coins", 70, 120 }, { 22, "scrap", 8, 12 }, { 8, "rare_tomato", 1, 1 }, { 5, "rare_corn", 1, 1 }, { 5, "crate_rusty", 1, 1 } },
 }
@@ -50,6 +51,7 @@ S.Kinds = {
 	lab = { name = "Sample Case", verb = "Open", time = 1.2, days = 3, loot = "lab", sound = "click" },
 	garagechest = { name = "Mechanic's Locker", verb = "Open", time = 1.5, days = 4, loot = "garage", rolls = 2, sound = "thud", secure = true },
 	pharmacy = { name = "Medicine Vault", verb = "Open", time = 1.5, days = 4, loot = "pharmacy", rolls = 2, sound = "thud", secure = true },
+	armory = { name = "Weapons Locker", verb = "Open", time = 1.5, days = 4, loot = "armory", rolls = 2, sound = "thud", secure = true },
 	safe = { name = "Office Safe", verb = "Crack", time = 2, days = 5, loot = "vault", rolls = 2, sound = "coin", secure = true },
 }
 
@@ -60,9 +62,15 @@ S.Glint = 110 -- how far away the glint can be seen
 
 -- One small puzzle for each place. A solved one stays solved on that farm.
 S.Puzzles = {
-	fuel = { name = "Workshop", scrap = 10, solved = "The generator coughs and starts. The workshop door is open!" },
-	hospital = { name = "Cold Store", solved = "The power is back. The cold store is open!" },
-	city = { name = "Records Room", solved = "The key card fits. The records room is open!" },
+	-- how: repair (scrap for the generator), switches (the order is on the clue) or key (in one of three desks)
+	fuel = { name = "Workshop", how = "repair", scrap = 10, solved = "The generator coughs and starts. The workshop door is open!" },
+	hospital = { name = "Cold Store", how = "switches", clue = "RESTART THE COLD STORE", where = "A chart in one of the tents may show the order", solved = "The power is back. The cold store is open!" },
+	city = { name = "Records Room", how = "key", desk = "Guard's Desk", look = "Look for a key card", use = "Use the key card", none = "No key card here. Try the guard's desk on another floor",
+		found = "Key card found! It opens the records room on the 6th floor of Skyline Tower", locked = "Locked. The guards kept the card in a desk on floor 2, 3 or 4", solved = "The key card fits. The records room is open!" },
+	camp = { name = "Armory", how = "switches", clue = "ARMORY POWER", where = "The duty board in the camp may show the order", solved = "The lock drops. The armory is open!" },
+	ship = { name = "Harbor Store", how = "repair", scrap = 14, solved = "The harbor generator starts. The store is open!" },
+	school = { name = "Science Store", how = "key", desk = "Teacher's Desk", look = "Look for the key", use = "Use the key", none = "No key here. Try another teacher's desk",
+		found = "Key found! It opens the science store outside the school", locked = "Locked. One of the teachers kept the key in a desk", solved = "The key fits. The science store is open!" },
 }
 -- what each table is mostly good for, in a word, for the map
 S.Goods = { tools = "scrap", industrial = "scrap", register = "coins", office = "coins", kitchen = "food", farming = "seeds", medical = "bandages", army = "ammo", lab = "Essence", home = "household things", box = "supplies", pack = "supplies" }

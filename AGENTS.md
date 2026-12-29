@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-29 (Claude)
 
-The place saved on Roblox is version 149 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 152 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -118,8 +118,9 @@ On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old m
 ## Searching (phase 2 of the owner's design guide, 2026-12-29)
 
 - `Shared.Scav` holds every kind of thing to search, its loot, time and how many mornings until it refills. `Server.Scavenge` rolls and pays, `Client.Scavenge` draws the sparkle, the shake and the open lid. Loot is personal and saved (`profile.hunt`). Puzzles belong to the farm (`world.solved`).
-- `ServerStorage.Tools.Scavenge` places everything into `Map.Scav`. `build()` replaces only that folder. **Run it again after `Sites`, `Outskirts` or `BuildMap`.** To fill another place, add a function with `put(...)` lines and call it in `T.build`. `room(...)` makes a locked room, and things put after it can't be searched until its puzzle is solved.
-- Done so far: Last Stop Fuel (repair the generator), Mercy Field Hospital (three switches in the order on the chart), Ashfall City (find the key card, Records Room), and junk, scrap, crates and berry bushes in the open world.
+- `ServerStorage.Tools.Scavenge` places everything into `Map.Scav`. `build()` replaces only that folder. **Run it again after `Sites`, `Outskirts` or `BuildMap`.** To change what a place holds, edit its row in `FILL`. `room(...)` makes a locked room, and things put after it can't be searched until its puzzle is solved.
+- All 18 ruined places have things to search. Last Stop Fuel, Mercy Field Hospital and Ashfall City were placed by hand; for the other 15 the tool finds the spots itself (`FILL` lists what goes where, `find` needs a wall behind, room in front, a walkable path from outside, and distance from wrecks and chests). Six have a locked room, set in `S.Puzzles` by `how`: repair (fuel, ship), switches (hospital, camp) or key (city, school).
+- All places together pay about 520 coins a day, so farming (900 to 1,300 from one field) stays ahead.
 - A model named `SC_<KIND>` in `Assets` replaces the stand-in of that kind on the next `build()`. The list is in `CODEX-GUIDE.md`.
 - There is no healing item, so medical cabinets give Bandages: full health and 20 more until morning.
 - `Server.Ledger` also counts searches, puzzles, time in each place and daytime knockouts.

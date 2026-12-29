@@ -96,72 +96,72 @@ local function solve(id: string, plr)
 	end
 end
 local start = {}
-function start.fuel(parts)
+function start.repair(parts, id: string)
 	local at = parts.Generator
-	local need = S.Puzzles.fuel.scrap
+	local need = S.Puzzles[id].scrap
 	local p
 	p = prompt(at, "Repair with " .. need .. " scrap", "Generator", 1.5, function(plr)
-		if M.solved.fuel then return end
+		if M.solved[id] then return end
 		if not Data.take(plr, "scrap", need) then return Data.toast(plr, "You need " .. need .. " scrap to repair it", "bad") end
 		p.Enabled = false
-		solve("fuel", plr)
+		solve(id, plr)
 		noise(plr, at.Position, 90)
 	end)
-	p.Enabled = not M.solved.fuel
+	p.Enabled = not M.solved[id]
 end
-function start.hospital(parts)
-	-- the order is new on every farm server, and the chart in the first tent shows it
+function start.switches(parts, id: string)
+	-- the order is new on every farm server, and the clue shows it
 	local order = { "Red", "Green", "Blue" }
 	rng:Shuffle(order)
 	local label = parts.Clue:FindFirstChildWhichIsA("TextLabel", true)
-	if label then label.Text = "RESTART THE COLD STORE\n1. " .. order[1]:upper() .. "\n2. " .. order[2]:upper() .. "\n3. " .. order[3]:upper() end
+	if label then label.Text = S.Puzzles[id].clue .. "\n1. " .. order[1]:upper() .. "\n2. " .. order[2]:upper() .. "\n3. " .. order[3]:upper() end
 	local at, all = 1, {}
 	for color, shade in S.Colors do
 		local s = parts["Switch" .. color]
 		s.Color = shade
 		all[color] = prompt(s, "Flip", color .. " switch", 0.3, function(plr)
-			if M.solved.hospital then return end
+			if M.solved[id] then return end
 			if order[at] == color then
 				s.Material = Enum.Material.Neon
 				at += 1
 				if at <= 3 then return end
 				for _, p in all do p.Enabled = false end
-				solve("hospital", plr)
+				solve(id, plr)
 			else
 				at = 1
 				for c in S.Colors do parts["Switch" .. c].Material = Enum.Material.SmoothPlastic end
-				Data.toast(plr, "The breaker trips. A chart in one of the tents may show the order", "bad")
+				Data.toast(plr, "The breaker trips. " .. S.Puzzles[id].where, "bad")
 				noise(plr, s.Position, 60)
 			end
 		end)
-		all[color].Enabled = not M.solved.hospital
+		all[color].Enabled = not M.solved[id]
 	end
 end
-function start.city(parts)
+function start.key(parts, id: string)
+	local q = S.Puzzles[id]
 	local card, found = rng:NextInteger(1, 3), false
 	for i = 1, 3 do
 		local desk = parts["Guard" .. i]
 		local p
-		p = prompt(desk, "Look for a key card", "Guard's Desk", 0.9, function(plr)
+		p = prompt(desk, q.look, q.desk, 0.9, function(plr)
 			if i ~= card then
 				p.Enabled = false
-				return Data.toast(plr, "No key card here. Try the guard's desk on another floor", "bad")
+				return Data.toast(plr, q.none, "bad")
 			end
 			if found then return end
 			found = true
 			for k = 1, 3 do parts["Guard" .. k].ProximityPrompt.Enabled = false end
-			State:SetAttribute("KeyCard", true)
-			Data.toast(nil, "Key card found! It opens the records room on the 6th floor of Skyline Tower", "good")
+			Data.toast(nil, q.found, "good")
 		end)
-		p.Enabled = not M.solved.city
+		p.Enabled = not M.solved[id]
 	end
 	local p
-	p = prompt(parts.Reader, "Use the key card", "Records Room", 0.8, function(plr)
-		if not found then return Data.toast(plr, "Locked. The guards kept the card in a desk on floor 2, 3 or 4", "bad") end
+	p = prompt(parts.Reader, q.use, q.name, 0.8, function(plr)
+		if not found then return Data.toast(plr, q.locked, "bad") end
 		p.Enabled = false
-		solve("city", plr)
+		solve(id, plr)
 	end)
-	p.Enabled = not M.solved.city
+	p.Enabled = not M.solved[id]
 end
 
 -- SAVING AND DAYS --------------------------------------------------------------------
@@ -189,8 +189,9 @@ function M.start()
 	for _, f in Tags:GetTagged("ScavPuzzle") do
 		local id, parts = f:GetAttribute("Puzzle"), {}
 		for _, d in f:GetDescendants() do if d:IsA("BasePart") then parts[d.Name] = d end end
-		if start[id] then
-			local ok, err = pcall(start[id], parts)
+		local how = S.Puzzles[id] and start[S.Puzzles[id].how]
+		if how then
+			local ok, err = pcall(how, parts, id)
 			if not ok then warn("puzzle " .. id, err) end
 		end
 	end

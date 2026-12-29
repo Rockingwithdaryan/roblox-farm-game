@@ -36,34 +36,36 @@ Most seen first: `SC_BUSH`, `SC_JUNK`, `SC_BOX`, `SC_SCRAPPILE`.
 | Name | Size | Pieces | What | Placed |
 | --- | --- | --- | --- | --- |
 | `SC_JUNK` | 7 x 4.3 x 5.8 | loot | junk pile in the open: tires, pipes, sheet metal | 60 |
-| `SC_SCRAPPILE` | 4.7 x 2.8 x 4.4 | loot | smaller heap of metal scrap | 30 |
-| `SC_BOX` | 3.3 x 2.7 x 3 | door | wooden crate, the lid is the door | 33 |
+| `SC_SCRAPPILE` | 4.7 x 2.8 x 4.4 | loot | smaller heap of metal scrap | 39 |
+| `SC_BOX` | 3.3 x 2.7 x 3 | door | wooden crate, the lid is the door | 41 |
 | `SC_BUSH` | 6.9 x 4.2 x 4.7 | loot | berry bush, the berries are the loot | 72 |
 | `SC_FARMBOX` | 3.4 x 3 x 2.4 | loot | seed bin with seed packets | 8 |
-| `SC_REGISTER` | 6.3 x 4.7 x 2.9 | door | shop counter with a cash register, drawer opens | 2 |
-| `SC_FRIDGE` | 3 x 6.8 x 3 | door | old shop fridge | 1 |
-| `SC_SHELF` | 5.1 x 5.8 x 1.8 | loot | store shelf with goods | 1 |
-| `SC_VENDING` | 3.8 x 7.4 x 3 | loot | broken vending machine | 3 |
-| `SC_BACKPACK` | 2 x 3.1 x 1.7 | door | dropped backpack, the flap is the door | 4 |
-| `SC_TOOLBOX` | 2.6 x 1.8 x 1.5 | door | metal toolbox | 2 |
-| `SC_TRUNK` | 4.4 x 2.4 x 2.9 | door | steamer trunk or car trunk box | 3 |
-| `SC_MACHINE` | 4.4 x 6.1 x 3.4 | loot | broken industrial machine | 2 |
-| `SC_GARAGECHEST` | 2.5 x 6.5 x 2.5 | door | mechanic's locker | 1 |
-| `SC_LOCKER` | 2.5 x 6.5 x 2.5 | door | metal locker | 3 |
-| `SC_CABINET` | 2.4 x 5 x 2.8 | door | filing cabinet | 4 |
-| `SC_DESK` | 6 x 4.7 x 3.2 | loot | office desk with papers | 5 |
-| `SC_MEDICAL` | 3 x 4.8 x 1.9 | door | medicine cabinet | 5 |
+| `SC_REGISTER` | 6.3 x 4.7 x 2.9 | door | shop counter with a cash register, drawer opens | 7 |
+| `SC_FRIDGE` | 3 x 6.8 x 3 | door | old shop fridge | 5 |
+| `SC_SHELF` | 5.1 x 5.8 x 1.8 | loot | store shelf with goods | 9 |
+| `SC_VENDING` | 3.8 x 7.4 x 3 | loot | broken vending machine | 11 |
+| `SC_BACKPACK` | 2 x 3.1 x 1.7 | door | dropped backpack, the flap is the door | 24 |
+| `SC_TOOLBOX` | 2.6 x 1.8 x 1.5 | door | metal toolbox | 14 |
+| `SC_TRUNK` | 4.4 x 2.4 x 2.9 | door | steamer trunk or car trunk box | 15 |
+| `SC_MACHINE` | 4.4 x 6.1 x 3.4 | loot | broken industrial machine | 12 |
+| `SC_GARAGECHEST` | 2.5 x 6.5 x 2.5 | door | mechanic's locker | 2 |
+| `SC_LOCKER` | 2.5 x 6.5 x 2.5 | door | metal locker | 16 |
+| `SC_CABINET` | 2.4 x 5 x 2.8 | door | filing cabinet | 6 |
+| `SC_DESK` | 6 x 4.7 x 3.2 | loot | office desk with papers | 13 |
+| `SC_MEDICAL` | 3 x 4.8 x 1.9 | door | medicine cabinet | 10 |
 | `SC_PHARMACY` | 3 x 4.8 x 1.9 | door | locked medicine cabinet, looks better than the normal one | 1 |
-| `SC_LAB` | 2.9 x 3.4 x 2.2 | door, loot | lab cooler | 2 |
-| `SC_SUPPLIES` | 4.1 x 2.7 x 3.1 | door | army supply case | 2 |
-| `SC_AMMO` | 2.7 x 1.7 x 2 | door | ammo box | 3 |
-| `SC_SAFE` | 3.4 x 4 x 3.5 | door | office safe | 1 |
+| `SC_LAB` | 2.9 x 3.4 x 2.2 | door, loot | lab cooler | 3 |
+| `SC_SUPPLIES` | 4.1 x 2.7 x 3.1 | door | army supply case | 15 |
+| `SC_AMMO` | 2.7 x 1.7 x 2 | door | ammo box | 13 |
+| `SC_ARMORY` | 2.5 x 6.5 x 2.5 | door | weapons locker | 1 |
+| `SC_SAFE` | 3.4 x 4 x 3.5 | door | office safe | 2 |
 
 Also useful: a yellow generator (5 x 3 x 2.8), a breaker switch board (5 x 7 x 1), a small metal shed with a sliding door (14 x 9 x 12) and a key card reader.
 
 ## Checked in play on 2026-12-29
 
-- Everything in the three places searched and emptied, all three puzzles, refilling after 1 to 4 mornings, buying a field, the map panel, a full game over and the ride back to the depot, an old save keeping its plots, a touch search on a simulated iPhone 14, and two players (own loot, shared puzzle).
+- About 150 searches in the other 15 places, and the armory, harbor store and science store opened.
+- Everything in the first three places searched and emptied, all three puzzles, refilling after 1 to 4 mornings, buying a field, the map panel, a full game over and the ride back to the depot, an old save keeping its plots, a touch search on a simulated iPhone 14, and two players (own loot, shared puzzle).
 - Not checked: gamepads, real phones, saves in a published game, frame rate on weak devices.
 
 ## Not checked yet
