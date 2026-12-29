@@ -12,13 +12,14 @@ local W = require(Server.Combat)
 local Town = require(Server.Town)
 local Rewards = require(Server.Rewards)
 local Roam = require(Server.Roam)
+local Scavenge = require(Server.Scavenge)
 local Titans = require(script.Parent.Titans)
 local State = RS.State
 local Net = RS.Net
 local Travel = require(Server.Travel)
 local Lobby = require(Server.Lobby)
 
-for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "Sun", EastOpen = false, Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "", HouseLevel = 1, HouseWall = 1, HouseFloor = 1 } do
+for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "Sun", Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "", HouseLevel = 1, HouseWall = 1, HouseFloor = 1 } do
 	if k ~= "Phase" then State:SetAttribute(k, v) end
 end
 Data.start()
@@ -29,7 +30,7 @@ State:SetAttribute("Phase", "Day") -- the players' screens wait for this
 local Barrier = require(Server.Barrier)
 Barrier.setup()
 
-Farm.buildField("west")
+Farm.openField(1)
 Farm.setupChests()
 Z.setupGates()
 Z.setGates(0)
@@ -83,13 +84,17 @@ Farm.onSleep = function(plr)
 	if n < all then Data.toast(nil, plr.DisplayName .. " is resting (" .. n .. " of " .. all .. "). Night comes early once everyone sleeps") end
 end
 Roam.start()
+Scavenge.start()
 Titans.start()
 T.start()
 W.start()
 
+local over = false -- the tree died: there is no farm left to save
 local function world()
-	local w = { day = State:GetAttribute("Day"), treeLevel = State:GetAttribute("TreeLevel"), treeHP = State:GetAttribute("TreeHP"), sun = State:GetAttribute("Sun") }
+	if over then return nil end
+	local w = { day = State:GetAttribute("Day"), treeLevel = State:GetAttribute("TreeLevel"), treeHP = State:GetAttribute("TreeHP"), treeMax = Z.treeMax(), sun = State:GetAttribute("Sun") }
 	Farm.export(w)
+	Scavenge.export(w)
 	T.export(w)
 	return w
 end
@@ -118,7 +123,7 @@ local function onCharacter(plr, char)
 		local p = Data.get(plr)
 		if not p then return end
 		local lost = math.min(math.floor(p.coins * C.DownPenalty), C.DownPenaltyMax)
-		Ledger.did(plr, "knockout")
+		Ledger.did(plr, State:GetAttribute("Phase") == "Night" and "knockout" or "knockout by day")
 		Data.coins(plr, -lost, "knocked out")
 		Data.toast(plr, "You were knocked out and dropped " .. lost .. " coins", "bad")
 	end)
@@ -139,9 +144,11 @@ local function onPlayer(plr)
 		State:SetAttribute("Day", w.day or 1)
 		State:SetAttribute("TreeLevel", w.treeLevel or 1)
 		State:SetAttribute("TreeMax", Z.treeMax())
-		State:SetAttribute("TreeHP", w.treeHP or Z.treeMax())
+		-- the tree has more health than it used to: an old save keeps the same share of it
+		State:SetAttribute("TreeHP", w.treeHP and math.min(1, w.treeHP / (w.treeMax or 500 + (w.treeLevel or 1) * 500)) * Z.treeMax() or Z.treeMax())
 		State:SetAttribute("Sun", w.sun or 0)
 		Farm.import(w)
+		Scavenge.import(w)
 		-- the house is the only place to sleep, so an older farm that never had a bed gets one
 		local bed = Data.count(plr, "decor_bed") > 0
 		for _, d in Farm.decor do bed = bed or d.id == "bed" end
@@ -382,22 +389,46 @@ local function runNight()
 				Data.note(plr, "night")
 			end
 		end
-		Z.healTree(Z.treeMax() * 0.25)
+		Z.healTree(Z.treeMax() * C.Tree.dawnHeal)
 	else
-		local lost = Farm.wither(0.25) -- crops take longer to grow now, so a lost night takes fewer
-		for _, plr in Players:GetPlayers() do
-			local p = Data.get(plr)
-			if p then Data.coins(plr, -math.floor(p.coins * 0.2), "night lost") end
-		end
-		State:SetAttribute("TreeHP", Z.treeMax() * 0.5)
-		reward = lost
 	end
 	Ledger.report(won, Z.tally, treeLeft)
-	Net.Push:FireAllClients("NightOver", won, d, reward)
+	if not won then
+		-- the farm belongs to the host, so only their save starts over. Friends still have their own tree
+		local host = Data.host
+		if host and Data.get(host) then Data.get(host).world = world() Data.fallen(host) end
+		over = true
+		for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr) end
+		for _, plr in Players:GetPlayers() do Net.Push:FireClient(plr, "NightOver", false, d, plr == host) end
+	else Net.Push:FireAllClients("NightOver", true, d, reward) end
 	for plr, t in Z.tally do if plr.Parent then Net.Push:FireClient(plr, "Report", { won = won, day = d, kills = t.kills, turrets = t.turrets, heads = t.heads, coins = t.coins, reward = won and reward or 0 }) end end
+	if not won then
+		-- GAME OVER: everyone goes back to the depot, and this server is done
+		task.wait(8)
+		for try = 1, 3 do
+			for _, plr in Players:GetPlayers() do
+				if not plr:GetAttribute("Moving") then
+					W.draw(plr, false)
+					W.hold(plr, nil)
+					task.spawn(Travel.lobby, plr)
+				end
+			end
+			local t = os.clock()
+			repeat
+				task.wait(1)
+				local moving = false
+				for _, plr in Players:GetPlayers() do moving = moving or plr:GetAttribute("Moving") == true end
+			until not moving and os.clock() - t > 5 or os.clock() - t > 60
+			if #Players:GetPlayers() == 0 then break end
+		end
+		-- the bus never came: joining again starts in the depot too
+		for _, plr in Players:GetPlayers() do plr:Kick("The Heart Tree died and this farm is over. Join again to start a new one.") end
+		while true do task.wait(60) end
+	end
 	task.wait(5)
 	State:SetAttribute("Day", d + 1)
 	State:SetAttribute("Ripe", Farm.dawn())
+	Scavenge.dawn()
 	State:SetAttribute("Wave", 0)
 	State:SetAttribute("Left", 0)
 	for _, plr in Players:GetPlayers() do W.draw(plr, false) W.hold(plr, nil) end

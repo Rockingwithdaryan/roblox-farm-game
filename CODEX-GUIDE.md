@@ -1,6 +1,6 @@
 # What is left to do
 
-Written by Claude on 2026-12-28. Read `AGENTS.md` first: it explains the whole game. Work from the place saved on Roblox (`farm to survive`, Team Create), one editor at a time.
+Written by Claude on 2026-12-29. Read `AGENTS.md` first: it explains the whole game. Work from the place saved on Roblox (`farm to survive`, Team Create), one editor at a time.
 
 ## Standing rules from the owner
 
@@ -26,6 +26,45 @@ Written by Claude on 2026-12-28. Read `AGENTS.md` first: it explains the whole g
 - Night 5 through to dawn with the Harvest King, and night 10 until the Rootbound Warden was beaten, both shortened to two waves for the test. About 41 frames a second with 42 zombies, 54 with 27.
 
 - 2026-12-28, after the playtest fixes: the whole tutorial, night one to dawn, overnight growth, both dusk warnings, the sleep question, the cards, the Harvest King (night 5) and the Rootbound Warden (night 10) appearing and attacking in their new bodies, and the ride from the depot to the farm.
+
+## Art wanted: things to search (2026-12-29)
+
+Simple stand-ins are in the game now. Put a model named `SC_<NAME>` in `ReplicatedStorage.Assets` and `Tools.Scavenge` uses it. Show new models to the owner first. Each one: front to -Z, pivot at the middle of the base, no scripts, worn and dusty, not medieval. A piece called `door` must be its own Model with its pivot on the hinge, and may have a Vector3 attribute `Swing` (degrees it turns when opened). Parts called `loot` disappear once it is emptied. Keep them light: the first four appear many times. Sizes are width x height x depth in studs.
+
+Most seen first: `SC_BUSH`, `SC_JUNK`, `SC_BOX`, `SC_SCRAPPILE`.
+
+| Name | Size | Pieces | What | Placed |
+| --- | --- | --- | --- | --- |
+| `SC_JUNK` | 7 x 4.3 x 5.8 | loot | junk pile in the open: tires, pipes, sheet metal | 60 |
+| `SC_SCRAPPILE` | 4.7 x 2.8 x 4.4 | loot | smaller heap of metal scrap | 30 |
+| `SC_BOX` | 3.3 x 2.7 x 3 | door | wooden crate, the lid is the door | 33 |
+| `SC_BUSH` | 6.9 x 4.2 x 4.7 | loot | berry bush, the berries are the loot | 72 |
+| `SC_FARMBOX` | 3.4 x 3 x 2.4 | loot | seed bin with seed packets | 8 |
+| `SC_REGISTER` | 6.3 x 4.7 x 2.9 | door | shop counter with a cash register, drawer opens | 2 |
+| `SC_FRIDGE` | 3 x 6.8 x 3 | door | old shop fridge | 1 |
+| `SC_SHELF` | 5.1 x 5.8 x 1.8 | loot | store shelf with goods | 1 |
+| `SC_VENDING` | 3.8 x 7.4 x 3 | loot | broken vending machine | 3 |
+| `SC_BACKPACK` | 2 x 3.1 x 1.7 | door | dropped backpack, the flap is the door | 4 |
+| `SC_TOOLBOX` | 2.6 x 1.8 x 1.5 | door | metal toolbox | 2 |
+| `SC_TRUNK` | 4.4 x 2.4 x 2.9 | door | steamer trunk or car trunk box | 3 |
+| `SC_MACHINE` | 4.4 x 6.1 x 3.4 | loot | broken industrial machine | 2 |
+| `SC_GARAGECHEST` | 2.5 x 6.5 x 2.5 | door | mechanic's locker | 1 |
+| `SC_LOCKER` | 2.5 x 6.5 x 2.5 | door | metal locker | 3 |
+| `SC_CABINET` | 2.4 x 5 x 2.8 | door | filing cabinet | 4 |
+| `SC_DESK` | 6 x 4.7 x 3.2 | loot | office desk with papers | 5 |
+| `SC_MEDICAL` | 3 x 4.8 x 1.9 | door | medicine cabinet | 5 |
+| `SC_PHARMACY` | 3 x 4.8 x 1.9 | door | locked medicine cabinet, looks better than the normal one | 1 |
+| `SC_LAB` | 2.9 x 3.4 x 2.2 | door, loot | lab cooler | 2 |
+| `SC_SUPPLIES` | 4.1 x 2.7 x 3.1 | door | army supply case | 2 |
+| `SC_AMMO` | 2.7 x 1.7 x 2 | door | ammo box | 3 |
+| `SC_SAFE` | 3.4 x 4 x 3.5 | door | office safe | 1 |
+
+Also useful: a yellow generator (5 x 3 x 2.8), a breaker switch board (5 x 7 x 1), a small metal shed with a sliding door (14 x 9 x 12) and a key card reader.
+
+## Checked in play on 2026-12-29
+
+- Everything in the three places searched and emptied, all three puzzles, refilling after 1 to 4 mornings, buying a field, the map panel, a full game over and the ride back to the depot, an old save keeping its plots, a touch search on a simulated iPhone 14, and two players (own loot, shared puzzle).
+- Not checked: gamepads, real phones, saves in a published game, frame rate on weak devices.
 
 ## Not checked yet
 

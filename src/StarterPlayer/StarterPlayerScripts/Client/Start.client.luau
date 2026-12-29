@@ -25,6 +25,7 @@ require(Client:WaitForChild("Atlas"))
 local Compass = require(Client:WaitForChild("Compass"))
 local Build = require(Client:WaitForChild("Build"))
 local Allies = require(Client:WaitForChild("Allies"))
+local Scavenge = require(Client:WaitForChild("Scavenge"))
 local make, col = Kit.make, Kit.color
 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
@@ -97,6 +98,7 @@ function push.Stash(n, items, rare, look)
 	task.wait(1) -- the lid comes up first
 	Hud.got({ head = "Stash opened!", icon = "CC_" .. look, name = "You found", text = table.concat(parts, ", ") .. (rare and ". Essences go in the cauldron on your farm." or "."), color = col.good })
 end
+function push.Searched(...) Scavenge.found(...) end
 function push.Homeward()
 	Hud.fade(2.8)
 end
@@ -155,7 +157,7 @@ end
 function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Hold E at a gate to repair it, refill your ammo or try the mystery box", col.good, 2.2) end
 function push.NightOver(won, day, n)
 	if won then Hud.banner("You survived night " .. day, "+" .. n .. " coins", col.gold, 4)
-	else Hud.banner("The Heart Tree fell dark", n .. " crops withered. It will recover by morning", col.bad, 4) end
+	else Hud.banner("GAME OVER", "You reached night " .. day .. ". " .. (n and "Your farm starts over. Weapons, looks and friendships stay" or "This farm is lost, but yours still stands"), col.bad, 8) end
 end
 function push.Sunburst() Fx.sunburst() Hud.banner("Sunburst!", "The tree's stored sunlight burns and slows every zombie in the arena", col.gold, 3) end
 function push.Power(text, color) Hud.banner(text:match("^[^:]+"), text:match(":%s*(.+)$"), color, 3) Kit.sound("coin", nil, 0.7) end
@@ -190,6 +192,7 @@ Rewards.refresh()
 Barrier.start()
 require(Client:WaitForChild("Spots")).start()
 require(Client:WaitForChild("Caches")).start()
+Scavenge.start()
 local function hello() task.spawn(function() while not Kit.call("hello") do task.wait(0.5) end end) end
 hello()
 Lobby.arrive()

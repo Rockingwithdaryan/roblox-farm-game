@@ -30,9 +30,8 @@ C.Lobby = { size = 4, wait = 30, full = 6, studio = "Lobby" }
 
 C.StartCoins = 250
 C.StartItems = { seed_carrot = 10, seed_lettuce = 6, carrot = 6 }
-C.DownPenalty = 0.1 -- share of coins lost when knocked out
-C.DownPenaltyMax = 500
-C.EastFieldCost = 4000
+C.DownPenalty = 0.02 -- share of coins lost when knocked out: only a little
+C.DownPenaltyMax = 50
 
 -- CROPS: days = nights a crop needs before it is ripe. It grows overnight, if it was watered that day (or it rained).
 -- Profit for each tile and day runs from 24 coins (carrot) to 36 (pumpkin), so quick crops stay useful and patient ones pay a little more.
@@ -368,12 +367,13 @@ C.Forage = {
 
 -- THE HEART TREE ---------------------------------------------------------
 C.Tree = {
-	baseHP = 1000, hpPerLevel = 500, maxLevel = 7,
+	baseHP = 2500, hpPerLevel = 1000, maxLevel = 7,
 	upgradeCost = { 500, 1200, 2600, 5000, 9000, 15000 },
 	turretCap = 10, capPerLevel = 4,
 	pulseNeed = 100, pulseDamage = 150, pulsePerLevel = 120,
 	sunPerHour = 5, -- sunlight stored per daylight hour
-	feedHeal = 1.7, feedSun = 0.5, -- per coin of crop value
+	dawnHeal = 0.4, -- share of its health that comes back after a night
+	feedHeal = 4, feedSun = 0.5, -- per coin of crop value
 }
 
 -- ZOMBIES ------------------------------------------------------------------
@@ -568,12 +568,18 @@ function C.inYard(pos: Vector3, margin: number?): boolean
 	return pos.X > y.x0 - m and pos.X < y.x1 + m and pos.Z > y.z0 - m and pos.Z < y.z1 + m
 end
 function C.inArena(pos: Vector3): boolean return pos.X * pos.X + pos.Z * pos.Z < C.WallRadius * C.WallRadius end
+-- Four fields. A new farm starts with the first and buys the others in any order.
+-- key and from give each plot the name it had when there were two big fields, so old saves still find their crops.
 C.Fields = {
-	west = { x = 321, z = -132, cols = 12, rows = 9 },
-	east = { x = 433, z = -132, cols = 12, rows = 9, locked = true },
+	{ key = "west", from = 6, x = 370, z = -132, cols = 6, rows = 6, cost = 0 },
+	{ key = "west", from = 0, x = 318, z = -132, cols = 6, rows = 6, cost = 1200 },
+	{ key = "east", from = 0, x = 433, z = -132, cols = 6, rows = 6, cost = 3000 },
+	{ key = "east", from = 6, x = 487, z = -132, cols = 6, rows = 6, cost = 6000 },
 }
+C.OldRows = 9 -- farms from before the four fields keep their longer rows
+function C.fieldRows(): number return game:GetService("ReplicatedStorage").State:GetAttribute("FieldRows") or C.Fields[1].rows end
 C.TileSize = 8
-function C.tilePos(field: string, col: number, row: number): Vector3
+function C.tilePos(field: number, col: number, row: number): Vector3
 	local f = C.Fields[field]
 	return Vector3.new(f.x + (col - 0.5) * C.TileSize, C.Ground, f.z + (row - 0.5) * C.TileSize)
 end
@@ -619,7 +625,7 @@ function C.canPlaceYard(pos: Vector3): (boolean, string?)
 	end
 	if math.abs(pos.X - 425) < 9 and pos.Z > -170 then return false, "Keep the road clear" end
 	for _, f in C.Fields do
-		if pos.X > f.x - 2 and pos.X < f.x + f.cols * C.TileSize + 2 and pos.Z > f.z - 2 and pos.Z < f.z + f.rows * C.TileSize + 2 then
+		if pos.X > f.x - 2 and pos.X < f.x + f.cols * C.TileSize + 2 and pos.Z > f.z - 2 and pos.Z < f.z + C.fieldRows() * C.TileSize + 2 then
 			return false, "Keep the field clear"
 		end
 	end

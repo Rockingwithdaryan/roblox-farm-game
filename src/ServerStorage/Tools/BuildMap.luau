@@ -285,9 +285,8 @@ return function()
 		mo.Parent = farm
 		spot("Mixer", mx, mz, 15, 9)
 	end
-	local ex, ez = C.Fields.east.x + 48, C.Fields.east.z + 36
-	spot("EastField", ex, C.Fields.east.z - 8, 16)
-	for _, f in C.Fields do
+	-- the fences around the two pairs of fields. Guideposts puts up the weeds, signs and spots of the ones for sale
+	for _, f in { { x = 321, z = -132, cols = 12, rows = C.OldRows }, { x = 433, z = -132, cols = 12, rows = C.OldRows } } do
 		local w, d = f.cols * C.TileSize, f.rows * C.TileSize
 		T:FillBlock(CF(f.x + w / 2, -4, f.z + d / 2), V(w + 2, 8, d + 2), M.Ground)
 		for _, z in { f.z - 4, f.z + d + 4 } do
@@ -299,9 +298,6 @@ return function()
 			end
 		end
 	end
-	local weeds = Instance.new("Model")
-	weeds.Name, weeds.Parent = "EastWeeds", farm
-	for i = 1, 40 do put(weeds, i % 4 == 0 and "N_ROCK" or "N_BUSH", ex + rng:NextNumber(-44, 44), ez + rng:NextNumber(-32, 32), rng:NextNumber() * 6, 0.7 + rng:NextNumber() * 0.7, true, 0.3, 2) end
 	for _, g in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		for d = 120, 280, 56 do for _, s in { -17, 17 } do lamp(farm, g[1] * d + g[2] * s, g[2] * d + g[1] * s, 2) end end
 	end

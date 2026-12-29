@@ -1,6 +1,6 @@
-## Checkpoint, 2026-12-28 (Claude)
+## Checkpoint, 2026-12-29 (Claude)
 
-The place saved on Roblox is version 142 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 149 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -103,11 +103,27 @@ On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old m
 ## Economy and the first nights (phase 1 of the owner's design guide, 2026-12-28)
 
 - The owner's guide has eight phases. Phase 1 (economy, first nights) is in as numbers only. Phases 2 to 8 wait for playtests: renewable loot in the ruins, morning radio, Heart Tree stages, turret upgrade paths, mixing journal, classes, endgame.
-- Crops: carrots take 2 nights, pumpkins 7. Profit for each tile and day is 24 to 36 coins. It was 64 to 139, so a full field of 108 made up to 15,000 coins a day. The mystery box costs 800 and pays 320 for a duplicate. The east field costs 4,000.
+- Crops: carrots take 2 nights, pumpkins 7. Profit for each tile and day is 24 to 36 coins. It was 64 to 139, so a full field of 108 made up to 15,000 coins a day. The mystery box costs 800 and pays 320 for a duplicate.
 - `w.byDay = 2` in saves marks the growing times in use. If `days` changes again, raise that number in `Farm.export` and `Farm.import`, so crops in the ground keep how grown they look.
 - Night sizes: `C.FirstNights`, `C.FirstWaves`, `C.lanes`, `C.Party` (players). Giants come from night 6, Husks 7, Screamers 8, mini bosses and special nights 4. The full curve is reached on night 14.
 - `Server.Ledger` prints `[Playtest]` lines to the server log after each night (F9, Server, for the owner): coins in and out by source, share of damage by turrets and players, damage to the tree, and when things first happen. Pass a source to `Data.coins` and `Data.spend`. Set `C.Track = false` before the game opens to everyone.
 - Known and left alone for now: from about night 8, coins from kills outgrow farming.
+
+## Fields, the tree and game over (2026-12-29, on the owner's wish)
+
+- Four fields of 36 plots, `C.Fields`. A new farm has the first, the others are bought at their signs (1,200, 3,000 and 6,000 coins). Farms saved before this keep all their old plots: `w.rows` is 9 for them and `C.fieldRows()` reads it.
+- The tree has `C.Tree.baseHP` 2,500. If it dies the game is over: `Data.fallen` starts the host's farm over (land, crops, turrets, tree, workshop, day, coins, materials) and everyone goes to the depot. Weapons and their levels, looks, crates, decorations, friendships, story and stashes stay. Friends on the farm lose nothing of their own.
+- Going down costs 2% of a player's coins, at most 50 (`C.DownPenalty`, `C.DownPenaltyMax`).
+
+## Searching (phase 2 of the owner's design guide, 2026-12-29)
+
+- `Shared.Scav` holds every kind of thing to search, its loot, time and how many mornings until it refills. `Server.Scavenge` rolls and pays, `Client.Scavenge` draws the sparkle, the shake and the open lid. Loot is personal and saved (`profile.hunt`). Puzzles belong to the farm (`world.solved`).
+- `ServerStorage.Tools.Scavenge` places everything into `Map.Scav`. `build()` replaces only that folder. **Run it again after `Sites`, `Outskirts` or `BuildMap`.** To fill another place, add a function with `put(...)` lines and call it in `T.build`. `room(...)` makes a locked room, and things put after it can't be searched until its puzzle is solved.
+- Done so far: Last Stop Fuel (repair the generator), Mercy Field Hospital (three switches in the order on the chart), Ashfall City (find the key card, Records Room), and junk, scrap, crates and berry bushes in the open world.
+- A model named `SC_<KIND>` in `Assets` replaces the stand-in of that kind on the next `build()`. The list is in `CODEX-GUIDE.md`.
+- There is no healing item, so medical cabinets give Bandages: full health and 20 more until morning.
+- `Server.Ledger` also counts searches, puzzles, time in each place and daytime knockouts.
+- Roblox's prompts don't show in screenshots. With Studio minimized, prompts stop reacting to test scripts.
 
 ## Chests in the ruins (2026-12-28)
 

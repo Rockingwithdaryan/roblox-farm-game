@@ -7,7 +7,7 @@ local Assets = RS.Assets
 local State = RS.State
 local Net = RS.Net
 
-local Farm = { plots = {}, decor = {}, eastOpen = false }
+local Farm = { plots = {}, decor = {}, open = {} } -- open: which of Config.Fields can be farmed
 local folder = workspace:WaitForChild("Farm")
 local plotFolder = Instance.new("Folder")
 plotFolder.Name = "Plots"
@@ -55,7 +55,7 @@ end
 
 local function makePlot(field, col, row)
 	local part = Instance.new("Part")
-	part.Name = field .. "_" .. col .. "_" .. row
+	part.Name = C.Fields[field].key .. "_" .. C.Fields[field].from + col .. "_" .. row
 	part.Anchored = true
 	part.Size = Vector3.new(C.TileSize - 0.6, 0.6, C.TileSize - 0.6)
 	part.TopSurface = Enum.SurfaceType.Smooth
@@ -66,18 +66,20 @@ local function makePlot(field, col, row)
 	paint(p)
 end
 
-function Farm.buildField(field)
-	local f = C.Fields[field]
-	for c = 1, f.cols do for r = 1, f.rows do makePlot(field, c, r) end end
-end
-
-function Farm.openEast()
-	if Farm.eastOpen then return end
-	Farm.eastOpen = true
-	State:SetAttribute("EastOpen", true)
-	Farm.buildField("east")
-	local weeds = folder:FindFirstChild("EastWeeds")
+function Farm.openField(i: number)
+	if Farm.open[i] then return end
+	Farm.open[i] = true
+	State:SetAttribute("Field" .. i, true)
+	for c = 1, C.Fields[i].cols do for r = 1, C.fieldRows() do makePlot(i, c, r) end end
+	local weeds = folder:FindFirstChild("Weeds" .. i)
 	if weeds then weeds:Destroy() end
+end
+-- a farm from before the four fields keeps every plot it had
+local function oldRows()
+	State:SetAttribute("FieldRows", C.OldRows)
+	for i in Farm.open do
+		for c = 1, C.Fields[i].cols do for r = C.Fields[i].rows + 1, C.OldRows do makePlot(i, c, r) end end
+	end
 end
 
 -- One contextual action per click: till, plant, water or harvest.
@@ -257,7 +259,7 @@ end
 function Farm.placeDecor(plr, id, pos, yaw)
 	if not C.Decor[id] then return false end
 	local level = State:GetAttribute("HouseLevel")
-	local ok, why = C.canDecorate(id, pos, Farm.eastOpen, level)
+	local ok, why = C.canDecorate(id, pos, nil, level)
 	if not ok then return false, why end
 	if #Farm.decor >= C.House.maxDecor then return false, "There is no room for more decorations" end
 	if not Data.take(plr, "decor_" .. id, 1) then return false, "You don't have one" end
@@ -316,7 +318,7 @@ function Farm.spawnForage()
 	wild:ClearAllChildren()
 	local spots = workspace.Map.ForageSpots:GetChildren()
 	for _, s in spots do
-		if math.random() < 0.6 then
+		if math.random() < 0.75 then
 			local id = s:GetAttribute("Kind")
 			local m = Assets["F_" .. id:upper()]:Clone()
 			Farm.anchor(m, false)
@@ -393,7 +395,8 @@ end
 
 -- Saving --------------------------------------------------------------------
 function Farm.export(w)
-	w.plots, w.decor, w.east = {}, {}, Farm.eastOpen
+	w.plots, w.decor, w.rows, w.fields = {}, {}, C.fieldRows(), {}
+	for i in C.Fields do w.fields[i] = Farm.open[i] == true end
 	w.byDay = 2 -- which set of growing times these plots were saved with
 	for name, p in Farm.plots do
 		if p.state ~= "wild" then w.plots[name] = { p.crop or "", p.stage, math.floor(p.grow * 100) / 100, p.wet, p.quick or nil } end
@@ -405,7 +408,9 @@ function Farm.export(w)
 end
 
 function Farm.import(w)
-	if w.east then Farm.openEast() end
+	if not w.fields then w.fields, w.rows = { true, true, w.east == true, w.east == true }, C.OldRows end
+	if w.rows == C.OldRows then oldRows() end
+	for i, on in w.fields do if on and C.Fields[i] then Farm.openField(i) end end
 	for id, n in w.shed or {} do if C.Shed[id] then State:SetAttribute("Shed_" .. id, n) end end
 	if w.house then Farm.setHouse(w.house[1], w.house[2], w.house[3]) end
 	for name, s in w.plots or {} do

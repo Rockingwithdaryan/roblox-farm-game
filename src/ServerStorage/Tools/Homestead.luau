@@ -36,7 +36,7 @@ function H.build()
 	local rng = Random.new(12)
 	-- bare soil under the fields and floors, so no grass pokes through
 	for _, f in C.Fields do
-		local w, d = f.cols * C.TileSize, f.rows * C.TileSize
+		local w, d = f.cols * C.TileSize, C.OldRows * C.TileSize
 		T:FillBlock(CF(f.x + w / 2, -4, f.z + d / 2), V(w + 2, 8, d + 2), M.Ground)
 	end
 	T:FillBlock(C.House.cf * CF(0, -6, 0), V(142, 8, 56), M.Ground)

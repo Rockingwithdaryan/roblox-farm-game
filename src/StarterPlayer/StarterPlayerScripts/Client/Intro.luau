@@ -474,7 +474,7 @@ local function lesson(at: number)
 	part(6)
 	lead(nil)
 	Hud.checklist({ "Before nightfall", { "Listen to Juniper", false } })
-	say("Now the important part. At 9 PM everyone is taken to the arena. Zombies come through the four gates to destroy the Heart Tree. If it falls, you lose crops and coins. Stop them until dawn, and aim for the head!", "Next")
+	say("Now the important part. At 9 PM everyone is taken to the arena. Zombies come through the four gates to destroy the Heart Tree. If it dies, it is game over. Stop them until dawn, and aim for the head!", "Next")
 	press()
 	if over() then return end
 	say("Your weapons are at the bottom left. Gates have planks: hold E at a broken one to nail them back. Glowing orbs help you, so grab them. And when the tree is full of sunlight, touch it to release a Sunburst that burns every zombie.", "Next")

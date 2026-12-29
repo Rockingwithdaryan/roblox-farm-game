@@ -3,6 +3,8 @@ local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local N = require(RS.Shared.Npcs)
 local Data = require(script.Parent.Data)
+local Ledger = require(script.Parent.Ledger)
+local Scav = require(game:GetService("ReplicatedStorage").Shared.Scav)
 local Farm = require(script.Parent.Farm)
 local Z = require(script.Parent.Zombies)
 local T = require(script.Parent.Turrets)
@@ -293,6 +295,7 @@ function Town.applyPerks(plr)
 	if not p or not hum then return end
 	local max = 100
 	for id, d in C.Perks do if d.health and p.perks[id] then max += d.health end end
+	if plr:GetAttribute("Bandaged") then max += Scav.Bandage end
 	if hum.MaxHealth ~= max then hum.MaxHealth = max hum.Health = max end
 end
 
@@ -343,15 +346,19 @@ function Town.setupSpots()
 		else Data.toast(plr, "Not enough coins", "bad") end
 	end)
 	Box.setup(prompt)
-	local east
-	east = prompt(spots.EastField, "Clear the field (" .. C.EastFieldCost .. "c)", "Overgrown Field", 1, function(plr)
-		if Farm.eastOpen then return end
-		if not Data.spend(plr, C.EastFieldCost, "east field") then return Data.toast(plr, "Not enough coins", "bad") end
-		Farm.openEast()
-		east.Enabled = false
-		Data.toast(nil, "The east field is ready to farm!", "good")
-	end)
-	State:GetAttributeChangedSignal("EastOpen"):Connect(function() east.Enabled = false end)
+	for i, f in C.Fields do
+		if f.cost > 0 then
+			local p = prompt(spots["Field" .. i], "Clear the field (" .. f.cost .. "c)", "Overgrown Field", 1, function(plr)
+				if Farm.open[i] then return end
+				if not Data.spend(plr, f.cost, "fields") then return Data.toast(plr, "Not enough coins", "bad") end
+				Farm.openField(i)
+				Ledger.did(plr, "field")
+				Data.toast(nil, "A new field is ready to farm!", "good")
+			end)
+			p.Enabled = not Farm.open[i]
+			State:GetAttributeChangedSignal("Field" .. i):Connect(function() p.Enabled = false end)
+		end
+	end
 end
 
 return Town

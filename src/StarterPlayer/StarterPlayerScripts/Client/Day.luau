@@ -227,7 +227,7 @@ local function target(at: Vector2?)
 	local decor = placing.kind == "decor"
 	local r = cast(decor and { workspace.Terrain, workspace.Farm.House } or { workspace.Terrain }, at)
 	if not r then return nil end
-	local east, pos, turn = Kit.State:GetAttribute("EastOpen"), r.Position, yaw
+	local pos, turn = r.Position, yaw
 	if not decor then return pos, turn end
 	if C.Decor[placing.id].wall then
 		local n = r.Normal
@@ -239,9 +239,8 @@ local function target(at: Vector2?)
 end
 -- the same rules the server checks: does it fit there, and if not, why?
 local function fits(pos: Vector3): (boolean, string?)
-	local east = Kit.State:GetAttribute("EastOpen")
 	if placing.kind == "decor" then
-		local ok, why = C.canDecorate(placing.id, pos, east, Kit.State:GetAttribute("HouseLevel"))
+		local ok, why = C.canDecorate(placing.id, pos, nil, Kit.State:GetAttribute("HouseLevel"))
 		return ok, why
 	end
 	local ok, why = C.canPlace(pos)

@@ -7,6 +7,7 @@ local Loot = require(RS.Shared.Loot)
 local Kit = require(script.Parent.Kit)
 local Notes = require(RS.Shared.Quests).Notes
 local Places = require(game:GetService("ReplicatedStorage").Shared.Places)
+local Scav = require(game:GetService("ReplicatedStorage").Shared.Scav)
 local make, col = Kit.make, Kit.color
 local State = Kit.State
 
@@ -520,6 +521,10 @@ local function chores(p)
 		list = { p.name }
 		if p.chest then table.insert(list, { "Find and open the survivor's stash", prof.chests[p.chest] == true }) end
 		if Notes[p.id] then table.insert(list, { "Read the letter beside the stash", prof.notes ~= nil and prof.notes[p.id] ~= nil }) end
+		local things, left = Scav.list(p.id), 0
+		for _, q in things do if Scav.wait(prof, q.key) == 0 then left += 1 end end
+		if #things > 0 then table.insert(list, { "Search what is lying around (" .. #things - left .. " of " .. #things .. ")", left == 0 }) end
+		if Scav.Puzzles[p.id] then table.insert(list, { "Get into the " .. Scav.Puzzles[p.id].name:lower(), State:GetAttribute("Solved_" .. p.id) == true }) end
 		if p.danger then table.insert(list, { "Defeat the zombies here", Hud.clear[p.name] == true }) end
 		if #list < 2 then list = nil end
 	end

@@ -50,6 +50,7 @@ Q.Jobs = {
 	-- new jobs go at the end: saves remember a job by its place in this list
 	{ what = "turret", n = 2, text = "Plant 2 turrets" }, { what = "turretup", n = 1, text = "Upgrade a turret" },
 	{ what = "turretkill", n = 20, text = "Let your turrets stop 20 zombies" },
+	{ what = "search", n = 8, text = "Search 8 things in the wild" },
 }
 Q.JobCoins = 90
 function Q.jobPay(day: number): number return Q.JobCoins + math.min(day, 20) * 10 end

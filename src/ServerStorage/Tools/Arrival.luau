@@ -59,16 +59,11 @@ function S.build()
 	p.Name = "Arrival"
 	local flat = { CanCollide = false, CanQuery = false, CastShadow = false }
 
-	-- the plaza: a round of old concrete with a worn, painted blossom in the middle
+	-- the plaza: a round of old concrete
 	part(p, V(0.5, 44, 44), CF(MID - V(0, 0.1, 0)) * side, rgb(94, 90, 88), M.Concrete, "Cylinder", { CastShadow = false })
 	part(p, V(0.5, 38, 38), CF(MID - V(0, 0.05, 0)) * side, rgb(74, 70, 72), M.Cobblestone, "Cylinder", { CastShadow = false })
 	part(p, V(0.5, 25, 25), CF(MID) * side, RUST, M.CorrodedMetal, "Cylinder", { CastShadow = false, CanCollide = false, CanQuery = false })
 	part(p, V(0.5, 24, 24), CF(MID + V(0, 0.03, 0)) * side, rgb(58, 52, 58), M.Slate, "Cylinder", { CastShadow = false })
-	for i = 0, 4 do
-		local f = CF(MID + V(0, 0.07, 0)) * A(0, rad(i * 72), 0)
-		part(p, V(0.5, 6.6, 6.6), f * CF(0, 0, -5) * side, rgb(112, 74, 82), M.Concrete, "Cylinder", flat)
-	end
-	part(p, V(0.5, 5, 5), CF(MID + V(0, 0.11, 0)) * side, rgb(128, 104, 66), M.CorrodedMetal, "Cylinder", flat)
 
 	-- the arch over the way in from the main road
 	local arch = CF(425, GROUND, -46)

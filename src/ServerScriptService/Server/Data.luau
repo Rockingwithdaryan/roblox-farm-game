@@ -21,6 +21,7 @@ local function fresh()
 		perks = {}, friends = {}, talked = {}, gifted = {}, rewards = {}, chests = {},
 		kills = 0, nights = 0, tips = {}, tutorial = 0, world = nil,
 		looks = {}, wear = {}, petals = 0, opened = 0, bought = {}, notes = {}, best = 0,
+		hunt = {}, dawns = 0, been = {}, -- things searched, this player's own count of mornings, places visited
 		story = { at = 1, n = 0 }, jobs = { day = 0, list = {} }, daily = { last = 0, step = 0 },
 	}
 end
@@ -129,6 +130,24 @@ function Data.save(plr, world): boolean
 	end)
 	if not ok then warn("Save failed:", err) end
 	return ok
+end
+
+-- The Heart Tree died, so this player's farm starts over: land, crops, turrets, tree, workshop, day count, coins and materials.
+-- Weapons and their levels, tonics, looks, crates, decorations, friendships, story and opened stashes stay.
+function Data.fallen(plr)
+	local p = Data.profiles[plr]
+	if not p then return end
+	-- decorations from the lost farm go back in the bag, except the furniture every new farm gets
+	local free = { bed = 1, rug = 1, table = 1, chair = 2, floorlamp = 1, bookshelf = 1, houseplant = 1 }
+	local keep = {}
+	for id, n in p.items do if id:match("^crate_") or id:match("^decor_") then keep[id] = n end end
+	for _, d in p.world and p.world.decor or {} do
+		if (free[d[1]] or 0) > 0 then free[d[1]] -= 1 else keep["decor_" .. d[1]] = (keep["decor_" .. d[1]] or 0) + 1 end
+	end
+	for id, n in C.StartItems do keep[id] = (keep[id] or 0) + n end
+	p.items, p.coins, p.world = keep, C.StartCoins, nil
+	p.lost = (p.lost or 0) + 1
+	dirty[plr] = true
 end
 
 function Data.start()

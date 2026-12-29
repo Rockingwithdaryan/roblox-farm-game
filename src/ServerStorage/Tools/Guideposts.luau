@@ -63,6 +63,41 @@ local function board(parent, name, at, look, size, foot, lines, color)
 	return m
 end
 
+-- the fields that can be bought: weeds, a sign with the price and striped planks. All of it goes when the field is cleared
+function G.fields()
+	local farm, rng, gold = workspace.Farm, Random.new(41), rgb(255, 211, 107)
+	for _, n in { "EastWeeds" } do if farm:FindFirstChild(n) then farm[n]:Destroy() end end
+	if farm.Spots:FindFirstChild("EastField") then farm.Spots.EastField:Destroy() end
+	for i, f in C.Fields do
+		local w, d = f.cols * C.TileSize, C.OldRows * C.TileSize
+		workspace.Terrain:FillBlock(CF(f.x + w / 2, -4, f.z + d / 2), V(w + 4, 8, d + 2), Enum.Material.Ground)
+		for _, q in { farm:FindFirstChild("Weeds" .. i), farm.Spots:FindFirstChild("Field" .. i) } do q:Destroy() end
+		if f.cost > 0 then
+			local x = f.x + w / 2
+			local spot = part(farm.Spots, "Field" .. i, V(1, 1, 1), CF(x, 5, f.z - 8), WOOD)
+			spot.Transparency, spot.CanCollide, spot.CanQuery = 1, false, false
+			local weeds = Instance.new("Model")
+			weeds.Name = "Weeds" .. i
+			for k = 1, 20 do
+				local m = RS.Assets[k % 5 == 0 and "N_ROCK" or "N_BUSH"]:Clone()
+				m:ScaleTo(m:GetScale() * rng:NextNumber(0.6, 1.1))
+				local _, s = m:GetBoundingBox()
+				m:PivotTo(CF(f.x + 5 + rng:NextNumber() * (w - 10), C.Ground + s.Y * 0.4, f.z + 5 + rng:NextNumber() * (d - 10)) * CFrame.Angles(0, rng:NextNumber() * 6, 0))
+				for _, q in m:GetDescendants() do if q:IsA("BasePart") then q.Anchored, q.CanCollide = true, false end end
+				m.Parent = weeds
+			end
+			board(weeds, "ForSale", V(x, C.Ground, f.z - 4.6), V(0, 0, -1), V(17, 6.4, 0), 5.4, { { "MORE FARMLAND", 0.42, gold }, { "Clear this field for " .. f.cost .. " coins", 0.24 }, { f.cols * f.rows .. " more plots", 0.16, rgb(220, 232, 222) } }, rgb(44, 78, 40))
+			local tape = Instance.new("Model")
+			tape.Name = "Barrier"
+			for k = 0, w / 4 - 1 do
+				if math.abs(f.x + 2 + k * 4 - x) > 7 then part(tape, "Stripe", V(4, 0.9, 0.35), CF(f.x + 2 + k * 4, C.Ground + 3.5, f.z - 6.4), k % 2 == 0 and rgb(236, 176, 48) or rgb(40, 36, 34), Enum.Material.SmoothPlastic) end
+			end
+			tape.Parent = weeds
+			weeds.Parent = farm
+		end
+	end
+end
+
 function G.build()
 	local old = workspace.Map:FindFirstChild("Guideposts")
 	if old then old:Destroy() end
@@ -87,22 +122,7 @@ function G.build()
 	local bin = workspace.Farm.Spots.Bin.Position
 	board(f, "Sell", V(bin.X, C.Ground, bin.Z + 3.2), V(0, 0, -1), V(12, 4.6, 0), 7.2, { { "SELL CROPS HERE", 0.5, gold }, { "Shipping bin", 0.28, dim } }, rgb(120, 52, 30))
 
-	-- the field that can be bought. It goes with the weeds
-	local weeds = workspace.Farm:FindFirstChild("EastWeeds")
-	if weeds then
-		for _, n in { "ForSale", "Barrier" } do if weeds:FindFirstChild(n) then weeds[n]:Destroy() end end
-		local at = workspace.Farm.Spots.EastField.Position
-		board(weeds, "ForSale", V(at.X, C.Ground, at.Z + 3.4), V(0, 0, -1), V(17, 6.4, 0), 5.4, { { "MORE FARMLAND", 0.42, gold }, { "Clear this field for " .. C.EastFieldCost .. " coins", 0.24 }, { "108 more plots", 0.16, dim } }, rgb(44, 78, 40))
-		local tape = Instance.new("Model")
-		tape.Name = "Barrier"
-		-- striped planks all along the front, so it reads as closed land and not as a broken fence
-		local x0, x1, z = 437, 525, at.Z + 1.6
-		for i = 0, math.floor((x1 - x0) / 4) - 1 do
-			local x = x0 + 2 + i * 4
-			if math.abs(x - at.X) > 7 then part(tape, "Stripe", V(4, 0.9, 0.35), CF(x, C.Ground + 3.5, z), i % 2 == 0 and rgb(236, 176, 48) or rgb(40, 36, 34), Enum.Material.SmoothPlastic) end
-		end
-		tape.Parent = weeds
-	end
+	G.fields()
 
 	-- the rooms the house can still get
 	local house = workspace.Farm.House

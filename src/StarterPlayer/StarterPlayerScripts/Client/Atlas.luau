@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local C = require(RS.Shared.Config)
 local P = require(RS.Shared.Places)
+local Scav = require(RS.Shared.Scav)
 local Q = require(RS.Shared.Quests)
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
@@ -96,9 +97,28 @@ local function detail()
 			chip(224, 128, 200, read and "icon_check" or "icon_story", read and "Note found" or "A note is hidden here", read and col.good or col.gold)
 		end
 	end
-	if m.boss then chip(m.danger and 16 or 224, m.danger and 162 or 94, m.danger and 230 or 200, "icon_skull", m.boss.name .. (m.danger and " walks here" or ""), m.boss.tint) end
+	local list = m.danger and Scav.list(m.id) or {}
+	if #list > 0 then
+		-- how much is left to search today, and what kind of things
+		local full, goods, seen = 0, {}, {}
+		for _, q in list do
+			if Scav.wait(p, q.key) == 0 then full += 1 end
+			local g = Scav.Goods[Scav.Kinds[q.kind].loot]
+			if g then seen[g] = (seen[g] or 0) + 1 if seen[g] == 1 then table.insert(goods, g) end end
+		end
+		table.sort(goods, function(a, b) if seen[a] ~= seen[b] then return seen[a] > seen[b] end return a < b end)
+		chip(16, 162, 200, full > 0 and "icon_scrap" or "icon_check", full > 0 and full .. " of " .. #list .. " left to search" or "All searched for now", full > 0 and col.gold or col.good)
+		local what = table.concat(goods, ", ", 1, math.min(3, #goods))
+		chip(224, 162, 200, "icon_bag", what:sub(1, 1):upper() .. what:sub(2), col.text)
+		local room = Scav.Puzzles[m.id]
+		if room then
+			local open = Kit.State:GetAttribute("Solved_" .. m.id)
+			chip(16, 196, 200, open and "icon_check" or "icon_key", room.name .. (open and " is open" or " is locked"), open and col.good or col.gold)
+		end
+	end
+	if m.boss then chip(m.danger and 224 or 224, m.danger and 196 or 94, 200, "icon_skull", m.boss.name .. (m.danger and " walks here" or ""), m.boss.tint) end
 	local on = A.pin ~= nil and A.pin.id == m.id
-	local b = Kit.button({ Position = px(m.danger and m.boss and 254 or 122, 160), Size = px(m.danger and m.boss and 170 or 196, 42), ZIndex = 5, Parent = side }, on and col.wood or col.leaf, on and "Stop tracking" or "Track it", 19)
+	local b = Kit.button({ Position = px(122, m.danger and 230 or 160), Size = px(196, 40), ZIndex = 5, Parent = side }, on and col.wood or col.leaf, on and "Stop tracking" or "Track it", 19)
 	b.Activated:Connect(function() A.track(m) detail() A.pins() end)
 end
 function A.pins()
@@ -206,8 +226,8 @@ local function draw(page)
 	end)
 	view.Destroying:Once(function() moved:Disconnect() ended:Disconnect() end)
 
-	side = make("Frame", { Position = px(636, 44), Size = px(440, 214), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
-	local list = make("ScrollingFrame", { Position = px(636, 266), Size = px(446, 366), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = page }, { make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	side = make("Frame", { Position = px(636, 44), Size = px(440, 280), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
+	local list = make("ScrollingFrame", { Position = px(636, 332), Size = px(446, 300), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = page }, { make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
 	local near = table.clone(all)
 	table.sort(near, function(a, b) return away(a) < away(b) end)
 	for i, m in near do
