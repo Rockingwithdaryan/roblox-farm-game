@@ -1,5 +1,5 @@
 -- One run: what starts fresh, what stays, and what a player brings along.
--- profile.run = { id, at, host }: the run they are in. id is the farm server's id, at the last time it was saved.
+-- profile.run = { id, at, host, weapon, turret, built, paused }: the run they are in. id is the farm server's id, at the last time it was saved.
 -- profile.vault = { weapons, turrets }: legendary weapons and rare turrets they own for good. profile.bring = { weapon, turret }: the two picked in the depot.
 -- profile.pack = { coins, items, weapons }: things won in the depot, handed over when the next run starts.
 -- profile.old: the farm from before there were runs. Nothing reads it, and nothing deletes it.
@@ -33,22 +33,20 @@ end
 
 function R.begin(p, id: string)
 	R.strip(p)
-	p.run = { id = id, at = os.time() }
+	local w, t = p.bring.weapon, p.bring.turret
+	-- weapon and turret: what this run lets them buy from Bram and build at night. built: how many of that turret they made
+	p.run = { id = id, at = os.time(), built = 0, weapon = w and p.vault.weapons[w] and C.Weapons[w] and w or nil, turret = t and p.vault.turrets[t] and C.turret(t) and t or nil }
 	p.coins = C.StartCoins + p.pack.coins
 	for q, n in C.StartItems do p.items[q] = (p.items[q] or 0) + n end
 	for q, n in p.pack.items do p.items[q] = (p.items[q] or 0) + n end
 	for w in p.pack.weapons do if C.Weapons[w] then p.weapons[w] = 0 end end
 	p.pack = { coins = 0, items = {}, weapons = {} }
-	local w, t = p.bring.weapon, p.bring.turret
-	if w and p.vault.weapons[w] and C.Weapons[w] then
-		p.weapons[w] = 0
-		p.kit[C.Weapons[w].melee and "melee" or "two"] = w
-	end
-	if t and p.vault.turrets[t] and C.turret(t) then p.items[t] = (p.items[t] or 0) + 1 end
+
 end
 
 -- may this player go back into the run they left?
-function R.open(p): boolean return p.run ~= nil and p.world ~= nil and os.time() - p.run.at <= C.Rejoin end
+-- (a run the group paused after a chapter waits for as long as it takes)
+function R.open(p): boolean return p.run ~= nil and p.world ~= nil and (p.run.paused == true or os.time() - p.run.at <= C.Rejoin) end
 
 -- a save from before there were runs: the farm is put aside, the rest becomes the vault
 function R.adopt(p, new: boolean)

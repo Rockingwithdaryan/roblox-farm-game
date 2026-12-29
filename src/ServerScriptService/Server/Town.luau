@@ -166,6 +166,13 @@ function calls.buy(plr, id, item, amount)
 			Data.touch(plr)
 			return true, d.name .. " is now level " .. level + 1
 		end
+		if p.run and p.run.weapon == item then
+			local cost, from = C.unlockWeapon(item)
+			if State:GetAttribute("Day") < from then return false, "Bram has it ready once the first boss is beaten" end
+			if not Data.spend(plr, C.price(cost, h), "unlocked weapon") then return false, "Not enough coins" end
+			W.grant(plr, item)
+			return true, d.name .. " is yours for this run. Put it in your loadout with I"
+		end
 		return false, "Bram only upgrades weapons. New ones come from crates and the mystery box"
 	elseif shop == "decor" then
 		local d = C.Decor[item]
@@ -240,11 +247,9 @@ function calls.feed(plr, item, amount)
 end
 
 -- Mixing two different crops, with an Essence or without. The same picks always give the same turret.
--- By day at the cauldron; at night from the build panel, between the waves.
+-- Only while building at night. By day the cauldron shows what a pair would become.
 function calls.mix(plr, body, shot, essence)
-	local day = State:GetAttribute("Phase") == "Day"
-	if not C.canBuild() then return false, "The cauldron is locked while a wave is on" end
-	if day and not nearPart(plr, spots.Mixer) then return false, "Stand by the cauldron" end
+	if not C.canBuild() then return false, State:GetAttribute("Phase") == "Day" and "Turrets are mixed at night, from " .. C.clock(C.DuskHour) or "The cauldron is locked while a wave is on" end
 	local p = Data.get(plr)
 	if not p or type(body) ~= "string" or type(shot) ~= "string" or not C.Turrets[body] or not C.Turrets[shot] then return false end
 	if essence ~= nil and (type(essence) ~= "string" or not C.RareSeeds[essence]) then return false end
@@ -261,9 +266,25 @@ function calls.mix(plr, body, shot, essence)
 	local bonus = essence and C.wildBonus(math.random(1, 10000)) or nil
 	if bonus then Data.give(plr, bonus, 1) end
 	Data.note(plr, "mix")
-	if day then Net.Fx:FireAllClients("Mix", spots.Mixer.Position, C.turret(id).tier.color, C.Crops[shot].color) end
 	if bonus then Data.toast(nil, plr.DisplayName .. " got a " .. C.turret(bonus).name .. " from the cauldron!", "gold") end
 	return true, id, bonus
+end
+
+-- The rare turret this player unlocked for the run, grown from crops and coins
+function calls.rare(plr)
+	local p = Data.get(plr)
+	local id = p and p.run and p.run.turret
+	if not id then return false end
+	if not C.canBuild() then return false, "Turrets are built at night, from " .. C.clock(C.DuskHour) end
+	local d = C.turret(id)
+	local need, coins, from = C.unlockTurret(id, p.run.built)
+	if State:GetAttribute("Day") < from then return false, "It can be built once the first boss is beaten" end
+	if Data.count(plr, d.crop) < need then return false, "Needs " .. need .. " " .. C.Crops[d.crop].name end
+	if not Data.spend(plr, coins, "rare turrets") then return false, "Needs " .. coins .. " coins" end
+	Data.take(plr, d.crop, need)
+	p.run.built = (p.run.built or 0) + 1
+	Data.give(plr, id, 1)
+	return true, d.name .. " is ready to place"
 end
 
 -- Expanding and restyling the house. Wren's friendship makes it cheaper.
@@ -345,21 +366,21 @@ function Town.setupSpots()
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
 	if spots:FindFirstChild("Market") then prompt(spots.Market, "Sell your crops", "Town Market", 0, function(plr) Net.Push:FireClient(plr, "Open", "market") end) end
 	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
-	prompt(spots.Mixer, "Mix two crops", "Cauldron", 0, function(plr)
-		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "The cauldron works by day. At night, mix from the build panel", "bad") end
+	prompt(spots.Mixer, "Plan a mix for tonight", "Cauldron", 0, function(plr)
+		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "Mix from the build panel (B)", "bad") end
 	end)
 	-- the Heart Tree itself, from any side of its planter
 	for _, spot in spots:GetChildren() do
 		if spot.Name:sub(1, 4) == "Tree" then
 			local tree = prompt(spot, "Offer crops", "Heart Tree", 0, function(plr)
-				if not C.canBuild() then
+				if not C.calm() then
 					local ok, why = Z.pulse(plr)
 					if not ok then Data.toast(plr, why, "bad") end
 				else
 					Net.Push:FireClient(plr, "Open", "feed")
 				end
 			end)
-			for _, name in { "Phase", "Building" } do State:GetAttributeChangedSignal(name):Connect(function() tree.ActionText = C.canBuild() and "Offer crops" or "Release Sunburst (burns all zombies)" end) end
+			for _, name in { "Phase", "Building" } do State:GetAttributeChangedSignal(name):Connect(function() tree.ActionText = C.calm() and "Offer crops" or "Release Sunburst (burns all zombies)" end) end
 		end
 	end
 	prompt(spots.Shed, "Use the workshop", "Salvage Workshop", 0, function(plr) Net.Push:FireClient(plr, "Open", "shed") end)

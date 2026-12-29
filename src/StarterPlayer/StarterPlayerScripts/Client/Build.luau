@@ -93,21 +93,13 @@ local function drawFoot()
 		press(0, 94, 288, col.berry, "Pack up", false, function() act("pack") end)
 		return
 	end
-	local r = root()
-	local arena = r ~= nil and C.inArena(r.Position)
 	local touch = UIS.PreferredInput == Enum.PreferredInput.Touch
 	local tip = not room() and "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it."
 		or Day.placing() and (touch and "Drag it into place, then press Place it." or "Click a spot, then press E or Place it.")
-		or arena and "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to move or upgrade it."
-		or "Turrets stand in the arena. Go there first."
+		or "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to move or upgrade it."
+
 	words(foot, tip, 6, 2, 278, 46, 15, col.text, LEFT, true)
-	if Kit.night() then press(0, 52, 288, col.plum, "Mix crops", false, function() Menus.mix() end)
-	else press(0, 52, 288, arena and col.wood or col.leaf, arena and "Back to the farm" or "Go to the arena", false, function()
-		local ok, why = Kit.call("hop")
-		if ok then Kit.sound("thud") elseif why then Hud.toast(why, "bad") end
-		task.wait(0.4)
-		B.draw()
-	end) end
+	press(0, 52, 288, col.plum, "Mix crops", false, function() Menus.mix() end)
 	press(0, 94, 288, above and col.honey or col.sky, above and "Normal view" or "View from above", false, function() B.view(not above) end)
 end
 
@@ -199,7 +191,7 @@ end)
 
 function B.show(on: boolean)
 	if on and (Kit.hub() or Menus.talking() or Hud.busy) then return end
-	if on and Kit.fighting() then return Hud.toast("Turrets are locked while a wave is on. You can build again when it is cleared", "bad") end
+	if on and not C.canBuild() then return Hud.toast(Kit.night() and "Turrets are locked while a wave is on. You can build again when it is cleared" or "Turrets are built at night. At " .. C.clock(C.DuskHour) .. " you get time to build before the zombies come", "bad") end
 	if on == B.on then return end
 	B.on = on
 	Kit.gui:SetAttribute("Building", on)
@@ -261,7 +253,7 @@ local function leave() if Kit.armed() or Kit.hub() then B.show(false) end end
 Kit.State:GetAttributeChangedSignal("Phase"):Connect(leave)
 Kit.State:GetAttributeChangedSignal("Role"):Connect(leave)
 Kit.armedChanged.Event:Connect(leave)
--- the build panel opens by itself for the two minutes before the first wave
+-- the build panel opens by itself before the first wave
 Kit.State:GetAttributeChangedSignal("Phase"):Connect(function()
 	if not Kit.night() then return end
 	task.wait(4) -- the screen is dark and the banner is up

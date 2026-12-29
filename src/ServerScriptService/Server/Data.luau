@@ -204,7 +204,7 @@ function Data.save(plr, world, last: boolean?): boolean
 	-- everyone carries the farm of the run they are in, so any of them can bring it back
 	if p and p.run and not depot() then
 		if world then p.world = world end
-		p.run.at, p.run.host = os.time(), plr == Data.host or nil
+		p.run.at, p.run.host, p.run.paused = os.time(), plr == Data.host or nil, Data.pausing or nil
 	end
 	-- once someone is on the bus, the next server owns their save
 	if not p or not store or plr:GetAttribute("NoSave") or plr:GetAttribute("Moving") then return true end
@@ -226,7 +226,7 @@ function Data.save(plr, world, last: boolean?): boolean
 end
 -- a trip that didn't happen: they stay, and saving goes on
 function Data.stayed(plr)
-	Data.held[plr], finished[plr] = nil, nil
+	Data.held[plr], finished[plr], Data.pausing = nil, nil, nil
 	if plr == Data.host then Data.frozen = false end
 end
 -- The server is closing: every save has to land first. Roblox gives it 30 seconds.

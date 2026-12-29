@@ -100,7 +100,7 @@ N.Tips = {
 	"You carry the axe and two weapons. Press I for your inventory and pick them there.",
 	"Press M for the map. Track any place on it and the compass at the top shows you the way.",
 	"At night the compass shows the four gates. Red means zombies are at that one.",
-	"Press B to build. Pick a turret, choose a spot, then press E to place it. Click one that stands to move or upgrade it.",
+	"Turrets are built from 9 PM and between waves. The card on the screen says which gate they come from, so build there.",
 	"Turrets are your best friends at night. Every zombie they stop pays you coins too.",
 	"Four gates, four roads in. Try to have a few turrets behind every one of them.",
 	"Bram doesn't sell weapons, he upgrades them. New ones come from crates and the mystery box in the arena.",

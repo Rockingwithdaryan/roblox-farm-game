@@ -389,7 +389,7 @@ function Menus.relics()
 			local d, level, on = C.Weapons[k.id], p.weapons[k.id], C.slotOf(p, k.id) ~= nil
 			local own, b = p.vault.weapons[k.id]
 			if Kit.hub() then on = p.bring.weapon == k.id end
-			if own and Kit.hub() then b = { text = on and "Leave it" or "Bring it", w = 130, color = on and col.wood or nil, fn = function() if Menus.ask("bring", "weapon", k.id) then Menus.refresh() end end }
+			if own and Kit.hub() then b = { text = on and "Leave it" or "Unlock it", w = 130, color = on and col.wood or nil, fn = function() if Menus.ask("bring", "weapon", k.id) then Menus.refresh() end end }
 			elseif own and not level then b = { text = "Yours", w = 130, off = true }
 			elseif level then b = { text = on and "Equipped" or "Equip", w = 130, off = on, fn = function() if Menus.ask("loadout", d.melee and "melee" or "two", k.id) then Menus.refresh() end end }
 			else b = { text = L.cost(k) .. " petals", w = 130, color = col.honey, off = p.petals < L.cost(k), fn = function() Menus.ask("unlock", "weapon_" .. k.id) end } end
@@ -445,29 +445,29 @@ end
 function Menus.nextRun()
 	if Menus.open() == "run" then return Menus.close() end
 	if opening then return end
-	Menus.show("run", "Your next run", "Every run starts fresh. Bring one legendary weapon and one rare turret.", function()
+	Menus.show("run", "Your next run", "Every run starts fresh. Unlock one legendary weapon and one rare turret for it.", function()
 		local p = Kit.profile
 		if p.canRejoin then
-			Menus.row("icon_bus", "Go back to your run", "Day " .. (p.day or 1) .. ". You can return for " .. C.Rejoin / 60 .. " minutes after leaving. Starting a new run ends it.", { { text = "Go back", w = 130, color = col.honey, fn = function()
+			Menus.row("icon_bus", "Go back to your run", p.run and p.run.paused and "Paused on day " .. (p.day or 1) .. ". It waits for you, and a friend who paused with you can go back too. Starting a new run ends it." or "Day " .. (p.day or 1) .. ". You can return for " .. C.Rejoin / 60 .. " minutes after leaving. Starting a new run ends it.", { { text = "Go back", w = 130, color = col.honey, fn = function()
 				local ok, why = Kit.call("rejoin")
 				if not ok then Hud.toast(why or "The bus can't leave right now. Try again", "bad") end
 			end } })
 		end
 		local function pick(kind, id, icon, name, about, color)
 			local on = p.bring[kind] == id
-			Menus.tint(Menus.row(icon, name .. (on and "  \u{2713}" or ""), about, { { text = on and "Leave it" or "Bring it", w = 130, color = on and col.wood or nil, fn = function()
+			Menus.tint(Menus.row(icon, name .. (on and "  \u{2713}" or ""), about, { { text = on and "Leave it" or "Unlock it", w = 130, color = on and col.wood or nil, fn = function()
 				if Kit.call("bring", kind, id) then Kit.sound("coin") Menus.refresh() end
 			end } }), color)
 		end
 		local any = false
 		for _, k in L.Relics do
-			if p.vault.weapons[k.id] then any = true pick("weapon", k.id, "W_" .. k.id:upper(), C.Weapons[k.id].name, L.Rarity[k.rarity].name .. " weapon. " .. C.Weapons[k.id].desc, L.Rarity[k.rarity].color) end
+			if p.vault.weapons[k.id] then any = true pick("weapon", k.id, "W_" .. k.id:upper(), C.Weapons[k.id].name, L.Rarity[k.rarity].name .. " weapon. Bram sells it to you during the run for " .. C.unlockWeapon(k.id) .. " coins" .. (select(2, C.unlockWeapon(k.id)) > 1 and ", after the first boss. " or ". ") .. C.Weapons[k.id].desc, L.Rarity[k.rarity].color) end
 		end
 		if not any then Menus.row("icon_weapon", "No legendary weapon yet", "Crates and the mystery box can hold one. Once found, it is yours for good.", {}) end
 		local ids = {}
 		for id in p.vault.turrets do if C.turret(id) then table.insert(ids, id) end end
 		table.sort(ids)
-		for _, id in ids do local d = C.turret(id) pick("turret", id, Kit.itemKey(id), d.name, "Rare turret. " .. (d.desc or ""), L.Rarity[5].color) end
+		for _, id in ids do local d = C.turret(id) pick("turret", id, Kit.itemKey(id), d.name, "Build it at night from " .. C.unlockTurret(id) .. " " .. C.Crops[d.crop].name .. " and " .. select(2, C.unlockTurret(id)) .. " coins" .. (select(3, C.unlockTurret(id)) > 1 and ", after the first boss. " or ". ") .. (d.desc or ""), L.Rarity[5].color) end
 		if #ids == 0 then Menus.row("icon_turret", "No rare turret yet", "Wildbloom plants from crates, or from mixing with an Essence, are yours for good.", {}) end
 		-- won here in the depot and waiting for the bus
 		local wait = {}
@@ -500,6 +500,14 @@ function Menus.depot()
 			{ text = "Stay", w = 90, color = col.wood, fn = function() Menus.close() end },
 			{ text = "Ride", w = 100, fn = function() if Kit.call("depot") == false then Hud.toast("The bus can't leave right now. Try again", "bad") end end },
 		})
+		if Kit.State:GetAttribute("CanPause") then
+			Menus.row("icon_moon", "Pause the run", "Only today. Your farm waits, and you can go on another day. Everyone in the group has to agree, and all of you ride to the depot.", {
+				{ text = "Pause", w = 100, color = col.honey, fn = function()
+					local ok, why = Kit.call("pause")
+					if ok then Menus.close() Hud.toast("You want to pause the run") elseif why then Hud.toast(why, "bad") end
+				end },
+			})
+		end
 	end)
 end
 

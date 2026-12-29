@@ -100,7 +100,7 @@ end
 -- Changes one slot of the loadout: melee, one or two. Not during a fight.
 function calls.loadout(plr, slot, id)
 	if type(slot) ~= "string" or type(id) ~= "string" or not Data.get(plr) then return false end
-	if not C.canBuild() then return false, "Choose your weapons before the wave" end
+	if not C.calm() then return false, "Choose your weapons before the wave" end
 	return W.slot(plr, slot, id)
 end
 
@@ -116,7 +116,7 @@ function calls.unlock(plr, id)
 		p.vault.weapons[relic.id] = true -- bought with petals, so it is kept whatever its rarity
 		if State:GetAttribute("Role") ~= "Lobby" then W.grant(plr, relic.id) end
 		Data.touch(plr)
-		return true, C.Weapons[relic.id].name .. " is yours for good. Pick it in the depot to bring it on a run"
+		return true, C.Weapons[relic.id].name .. " is yours for good. Pick it in the depot, then buy it from Bram during the run"
 	end
 	if not k or k.shop or p.looks[id] then return false end
 	local cost = L.cost(k)

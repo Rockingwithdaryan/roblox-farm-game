@@ -89,7 +89,7 @@ function push.Coins(n)
 end
 push.Travel = Lobby.travel
 function push.Warn()
-	Hud.banner("It is getting late", "Night falls at " .. C.clock(C.DuskHour) .. ". You get two minutes to build before the first wave", Color3.fromRGB(255, 160, 90), 4)
+	Hud.banner("It is getting late", "Night falls at " .. C.clock(C.DuskHour) .. ". Then you build your turrets, before the first wave", Color3.fromRGB(255, 160, 90), 4)
 	Kit.sound("bell")
 	local have, cap = State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0
 	if have < cap then task.delay(4.4, Hud.toast, "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more", have == 0 and "bad" or nil) end
@@ -145,7 +145,7 @@ end
 function push.Dusk(day)
 	Kit.sound("bell")
 	Hud.fade(3.2)
-	task.delay(0.7, function() Hud.banner("Night " .. day, "You have two minutes to place turrets around the Heart Tree. " .. C.threat(day), col.bad, 4) end)
+	task.delay(0.7, function() Hud.banner("Night " .. day, "Build your turrets before the zombies come. " .. C.threat(day), col.bad, 4) end)
 end
 function push.Dawn(day)
 	Intro.dawn()
@@ -153,11 +153,12 @@ function push.Dawn(day)
 	Kit.sound("coin", nil, 0.6)
 	Radio.dawn()
 	local e = C.Events[State:GetAttribute("Event") or ""]
+	if C.canPause(day) and State:GetAttribute("CanPause") then task.delay(9, Hud.toast, "Your group can pause the run today and go on another day: Quests, Back to the depot", "gold") end
 	if e then task.delay(4, function() Hud.banner("Tonight: " .. e.name, e.desc, e.color, 3.6) end) end
 end
 -- who is coming, drawn under the tree's bar until the wave is well under way
-function push.NextWave(w, total, kinds)
-	Hud.nextWave(w, total, kinds, w == 1 and "First wave" or w == total and "Last wave" or "Next: wave " .. w, C.BuildTime + 10)
+function push.NextWave(w, total, kinds, names)
+	Hud.nextWave(w, total, kinds, w == 1 and "First wave" or w == total and "Last wave" or "Next: wave " .. w, 320, names)
 end
 function push.Wave(w, total, names, boss, kinds)
 	if w == 1 then task.delay(4, Hud.stay) end

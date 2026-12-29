@@ -10,16 +10,15 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 ## Rules
 - One Claude edits the Studio place at a time. ChatGPT (Codex) makes models and stays out of the game file.
 - Work in small steps. After each one: test, save to Roblox, push to GitHub, tick it here.
-- Never save a half-finished change over a working version. Last fully tested: version 179 (commit `45b2b23`). Version 182 holds the new run system and is what opens now: see the next section. Don't publish 167 to 171.
+- Never save a half-finished change over a working version. Last version tested from start to end: 179 (commit `45b2b23`). Version 188 is newer, see the next section. Don't publish 167 to 171, 182 or 185.
 - Publishing and creating Robux passes need the user's yes.
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-2026-12-29, 13:40 UTC: stopped on the user's wish, because of the usage limit.
-- **Saved on Roblox: version 182, with most of section 2 in it.** It was saved before the stop, because the bus can only be tested from a saved version. `src/` matches it. To go back, restore version 179 in the place's version history and use `src/` from commit `45b2b23`.
-- **Tested alone in Studio:** the loadout page in the depot, the bus ride, a fresh run with the picked weapon and turret, carrots ripe after one night, skipping to nightfall, losing the tree and what is kept, the ride back, and "Back to your run" showing up.
-- **Not tested:** pressing "Back to your run" and finding the farm as it was (start here), two players (a vote to skip, the leader leaving while others play on, Ready), saves on published servers, phone size of the new buttons, night 25 and after.
-- **Next:** those tests, then the balance of a whole run, then section 6. ChatGPT's newer list waits until the coordinator has sorted it out with the user.
+2026-12-29, 14:50 UTC: version 188 is saved on Roblox and `src/` matches it.
+- **In it:** the whole run structure with the user's four answers (section 2, up to 2f). Tested in Studio: "Back to your run", a pause and the way back by the real bus, the first day with its first turret, day 2, Bram's sale of the unlocked weapon, building the unlocked turret, the ready vote and day skip with two players, the leader leaving while a friend plays on.
+- **Not tested:** the look of the changed depot pages, phone size of the new texts, losing a run on this version (it worked on 182), saves on published servers, night 25 and after, three or four players.
+- **Next:** 2d and 2e (measure real nights, then prices), then 2g and 2j, then the version for 5 new people.
 
 How it works: `Server.Run` holds the rules. `profile.vault` is what a player owns for good, `profile.bring` the two picks, `profile.pack` what was won in the depot and waits for the next run, `profile.run` the run they are in, `profile.old` their farm from before (never read, never deleted). Everybody saves a copy of the farm they are on, so any of them can bring the run back for `C.Rejoin` seconds. If the leader leaves, the next player takes over the farm.
 
@@ -27,27 +26,27 @@ How it works: `Server.Run` holds the rules. `profile.vault` is what a player own
 - [x] Cauldron: two different crops make one turret (User). The first is the body, the second the shot, and turning them around gives another turret, so there are 56 mixes. Same crop twice is refused by the server
 - [x] Plain turrets are still built from one crop, without the cauldron (Pick)
 - [x] Essence: optional, rare third ingredient with a bonus ability, from crates, chests and rare harvests (User). Harvest odds are now 1% to 4%
-- [x] 2 minutes to build from 9 PM, 30 seconds after each wave, turrets locked during waves (User)
+- [x] 2 minutes to build from 9 PM, 20 seconds after each wave, turrets locked during waves (User)
 - [x] Ready button, also H (User)
 - [x] First person only during waves. Hold Ctrl to free the mouse (User)
 - [x] Tested on desktop: mixing by day and night, refusals, a full night with a Ready start and a break that ran out by itself
 - [x] Tested the tutorial, phone size and the depot
 - [x] Saved, exported, pushed, AGENTS.md up to date
-- [ ] Test the Ready button with two players
+- [x] Test the Ready button with two players
 
 ## 2. One long run
-- [x] Every run starts fresh: farm, coins, crops, ordinary turrets, essences
-- [x] Kept (User): skins, auras, everything cosmetic from crates, rare turrets (such as Pyrodrake), legendary and mythical weapons only. Epic and below are lost (epic is a reading of "only")
-- [x] Also kept (Pick): recipes, unopened crates, best night, Robux purchases
-- [x] Kept gear enters a run only through the loadout, not the inventory (User). One weapon and one rare turret (Pick)
-- [x] Where rare turrets come from: Wildbloom plants (such as the Pyrodrake) still come from crates, and every mix with an Essence has a small shown chance of one. Nothing new is needed
-- [x] Lobby loadout: pick one kept weapon and one rare turret. Keep in mind: `Data` holds profile and farm (`world`) together, `Data.fallen` already knows how to start a farm over, and `Server.Travel` moves the group
-- [x] Days of 4 minutes (`C.HourSeconds`), a vote to skip to nightfall (the moon by the clock) (Pick)
-- [ ] 10 minutes to rejoin (Pick): built, the last step is not tested
-- [x] Players are no longer told how much stronger zombies got: `C.threat` has no numbers (User)
-- [x] First retune: crops take 1 to 5 nights, fields cost 900, 2,200 and 4,500, endless nights grow slower after 25
-- [ ] Check that balance in real play, and weapon, tonic and workshop prices with it
-- [ ] Two player tests
+The user's four answers (2026-12-29 13:41 UTC): turrets stay all run and are never attacked; a group can pause after nights 5, 10, 15 and 20; legendary and mythic weapons and rare turrets stay unlocked for good but are bought or built in each run; veterans play the first wave without instructions. Turrets are built only at 9 PM and between waves.
+- [x] 2a. Build those four. Prices are in `C.Unlock`, the pause is `calls.pause` in `Server.Main` (`C.canPause`)
+- [x] 2b. Test losing a run, rejoining and two players
+- [x] 2c. Building only at 9 PM and between waves. When more than half are ready, 15 seconds are left; when all are ready it starts at once
+- [ ] 2d. Crops grow in 1 to 4 days (done). Check the prices in real play
+- [ ] 2e. Fewer but bigger waves and 20 second breaks (done: `C.FirstWaves`, `C.WaveBoost`, `C.BreakTime`). Measure how long nights really take
+- [x] 2f. New first day: plant, harvest, "don't sell these", first turret at 9 PM, a scripted first wave from the east gate
+- [ ] 2g. Track first turret, first turret kill, night length, cause of defeat, mixes built and when players leave (`Server.Ledger`)
+- [ ] 2h. **Playtest with 5 new people, no help given. Nothing bigger gets built before this**
+- [ ] 2i. Balance the mixes by shared rules, using what the playtest shows
+- [ ] 2j. Better morning report: best turret, damage share, slowing and healing
+- [ ] 2k. List systems made for a lasting farm with keep, speed up, simplify or hide. Delete nothing without the user's yes
 
 ## 3. The Hollow Tree
 **ON HOLD (User, 2026-12-29 13:17 UTC): a rough idea only. Players can't do anything to the Hollow Tree yet. Don't build this until the user sends the lore, which comes much later.**

@@ -317,11 +317,13 @@ Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), ImageTransparency = 0.0
 local comingIn = make("Frame", { Position = px(12, 8), Size = px(212, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = coming }, { Kit.list(nil, 3) })
 make("UIPadding", { PaddingBottom = UDim.new(0, 14), Parent = comingIn })
 local comingId = 0
-function Hud.nextWave(_w: number, _total: number, kinds, head: string, hold: number?)
+function Hud.nextWave(_w: number, _total: number, kinds, head: string, hold: number?, names)
 	comingId += 1
 	local mine = comingId
 	for _, c in comingIn:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
 	make("TextLabel", { LayoutOrder = 0, Size = U(1, 0, 0, 22), Font = Kit.head, TextSize = 17, TextColor3 = col.gold, Text = head, TextXAlignment = LEFT, Outline = 1.5, ZIndex = 3, Parent = comingIn })
+	-- where they will come from, so turrets can go where they are needed
+	if names then make("TextLabel", { LayoutOrder = 0, Size = U(1, 0, 0, 36), TextSize = 15, TextColor3 = col.bad:Lerp(col.text, 0.4), Text = #names > 3 and "From all four gates" or "From the " .. table.concat(names, " and "):lower() .. (#names > 1 and " gates" or " gate"), TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, Outline = 1.5, ZIndex = 3, Parent = comingIn }) end
 	for i, q in kinds do
 		if i > (touch() and 3 or 7) then break end
 		local d = C.Zombies[q[1]]
@@ -450,7 +452,7 @@ local function goals()
 	local p, s = Kit.profile, Hud.steps
 	if not p then return end
 	if Kit.hub() then goalBox.Visible = false return end
-	if State:GetAttribute("Phase") == "Night" then
+	if State:GetAttribute("Phase") == "Night" and not (Hud.tutor and State:GetAttribute("Building")) then
 		goal.Text = State:GetAttribute("Building") and "Place, mix and upgrade turrets. They are locked once the wave starts. Press Ready when you are done" or State:GetAttribute("Day") <= 2 and Kit.say("Protect the Heart Tree. Hold E at a broken gate to repair it, and aim for the head.") or ""
 		goalBox.Visible = goal.Text ~= ""
 		goalHead.Text, goal.Visible, checks.Visible = State:GetAttribute("Building") and "Get ready" or "Survive", true, false
@@ -467,8 +469,7 @@ local function goals()
 		if not s.till then text = touch() and "Tap soil in the field to till it" or "Click the soil in the field to till it"
 		elseif not s.plant then text = touch() and "Pick a seed below, then tap tilled soil" or "Click tilled soil to plant a seed. Keys 1 to 8 pick the seed"
 		elseif not s.water then text = touch() and "Tap the blue drop over a crop to water it. Watered crops grow overnight" or "Click the blue drop over a crop to water it. Watered crops grow overnight"
-		elseif State:GetAttribute("Turrets") == 0 then text = touch() and "Tap Build, pick the Carrot Turret and place it in the arena near a gate" or "Press B to build. Pick the Carrot Turret and place it in the arena near a gate"
-		elseif not s.harvest then text = "Harvest ripe crops, then sell them at the bin by the field or keep them for turrets"
+		elseif not s.harvest then text = "Harvest ripe crops. Keep some for tonight, turrets are built from them, and sell the rest at the bin by the field"
 		elseif hour < 18 then text = "There is daylight left. Explore the ruins for treasure and scrap, or visit the shops in Mossbrook"
 		elseif (s.shed or 0) == 0 and Kit.count("scrap") >= C.ShedCosts[1].scrap then text = "You have enough scrap for a project. Visit the workshop in the shed"
 		else text = "Night is close. Sleep in the bed in your house to skip to nightfall. The earlier you sleep, the bigger the bonus" end
@@ -481,7 +482,7 @@ local function goals()
 	-- the nights keep growing, so the arena should too
 	local day, have, cap = State:GetAttribute("Day"), State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0
 	if day >= 3 and hour <= C.WarnHour and have < math.min(cap, 2 + day * 2) then
-		text = (text ~= "" and text .. "\n\n" or "") .. "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more. Press B to build"
+		text = (text ~= "" and text .. "\n\n" or "") .. "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more. Keep crops for tonight, turrets are built from them"
 		text = Kit.say(text)
 	end
 	-- after the first day the mystery takes over

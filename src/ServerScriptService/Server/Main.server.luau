@@ -109,6 +109,7 @@ W.start()
 local inNight = false -- a night is being fought. Whoever leaves now comes back to its first wave, with the tree as hurt as it is
 local over = false -- the tree died: there is no farm left to save
 local started = false -- until the farm has begun its day there is nothing new to save, and the old save must not be touched
+local pausedOn = nil -- the last day this run was paused on
 local function world()
 	if over or not started then return nil end
 	local w = { day = State:GetAttribute("Day"), treeLevel = State:GetAttribute("TreeLevel"), treeHP = math.max(1, State:GetAttribute("TreeHP")), treeMax = Z.treeMax(), sun = State:GetAttribute("Sun") }
@@ -116,6 +117,7 @@ local function world()
 	Scavenge.export(w)
 	T.export(w)
 	Events.export(w)
+	w.paused = pausedOn
 	w.night = inNight or nil
 	w.nightPaid = inNight and Z.paid or nil -- a night that starts again doesn't pay twice for the same boss
 	if State:GetAttribute("Phase") == "Day" and not inNight then
@@ -125,6 +127,33 @@ local function world()
 		Farm.today(w.today)
 	end
 	return w
+end
+
+-- PAUSING: once on the day after nights 5, 10, 15 and 20, when everyone agrees. The run waits in each player's save.
+local pauseVotes = {}
+local function showPause() State:SetAttribute("CanPause", State:GetAttribute("Phase") == "Day" and C.canPause(State:GetAttribute("Day")) and pausedOn ~= State:GetAttribute("Day") or nil) end
+local function pauseRun(plr)
+	if State:GetAttribute("Phase") ~= "Day" or rushing or not State:GetAttribute("CanPause") or Data.pausing then return false, "A run can be paused on the day after nights 5, 10, 15 and 20" end
+	pauseVotes[plr] = not pauseVotes[plr] or nil
+	local n, list = 0, {}
+	for _, q in Players:GetPlayers() do
+		if Data.get(q) and not q:GetAttribute("Moving") then
+			table.insert(list, q)
+			if pauseVotes[q] then n += 1 end
+		end
+	end
+	if n < #list then
+		if pauseVotes[plr] then Data.toast(nil, plr.DisplayName .. " wants to pause the run (" .. n .. " of " .. #list .. "). Agree in Quests, Back to the depot") end
+		return true
+	end
+	table.clear(pauseVotes)
+	local was = pausedOn
+	pausedOn = State:GetAttribute("Day")
+	local w = world()
+	Data.pausing = true
+	if Travel.pause(list, w) then Data.frozen = true return true end
+	pausedOn, Data.pausing = was, nil
+	return false, "The bus can't leave right now. Try again"
 end
 
 local ready = Instance.new("BindableEvent")
@@ -163,7 +192,7 @@ local function onPlayer(plr)
 	plr:SetAttribute("Moving", nil)
 	-- Whoever carries this run in their save goes on with it. Everyone else starts fresh, with what they brought.
 	Data.run = Data.run or Travel.run(plr) or game.PrivateServerId ~= "" and game.PrivateServerId or "studio"
-	if not (p.run and p.run.id == Data.run and p.world and (started or os.time() - p.run.at <= C.Rejoin + 90)) then Run.begin(p, Data.run) end
+	if not (p.run and p.run.id == Data.run and p.world and (started or p.run.paused or os.time() - p.run.at <= C.Rejoin + 90)) then Run.begin(p, Data.run) end
 	if not Data.host then Data.host = plr end
 	if plr == Data.host and p.world and not started then
 		local w = p.world
@@ -185,6 +214,7 @@ local function onPlayer(plr)
 		T.import(w)
 		T.refresh()
 		Events.import(w)
+		pausedOn = w.paused
 		nightFirst = w.night == true
 		if nightFirst then Z.repeated(w.nightPaid) end
 		if not nightFirst and w.today and w.hour then resume = { hour = w.hour, today = w.today } end
@@ -253,6 +283,7 @@ function calls.sleep(plr)
 	return false
 end
 function calls.skip(plr) return skip(plr) end
+function calls.pause(plr) return pauseRun(plr) end
 function calls.place(plr, kind, id, pos, yaw)
 	if typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or not (math.abs(yaw) < 1e4) or type(id) ~= "string" then return false end
 	yaw %= 2 * math.pi
@@ -276,6 +307,15 @@ function calls.tutorial(plr, n)
 	p.tutorial = n
 	Data.touch(plr)
 	if n == C.Tutorial.Done then Net.Push:FireClient(plr, "Found", "rusty") end
+	-- the first evening comes as soon as every new player is ready for it. Someone who knows the game keeps the rest of the day
+	if n == C.Tutorial.Ready and State:GetAttribute("Day") == 1 and State:GetAttribute("Phase") == "Day" and not rushing then
+		for _, q in Players:GetPlayers() do
+			local o = Data.get(q)
+			if not o or not C.learning(o) or o.tutorial < C.Tutorial.Ready then return true end
+		end
+		rushing = true
+		Net.Push:FireAllClients("Slept", true)
+	end
 	return true
 end
 -- the bus back to the depot
@@ -316,7 +356,9 @@ local function seat(plr, i: number, dawn: boolean)
 	if not char then return end
 	local a = (i - 1) / math.max(1, #Players:GetPlayers()) * math.pi * 2 + math.pi / 8 -- clear of the mystery box
 	local dir = Vector3.new(math.cos(a), 0, math.sin(a))
-	local pos = dawn and C.Yard.home + dir * 7 + Vector3.new(0, 4, 0) or dir * 96 + Vector3.new(0, C.Ground + 4, 0)
+	-- on the first night everyone stands behind the one gate the zombies use, looking at it
+	if not dawn and State:GetAttribute("Day") == 1 then dir = Vector3.new(1, 0, 0) end
+	local pos = not dawn and State:GetAttribute("Day") == 1 and Vector3.new(92, C.Ground + 4, 22 + i * 6) or dawn and C.Yard.home + dir * 7 + Vector3.new(0, 4, 0) or dir * 96 + Vector3.new(0, C.Ground + 4, 0)
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	if hum then hum.Sit = false end
 	pcall(function() plr:RequestStreamAroundAsync(pos, 2) end)
@@ -366,6 +408,8 @@ local function runDay()
 	if back then first = math.clamp(back.hour, first, C.DuskHour) end
 	State:SetAttribute("Hour", first)
 	State:SetAttribute("Phase", "Day")
+	table.clear(pauseVotes)
+	showPause()
 	for _, plr in Players:GetPlayers() do Rewards.newDay(plr) end
 	Z.setGates(0)
 	Barrier.set(false)
@@ -382,7 +426,7 @@ local function runDay()
 		if d > 1 or rushing or held > C.FirstDay.waitMost then return false end
 		local playing, learning = false, false
 		for _, plr in Players:GetPlayers() do
-			if plr:GetAttribute("Playing") then playing = true learning = learning or C.learning(Data.get(plr)) end
+			if plr:GetAttribute("Playing") then playing = true learning = learning or C.learning(Data.get(plr)) and Data.get(plr).tutorial < C.Tutorial.Ready end
 		end
 		local wait = not playing or hour >= C.FirstDay.waitHour and learning
 		if wait then held += dt end
@@ -432,8 +476,8 @@ local function runDay()
 	end
 end
 
--- BUILDING TIME: two minutes before the first wave and a break after each one. Weapons are away, the view is the ordinary one,
--- and turrets can be built, mixed and upgraded. It ends early once everyone has pressed Ready.
+-- BUILDING TIME: before the first wave and after each one. Weapons are away, the view is the ordinary one, and turrets can be built,
+-- mixed and upgraded. Once most players have pressed Ready a short countdown starts, so nobody can hold up the others. All of them start it at once.
 function calls.ready(plr)
 	if not State:GetAttribute("Building") or not Data.get(plr) then return false end
 	plr:SetAttribute("Ready", not plr:GetAttribute("Ready") or nil)
@@ -447,22 +491,34 @@ local function arm(on: boolean)
 		end
 	end
 end
-Z.rest = function(seconds: number)
+Z.rest = function(seconds: number, first: boolean?)
 	local ends = workspace:GetServerTimeNow() + seconds
 	State:SetAttribute("BuildEnds", ends)
 	State:SetAttribute("Building", true)
 	arm(false)
 	T.refresh()
+	local waited = 0
 	while workspace:GetServerTimeNow() < ends do
-		task.wait(0.2)
-		local n, all = 0, 0
+		local dt = task.wait(0.2)
+		local n, all, new = 0, 0, false
 		for _, plr in Players:GetPlayers() do
 			if Data.get(plr) and not plr:GetAttribute("Moving") then
 				all += 1
 				if plr:GetAttribute("Ready") then n += 1 end
+				new = new or C.learning(Data.get(plr)) and Data.get(plr).tutorial < C.Tutorial.Built
 			end
 		end
 		if n > 0 and n >= all then break end
+		if n * 2 > all and ends - workspace:GetServerTimeNow() > C.ReadyTime then
+			ends = workspace:GetServerTimeNow() + C.ReadyTime
+			State:SetAttribute("BuildEnds", ends)
+			Data.toast(nil, "Most of you are ready. The wave starts in " .. C.ReadyTime .. " seconds")
+		elseif first and new and n == 0 and waited < C.FirstDay.buildMost and ends - workspace:GetServerTimeNow() < 60 then
+			-- the first night waits for someone who is still placing their first turret
+			waited += dt
+			ends += dt
+			State:SetAttribute("BuildEnds", ends)
+		end
 	end
 	State:SetAttribute("Building", nil)
 	State:SetAttribute("BuildEnds", nil)
@@ -478,9 +534,10 @@ local function runNight()
 	Roam.clear()
 	Titans.clear()
 	task.wait(1.6) -- the screen fades while everyone is brought to the tree
-	State:SetAttribute("BuildEnds", workspace:GetServerTimeNow() + C.BuildTime)
+	State:SetAttribute("BuildEnds", workspace:GetServerTimeNow() + C.buildTime(d))
 	State:SetAttribute("Building", true) -- before the phase, so no screen goes into first person for a moment
 	State:SetAttribute("Phase", "Night")
+	showPause()
 	Z.setGates(C.PlanksPerGate)
 	T.refresh()
 	gather(false)

@@ -568,11 +568,14 @@ local function plan(day: number, wave: number, waves: number, event)
 	local total = math.max(3, math.floor(normal * math.clamp(usual / tonight * (event.force or 1), 0.3, 1.5) + 0.5))
 	local list, count, shown = {}, {}, {}
 	local function add(kind) if not count[kind] then count[kind] = 0 end count[kind] += 1 end
+	-- the very first wave is the same for everyone: a few slow ones, from one gate
+	local script = day == 1 and wave == 1
+	if script then total = 4 + #Players:GetPlayers() end
 	local boss, mini = wave == waves and C.boss(day) or nil, C.mini(day, wave, waves)
 	if boss then add(boss) end
 	if mini then add(mini) end
 	for _ = 1, total do
-		local kind = math.random() < C.GildedChance * (event.golden or 1) and "gilded" or pick(day, event.mix)
+		local kind = script and "shambler" or math.random() < C.GildedChance * (event.golden or 1) and "gilded" or pick(day, event.mix)
 		table.insert(list, kind)
 		add(kind)
 	end
@@ -581,7 +584,14 @@ local function plan(day: number, wave: number, waves: number, event)
 		local x, y = C.Zombies[a[1]].boss and 1e4 or a[2], C.Zombies[b[1]].boss and 1e4 or b[2]
 		return x == y and a[1] < b[1] or x > y
 	end)
-	return { list = list, shown = shown, boss = boss, mini = mini }
+	-- early nights open one or two lanes, later nights open all four. Decided now, so that players can build where it counts
+	local lanes = { 1, 2, 3, 4 }
+	for i = 4, 2, -1 do local j = math.random(i) lanes[i], lanes[j] = lanes[j], lanes[i] end
+	if day == 1 then lanes = { 1, 2, 3, 4 } end -- the first night: always the east gate, where everyone stands
+	local open = event.oneGate and 1 or event.allGates and 4 or C.lanes(day, wave)
+	local names = {}
+	for i = 1, open do table.insert(names, C.Gates[lanes[i]].name) end
+	return { list = list, shown = shown, boss = boss, mini = mini, lanes = lanes, open = open, names = names }
 end
 
 -- Runs a whole night. Returns true if the tree survived.
@@ -610,19 +620,14 @@ function Z.runNight(day: number): boolean
 		end
 	end)
 	local nextWave = plan(day, 1, waves, event)
-	Net.Push:FireAllClients("NextWave", 1, waves, nextWave.shown)
-	Z.rest(C.BuildTime)
+	Net.Push:FireAllClients("NextWave", 1, waves, nextWave.shown, nextWave.names)
+	Z.rest(C.buildTime(day), day == 1)
 	for wave = 1, waves do
 		State:SetAttribute("Wave", wave)
 		local now = nextWave
 		local total, boss, mini = #now.list, now.boss, now.mini
 		State:SetAttribute("Left", total + (boss and 1 or 0) + (mini and 1 or 0))
-		-- early nights open one or two lanes, later nights open all four
-		local lanes = { 1, 2, 3, 4 }
-		for i = 4, 2, -1 do local j = math.random(i) lanes[i], lanes[j] = lanes[j], lanes[i] end
-		local open = event.oneGate and 1 or event.allGates and 4 or C.lanes(day, wave)
-		local names = {}
-		for i = 1, open do table.insert(names, C.Gates[lanes[i]].name) end
+		local lanes, open, names = now.lanes, now.open, now.names
 		State:SetAttribute("Lanes", table.concat(names, ", "))
 		for _, g in Z.gates do g.repairs = {} end
 		Net.Push:FireAllClients("Wave", wave, waves, names, boss and C.Zombies[boss].name or mini and C.Zombies[mini].name, now.shown)
@@ -635,7 +640,7 @@ function Z.runNight(day: number): boolean
 				Z.spawn(now.list[left], day, lanes[math.random(open)])
 				left -= 1
 			end
-			task.wait(math.max(0.35, 1.5 - day * 0.07))
+			task.wait(math.max(0.25, 1.4 - day * 0.09))
 			lost = State:GetAttribute("TreeHP") <= 0
 		end
 		while Z.count > 0 and not lost do
@@ -646,7 +651,7 @@ function Z.runNight(day: number): boolean
 		if wave < waves then
 			nextWave = plan(day, wave + 1, waves, event)
 			Net.Push:FireAllClients("WaveClear", wave)
-			Net.Push:FireAllClients("NextWave", wave + 1, waves, nextWave.shown)
+			Net.Push:FireAllClients("NextWave", wave + 1, waves, nextWave.shown, nextWave.names)
 			-- new players only have a pistol, so the first nights top it up between waves
 			if day <= C.TopUp and Z.refill then
 				Z.refill()

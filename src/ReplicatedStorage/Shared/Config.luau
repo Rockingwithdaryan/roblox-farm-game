@@ -29,7 +29,7 @@ C.Track = true -- prints playtest numbers to the server log (Server.Ledger). Swi
 C.Lobby = { size = 4, wait = 30, full = 6, studio = "Lobby" }
 
 C.StartCoins = 250
-C.StartItems = { seed_carrot = 10, seed_lettuce = 6, carrot = 6 }
+C.StartItems = { seed_carrot = 10, seed_lettuce = 6, carrot = 6, cabbage = 3 } -- enough for a mixed turret on the first night
 C.DownPenalty = 0.02 -- share of coins lost when knocked out: only a little
 C.DownPenaltyMax = 50
 
@@ -40,11 +40,11 @@ C.Crops = {
 	carrot = { name = "Carrot", days = 1, seed = 8, sell = 12, yield = 3, color = rgb(240, 130, 40), hearts = 0 },
 	lettuce = { name = "Lettuce", days = 1, seed = 12, sell = 20, yield = 2, color = rgb(130, 200, 70), hearts = 0 },
 	cabbage = { name = "Cabbage", days = 2, seed = 20, sell = 26, yield = 3, color = rgb(90, 170, 110), hearts = 0 },
-	tomato = { name = "Tomato", days = 3, seed = 26, sell = 30, yield = 4, color = rgb(220, 60, 45), hearts = 1 },
+	tomato = { name = "Tomato", days = 2, seed = 26, sell = 22, yield = 4, color = rgb(220, 60, 45), hearts = 1 },
 	corn = { name = "Corn", days = 2, seed = 34, sell = 25, yield = 4, color = rgb(245, 205, 70), hearts = 2 },
 	chili = { name = "Chili", days = 3, seed = 42, sell = 29, yield = 5, color = rgb(215, 35, 35), hearts = 3 },
-	sunflower = { name = "Sunflower", days = 4, seed = 60, sell = 66, yield = 3, color = rgb(255, 200, 40), hearts = 4 },
-	pumpkin = { name = "Pumpkin", days = 5, seed = 85, sell = 133, yield = 2, color = rgb(235, 120, 30), hearts = 5 },
+	sunflower = { name = "Sunflower", days = 3, seed = 60, sell = 55, yield = 3, color = rgb(255, 200, 40), hearts = 4 },
+	pumpkin = { name = "Pumpkin", days = 4, seed = 85, sell = 116, yield = 2, color = rgb(235, 120, 30), hearts = 5 },
 }
 
 -- TURRETS: built from crops plus coins ---------------------------------
@@ -141,12 +141,13 @@ function C.mixCost(body: string, shot: string): (number, number, number)
 	local a, b = C.Turrets[body], C.Turrets[shot]
 	return math.ceil(a.need * C.Mix.crops), math.ceil(b.need * C.Mix.crops), math.floor((a.coins + b.coins) * C.Mix.coins / 5 + 0.5) * 5
 end
--- Turrets are built by day, and at night only before the first wave and in the breaks. During a wave they are locked.
-C.BuildTime, C.BreakTime = 120, 30
-function C.canBuild(): boolean
-	local s = game:GetService("ReplicatedStorage").State
-	return s:GetAttribute("Phase") == "Day" or s:GetAttribute("Building") == true
-end
+-- Turrets are built, mixed and upgraded from 9 PM until the first wave, and in the break after each wave. Never by day and never during a wave.
+C.BreakTime = 20
+C.ReadyTime = 15 -- once most of the group is ready, the wave starts after this many seconds
+function C.buildTime(day: number): number return day <= 3 and 120 or 90 end
+function C.canBuild(): boolean return game:GetService("ReplicatedStorage").State:GetAttribute("Building") == true end
+-- no wave is on: by day, and while building
+function C.calm(): boolean return C.canBuild() or game:GetService("ReplicatedStorage").State:GetAttribute("Phase") == "Day" end
 
 -- Stats of any turret: a plain crop id, a mix such as mix_cabbage_carrot_x or mix_cabbage_carrot_xtomato (with an Essence), or an old find such as mix_corn_chili_4.
 -- Five pairs bloom into something special with an Essence, whichever crop is the body: { model, name }
@@ -374,9 +375,24 @@ function C.firstKit(p)
 end
 -- RUNS: every bus ride is a new run. What a player keeps between runs is in profile.vault, and one of each can be brought along.
 C.RunNights = 25 -- after these the run goes on as endless
+-- after nights 5, 10, 15 and 20 a group can pause its run and go on another day
+function C.canPause(day: number): boolean return day > 1 and (day - 1) % 5 == 0 and day <= C.RunNights end
 C.Rejoin = 600 -- seconds to get back into a run after leaving it
 function C.keptWeapon(id: string): boolean return C.Weapons[id] ~= nil and (C.Weapons[id].rarity or 1) >= 5 end
 function C.keptTurret(id: string): boolean return id:match("^mix_wild_") ~= nil or (tonumber(id:match("^mix_%a+_%a+_(%d)$")) or 0) >= 4 end
+-- The legendary weapon and the rare turret picked in the depot are unlocked for the run, not handed over: Bram sells the weapon, and the turret
+-- is built at night from crops and coins. Mythic ones wait until the first boss is beaten. Each further turret costs more.
+C.Unlock = { weapon = { 1800, 3200 }, turret = { 500, 1000 }, crops = { 6, 10 }, mythicDay = C.BossEvery and C.BossEvery + 1 or 6 }
+function C.unlockWeapon(id: string): (number, number)
+	local top = (C.Weapons[id].rarity or 1) >= 6
+	return C.Unlock.weapon[top and 2 or 1], top and C.Unlock.mythicDay or 1
+end
+-- crops of its kind, coins, and the first night it can be built
+function C.unlockTurret(id: string, built: number?): (number, number, number)
+	local d = C.turret(id)
+	local top = d.wild and d.tierIndex >= 8
+	return C.Unlock.crops[top and 2 or 1], C.Unlock.turret[top and 2 or 1] * (1 + (built or 0)), top and C.Unlock.mythicDay or 1
+end
 function C.keptItem(id: string): boolean return id:match("^crate_") ~= nil or id:match("^decor_") ~= nil end
 C.WeaponUpgradeCost = { 400, 1200, 3000, 6500, 12000, 20000 }
 C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2, 4.4, 5.8, 7.5 }
@@ -523,13 +539,14 @@ C.Ruins = {
 }
 -- THE FIRST DAYS: smaller waves on nights 1 and 2, quick crops that a learning player plants ripen in FirstDay.quick hours, and the sun waits for anyone still in the tutorial.
 C.FirstNights = { 0.6, 0.8, 0.65, 0.75, 0.8, 0.85, 0.95, 0.75, 0.85, 0.85, 0.95, 0.85, 0.95 } -- share of the full wave size on each of the first nights
-C.FirstWaves = { 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6 } -- and how many waves they have
+C.FirstWaves = { 2, 2, 3, 3, 3, 3, 3 } -- and how many waves they have. After that there are 4
+C.WaveBoost = { 1, 1, 1, 1, 1, 1.15, 1.15, 1.05, 1.05, 1.25, 1.25 } -- fewer waves than there once were, so each one is bigger. After that 1.45
 C.TopUp = 3 -- until this night, Juniper refills everyone's ammo between waves
 C.Party = { 1, 1.6, 2.15, 2.65 } -- how much bigger a wave is for 1 to 4 players
 C.FirstNightsTree = { 0.4, 0.7, 0.85 } -- and how hard they hit the tree
-C.FirstDay = { hour = 7.5, quick = 2, waitHour = 16.5, waitMost = 600 }
+C.FirstDay = { hour = 12, quick = 2, waitHour = 16.5, waitMost = 600, buildMost = 180 } -- buildMost: how long the first night waits for a new player's first turret
 -- The tutorial, saved as profile.tutorial: 0 is new, Done is finished. Gifts are given once, when that step is reached.
-C.Tutorial = { Done = 99, gifts = { [5] = { carrot = 3, cabbage = 3, rare_lettuce = 1, coins = 100 }, [99] = { crate_rusty = 1, coins = 100 } } }
+C.Tutorial = { Done = 99, Ready = 6, Built = 7, gifts = { [5] = { carrot = 3, cabbage = 3, rare_lettuce = 1, coins = 100 }, [99] = { crate_rusty = 1, coins = 100 } } }
 function C.learning(p): boolean return p ~= nil and p.nights <= 1 and (p.tutorial or 0) < C.Tutorial.Done end
 C.MarketBonus = 1.25 -- the town pays this much more than the shipping bin
 C.MaxAlive = 40
@@ -546,16 +563,16 @@ C.ZombieTips = {
 C.BossEvery = 5
 
 function C.waves(day: number): number
-	return C.FirstWaves[day] or 7
+	return C.FirstWaves[day] or 4
 end
 -- how many gates open: one on the first two nights, all four from night 8. The third wave and later open one more
 function C.lanes(day: number, wave: number): number
 	return math.clamp((day >= 8 and 4 or day >= 6 and 3 or day >= 3 and 2 or 1) + (wave > 2 and 1 or 0), 1, 4)
 end
 function C.waveSize(day: number, wave: number, players: number): number
-	local gentle = C.FirstNights[day] or 1
+	local gentle, night = C.FirstNights[day] or 1, day
 	day = math.min(day, C.RunNights) + math.max(0, day - C.RunNights) * 0.4 -- endless nights grow slower
-	return math.floor((5 + day * 1.6 + wave * 2) * (C.Party[players] or 1 + (players - 1) * 0.55) * gentle)
+	return math.floor((5 + day * 1.6 + wave * 2) * (C.Party[players] or 1 + (players - 1) * 0.55) * gentle * (C.WaveBoost[night] or 1.45))
 end
 -- HOW THE HORDE GROWS. Every night is harder than the one before it, slowly at first and faster after the first week.
 -- Weapons (+6), turrets (Mk V), tonics, the tree and the workshop are what keep up with it.

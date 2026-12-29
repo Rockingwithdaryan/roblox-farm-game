@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-29 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 182, and `src/` matches it. It holds the new run system, which is not fully tested. The last fully tested version is 179 (commit `45b2b23`). **Do not publish versions 167 to 171: the depot does not start in them.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 188, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -62,7 +62,7 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - Old tiered ids (`mix_corn_chili_4`) are not made at the cauldron any more. They still come from crates, the trader and the lab, so keep them working. There is no wheel.
 - A mix with an Essence also has a small shown chance of a Wildbloom plant (`C.wildBonus`, `C.wildLabel`). Show the same odds as are rolled.
 - A mixed turret looks like its body and carries two of the crop it shoots (`TurretLook`).
-- **Building time:** `State.Building` is true for `C.BuildTime` (120 s) before the first wave and `C.BreakTime` (30 s) after each other wave. `Z.rest` in `Server.Main` runs it and ends early when everyone is `Ready` (button or H). `C.canBuild()` is the one check for placing, moving, upgrading, packing up, mixing and changing weapons.
+- **Building time:** `State.Building` is true for `C.buildTime(day)` before the first wave and `C.BreakTime` (20 s) between waves. `Z.rest` in `Server.Main` runs it: all `Ready` (button or H) starts the wave, more than half leaves `C.ReadyTime` (15 s). `C.canBuild()` is the one check for placing, moving, upgrading, packing up and mixing, and it is **never true by day**. `C.calm()` (day or building) is for the loadout and the tree. By day the cauldron only plans.
 - On the client `Kit.night()` is the whole night, `Kit.fighting()` only a wave. First person and weapons follow `Kit.armed()`.
 - Holding Ctrl in first person frees the mouse and stops firing (`Night.free`).
 
@@ -114,7 +114,8 @@ On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old m
 ## One run at a time (2026-12-29, on the owner's wish)
 
 - The game is a roguelike: every bus ride starts a new run and there are no farm saves. `Server.Run` decides what is kept. Older sections below that speak of saved farms, field prices (1,200, 3,000 and 6,000) or growing times are out of date where they differ from `ROADMAP.md` and `Config`.
-- Kept: looks, crates, decorations, petals, friendships, story, tutorial, best night, legendary and mythic weapons, rare turrets (`C.keptWeapon`, `C.keptTurret`, `C.keptItem`). One weapon and one rare turret come along, picked in the depot (`Menus.nextRun`).
+- Kept: looks, crates, decorations, petals, friendships, story, tutorial, best night, legendary and mythic weapons, rare turrets (`C.keptWeapon`, `C.keptTurret`, `C.keptItem`). One weapon and one rare turret are picked in the depot (`Menus.nextRun`). They are not handed over: the weapon is bought from Bram and the turret built at the cauldron during the run (`C.Unlock`, `C.unlockWeapon`, `C.unlockTurret`, `p.run.weapon`, `p.run.turret`).
+- On the day after nights 5, 10, 15 and 20 the group can pause once, if everyone agrees (`calls.pause` in `Server.Main`). `p.run.paused` lets the run wait without a time limit, `world.paused` stops a second pause on the same day. Going back is "Back to your run" in the depot.
 - Never delete `profile.old`, and never show players how much stronger the zombies are.
 
 ## Fields, the tree and game over (2026-12-29, on the owner's wish)
@@ -221,8 +222,8 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 - First-time players can't skip the tutorial. Skip shows only in Studio and on a replay.
 
 - Players spawn on the arrival plaza on the farm, between the house and the shed. `ServerStorage.Tools.Arrival` builds it (`Map.Arrival`, the spawn, the signs, the prize stands and the town's crop market). Running it alone replaces only those.
-- `Client.Intro` is the title screen (in the depot) and Juniper's six-part tutorial on the farm: the shape of a day, sprinting, planting and watering, exploring (strip a wreck, open the stash at Last Stop Fuel, come home), harvesting and selling, mixing two Essences, planting a turret, what else to do with a day, and the night. "How to play" in the Quests menu replays it. The step reached is saved in the profile as `tutorial` (99 is finished) and the gifts for each step are in `Config.Tutorial`; the server gives each once.
-- Day 1 waits for the first player to press Play, starts at `Config.FirstDay.hour`, grows crops faster, and holds the sun in the late afternoon while someone is still learning (ten minutes at most).
+- `Client.Intro` is the title screen (in the depot) and Juniper's tutorial: plant, water, harvest and keep the crops on day 1, then at 9 PM mix and place the first turret and fight a scripted first wave from the east gate, then sell and look around on day 2. Players who finished it get the same first wave without the lesson. "How to play" in the Quests menu replays it. The step reached is saved in the profile as `tutorial` (99 is finished) and the gifts for each step are in `Config.Tutorial`; the server gives each once.
+- Day 1 waits for the first player to press Play, starts at `Config.FirstDay.hour`, grows crops faster, and waits (ten minutes at most) until each learner has pressed "I'm ready".
 - `Config.StartCoins`, `Config.FirstNights` (zombie strength) and `Config.FirstNightsTree` (damage to the tree) keep the start gentle. Ammo is topped up between waves on those nights.
 - The town market pays `Config.MarketBonus` more than the bin on the farm.
 

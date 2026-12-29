@@ -290,10 +290,10 @@ local function made(id: string, bonus: string?)
 	end)
 end
 function Menus.mix()
-	if not C.canBuild() then return Hud.toast("The cauldron is locked while a wave is on", "bad") end
+	if Kit.fighting() then return Hud.toast("The cauldron is locked while a wave is on", "bad") end
 	extra = nil
 	roaming.mix, roaming.mixed = Kit.night() or nil, true -- at night it is opened from the build panel, anywhere in the arena
-	show("mix", "Cauldron", "Pick two different crops. The first is the turret's body, the second is what it shoots.", function()
+	show("mix", "Cauldron", Kit.night() and "Pick two different crops. The first is the turret's body, the second is what it shoots." or "Try out pairs and plan for tonight. You mix and build from " .. C.clock(C.DuskHour) .. " on.", function()
 		if extra and Kit.count("rare_" .. extra) < 1 then extra = nil end
 		n += 1
 		local top = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 196), BackgroundColor3 = Color3.fromRGB(44, 40, 62), Round = 10, Line = col.plum, Parent = list })
@@ -318,7 +318,7 @@ function Menus.mix()
 		local a, b, coins, able = 0, 0, 0, false
 		if both then
 			a, b, coins = C.mixCost(body, shot)
-			able = Kit.count(body) >= a and Kit.count(shot) >= b and Kit.profile.coins >= coins
+			able = C.canBuild() and Kit.count(body) >= a and Kit.count(shot) >= b and Kit.profile.coins >= coins
 			text(8, 28, 23, pic.name, pic.tier.color:Lerp(Color3.new(1, 1, 1), 0.4), true)
 			text(36, 58, 15, C.bonuses(pic, true))
 						text(96, 18, 15, string.format("Damage %d   Range %d   %.1f shots a second", pic.damage, pic.range, 1 / pic.rate), col.paper)
@@ -333,7 +333,7 @@ function Menus.mix()
 			local function part(have, need, name) return C.tone(need .. " " .. name, have >= need and col.good or col.bad) .. " (have " .. have .. ")" end
 			cost.Text = "Costs " .. part(Kit.count(body), a, C.Crops[body].name) .. ",  " .. part(Kit.count(shot), b, C.Crops[shot].name) .. ",  " .. C.tone(coins .. " coins", Kit.profile.coins >= coins and col.good or col.bad) .. (extra and "  and 1 " .. C.RareSeeds[extra].name or "")
 		end
-		local go, label = Kit.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 144), Size = UDim2.fromOffset(150, 46), Active = able, Parent = top }, able and col.leaf or col.wood, "Mix", 23)
+		local go, label = Kit.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 144), Size = UDim2.fromOffset(150, 46), Active = able, Parent = top }, able and col.leaf or col.wood, C.canBuild() and "Mix" or "At " .. C.clock(C.DuskHour), C.canBuild() and 23 or 18)
 		label.TextColor3 = able and col.text or col.dim
 		local sent = false
 		go.Activated:Connect(function()
@@ -350,6 +350,21 @@ function Menus.mix()
 				Hud.toast(id or "The cauldron fizzles", "bad")
 			end
 		end)
+		-- the rare turret picked in the depot, built from its own crop
+		local run = Kit.profile.run
+		if run and run.turret and C.turret(run.turret) then
+			local d = C.turret(run.turret)
+			local need, price, from = C.unlockTurret(run.turret, run.built)
+			local early = (Kit.State:GetAttribute("Day") or 1) < from
+			local ok = C.canBuild() and not early and Kit.count(d.crop) >= need and Kit.profile.coins >= price
+			tint(row(Look.key(run.turret), d.name, (early and "Unlocks once the first boss is beaten. " or "") .. "Takes " .. C.tone(need .. " " .. C.Crops[d.crop].name, Kit.count(d.crop) >= need and col.good or col.bad) .. " (have " .. Kit.count(d.crop) .. ") and " .. C.tone(price .. " coins", Kit.profile.coins >= price and col.good or col.bad) .. ". Each one after it costs more.", {
+				{ text = C.canBuild() and "Build" or "At " .. C.clock(C.DuskHour), w = 104, color = col.honey, off = not ok, fn = function()
+					local id = run.turret
+					local done, why = Kit.call("rare")
+					if done then Hud.did("mix") Kit.sound("boom", nil, 1.5) made(id) elseif why then Hud.toast(why, "bad") end
+				end },
+			}), d.tier.color)
+		end
 		local any = false
 		for _, id in C.CropOrder do
 			local have = Kit.count(id)
@@ -418,7 +433,15 @@ local function shop(id: string)
 				})
 			end
 		elseif d.shop == "weapons" then
-			-- Bram sells nothing: he upgrades whatever the player owns
+			-- Bram sells one thing: the legendary weapon unlocked for this run. Everything owned he upgrades
+			local pick = p.run and p.run.weapon
+			if pick and C.Weapons[pick] and not p.weapons[pick] then
+				local cost, from = C.unlockWeapon(pick)
+				local price, early = C.price(cost, hearts), (Kit.State:GetAttribute("Day") or 1) < from
+				row("W_" .. pick:upper(), C.Weapons[pick].name, early and "Your pick for this run. Bram has it ready once the first boss is beaten" or "Your pick for this run. " .. C.Weapons[pick].desc, {
+					{ text = "Buy", w = 130, cost = price, off = early or p.coins < price, color = col.honey, fn = function() ask("buy", id, pick) end },
+				})
+			end
 			local stock = {}
 			for _, item in C.WeaponOrder do if p.weapons[item] then table.insert(stock, item) end end
 			for _, item in C.BoxOrder do if p.weapons[item] then table.insert(stock, item) end end
@@ -462,7 +485,7 @@ function Menus.sleep(hours: number, coins: number, percent: number, dry: number)
 	local dusk = C.clock(C.DuskHour)
 	show("sleep", "Sleep?", "This skips the whole day! You wake up in the arena at " .. dusk .. " to fight.", function()
 		row("icon_bed", "Sleep until " .. dusk, string.format("Skips %d hours. Bonus: +%d coins and +%d%% weapon damage tonight", hours, coins, percent), { { text = "Sleep", w = 130, color = col.berry, fn = function() Menus.close() Kit.call("sleep") end } })
-		row("icon_run", "Stay up", "Use the daylight to farm, explore and build turrets", { { text = "Stay up", w = 130, fn = function() Menus.close() end } })
+		row("icon_run", "Stay up", "Use the daylight to farm, explore and visit the town", { { text = "Stay up", w = 130, fn = function() Menus.close() end } })
 		if dry > 0 then row("icon_water", dry .. (dry == 1 and " crop is" or " crops are") .. " still thirsty", "Crops only grow overnight if you water them first", {}) end
 	end)
 end
@@ -621,7 +644,7 @@ function Menus.start()
 		-- the depot has the shop, the farm has the bag and weapons
 		local hub, free = Kit.hub(), not Kit.armed()
 		bag.Visible, weapon.Visible = free, free and not hub
-		build.Visible, map.Visible = free and not hub, free and not hub and not Kit.night()
+		build.Visible, map.Visible = free and not hub and C.canBuild(), free and not hub and not Kit.night()
 		for _, b in extra do b.Visible = free and not Kit.night() and b.Name ~= (hub and "Radio" or "Shop") end
 		local up, over = 0, 0
 		local most = UIS.PreferredInput == Enum.PreferredInput.Touch and 4 or 99 -- two columns on a phone
