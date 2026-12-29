@@ -7,6 +7,7 @@ local Data = require(script.Parent.Data)
 local Travel = require(script.Parent.Travel)
 local Rewards = require(script.Parent.Rewards)
 local Town = require(script.Parent.Town)
+local Run = require(script.Parent.Run)
 local State, Net = RS.State, RS.Net
 local K = C.Lobby
 local L = {}
@@ -143,6 +144,25 @@ function calls.go(plr)
 	return true
 end
 function calls.hello(plr) Data.touch(plr) return true end
+-- One legendary weapon and one rare turret can come along on a run. Picking the same one again leaves it here.
+function calls.bring(plr, kind, id)
+	local p = Data.get(plr)
+	if not p or kind ~= "weapon" and kind ~= "turret" or type(id) ~= "string" or not p.vault[kind .. "s"][id] then return false end
+	p.bring[kind] = p.bring[kind] ~= id and id or nil
+	Data.touch(plr)
+	return true
+end
+local going = {}
+function calls.rejoin(plr)
+	local p = Data.get(plr)
+	if not p or going[plr] then return false end
+	if not Run.open(p) then return false, "That run is over" end
+	leave(plr)
+	going[plr] = true
+	local ok = Travel.back(plr)
+	going[plr] = nil
+	return ok
+end
 function calls.play(plr) plr:SetAttribute("Playing", true) return true end
 
 local function inside(pad: BasePart, pos: Vector3): boolean
@@ -214,7 +234,7 @@ function L.run()
 	end)
 
 	-- only what makes sense here. Farming, shops in town and weapons wait for the farm
-	for _, name in { "open", "loadout", "unlock", "wear", "daily", "job", "calm", "tryPack" } do calls[name] = Town.calls[name] end
+	for _, name in { "open", "openAll", "unlock", "wear", "daily", "job", "calm", "tryPack" } do calls[name] = Town.calls[name] end
 	Net.Call.OnServerInvoke = function(plr, name, ...)
 		local fn = type(name) == "string" and calls[name]
 		if not fn or not Data.get(plr) or plr:GetAttribute("Moving") then return false end

@@ -382,13 +382,16 @@ end
 
 -- CRATE WEAPONS ---------------------------------------------------------------------------
 function Menus.relics()
-	Menus.show("relics", "Crate Weapons", "They only come from crates, or from petals. Equip them in your inventory.", function()
+	Menus.show("relics", "Crate Weapons", "From crates, or bought with petals. The ones you own for good can come along on a run.", function()
 		local p = Kit.profile
 		Menus.row("icon_petal", p.petals .. " petals", "Come from duplicate prizes. Spend them on the weapon you want.", { { text = "Crates", w = 100, color = col.honey, fn = function() Menus.crates() end } })
 		for _, k in L.Relics do
 			local d, level, on = C.Weapons[k.id], p.weapons[k.id], C.slotOf(p, k.id) ~= nil
-			local b
-			if level then b = { text = on and "Equipped" or "Equip", w = 130, off = on, fn = function() if Menus.ask("loadout", d.melee and "melee" or "two", k.id) then Menus.refresh() end end }
+			local own, b = p.vault.weapons[k.id]
+			if Kit.hub() then on = p.bring.weapon == k.id end
+			if own and Kit.hub() then b = { text = on and "Leave it" or "Bring it", w = 130, color = on and col.wood or nil, fn = function() if Menus.ask("bring", "weapon", k.id) then Menus.refresh() end end }
+			elseif own and not level then b = { text = "Yours", w = 130, off = true }
+			elseif level then b = { text = on and "Equipped" or "Equip", w = 130, off = on, fn = function() if Menus.ask("loadout", d.melee and "melee" or "two", k.id) then Menus.refresh() end end }
 			else b = { text = L.cost(k) .. " petals", w = 130, color = col.honey, off = p.petals < L.cost(k), fn = function() Menus.ask("unlock", "weapon_" .. k.id) end } end
 			Menus.tint(Menus.row("W_" .. k.id:upper(), d.name .. ((level or 0) > 0 and " +" .. level or "") .. (on and "  \u{2713}" or ""), L.Rarity[k.rarity].name .. " " .. d.kind:lower() .. ". " .. d.desc, { b }), L.Rarity[k.rarity].color)
 		end
@@ -438,12 +441,62 @@ function Menus.robux()
 	end)
 end
 
+-- THE NEXT RUN, in the depot: go back into the last run, or pick what comes along -----------------------
+function Menus.nextRun()
+	if Menus.open() == "run" then return Menus.close() end
+	if opening then return end
+	Menus.show("run", "Your next run", "Every run starts fresh. Bring one legendary weapon and one rare turret.", function()
+		local p = Kit.profile
+		if p.canRejoin then
+			Menus.row("icon_bus", "Go back to your run", "Day " .. (p.day or 1) .. ". You can return for " .. C.Rejoin / 60 .. " minutes after leaving. Starting a new run ends it.", { { text = "Go back", w = 130, color = col.honey, fn = function()
+				local ok, why = Kit.call("rejoin")
+				if not ok then Hud.toast(why or "The bus can't leave right now. Try again", "bad") end
+			end } })
+		end
+		local function pick(kind, id, icon, name, about, color)
+			local on = p.bring[kind] == id
+			Menus.tint(Menus.row(icon, name .. (on and "  \u{2713}" or ""), about, { { text = on and "Leave it" or "Bring it", w = 130, color = on and col.wood or nil, fn = function()
+				if Kit.call("bring", kind, id) then Kit.sound("coin") Menus.refresh() end
+			end } }), color)
+		end
+		local any = false
+		for _, k in L.Relics do
+			if p.vault.weapons[k.id] then any = true pick("weapon", k.id, "W_" .. k.id:upper(), C.Weapons[k.id].name, L.Rarity[k.rarity].name .. " weapon. " .. C.Weapons[k.id].desc, L.Rarity[k.rarity].color) end
+		end
+		if not any then Menus.row("icon_weapon", "No legendary weapon yet", "Crates and the mystery box can hold one. Once found, it is yours for good.", {}) end
+		local ids = {}
+		for id in p.vault.turrets do if C.turret(id) then table.insert(ids, id) end end
+		table.sort(ids)
+		for _, id in ids do local d = C.turret(id) pick("turret", id, Kit.itemKey(id), d.name, "Rare turret. " .. (d.desc or ""), L.Rarity[5].color) end
+		if #ids == 0 then Menus.row("icon_turret", "No rare turret yet", "Wildbloom plants from crates, or from mixing with an Essence, are yours for good.", {}) end
+		-- won here in the depot and waiting for the bus
+		local wait = {}
+		if p.pack.coins > 0 then table.insert(wait, p.pack.coins .. " coins") end
+		for id in p.pack.weapons do table.insert(wait, C.Weapons[id].name) end
+		for id, n in p.pack.items do table.insert(wait, n .. " " .. C.itemName(id)) end
+		if #wait > 0 then Menus.row("icon_bag", "Packed for your next run", table.concat(wait, ", "), {}) end
+	end)
+end
+function Hud.askSkip()
+	if Kit.night() then return end
+	if Kit.State:GetAttribute("Skip") then return Kit.call("skip") end -- somebody asked already, so this is a yes (or taking it back)
+	Menus.show("skip", "Skip to nightfall?", "The rest of the day is gone, and crops you didn't water won't grow.", function()
+		Menus.row("icon_moon", "Skip the day", "Everyone in your group has to agree. Sleeping in the house does the same and pays a bonus.", {
+			{ text = "Stay", w = 90, color = col.wood, fn = function() Menus.close() end },
+			{ text = "Skip", w = 100, fn = function()
+				local ok, why = Kit.call("skip")
+				if ok then Menus.close() elseif why then Hud.toast(why, "bad") end
+			end },
+		})
+	end)
+end
+
 -- THE BUS BACK ----------------------------------------------------------------------------------
 function Menus.depot()
 	if Menus.open() == "depot" then return Menus.close() end
 	if Kit.night() or opening or Kit.hub() then return end
 	Menus.show("depot", "Back to the depot?", "The stores, the crates on show and new groups are there.", function()
-		Menus.row("icon_bus", "Ride to the depot", "You leave this farm. Everything you have is saved first.", {
+		Menus.row("icon_bus", "Ride to the depot", "You can come back to this run for 10 minutes. After that, or if you start another, it is over.", {
 			{ text = "Stay", w = 90, color = col.wood, fn = function() Menus.close() end },
 			{ text = "Ride", w = 100, fn = function() if Kit.call("depot") == false then Hud.toast("The bus can't leave right now. Try again", "bad") end end },
 		})
@@ -511,7 +564,7 @@ local entries = {
 	function(p)
 		local out = {}
 		if Menus.guide and not Kit.hub() then table.insert(out, { icon = "icon_info", name = "How to play", about = "The tutorial again", text = "Juniper walks you through farming, exploring, turrets and nights again.", button = { "Show me", true, function() Menus.close() Menus.guide() end } }) end
-		if not Kit.hub() then table.insert(out, { icon = "icon_bus", name = "Back to the depot", about = "The stores and new groups", text = "Take the bus to the stores, or to join another group. You leave this farm, and everything you have is saved first.", button = { "Take the bus", true, function() Menus.depot() end } }) end
+		if not Kit.hub() then table.insert(out, { icon = "icon_bus", name = "Back to the depot", about = "The stores and new groups", text = "Take the bus to the stores, or to join another group. You can come back to this run for 10 minutes. After that it is over.", button = { "Take the bus", true, function() Menus.depot() end } }) end
 		table.insert(out, { icon = "icon_gear", name = "Calm effects", about = p.calm and "On" or "Off", text = "Turns off camera shake and bright flashes.", button = { p.calm and "Turn off" or "Turn on", true, function() Kit.call("calm", not p.calm) end } })
 		table.insert(out, { icon = "icon_gear", name = "Fewer particles", about = p.lowParticles and "On" or "Off", text = "Reduces combat particles and hides spent casings.", button = { p.lowParticles and "Turn off" or "Turn on", true, function() Kit.call("calm", not p.lowParticles, "particles") end } })
 		table.insert(out, { icon = "icon_gear", name = "Zombie blood", about = p.bloodOff and "Off" or "On", text = "Show stylized mist and short-lived impact marks.", button = { p.bloodOff and "Turn on" or "Turn off", true, function() Kit.call("calm", not p.bloodOff, "blood") end } })

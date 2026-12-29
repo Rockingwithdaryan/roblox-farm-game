@@ -82,6 +82,16 @@ local function build()
 		local ok, why = Kit.call("quick")
 		if ok then Kit.sound("coin") elseif why then Hud.toast(why, "bad") end
 	end)
+	-- what to bring along, and the way back into a run that isn't over
+	local kit = mine(Kit.button({ AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -100), Size = UDim2.fromOffset(250, 50), Parent = Kit.gui }, col.sky, "Your next run", 20))
+	local back = mine(Kit.button({ AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 1, -156), Size = UDim2.fromOffset(250, 50), Parent = Kit.gui }, col.honey, "Back to your run", 20))
+	kit.Activated:Connect(function() Menus.nextRun() end)
+	back.Activated:Connect(function()
+		local ok, why = Kit.call("rejoin")
+		if not ok then Hud.toast(why or "The bus can't leave right now. Try again", "bad") end
+	end)
+	play:GetPropertyChangedSignal("Visible"):Connect(function() kit.Visible = play.Visible end)
+	task.spawn(function() while on do back.Visible = play.Visible and Kit.profile ~= nil and Kit.profile.canRejoin == true task.wait(0.2) end end)
 	-- coins and petals
 	local purse = Kit.board({ Position = UDim2.fromOffset(14, 68), Size = UDim2.fromOffset(230, 56), Parent = Kit.gui })
 	mine(purse)
@@ -93,7 +103,7 @@ local function build()
 	Kit.picture("icon_petal", { Position = UDim2.fromOffset(126, 12), Size = UDim2.fromOffset(32, 32), Parent = purse })
 	local a = make("TextLabel", { Position = UDim2.fromOffset(50, 0), Size = U(0, 74, 1, 0), Font = Kit.head, TextSize = 21, TextColor3 = col.gold, TextXAlignment = Enum.TextXAlignment.Left, Parent = purse })
 	local b = make("TextLabel", { Position = UDim2.fromOffset(162, 0), Size = U(0, 66, 1, 0), Font = Kit.head, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Left, Parent = purse })
-	task.spawn(function() while on do if Kit.profile then a.Text, b.Text = Kit.profile.coins, Kit.profile.petals end task.wait(0.3) end end)
+	task.spawn(function() while on do if Kit.profile then a.Text, b.Text = C.StartCoins + Kit.profile.pack.coins, Kit.profile.petals end task.wait(0.3) end end)
 end
 
 local function refresh()
@@ -126,7 +136,7 @@ local function refresh()
 		Kit.Art.apply(s.art, id and "party_slot_filled" or "party_slot_empty")
 	end
 	tools.Visible, hint.Visible = leading and not leaving, not (leading and not leaving)
-	hint.Text = leaving and "Hold on, the bus is pulling out." or "You are riding to " .. (names[1] or "") .. "'s farm. What you earn there is yours to keep."
+	hint.Text = leaving and "Hold on, the bus is pulling out." or "You are riding to " .. (names[1] or "") .. "'s farm. You all start this run fresh, together."
 	sizeText.Text = tostring(max)
 	local only = b:GetAttribute("Friends")
 	friendL.Text = only and "Friends only" or "Anyone can join"

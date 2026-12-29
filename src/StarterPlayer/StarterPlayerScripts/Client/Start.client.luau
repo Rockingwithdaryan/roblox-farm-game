@@ -130,8 +130,9 @@ function push.BoxTaken(id, where, had)
 		end
 	end)
 end
-function push.Slept()
+function push.Slept(voted)
 	Hud.fade(3.6)
+	if voted then task.delay(0.8, function() Hud.banner("Skipping to nightfall", "You are taken to the arena", Color3.fromRGB(190, 205, 255), 2.4) end) return end
 	task.delay(0.8, function() Hud.banner("Sleeping", "The day passes while you rest. You will wake up in the arena", Color3.fromRGB(190, 205, 255), 2.4) end)
 end
 function push.Rested(n, percent)
@@ -169,9 +170,10 @@ function push.Lair(name, place)
 	Kit.sound("groan", nil, 0.6)
 end
 function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", C.BreakTime .. " seconds to build, upgrade and repair the gates", col.good, 2.2) end
-function push.NightOver(won, day, n)
-	if won then Hud.banner("You survived night " .. day, "+" .. n .. " coins", col.gold, 4)
-	else Hud.banner("GAME OVER", "You reached night " .. day .. ". " .. (n and "Your farm starts over. Weapons, looks and friendships stay" or "This farm is lost, but yours still stands"), col.bad, 8) end
+function push.NightOver(won, day, n, all)
+	if all then Hud.banner("YOU SURVIVED ALL " .. day .. " NIGHTS", "The Heart Tree still stands. From here on the nights are endless. How far can you go?", col.gold, 9)
+	elseif won then Hud.banner("You survived night " .. day, "+" .. n .. " coins", col.gold, 4)
+	else Hud.banner("GAME OVER", "You reached night " .. day .. ". " .. "The run is over. Looks, crates, rare turrets and legendary weapons stay with you", col.bad, 8) end
 end
 function push.Sunburst() Fx.sunburst() Hud.banner("Sunburst!", "The tree's stored sunlight burns and slows every zombie in the arena", col.gold, 3) end
 function push.Power(text, color) Hud.banner(text:match("^[^:]+"), text:match(":%s*(.+)$"), color, 3) Kit.sound("coin", nil, 0.7) end

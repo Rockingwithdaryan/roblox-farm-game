@@ -108,7 +108,7 @@ event.OnServerEvent:Connect(function(plr,on,q)
   local temp=clone(p)
   backup[plr]={profile=p,ammo=W.ammo[plr]}
   Data.profiles[plr]=temp
-  temp.coins=999999
+  temp.vault=clone(p.vault) temp.coins=999999
   for id in C.Weapons do temp.weapons[id]=temp.weapons[id] or 0 end
   for i,id in C.CropOrder do
    temp.items[id]=999

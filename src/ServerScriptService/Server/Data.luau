@@ -5,6 +5,8 @@ local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Net = RS.Net
 local Ledger = require(script.Parent.Ledger)
+local Run = require(script.Parent.Run)
+local function depot(): boolean return RS.State:GetAttribute("Role") == "Lobby" end
 
 -- frozen: the farm is closing, so nobody can change anything any more. held: players who are on their way out.
 -- Both make every function here refuse, so nothing can be moved between a farm and a bag after it was saved.
@@ -41,7 +43,8 @@ function Data.push(plr, name: string?, ...)
 	local p = Data.profiles[plr]
 	if not p then return end
 	local view = table.clone(p)
-	view.world, view.day, view.lock, view.by = nil, p.world and p.world.day or 1, nil, nil
+	view.day, view.canRejoin = p.world and p.world.day or 1, Run.open(p)
+	view.world, view.lock, view.by, view.old = nil, nil, nil, nil
 	Net.Push:FireClient(plr, "Profile", view)
 end
 
@@ -49,6 +52,8 @@ end
 function Data.coins(plr, n: number, source: string?)
 	local p = open(plr)
 	if not p then return end
+	-- in the depot there is no run to spend them in, so they wait for the next one
+	if n > 0 and depot() then p.pack.coins += n dirty[plr] = true return end
 	Ledger.coins(plr, n, source)
 	p.coins = math.max(0, math.floor(p.coins + n + 0.5))
 	purse[plr] = true -- only the number travels, not the whole profile
@@ -68,11 +73,17 @@ function Data.count(plr, id: string): number
 	return p and p.items[id] or 0
 end
 
-function Data.give(plr, id: string, n: number)
+-- lent: something of another player's, so it doesn't become this one's for good
+function Data.give(plr, id: string, n: number, lent: boolean?)
 	local p = open(plr)
 	if not p then return end
-	p.items[id] = (p.items[id] or 0) + n
 	dirty[plr] = true
+	if depot() and not C.keptItem(id) then
+		if C.keptTurret(id) then p.vault.turrets[id] = true else p.pack.items[id] = (p.pack.items[id] or 0) + n end
+		return
+	end
+	p.items[id] = (p.items[id] or 0) + n
+	if C.keptTurret(id) and not lent then p.vault.turrets[id] = true end
 end
 
 function Data.take(plr, id: string, n: number): boolean
@@ -135,6 +146,7 @@ function Data.load(plr)
 	if loadFailed then p = Data.luggage(plr) end
 	if p and p.saves == nil then p.saves = 0 end
 	local base = fresh()
+	local new = p == nil or p.items == nil
 	if p then
 		-- Juniper became the guide on the farm, and Wren took over the carpentry with everyone's friendship
 		if p.friends and p.friends.juniper then
@@ -150,6 +162,10 @@ function Data.load(plr)
 	else
 		p = base
 	end
+	p.uid = plr.UserId
+	Run.adopt(p, new)
+	-- the run they left is over by now
+	if depot() and p.run and not Run.open(p) then Run.strip(p) end
 	if not plr.Parent then return nil end
 	Data.profiles[plr] = p
 	-- never overwrite a real save with a blank profile after a failed read
@@ -185,7 +201,11 @@ local function write(plr, last: boolean): boolean
 end
 function Data.save(plr, world, last: boolean?): boolean
 	local p = Data.profiles[plr]
-	if p and plr == Data.host and world then p.world = world end
+	-- everyone carries the farm of the run they are in, so any of them can bring it back
+	if p and p.run and not depot() then
+		if world then p.world = world end
+		p.run.at, p.run.host = os.time(), plr == Data.host or nil
+	end
 	-- once someone is on the bus, the next server owns their save
 	if not p or not store or plr:GetAttribute("NoSave") or plr:GetAttribute("Moving") then return true end
 	while saving[plr] do task.wait(0.1) end
@@ -221,20 +241,11 @@ function Data.close(world)
 	repeat task.wait(0.1) until left <= 0 and next(saving) == nil or os.clock() - t > 26
 end
 
--- The Heart Tree died, so this player's farm starts over: land, crops, turrets, tree, workshop, day count, coins and materials.
--- Weapons and their levels, tonics, looks, crates, decorations, friendships, story and opened stashes stay.
+-- The Heart Tree died, so the run is over for everyone in it. What stays is in Run.strip.
 function Data.fallen(plr)
 	local p = Data.profiles[plr]
 	if not p then return end
-	-- decorations from the lost farm go back in the bag, except the furniture every new farm gets
-	local free = { bed = 1, rug = 1, table = 1, chair = 2, floorlamp = 1, bookshelf = 1, houseplant = 1 }
-	local keep = {}
-	for id, n in p.items do if id:match("^crate_") or id:match("^decor_") then keep[id] = n end end
-	for _, d in p.world and p.world.decor or {} do
-		if (free[d[1]] or 0) > 0 then free[d[1]] -= 1 else keep["decor_" .. d[1]] = (keep["decor_" .. d[1]] or 0) + 1 end
-	end
-	for id, n in C.StartItems do keep[id] = (keep[id] or 0) + n end
-	p.items, p.coins, p.world = keep, C.StartCoins, nil
+	Run.strip(p)
 	p.lost = (p.lost or 0) + 1
 	dirty[plr] = true
 end

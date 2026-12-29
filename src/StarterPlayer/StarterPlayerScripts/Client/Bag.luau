@@ -483,6 +483,7 @@ function Menus.same(): boolean
 	return false
 end
 function Menus.bag(page: string?)
+	if Kit.hub() then return Menus.nextRun() end -- there is nothing to carry in the depot, only what to bring
 	if Menus.open() == "bag" and type(page) ~= "string" then return Menus.close() end
 	if Kit.fighting() then return Hud.toast("Your inventory opens between waves. Press 1, 2, 3 or Q to switch weapons", "bad") end
 	Menus.hush()

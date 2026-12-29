@@ -52,12 +52,12 @@ N.List = {
 	},
 	osric = {
 		name = "Doc Osric", role = "Apothecary", asset = "NPC_OSRIC", shop = "tonics", sells = "tonics",
-		hello = "A new face, and a healthy one! I'm Doc Osric. I brew tonics. Drink one and it helps you forever.",
+		hello = "A new face, and a healthy one! I'm Doc Osric. I brew tonics. Drink one and it helps you to the end.",
 		at = "tonics", home = P.inside("tonics", 0, 13), stroll = P.inside("tonics", 11, 14),
 		love = { "glowcap", "lettuce" }, like = { "moonpetal", "cabbage", "carrot" }, dislike = { "pumpkin" },
 		reward = { [3] = { "glowcap", 6 }, [6] = { "moonpetal", 6 }, [9] = { "seed_sunflower", 10 } },
 		lines = {
-			[0] = { "My tonics are permanent and only slightly alarming.", "The risen avoid sunlight. The tree stores it. Draw your own conclusions.", "Glowcaps grow in the crystal hollow, far north of your farm. Bring gloves." },
+			[0] = { "My tonics never wear off and are only slightly alarming.", "The risen avoid sunlight. The tree stores it. Draw your own conclusions.", "Glowcaps grow in the crystal hollow, far north of your farm. Bring gloves." },
 			[3] = { "Your pulse is excellent for someone chased nightly.", "I have a theory the blight began in the south graves." },
 			[6] = { "I tested a cure on a turnip. The turnip is thriving. Progress!" },
 			[9] = { "If I ever do cure this, your name goes in the book beside mine." },

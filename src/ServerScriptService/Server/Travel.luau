@@ -26,6 +26,11 @@ function T.leader(plr): number?
 	local d = joined(plr)
 	return type(d) == "table" and type(d.leader) == "number" and d.leader or nil
 end
+-- Which run this server is for
+function T.run(plr): string?
+	local d = joined(plr)
+	return type(d) == "table" and type(d.run) == "string" and d.run or nil
+end
 -- Studio tests can't reach the saves, so there the profiles travel along. A published game never does this.
 function T.luggage(plr)
 	local d = STUDIO and joined(plr)
@@ -58,7 +63,7 @@ TeleportService.TeleportInitFailed:Connect(function(plr, result, message, placeI
 end)
 Players.PlayerRemoving:Connect(function(plr) tries[plr] = nil end)
 
-local function go(list, to: string, leader: number?, world): boolean
+local function go(list, to: string, leader: number?, world, run: string?): boolean
 	-- everything is saved before anyone leaves, and nothing here saves over it afterwards
 	local left, failed = #list, false
 	for _, plr in list do Data.held[plr] = true end -- from here on nothing they do counts
@@ -85,13 +90,13 @@ local function go(list, to: string, leader: number?, world): boolean
 		end
 		return false
 	end
-	local data = { to = to, leader = leader }
+	local data = { to = to, leader = leader, run = run }
 	if STUDIO then
 		data.profiles = {}
 		for _, plr in list do data.profiles[tostring(plr.UserId)] = Data.profiles[plr] end
 	end
 	local options = Instance.new("TeleportOptions")
-	if to == "Farm" then options.ReservedServerId = HttpService:GenerateGUID(false) end
+	if to == "Farm" then options.ReservedServerId = run end
 	options:SetTeleportData(data)
 	for _, plr in list do
 		plr:SetAttribute("Moving", true)
@@ -105,6 +110,11 @@ local function go(list, to: string, leader: number?, world): boolean
 	task.delay(STUDIO and 20 or 45, function() for _, plr in list do stuck(plr, "no answer") end end)
 	return true
 end
-function T.farm(list, leader: Player): boolean return go(list, "Farm", leader.UserId) end
+function T.farm(list, leader: Player): boolean return go(list, "Farm", leader.UserId, nil, HttpService:GenerateGUID(false)) end
+-- back into the run they left: the same server if it still stands, or a new one that picks up their saved farm
+function T.back(plr): boolean
+	local p = Data.get(plr)
+	return p ~= nil and p.run ~= nil and go({ plr }, "Farm", plr.UserId, nil, p.run.id)
+end
 function T.lobby(plr, world): boolean return go({ plr }, "Lobby", nil, world) end
 return T

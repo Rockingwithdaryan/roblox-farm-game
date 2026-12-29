@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-29 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 179, and `src/` matches it. **Do not publish versions 167 to 171: the depot does not start in them.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 182, and `src/` matches it. It holds the new run system, which is not fully tested. The last fully tested version is 179 (commit `45b2b23`). **Do not publish versions 167 to 171: the depot does not start in them.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -110,6 +110,12 @@ On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old m
 - Night sizes: `C.FirstNights`, `C.FirstWaves`, `C.lanes`, `C.Party` (players). Giants come from night 6, Husks 7, Screamers 8, mini bosses and special nights 4. The full curve is reached on night 14.
 - `Server.Ledger` prints `[Playtest]` lines to the server log after each night (F9, Server, for the owner): coins in and out by source, share of damage by turrets and players, damage to the tree, and when things first happen. Pass a source to `Data.coins` and `Data.spend`. Set `C.Track = false` before the game opens to everyone.
 - Known and left alone for now: from about night 8, coins from kills outgrow farming.
+
+## One run at a time (2026-12-29, on the owner's wish)
+
+- The game is a roguelike: every bus ride starts a new run and there are no farm saves. `Server.Run` decides what is kept. Older sections below that speak of saved farms, field prices (1,200, 3,000 and 6,000) or growing times are out of date where they differ from `ROADMAP.md` and `Config`.
+- Kept: looks, crates, decorations, petals, friendships, story, tutorial, best night, legendary and mythic weapons, rare turrets (`C.keptWeapon`, `C.keptTurret`, `C.keptItem`). One weapon and one rare turret come along, picked in the depot (`Menus.nextRun`).
+- Never delete `profile.old`, and never show players how much stronger the zombies are.
 
 ## Fields, the tree and game over (2026-12-29, on the owner's wish)
 

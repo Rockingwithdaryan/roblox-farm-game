@@ -101,7 +101,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, owner: numb
 			plr = Farm.keeper(t.owner, plr) -- it goes back to whoever planted it
 			if by ~= plr then Data.toast(by, def.name .. " went back to " .. plr.DisplayName) end
 			if def.mix then
-				Data.give(plr, id, 1)
+				Data.give(plr, id, 1, t.owner ~= nil and t.owner ~= plr.UserId)
 				if t.level > 1 then Data.give(plr, crop, math.ceil(def.need * (t.level - 1) * 0.75)) end
 				Data.toast(plr, def.name .. " is back in your bag")
 			else

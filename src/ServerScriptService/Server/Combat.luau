@@ -51,6 +51,7 @@ end
 function W.grant(plr, id)
 	local p = Data.get(plr)
 	if not p.weapons[id] then p.weapons[id] = 0 end
+	if C.keptWeapon(id) and p.vault then p.vault.weapons[id] = true end
 	local d = C.Weapons[id]
 	if W.ammo[plr] and not d.melee then W.ammo[plr].guns[id] = { mag = d.mag, reserve = C.reserve(id) } end
 	-- an empty primary slot takes the first gun that comes along. After that it waits in the inventory

@@ -20,6 +20,7 @@ local State = RS.State
 local Net = RS.Net
 local Travel = require(Server.Travel)
 local Lobby = require(Server.Lobby)
+local Run = require(Server.Run)
 
 for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "clear", Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "", HouseLevel = 1, HouseWall = 1, HouseFloor = 1 } do
 	if k ~= "Phase" then State:SetAttribute(k, v) end
@@ -47,19 +48,32 @@ end
 -- Sleeping: once everyone is in bed the day rushes by, and each sleeper is paid for the hours they gave up.
 local asleep = {} -- player = { hour, position }
 local rushing = false
+local votes = {} -- players who want to skip to nightfall. Unlike sleep it pays nothing, and nobody has to walk to a bed
 local function checkSleep()
 	local n, all = 0, 0
 	for _, plr in Players:GetPlayers() do
 		if Data.get(plr) then
 			all += 1
-			if asleep[plr] then n += 1 end
+			if asleep[plr] or votes[plr] then n += 1 end
 		end
 	end
+	State:SetAttribute("Skip", n > 0 and not rushing and n .. "/" .. all or nil)
 	if n > 0 and n >= all and not rushing then
 		rushing = true
-		Net.Push:FireAllClients("Slept")
+		State:SetAttribute("Skip", nil)
+		Net.Push:FireAllClients("Slept", next(asleep) == nil)
 	end
 	return n, all
+end
+local function skip(plr)
+	if State:GetAttribute("Phase") ~= "Day" or rushing or State:GetAttribute("Hour") > C.LastWarnHour then return false end
+	for _, q in Players:GetPlayers() do if C.learning(Data.get(q)) then return false, "The day can be skipped once everyone has finished Juniper's tutorial" end end
+	votes[plr] = not votes[plr] or nil
+	if votes[plr] then
+		local n, all = checkSleep()
+		if n < all then Data.toast(nil, plr.DisplayName .. " wants to skip to nightfall (" .. n .. " of " .. all .. "). Press the moon by the clock to agree") end
+	else checkSleep() end
+	return true
 end
 -- The bed asks first: sleeping skips the rest of the day.
 Farm.askSleep = function(plr)
@@ -147,19 +161,10 @@ local function onPlayer(plr)
 	local p = Data.load(plr)
 	if not p then return end
 	plr:SetAttribute("Moving", nil)
-	-- The farm belongs to whoever led the group. Anyone who arrives first waits for them.
-	Data.leader = Data.leader or Travel.leader(plr)
-	local waited = 0
-	Data.held[plr] = true -- nothing can be bought on a farm that isn't there yet
-	while not Data.host and Data.leader and Data.leader ~= plr.UserId and waited < 100 and plr.Parent do waited += task.wait(0.25) end
-	if not plr.Parent then return end
-	-- the one who owns this farm never came: nobody else's farm is put at risk instead
-	if not Data.host and Data.leader and Data.leader ~= plr.UserId then
-		Data.toast(plr, "The group's leader didn't arrive. The bus takes you back", "bad")
-		return Travel.lobby(plr)
-	end
+	-- Whoever carries this run in their save goes on with it. Everyone else starts fresh, with what they brought.
+	Data.run = Data.run or Travel.run(plr) or game.PrivateServerId ~= "" and game.PrivateServerId or "studio"
+	if not (p.run and p.run.id == Data.run and p.world and (started or os.time() - p.run.at <= C.Rejoin + 90)) then Run.begin(p, Data.run) end
 	if not Data.host then Data.host = plr end
-	Data.held[plr] = nil
 	if plr == Data.host and p.world and not started then
 		local w = p.world
 		State:SetAttribute("Day", w.day or 1)
@@ -197,28 +202,23 @@ local function onPlayer(plr)
 end
 Players.PlayerAdded:Connect(onPlayer)
 for _, plr in Players:GetPlayers() do task.spawn(onPlayer, plr) end
+-- The farm is the group's. When the one who looks after it leaves, the next player takes over and the run goes on.
+local function handOver(plr): boolean
+	if plr ~= Data.host then return true end
+	for _, q in Players:GetPlayers() do
+		if q ~= plr and Data.profiles[q] and not q:GetAttribute("Moving") then Data.host = q return true end
+	end
+	return false
+end
 Players.PlayerRemoving:Connect(function(plr)
-	local host = plr == Data.host
+	local more = handOver(plr)
 	Box.leave(plr)
 	Rewards.leave(plr)
 	local w = world()
-	-- the farm leaves with its owner: from now on nobody can take anything from it
-	if host then Data.frozen = true end
+	if not more then Data.frozen = true end -- the last one out
 	Data.save(plr, w, true)
 	Data.profiles[plr] = nil
 	W.ammo[plr] = nil
-	if not host or over then return end
-	for try = 1, 3 do
-		for _, q in Players:GetPlayers() do
-			if not q:GetAttribute("Moving") then
-				Data.toast(q, "The owner of this farm left, so the farm closes. The bus takes you back to the depot", "bad")
-				task.spawn(Travel.lobby, q)
-			end
-		end
-		task.wait(25)
-		if #Players:GetPlayers() == 0 then return end
-	end
-	for _, q in Players:GetPlayers() do q:Kick("The owner of this farm left. Your own progress is saved.") end
 end)
 game:BindToClose(function()
 	Data.close(started and world() or nil)
@@ -229,7 +229,7 @@ task.spawn(function()
 		task.wait(140)
 		if started and not over and not Data.frozen then
 			for _, plr in Players:GetPlayers() do
-				if not over and not Data.frozen and Data.profiles[plr] then task.spawn(Data.save, plr, plr == Data.host and world() or nil) end
+				if not over and not Data.frozen and Data.profiles[plr] then task.spawn(Data.save, plr, world()) end
 				task.wait(1.5)
 			end
 		end
@@ -252,6 +252,7 @@ function calls.sleep(plr)
 	end
 	return false
 end
+function calls.skip(plr) return skip(plr) end
 function calls.place(plr, kind, id, pos, yaw)
 	if typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or not (math.abs(yaw) < 1e4) or type(id) ~= "string" then return false end
 	yaw %= 2 * math.pi
@@ -280,11 +281,8 @@ end
 -- the bus back to the depot
 function calls.depot(plr)
 	if State:GetAttribute("Phase") ~= "Day" then return false, "The bus only runs by day" end
-	local w = nil
-	if plr == Data.host then
-		w = world()
-		Data.frozen = true
-	end
+	local w = world()
+	if not handOver(plr) then Data.frozen = true end
 	return Travel.lobby(plr, w)
 end
 function calls.hello(plr) Data.touch(plr) W.push(plr) return true end
@@ -358,6 +356,8 @@ local function runDay()
 	resume = nil
 	rushing = false
 	table.clear(asleep)
+	table.clear(votes)
+	State:SetAttribute("Skip", nil)
 	Farm.resetWrecks(back and back.today.wrecks)
 	Roam.done, Titans.done = back and back.today.packs or {}, back and back.today.lairs or {}
 	for _, plr in Players:GetPlayers() do plr:SetAttribute("Rested", nil) end
@@ -394,7 +394,8 @@ local function runDay()
 		local dt = now - last
 		last = now
 		-- anyone who walks off has got up again
-		if not rushing and next(asleep) then
+		if not rushing and (next(asleep) or next(votes)) then
+			for plr in votes do if not plr.Parent then votes[plr] = nil end end
 			for plr, s in asleep do
 				if not plr.Parent or not plr.Character or (plr.Character:GetPivot().Position - s.at).Magnitude > 12 then asleep[plr] = nil end
 			end
@@ -520,13 +521,16 @@ local function runNight()
 	end
 	Ledger.report(won, Z.tally, treeLeft, d)
 	if not won then
-		-- the farm belongs to the host, so only their save starts over. Friends still have their own tree
 		local host = Data.host
-		if host and Data.profiles[host] then Data.profiles[host].world = world() Data.fallen(host) end
+		if host and Data.profiles[host] then
+			local p = Data.profiles[host]
+			p.world, p.run.host = world(), true -- its decorations go back in the bag
+		end
 		over = true
+		for plr in Data.profiles do Data.fallen(plr) end
 		for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr) end
-		for _, plr in Players:GetPlayers() do Net.Push:FireClient(plr, "NightOver", false, d, plr == host) end
-	else Net.Push:FireAllClients("NightOver", true, d, reward) end
+		for _, plr in Players:GetPlayers() do Net.Push:FireClient(plr, "NightOver", false, d) end
+	else Net.Push:FireAllClients("NightOver", true, d, reward, d == C.RunNights) end
 	for plr, t in Z.tally do if plr.Parent then Net.Push:FireClient(plr, "Report", { won = won, day = d, kills = t.kills, turrets = t.turrets, heads = t.heads, coins = t.coins, reward = won and reward or 0 }) end end
 	if not won then
 		-- GAME OVER: everyone goes back to the depot, and this server is done
@@ -548,7 +552,7 @@ local function runNight()
 			if #Players:GetPlayers() == 0 then break end
 		end
 		-- the bus never came: joining again starts in the depot too
-		for _, plr in Players:GetPlayers() do plr:Kick("The Heart Tree died and this farm is over. Join again to start a new one.") end
+		for _, plr in Players:GetPlayers() do plr:Kick("The Heart Tree died and this run is over. Join again to start a new one.") end
 		while true do task.wait(60) end
 	end
 	task.wait(5)

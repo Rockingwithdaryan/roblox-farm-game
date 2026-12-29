@@ -10,12 +10,18 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 ## Rules
 - One Claude edits the Studio place at a time. ChatGPT (Codex) makes models and stays out of the game file.
 - Work in small steps. After each one: test, save to Roblox, push to GitHub, tick it here.
-- Never save a half-finished change over a working version. Last known good: version 179. Don't publish 167 to 171.
+- Never save a half-finished change over a working version. Last fully tested: version 179 (commit `45b2b23`). Version 182 holds the new run system and is what opens now: see the next section. Don't publish 167 to 171.
 - Publishing and creating Robux passes need the user's yes.
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-2026-12-29: section 1 is finished, saved as version 179 and pushed. Left in it: the Ready button with two players. Next: section 2, starting with fresh runs.
+2026-12-29, 13:40 UTC: stopped on the user's wish, because of the usage limit.
+- **Saved on Roblox: version 182, with most of section 2 in it.** It was saved before the stop, because the bus can only be tested from a saved version. `src/` matches it. To go back, restore version 179 in the place's version history and use `src/` from commit `45b2b23`.
+- **Tested alone in Studio:** the loadout page in the depot, the bus ride, a fresh run with the picked weapon and turret, carrots ripe after one night, skipping to nightfall, losing the tree and what is kept, the ride back, and "Back to your run" showing up.
+- **Not tested:** pressing "Back to your run" and finding the farm as it was (start here), two players (a vote to skip, the leader leaving while others play on, Ready), saves on published servers, phone size of the new buttons, night 25 and after.
+- **Next:** those tests, then the balance of a whole run, then section 6. ChatGPT's newer list waits until the coordinator has sorted it out with the user.
+
+How it works: `Server.Run` holds the rules. `profile.vault` is what a player owns for good, `profile.bring` the two picks, `profile.pack` what was won in the depot and waits for the next run, `profile.run` the run they are in, `profile.old` their farm from before (never read, never deleted). Everybody saves a copy of the farm they are on, so any of them can bring the run back for `C.Rejoin` seconds. If the leader leaves, the next player takes over the farm.
 
 ## 1. Turret and night overhaul (done, one test left)
 - [x] Cauldron: two different crops make one turret (User). The first is the body, the second the shot, and turning them around gives another turret, so there are 56 mixes. Same crop twice is refused by the server
@@ -30,14 +36,18 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 - [ ] Test the Ready button with two players
 
 ## 2. One long run
-- [ ] Every run starts fresh: farm, coins, crops, ordinary turrets, essences
-- [ ] Kept (User): skins, auras, everything cosmetic from crates, rare turrets (such as Pyrodrake), legendary and mythical weapons only. Epic and below are lost (epic is a reading of "only")
-- [ ] Also kept (Pick): recipes, unopened crates, best night, Robux purchases
-- [ ] Kept gear enters a run only through the loadout, not the inventory (User). One weapon and one rare turret (Pick)
+- [x] Every run starts fresh: farm, coins, crops, ordinary turrets, essences
+- [x] Kept (User): skins, auras, everything cosmetic from crates, rare turrets (such as Pyrodrake), legendary and mythical weapons only. Epic and below are lost (epic is a reading of "only")
+- [x] Also kept (Pick): recipes, unopened crates, best night, Robux purchases
+- [x] Kept gear enters a run only through the loadout, not the inventory (User). One weapon and one rare turret (Pick)
 - [x] Where rare turrets come from: Wildbloom plants (such as the Pyrodrake) still come from crates, and every mix with an Essence has a small shown chance of one. Nothing new is needed
-- [ ] Lobby loadout: pick one kept weapon and one rare turret. Keep in mind: `Data` holds profile and farm (`world`) together, `Data.fallen` already knows how to start a farm over, and `Server.Travel` moves the group
-- [ ] Days of about 4 minutes, a group vote to skip to nightfall, 10 minutes to rejoin (Pick)
-- [ ] Retune crops, fields, prices and nights 1 to 25 for a 3 to 4 hour run
+- [x] Lobby loadout: pick one kept weapon and one rare turret. Keep in mind: `Data` holds profile and farm (`world`) together, `Data.fallen` already knows how to start a farm over, and `Server.Travel` moves the group
+- [x] Days of 4 minutes (`C.HourSeconds`), a vote to skip to nightfall (the moon by the clock) (Pick)
+- [ ] 10 minutes to rejoin (Pick): built, the last step is not tested
+- [x] Players are no longer told how much stronger zombies got: `C.threat` has no numbers (User)
+- [x] First retune: crops take 1 to 5 nights, fields cost 900, 2,200 and 4,500, endless nights grow slower after 25
+- [ ] Check that balance in real play, and weapon, tonic and workshop prices with it
+- [ ] Two player tests
 
 ## 3. The Hollow Tree
 **ON HOLD (User, 2026-12-29 13:17 UTC): a rough idea only. Players can't do anything to the Hollow Tree yet. Don't build this until the user sends the lore, which comes much later.**

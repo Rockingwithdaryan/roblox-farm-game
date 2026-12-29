@@ -102,7 +102,7 @@ function Farm.interact(plr, name: string, seed: string?)
 		if not Data.take(plr, "seed_" .. crop, 1) then return false, "No " .. C.Crops[crop].name .. " seeds left" end
 		Ledger.did(plr, "plant", crop)
 		p.crop, p.stage, p.grow = crop, 0, 0
-		p.quick = C.Crops[crop].days <= 2 and C.learning(Data.get(plr))
+		p.quick = C.Crops[crop].days <= 1 and C.learning(Data.get(plr))
 		drawPlant(p)
 		paint(p)
 		return true, "plant"
@@ -282,6 +282,7 @@ function Farm.addDecor(id: string, pos: Vector3, yaw: number, owner: number?)
 	end
 	prompt.Triggered:Connect(function(plr)
 		if rec.gone or State:GetAttribute("Phase") ~= "Day" or not Data.get(plr) then return end
+		if rec.owner and not game:GetService("Players"):GetPlayerByUserId(rec.owner) then return Data.toast(plr, "This belongs to someone who isn't here right now", "bad") end
 		rec.gone = true
 		table.remove(Farm.decor, table.find(Farm.decor, rec))
 		m:Destroy()

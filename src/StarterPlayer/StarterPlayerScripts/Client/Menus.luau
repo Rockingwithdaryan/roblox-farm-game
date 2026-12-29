@@ -86,7 +86,7 @@ local function show(id: string, name: string, text: string, draw, size: Vector2?
 	if SIGNS[id] then Kit.picture(SIGNS[id], { Size = UDim2.fromScale(1, 1), Parent = signArt }) end
 	list.Visible, note.Visible, wallet.Visible, canvas.Visible = not size, not size, not size, size ~= nil
 	redraw = function()
-		purse.Text = (Kit.profile and Kit.profile.coins or 0)
+		purse.Text = Kit.profile and (Kit.hub() and C.StartCoins + Kit.profile.pack.coins or Kit.profile.coins) or 0
 		local keep = list.CanvasPosition
 		clear()
 		draw(canvas)
@@ -248,9 +248,9 @@ Menus.mixes = mixes
 
 -- The workshop in the shed: scrap projects for the whole farm.
 function Menus.shed()
-	show("shed", "Salvage Workshop", "Upgrades for the whole farm, paid with scrap from wrecks. They are permanent.", function()
+	show("shed", "Salvage Workshop", "Upgrades for the whole farm, paid with scrap from wrecks. They last for the whole run.", function()
 		local have = Kit.count("scrap")
-		note.Text = "You have " .. have .. " scrap from wrecks. Upgrades are permanent and help the whole farm."
+		note.Text = "You have " .. have .. " scrap from wrecks. Upgrades help the whole farm for the rest of the run."
 		for _, id in C.ShedOrder do
 			local d, level = C.Shed[id], Kit.State:GetAttribute("Shed_" .. id) or 0
 			local cost = C.shedCost(id, level)
@@ -443,7 +443,7 @@ local function shop(id: string)
 			for _, item in C.PerkOrder do
 				local k = C.Perks[item]
 				local price = C.price(k.price, hearts)
-				row(({ ironroot = "icon_heart", heartwood = "icon_heart", goldroot = "icon_heart", quickpick = "icon_reload", swiftsap = "icon_run", greenthumb = "icon_plus" })[item], k.name, k.desc .. " Lasts forever.", { { text = p.perks[item] and "Owned" or "Drink", w = 120, cost = not p.perks[item] and price or nil, off = p.perks[item] or p.coins < price, fn = function() ask("buy", id, item) end } })
+				row(({ ironroot = "icon_heart", heartwood = "icon_heart", goldroot = "icon_heart", quickpick = "icon_reload", swiftsap = "icon_run", greenthumb = "icon_plus" })[item], k.name, k.desc .. " Lasts the whole run.", { { text = p.perks[item] and "Owned" or "Drink", w = 120, cost = not p.perks[item] and price or nil, off = p.perks[item] or p.coins < price, fn = function() ask("buy", id, item) end } })
 			end
 		elseif d.shop == "orders" then
 			local item, count, pay = Kit.State:GetAttribute("OrderItem"), Kit.State:GetAttribute("OrderCount"), Kit.State:GetAttribute("OrderCoins")

@@ -51,11 +51,15 @@ local function openOne(plr, p, id: string)
 			p.petals += out.petals
 		else p.looks[item.id] = true end
 	elseif item.weapon then
-		if p.weapons[item.weapon] then
+		local id, hub = item.weapon, State:GetAttribute("Role") == "Lobby"
+		if p.weapons[id] or hub and (p.vault.weapons[id] or p.pack.weapons[id]) then
 			out.petals = L.Rarity[rarity].petals
 			p.petals += out.petals
+		elseif hub then
+			-- won in the depot: legendary ones are theirs for good, the rest comes along on the next run
+			if C.keptWeapon(id) then p.vault.weapons[id] = true else p.pack.weapons[id] = true end
 		else
-			W.grant(plr, item.weapon)
+			W.grant(plr, id)
 		end
 	else give(plr, item.id, item.n) end
 	p.opened += 1
@@ -106,11 +110,13 @@ function calls.unlock(plr, id)
 	local relic = type(id) == "string" and L.relic[id:match("^weapon_(.+)") or ""]
 	if relic then
 		local price = L.cost(relic)
-		if p.weapons[relic.id] then return false end
+		if p.vault.weapons[relic.id] then return false end
 		if p.petals < price then return false, "You need " .. price .. " petals" end
 		p.petals -= price
-		W.grant(plr, relic.id)
-		return true, C.Weapons[relic.id].name .. " is yours. Equip it in your inventory"
+		p.vault.weapons[relic.id] = true -- bought with petals, so it is kept whatever its rarity
+		if State:GetAttribute("Role") ~= "Lobby" then W.grant(plr, relic.id) end
+		Data.touch(plr)
+		return true, C.Weapons[relic.id].name .. " is yours for good. Pick it in the depot to bring it on a run"
 	end
 	if not k or k.shop or p.looks[id] then return false end
 	local cost = L.cost(k)

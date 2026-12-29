@@ -10,7 +10,7 @@ C.TreeHarm = 0.6 -- share of a zombie's damage that the tree takes, so there is 
 C.TreeRadius = 73 -- how close zombies stand to hit the tree
 
 -- TIME ---------------------------------------------------------------
-C.HourSeconds = 36 -- real seconds per in-game hour in the day
+C.HourSeconds = 16 -- real seconds per in-game hour in the day
 C.DawnHour = 6
 C.DuskHour = 21
 C.WarnHour = 18.5
@@ -37,14 +37,14 @@ C.DownPenaltyMax = 50
 -- Profit for each tile and day runs from 24 coins (carrot) to 36 (pumpkin), so quick crops stay useful and patient ones pay a little more.
 C.CropOrder = { "carrot", "lettuce", "cabbage", "tomato", "corn", "chili", "sunflower", "pumpkin" }
 C.Crops = {
-	carrot = { name = "Carrot", days = 2, seed = 8, sell = 14, yield = 4, color = rgb(240, 130, 40), hearts = 0 },
-	lettuce = { name = "Lettuce", days = 2, seed = 12, sell = 21, yield = 3, color = rgb(130, 200, 70), hearts = 0 },
-	cabbage = { name = "Cabbage", days = 3, seed = 20, sell = 26, yield = 4, color = rgb(90, 170, 110), hearts = 0 },
-	tomato = { name = "Tomato", days = 5, seed = 26, sell = 36, yield = 5, color = rgb(220, 60, 45), hearts = 1 },
-	corn = { name = "Corn", days = 4, seed = 34, sell = 30, yield = 5, color = rgb(245, 205, 70), hearts = 2 },
-	chili = { name = "Chili", days = 5, seed = 42, sell = 35, yield = 6, color = rgb(215, 35, 35), hearts = 3 },
-	sunflower = { name = "Sunflower", days = 6, seed = 60, sell = 90, yield = 3, color = rgb(255, 200, 40), hearts = 4 },
-	pumpkin = { name = "Pumpkin", days = 7, seed = 85, sell = 170, yield = 2, color = rgb(235, 120, 30), hearts = 5 },
+	carrot = { name = "Carrot", days = 1, seed = 8, sell = 12, yield = 3, color = rgb(240, 130, 40), hearts = 0 },
+	lettuce = { name = "Lettuce", days = 1, seed = 12, sell = 20, yield = 2, color = rgb(130, 200, 70), hearts = 0 },
+	cabbage = { name = "Cabbage", days = 2, seed = 20, sell = 26, yield = 3, color = rgb(90, 170, 110), hearts = 0 },
+	tomato = { name = "Tomato", days = 3, seed = 26, sell = 30, yield = 4, color = rgb(220, 60, 45), hearts = 1 },
+	corn = { name = "Corn", days = 2, seed = 34, sell = 25, yield = 4, color = rgb(245, 205, 70), hearts = 2 },
+	chili = { name = "Chili", days = 3, seed = 42, sell = 29, yield = 5, color = rgb(215, 35, 35), hearts = 3 },
+	sunflower = { name = "Sunflower", days = 4, seed = 60, sell = 66, yield = 3, color = rgb(255, 200, 40), hearts = 4 },
+	pumpkin = { name = "Pumpkin", days = 5, seed = 85, sell = 133, yield = 2, color = rgb(235, 120, 30), hearts = 5 },
 }
 
 -- TURRETS: built from crops plus coins ---------------------------------
@@ -372,11 +372,17 @@ function C.firstKit(p)
 	for i = #C.WeaponOrder, 2, -1 do add(C.WeaponOrder[i]) end
 	return kit
 end
+-- RUNS: every bus ride is a new run. What a player keeps between runs is in profile.vault, and one of each can be brought along.
+C.RunNights = 25 -- after these the run goes on as endless
+C.Rejoin = 600 -- seconds to get back into a run after leaving it
+function C.keptWeapon(id: string): boolean return C.Weapons[id] ~= nil and (C.Weapons[id].rarity or 1) >= 5 end
+function C.keptTurret(id: string): boolean return id:match("^mix_wild_") ~= nil or (tonumber(id:match("^mix_%a+_%a+_(%d)$")) or 0) >= 4 end
+function C.keptItem(id: string): boolean return id:match("^crate_") ~= nil or id:match("^decor_") ~= nil end
 C.WeaponUpgradeCost = { 400, 1200, 3000, 6500, 12000, 20000 }
 C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2, 4.4, 5.8, 7.5 }
 C.AmmoCost = 120
 
--- TONICS (permanent perks) ---------------------------------------------
+-- TONICS (perks for the rest of the run) ---------------------------------------------
 C.PerkOrder = { "ironroot", "heartwood", "goldroot", "quickpick", "swiftsap", "greenthumb" }
 C.Perks = {
 	-- health: how much each one adds to the 100 everyone starts with
@@ -548,13 +554,15 @@ function C.lanes(day: number, wave: number): number
 end
 function C.waveSize(day: number, wave: number, players: number): number
 	local gentle = C.FirstNights[day] or 1
+	day = math.min(day, C.RunNights) + math.max(0, day - C.RunNights) * 0.4 -- endless nights grow slower
 	return math.floor((5 + day * 1.6 + wave * 2) * (C.Party[players] or 1 + (players - 1) * 0.55) * gentle)
 end
 -- HOW THE HORDE GROWS. Every night is harder than the one before it, slowly at first and faster after the first week.
 -- Weapons (+6), turrets (Mk V), tonics, the tree and the workshop are what keep up with it.
 -- Night 5: 1.6 times the health. Night 10: 2.6. Night 15: 4.2. Night 20: 6.3. Night 30: 13.
 function C.hpScale(day: number): number
-	return (1 + (day - 1) * 0.14) * 1.04 ^ math.max(0, day - 6)
+	local d = math.min(day, C.RunNights)
+	return (1 + (d - 1) * 0.14) * 1.04 ^ math.max(0, d - 6) * (1 + (day - d) * 0.04)
 end
 -- how hard they hit: 1.4 times on night 10, 1.9 on night 20, never more than 3.5
 function C.hurtScale(day: number): number return math.min(3.5, 1 + math.max(0, day - 2) * 0.05) end
@@ -563,12 +571,13 @@ function C.payScale(day: number): number return 1 + math.min(40, day - 1) * 0.05
 -- HARDENED zombies, from night 6: twice the health, a third more damage, double pay. They glow red.
 C.Hardened = { from = 6, step = 0.03, most = 0.35, hp = 2, damage = 1.35, pay = 2 }
 function C.hardChance(day: number): number return day < C.Hardened.from and 0 or math.min(C.Hardened.most, (day - C.Hardened.from + 1) * C.Hardened.step) end
--- the same numbers in words, for the start of the night
+-- a line for the start of the night. Players are never told how much stronger the zombies are (the owner's wish)
 function C.threat(day: number): string
-	local hp, hurt, hard = math.floor((C.hpScale(day) - 1) * 100 + 0.5), math.floor((C.hurtScale(day) - 1) * 100 + 0.5), math.floor(C.hardChance(day) * 100 + 0.5)
-	if hp < 1 then return "They are coming. Protect the Heart Tree" end
-	return "Zombies have " .. hp .. "% more health" .. (hurt > 0 and " and hit " .. hurt .. "% harder" or "") .. (hard > 0 and ". " .. hard .. "% are hardened" or "")
-end
+	if day > C.RunNights then return "They keep coming. Hold the Heart Tree for as long as you can" end
+	if day >= 18 then return "The ground shakes. Protect the Heart Tree" end
+	if day >= 11 then return "You can hear them from here. Protect the Heart Tree" end
+	if C.hardChance(day) > 0 then return "Watch for the ones that glow red. Protect the Heart Tree" end
+	return "They are coming. Protect the Heart Tree"end
 
 -- FRIENDSHIP -----------------------------------------------------------------
 C.PointsPerHeart = 100
@@ -645,9 +654,9 @@ function C.inArena(pos: Vector3): boolean return pos.X * pos.X + pos.Z * pos.Z <
 -- key and from give each plot the name it had when there were two big fields, so old saves still find their crops.
 C.Fields = {
 	{ key = "west", from = 6, x = 370, z = -132, cols = 6, rows = 6, cost = 0 },
-	{ key = "west", from = 0, x = 318, z = -132, cols = 6, rows = 6, cost = 1200 },
-	{ key = "east", from = 0, x = 433, z = -132, cols = 6, rows = 6, cost = 3000 },
-	{ key = "east", from = 6, x = 487, z = -132, cols = 6, rows = 6, cost = 6000 },
+	{ key = "west", from = 0, x = 318, z = -132, cols = 6, rows = 6, cost = 900 },
+	{ key = "east", from = 0, x = 433, z = -132, cols = 6, rows = 6, cost = 2200 },
+	{ key = "east", from = 6, x = 487, z = -132, cols = 6, rows = 6, cost = 4500 },
 }
 C.OldRows = 9 -- farms from before the four fields keep their longer rows
 function C.fieldRows(): number return game:GetService("ReplicatedStorage").State:GetAttribute("FieldRows") or C.Fields[1].rows end
