@@ -130,7 +130,7 @@ end
 -- share: chances out of L.Total (100000), so 1000 is 1%. The server rolls with this list, and the sign and the menu print it.
 -- Shares never change with what a player owns. A weapon they already have pays back `back` coins and fills their ammo.
 L.Box = {
-	cost = 600, back = 300, spin = 4.6, keep = 12, -- keep: seconds it waits to be taken. After that it is handed over anyway
+	cost = 800, back = 320, spin = 4.6, keep = 12, -- keep: seconds it waits to be taken. After that it is handed over anyway
 	weapons = {
 		{ id = "harrow", rarity = 1, share = 9000 }, { id = "latch", rarity = 1, share = 8500 }, { id = "deputy", rarity = 1, share = 8000 },
 		{ id = "cutdown", rarity = 1, share = 7500 }, { id = "rattle", rarity = 1, share = 7500 }, { id = "longspur", rarity = 1, share = 7000 },

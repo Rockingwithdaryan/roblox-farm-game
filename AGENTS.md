@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-28 (Claude)
 
-The place saved on Roblox is version 138 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
+The place saved on Roblox is version 142 or later, and `src/` matches it. `farm to survive.rbxl` in this repo is older until the owner downloads a copy. The owner asked Claude to take over from Codex, then to refine both. What is left is in `CODEX-GUIDE.md`.
 
 # Working on this game together
 
@@ -60,7 +60,7 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - At the cauldron the two picks are called **Turret** (what it is) and **Bonus** (what its hits do). In the code they are the body and the power.
 - The wheel is `spinWheel` in `Client.Menus`. Its slices are as wide as the real odds (`C.mixOdds`), and it stops on the tier the server already rolled.
 
-- Any harvest can also drop that crop's Essence. The chance goes from 1% (carrot) to 7% (pumpkin), by crop price.
+- Any harvest can also drop that crop's Essence. The chance goes from 4% (carrot) to 16% (pumpkin), by crop price. It doubled when crops got slower, so a tile still finds about as many each day.
 - Essences are not planted. By day the player mixes two at the cauldron near the farm. The first seed picks the turret's body, the second picks its power, and a wheel picks one of five tiers. The server decides the result before the wheel spins.
 - Numbers are in `Config`: `RareDrop`, `RareSeeds`, `Tiers` (odds and strength), `Powers`. A mixed turret's id is `mix_<body>_<power>_<tier>`, such as `mix_corn_chili_5`.
 
@@ -100,6 +100,15 @@ On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old m
 
 `ServerStorage.Tools.Outskirts` builds eight more, all with buildings to walk into: Maple Court, Sundown Motel, SaveMore, Crane Heights, the Marigold (a cargo ship), Checkpoint Nine, Vale Elementary and Orchard Station. `Sites.build()` runs it. To add a place: a function in `Outskirts` or `Sites`, a row in `Places.Points`, a row in `loot` in `Server.Farm` (its number is the chest's `Loot`), and a note in `Shared.Quests`. The tutorial says how many places there are (`Client.Intro`).
 
+## Economy and the first nights (phase 1 of the owner's design guide, 2026-12-28)
+
+- The owner's guide has eight phases. Phase 1 (economy, first nights) is in as numbers only. Phases 2 to 8 wait for playtests: renewable loot in the ruins, morning radio, Heart Tree stages, turret upgrade paths, mixing journal, classes, endgame.
+- Crops: carrots take 2 nights, pumpkins 7. Profit for each tile and day is 24 to 36 coins. It was 64 to 139, so a full field of 108 made up to 15,000 coins a day. The mystery box costs 800 and pays 320 for a duplicate. The east field costs 4,000.
+- `w.byDay = 2` in saves marks the growing times in use. If `days` changes again, raise that number in `Farm.export` and `Farm.import`, so crops in the ground keep how grown they look.
+- Night sizes: `C.FirstNights`, `C.FirstWaves`, `C.lanes`, `C.Party` (players). Giants come from night 6, Husks 7, Screamers 8, mini bosses and special nights 4. The full curve is reached on night 14.
+- `Server.Ledger` prints `[Playtest]` lines to the server log after each night (F9, Server, for the owner): coins in and out by source, share of damage by turrets and players, damage to the tree, and when things first happen. Pass a source to `Data.coins` and `Data.spend`. Set `C.Track = false` before the game opens to everyone.
+- Known and left alone for now: from about night 8, coins from kills outgrow farming.
+
 ## Chests in the ruins (2026-12-28)
 
 - All 32 are the Field Caches models, `CC_` in `Assets` (`CC_ORCHARD`, `CC_LASTSTOP`, `CC_HALDEN`, `CC_NORTHLINE`, `CC_FOUNDERS`). `Shared.Caches` says which chest gets which look, holds the lid and latch timing, and `Caches.make` builds one. `Client.Caches` opens them on each player's own screen, with the dust and the sound.
@@ -131,7 +140,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 - Shop packs are game passes that give looks only, plus a few items in the starter pack. Every `pass` in `Loot.Shop` is 0 until the game is published and the passes exist. While it is 0, players see "Coming soon", and Studio shows "Try (Studio)", which doesn't save.
 - `Shared.Quests` holds the story chapters, the daily jobs and the notes found in the ruins. `Server.Data.note` is how the game reports progress to them.
 - `Server.Roam` puts zombies in the ruined places by day. `Config.Ruins` sets how many for danger 1 to 3, and `Places.Points` gives each place its danger.
-- `Config.Events` are the special nights (blood moon, fog, stampede, gilded), picked at dawn from day 3. Boss nights are every fifth.
+- `Config.Events` are the special nights (blood moon, fog, stampede, gilded), picked at dawn from day 4 (`C.EventFrom`). Boss nights are every fifth.
 - Any part with the tag `Rainbow` cycles through every color.
 
 ## Days, watering and signs (from a playtest, 2026-12-28)

@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Data = require(script.Parent.Data)
+local Ledger = require(script.Parent.Ledger)
 local State = RS.State
 local Net = RS.Net
 
@@ -61,7 +62,7 @@ function Z.setupGates()
 			Z.drawGate(gate)
 			Net.Fx:FireAllClients("Plank", at.WorldPosition)
 			gate.repairs[plr] = (gate.repairs[plr] or 0) + 1
-			if gate.repairs[plr] <= 10 then Z.pay(plr, C.RepairCoins) end
+			if gate.repairs[plr] <= 10 then Z.pay(plr, C.RepairCoins, "gate repairs") end
 		end
 		-- planks go back on one after another for as long as the button is held
 		prompt.PromptButtonHoldBegan:Connect(function(plr)
@@ -111,10 +112,10 @@ local function hitGate(gate, dmg)
 end
 
 -- PAY AND POWER-UPS -----------------------------------------------------------
-function Z.pay(plr, coins)
+function Z.pay(plr, coins, source: string?)
 	if os.clock() < Z.double then coins *= 2 end
 	coins = math.floor(coins * Z.payRate + 0.5)
-	Data.coins(plr, coins)
+	Data.coins(plr, coins, source or "own kills")
 	local t = Z.tally[plr]
 	if t then t.coins += coins end
 	Net.Push:FireClient(plr, "Coins", coins)
@@ -223,6 +224,7 @@ function Z.damage(z, amount: number, plr, opt)
 	if os.clock() < Z.insta and not z.def.boss and not opt.dot then amount = 1e6 end
 	if z.def.armor and not opt.head then amount *= 0.6 end -- helmets off: headshots do full damage
 	if z.guard then amount = z.guard(z, amount) end
+	if z.gate then Ledger.damage(opt.turret and "turret" or plr and "player" or "other", math.min(amount, z.hp)) end
 	z.hp -= amount
 	if plr then
 		z.madUntil = os.clock() + 5 -- being shot pulls a zombie off the tree
@@ -260,7 +262,7 @@ function Z.damage(z, amount: number, plr, opt)
 	else
 		for _, other in Players:GetPlayers() do
 			local coins = math.ceil(z.def.coins * z.pay * (opt.turret and C.TurretPay or 0.5))
-			Data.coins(other, coins)
+			Data.coins(other, coins, opt.turret and "turret kills" or "other kills")
 			if opt.turret then
 				local t = Z.tally[other]
 				if t then t.turrets += 1 t.coins += coins end
@@ -310,6 +312,7 @@ end
 -- BRAINS --------------------------------------------------------------------------
 local alarmAt = {}
 local function hurtTree(z)
+	Ledger.damage("tree", z.damage * C.TreeHarm * (C.FirstNightsTree[State:GetAttribute("Day")] or 1))
 	State:SetAttribute("TreeHP", math.max(0, State:GetAttribute("TreeHP") - z.damage * C.TreeHarm * (C.FirstNightsTree[State:GetAttribute("Day")] or 1)))
 	local out = flat(z.pos).Unit
 	local at = z.def.ranged and out * 22 + Vector3.new(0, 20, 0) or z.pos - out * 3 + Vector3.new(0, z.def.height * 0.6, 0)
@@ -372,7 +375,7 @@ end
 local function think(z, dt, now, people)
 	if not z.gate then return end -- not one of the night's own
 	local def = z.def
-	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
+	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true, turret = z.burnBy }) if z.dead then return end end
 	-- thrown, pushed or crowded into the tree's planter: back out to where it can be shot
 	local out = flat(z.pos)
 	local least = C.PlanterRadius + 1.6
@@ -580,7 +583,7 @@ function Z.runNight(day: number): boolean
 		-- early nights open one or two lanes, later nights open all four
 		local lanes = { 1, 2, 3, 4 }
 		for i = 4, 2, -1 do local j = math.random(i) lanes[i], lanes[j] = lanes[j], lanes[i] end
-		local open = math.clamp(1 + math.floor(day / 2) + (wave > 2 and 1 or 0), 1, event.oneGate and 1 or 4)
+		local open = event.oneGate and 1 or C.lanes(day, wave)
 		local names = {}
 		for i = 1, open do table.insert(names, C.Gates[lanes[i]].name) end
 		State:SetAttribute("Lanes", table.concat(names, ", "))
@@ -608,7 +611,7 @@ function Z.runNight(day: number): boolean
 			Net.Push:FireAllClients("WaveClear", wave)
 			task.delay(2.2, function() Net.Push:FireAllClients("NextWave", wave + 1, waves, nextWave.shown) end)
 			-- new players only have a pistol, so the first nights top it up between waves
-			if C.FirstNights[day] and Z.refill then
+			if day <= C.TopUp and Z.refill then
 				Z.refill()
 				for _, plr in Players:GetPlayers() do Data.toast(plr, "Juniper tops up your ammo", "good") end
 			end

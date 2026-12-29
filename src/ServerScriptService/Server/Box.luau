@@ -4,6 +4,7 @@ local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local L = require(RS.Shared.Loot)
 local Data = require(script.Parent.Data)
+local Ledger = require(script.Parent.Ledger)
 local W = require(script.Parent.Combat)
 local Net = RS.Net
 local V, CF, rgb, M = Vector3.new, CFrame.new, Color3.fromRGB, Enum.Material
@@ -144,7 +145,7 @@ function Box.setup(prompt)
 		if not p then return end
 		local had = p.weapons[w.id] ~= nil
 		if had then
-			Data.coins(plr, L.Box.back)
+			Data.coins(plr, L.Box.back, "box duplicates")
 			W.refill(plr)
 		else
 			W.grant(plr, w.id)
@@ -159,7 +160,8 @@ function Box.setup(prompt)
 			return
 		end
 		if state ~= "idle" or not Data.get(plr) then return end
-		if not Data.spend(plr, L.Box.cost) then return Data.toast(plr, "A spin costs " .. L.Box.cost .. " coins", "bad") end
+		if not Data.spend(plr, L.Box.cost, "mystery box") then return Data.toast(plr, "A spin costs " .. L.Box.cost .. " coins", "bad") end
+		Ledger.did(plr, "box spin")
 		-- decided here, before anything is shown
 		state, owner, prize = "spinning", plr, L.rollBox(rng)
 		turn += 1

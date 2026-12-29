@@ -86,7 +86,8 @@ end
 
 function Town.newDay()
 	local pool = {}
-	for i, id in C.CropOrder do if i <= 2 + day() then table.insert(pool, id) end end
+	-- only crops there has been time to grow
+	for i, id in C.CropOrder do if i <= 2 or C.Crops[id].days < day() then table.insert(pool, id) end end
 	local item = pool[math.random(#pool)]
 	local n = math.random(4, 8)
 	Town.order = { item = item, count = n, coins = math.floor(C.Crops[item].sell * n * 2), done = {} }
@@ -125,7 +126,7 @@ function calls.buy(plr, id, item, amount)
 		if not d then return false end
 		if h < d.hearts then return false, "Needs " .. d.hearts .. " hearts" end
 		local n = math.min(whole(amount), 50)
-		if not Data.spend(plr, C.price(d.seed, h) * n) then return false, "Not enough coins" end
+		if not Data.spend(plr, C.price(d.seed, h) * n, "seeds") then return false, "Not enough coins" end
 		Data.give(plr, "seed_" .. item, n)
 		return true, "+" .. n .. " " .. d.name .. " Seeds"
 	elseif shop == "weapons" then
@@ -135,7 +136,7 @@ function calls.buy(plr, id, item, amount)
 		if level then
 			local cost = C.WeaponUpgradeCost[level + 1]
 			if not cost then return false, "Fully upgraded" end
-			if not Data.spend(plr, C.price(cost, h)) then return false, "Not enough coins" end
+			if not Data.spend(plr, C.price(cost, h), "weapon upgrades") then return false, "Not enough coins" end
 			p.weapons[item] = level + 1
 			Data.touch(plr)
 			return true, d.name .. " is now level " .. level + 1
@@ -144,14 +145,14 @@ function calls.buy(plr, id, item, amount)
 	elseif shop == "decor" then
 		local d = C.Decor[item]
 		if not d then return false end
-		if not Data.spend(plr, C.price(d.price, h)) then return false, "Not enough coins" end
+		if not Data.spend(plr, C.price(d.price, h), "decor") then return false, "Not enough coins" end
 		Data.give(plr, "decor_" .. item, 1)
 		return true, "+1 " .. d.name .. ". It is in your inventory, under Decor"
 	elseif shop == "tonics" then
 		local d = C.Perks[item]
 		if not d then return false end
 		if p.perks[item] then return false, "You already drank that one" end
-		if not Data.spend(plr, C.price(d.price, h)) then return false, "Not enough coins" end
+		if not Data.spend(plr, C.price(d.price, h), "tonics") then return false, "Not enough coins" end
 		p.perks[item] = true
 		Data.touch(plr)
 		Town.applyPerks(plr)
@@ -160,7 +161,7 @@ function calls.buy(plr, id, item, amount)
 		local level = State:GetAttribute("TreeLevel")
 		local cost = C.Tree.upgradeCost[level]
 		if not cost then return false, "The tree is in full bloom" end
-		if not Data.spend(plr, C.price(cost, h)) then return false, "Not enough coins" end
+		if not Data.spend(plr, C.price(cost, h), "tree") then return false, "Not enough coins" end
 		State:SetAttribute("TreeLevel", level + 1)
 		State:SetAttribute("TreeMax", Z.treeMax())
 		Z.healTree(1e6)
@@ -176,7 +177,7 @@ function calls.order(plr)
 	if o.done[plr.UserId] then return false, "Already delivered today" end
 	if not Data.take(plr, o.item, o.count) then return false, "Needs " .. o.count .. " " .. C.Crops[o.item].name end
 	o.done[plr.UserId] = true
-	Data.coins(plr, o.coins)
+	Data.coins(plr, o.coins, "Pell's order")
 	Data.note(plr, "order")
 	for _, id in N.Order do befriend(plr, id, id == "pell" and 50 or 10) end
 	return true, "Delicious! +" .. o.coins .. " coins"
@@ -194,7 +195,7 @@ function calls.sell(plr, item, amount)
 	if not price then return false end
 	local n = math.min(whole(amount), Data.count(plr, item))
 	if n < 1 or not Data.take(plr, item, n) then return false, "None left" end
-	Data.coins(plr, price * n)
+	Data.coins(plr, price * n, C.Crops[item] and "crops sold" or "wild plants sold")
 	Data.note(plr, "sell", item, price * n)
 	return true, "+" .. price * n .. " coins"
 end
@@ -248,7 +249,7 @@ function calls.house(plr, action, value)
 	if action == "expand" then
 		local cost = C.House.costs[level]
 		if not cost then return false, "Your house is as grand as it gets" end
-		if not Data.spend(plr, C.price(cost, h)) then return false, "Not enough coins" end
+		if not Data.spend(plr, C.price(cost, h), "house") then return false, "Not enough coins" end
 		Farm.setHouse(level + 1, nil, nil, plr)
 		Data.toast(nil, C.House.names[level + 1] .. " built!", "good")
 		return true
@@ -257,7 +258,7 @@ function calls.house(plr, action, value)
 	if not list or type(value) ~= "number" or not list[value] then return false end
 	if State:GetAttribute(action == "wall" and "HouseWall" or "HouseFloor") == value then return false end
 	if list[value].shop and not Data.get(plr).bought[list[value].shop] then return false, "That comes with the Starlit Home pack" end
-	if not Data.spend(plr, C.price(C.House.styleCost, h)) then return false, "Not enough coins" end
+	if not Data.spend(plr, C.price(C.House.styleCost, h), "house") then return false, "Not enough coins" end
 	Farm.setHouse(level, action == "wall" and value or nil, action == "floor" and value or nil)
 	return true, list[value].name .. " it is"
 end
@@ -268,7 +269,7 @@ function calls.shed(plr, action, id)
 	if action == "melt" then
 		local n = math.min(5, Data.count(plr, "scrap"))
 		if n < 1 or not Data.take(plr, "scrap", n) then return false, "No scrap left" end
-		Data.coins(plr, n * C.Scrap.coins)
+		Data.coins(plr, n * C.Scrap.coins, "scrap sold")
 		return true
 	end
 	local d = action == "build" and type(id) == "string" and C.Shed[id]
@@ -338,14 +339,14 @@ function Town.setupSpots()
 	end
 	prompt(spots.Shed, "Use the workshop", "Salvage Workshop", 0, function(plr) Net.Push:FireClient(plr, "Open", "shed") end)
 	prompt(spots.Ammo, "Refill ammo (" .. C.AmmoCost .. "c)", "Ammo Barrel", 0.3, function(plr)
-		if Data.spend(plr, C.AmmoCost) then W.refill(plr) Data.toast(plr, "Ammo refilled", "good")
+		if Data.spend(plr, C.AmmoCost, "ammo") then W.refill(plr) Data.toast(plr, "Ammo refilled", "good")
 		else Data.toast(plr, "Not enough coins", "bad") end
 	end)
 	Box.setup(prompt)
 	local east
 	east = prompt(spots.EastField, "Clear the field (" .. C.EastFieldCost .. "c)", "Overgrown Field", 1, function(plr)
 		if Farm.eastOpen then return end
-		if not Data.spend(plr, C.EastFieldCost) then return Data.toast(plr, "Not enough coins", "bad") end
+		if not Data.spend(plr, C.EastFieldCost, "east field") then return Data.toast(plr, "Not enough coins", "bad") end
 		Farm.openEast()
 		east.Enabled = false
 		Data.toast(nil, "The east field is ready to farm!", "good")

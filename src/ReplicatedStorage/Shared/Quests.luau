@@ -42,7 +42,7 @@ Q.Story = {
 -- Three of these are picked for each day on the farm.
 Q.Jobs = {
 	{ what = "kill", n = 15, text = "Put down 15 zombies" }, { what = "kill", detail = "shadow", n = 6, from = 4, text = "Put down 6 Shadows" },
-	{ what = "head", n = 10, text = "Land 10 headshot kills" }, { what = "harvest", n = 12, text = "Harvest 12 crops" },
+	{ what = "head", n = 10, text = "Land 10 headshot kills" }, { what = "harvest", n = 12, from = 3, text = "Harvest 12 crops" },
 	{ what = "water", n = 15, text = "Water 15 crops" }, { what = "scrap", n = 3, text = "Strip 3 wrecks" },
 	{ what = "forage", n = 5, text = "Gather 5 wild plants" }, { what = "clear", n = 1, text = "Clear a ruin of zombies" },
 	{ what = "plank", n = 6, text = "Nail 6 planks on the gates" }, { what = "gift", n = 2, text = "Give 2 gifts in town" },

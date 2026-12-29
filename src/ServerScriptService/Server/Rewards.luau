@@ -19,7 +19,7 @@ local rng = Random.new()
 local R = {}
 
 local function give(plr, id: string, n: number)
-	if id == "coins" then Data.coins(plr, n) else Data.give(plr, id, n) end
+	if id == "coins" then Data.coins(plr, n, "crates, story and gifts") else Data.give(plr, id, n) end
 end
 local function listed(items): string
 	local t = {}
@@ -231,7 +231,7 @@ function calls.job(plr, i)
 	local j = type(i) == "number" and p.jobs.list[i]
 	if not j or j[3] or not Q.Jobs[j[1]] or j[2] < Q.Jobs[j[1]].n then return false end
 	j[3] = true
-	Data.coins(plr, Q.jobPay(p.jobs.day))
+	Data.coins(plr, Q.jobPay(p.jobs.day), "daily jobs")
 	local all = true
 	for _, o in p.jobs.list do all = all and o[3] == true end
 	if all then
@@ -335,7 +335,7 @@ local function placeNotes()
 				Net.Push:FireClient(plr, "Note", q.id)
 				if p.notes[q.id] then return end
 				p.notes[q.id] = true
-				Data.coins(plr, 100)
+				Data.coins(plr, 100, "letters")
 				Data.note(plr, "note", q.id)
 			end)
 			part.Parent = drops

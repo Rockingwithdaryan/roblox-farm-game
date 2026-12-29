@@ -4,6 +4,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Net = RS.Net
+local Ledger = require(script.Parent.Ledger)
 
 local Data = { profiles = {}, host = nil }
 local dirty = {}
@@ -37,16 +38,19 @@ function Data.push(plr, name: string?, ...)
 	Net.Push:FireClient(plr, "Profile", view)
 end
 
-function Data.coins(plr, n: number)
+-- source: where the coins come from or go, for the playtest numbers
+function Data.coins(plr, n: number, source: string?)
 	local p = Data.profiles[plr]
 	if not p then return end
+	Ledger.coins(plr, n, source)
 	p.coins = math.max(0, math.floor(p.coins + n + 0.5))
 	dirty[plr] = true
 end
 
-function Data.spend(plr, n: number): boolean
+function Data.spend(plr, n: number, source: string?): boolean
 	local p = Data.profiles[plr]
 	if not p or p.coins < n then return false end
+	Ledger.coins(plr, -n, source)
 	p.coins -= n
 	dirty[plr] = true
 	return true

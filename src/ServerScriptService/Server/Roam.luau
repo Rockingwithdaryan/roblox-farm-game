@@ -78,7 +78,7 @@ end
 local function step(z, dt, now, people)
 	local def = z.def
 	local mini = def.mini
-	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true }) if z.dead then return end end
+	if z.burnUntil > now then Z.damage(z, z.burn * dt, nil, { dot = true, turret = z.burnBy }) if z.dead then return end end
 	if Z.fuse(z, now, people) then return end
 	if mini and Z.titan(z, now, people) then return end
 	local best, prey = (z.madUntil or 0) > now and 110 or mini and 70 or 52, nil

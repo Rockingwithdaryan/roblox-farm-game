@@ -4,6 +4,7 @@ local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Server = script.Parent
 local Data = require(Server.Data)
+local Ledger = require(Server.Ledger)
 local Farm = require(Server.Farm)
 local Z = require(Server.Zombies)
 local T = require(Server.Turrets)
@@ -117,7 +118,8 @@ local function onCharacter(plr, char)
 		local p = Data.get(plr)
 		if not p then return end
 		local lost = math.min(math.floor(p.coins * C.DownPenalty), C.DownPenaltyMax)
-		Data.coins(plr, -lost)
+		Ledger.did(plr, "knockout")
+		Data.coins(plr, -lost, "knocked out")
 		Data.toast(plr, "You were knocked out and dropped " .. lost .. " coins", "bad")
 	end)
 end
@@ -206,7 +208,7 @@ function calls.tutorial(plr, n)
 	if type(n) ~= "number" or n ~= n or n % 1 ~= 0 or n <= p.tutorial or n > C.Tutorial.Done or not C.learning(p) then return false end
 	-- skipping ahead still pays every gift on the way, once
 	for at, gift in C.Tutorial.gifts do
-		if at > p.tutorial and at <= n then for id, k in gift do if id == "coins" then Data.coins(plr, k) else Data.give(plr, id, k) end end end
+		if at > p.tutorial and at <= n then for id, k in gift do if id == "coins" then Data.coins(plr, k, "tutorial") else Data.give(plr, id, k) end end end
 	end
 	p.tutorial = n
 	Data.touch(plr)
@@ -280,7 +282,7 @@ local function runDay()
 	for _, plr in Players:GetPlayers() do plr:SetAttribute("Rested", nil) end
 	State:SetAttribute("Weather", (d > 1 and math.random() < 0.25) and "Rain" or "Sun")
 	local kinds = C.EventOrder
-	State:SetAttribute("Event", (d >= 3 and not C.boss(d) and math.random() < C.EventChance) and kinds[math.random(#kinds)] or nil)
+	State:SetAttribute("Event", (d >= C.EventFrom and not C.boss(d) and math.random() < C.EventChance) and kinds[math.random(#kinds)] or nil)
 	local first = State:GetAttribute("Day") == 1 and C.FirstDay.hour or C.DawnHour
 	State:SetAttribute("Hour", first)
 	State:SetAttribute("Phase", "Day")
@@ -340,7 +342,7 @@ local function runDay()
 			if plr.Parent then
 				local hours = math.floor(C.DuskHour - s.hour + 0.5)
 				local coins = C.sleepCoins(hours, d)
-				Data.coins(plr, coins)
+				Data.coins(plr, coins, "sleeping")
 				plr:SetAttribute("Rested", 1 + hours * C.Sleep.damage)
 				Net.Push:FireClient(plr, "Rested", coins, math.floor(hours * C.Sleep.damage * 100 + 0.5))
 			end
@@ -365,11 +367,13 @@ local function runNight()
 		if W.ammo[plr] then W.hold(plr, W.ammo[plr].held) end
 	end
 	task.wait(5)
+	Ledger.night()
 	local won = Z.runNight(d)
 	local reward = 60 + d * 30
+	local treeLeft = State:GetAttribute("TreeHP")
 	if won then
 		for _, plr in Players:GetPlayers() do
-			Data.coins(plr, reward)
+			Data.coins(plr, reward, "night survived")
 			local p = Data.get(plr)
 			if p then
 				p.nights += 1
@@ -380,14 +384,15 @@ local function runNight()
 		end
 		Z.healTree(Z.treeMax() * 0.25)
 	else
-		local lost = Farm.wither(0.4)
+		local lost = Farm.wither(0.25) -- crops take longer to grow now, so a lost night takes fewer
 		for _, plr in Players:GetPlayers() do
 			local p = Data.get(plr)
-			if p then Data.coins(plr, -math.floor(p.coins * 0.2)) end
+			if p then Data.coins(plr, -math.floor(p.coins * 0.2), "night lost") end
 		end
 		State:SetAttribute("TreeHP", Z.treeMax() * 0.5)
 		reward = lost
 	end
+	Ledger.report(won, Z.tally, treeLeft)
 	Net.Push:FireAllClients("NightOver", won, d, reward)
 	for plr, t in Z.tally do if plr.Parent then Net.Push:FireClient(plr, "Report", { won = won, day = d, kills = t.kills, turrets = t.turrets, heads = t.heads, coins = t.coins, reward = won and reward or 0 }) end end
 	task.wait(5)

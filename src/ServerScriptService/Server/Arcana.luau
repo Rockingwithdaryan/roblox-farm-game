@@ -59,7 +59,7 @@ local function along(hits, origin: Vector3, tip: Vector3, reach: number, wide: n
 	return out
 end
 local function burn(z, amount, time)
-	z.burn, z.burnUntil = math.max(z.burnUntil > os.clock() and z.burn or 0, amount), os.clock() + time
+	z.burn, z.burnUntil, z.burnBy = math.max(z.burnUntil > os.clock() and z.burn or 0, amount), os.clock() + time, nil
 end
 local function slow(z, share, time) z.slow, z.slowUntil = z.def.boss and math.max(share, 0.7) or share, os.clock() + time end
 local function where(plr): Vector3?

@@ -2,6 +2,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Data = require(script.Parent.Data)
+local Ledger = require(script.Parent.Ledger)
 local Assets = RS.Assets
 local State = RS.State
 local Net = RS.Net
@@ -96,8 +97,9 @@ function Farm.interact(plr, name: string, seed: string?)
 		local crop = type(seed) == "string" and C.Crops[seed] and seed
 		if not crop then return false, "Pick a seed first" end
 		if not Data.take(plr, "seed_" .. crop, 1) then return false, "No " .. C.Crops[crop].name .. " seeds left" end
+		Ledger.did(plr, "plant", crop)
 		p.crop, p.stage, p.grow = crop, 0, 0
-		p.quick = C.Crops[crop].days == 1 and C.learning(Data.get(plr))
+		p.quick = C.Crops[crop].days <= 2 and C.learning(Data.get(plr))
 		drawPlant(p)
 		paint(p)
 		return true, "plant"
@@ -115,6 +117,7 @@ function Farm.interact(plr, name: string, seed: string?)
 			end
 		end
 		Data.note(plr, "harvest", p.crop)
+		Ledger.did(plr, "harvest", p.crop)
 		p.crop, p.stage, p.grow, p.wet = nil, 0, 0, false
 		drawPlant(p)
 		paint(p)
@@ -157,7 +160,7 @@ function Farm.dawn(): number
 		if p.crop and p.stage < 3 then
 			if p.wet then
 				p.grow = math.floor(p.grow + 1e-4) + 1
-				p.stage = math.clamp(math.floor(p.grow / C.Crops[p.crop].days * 3 + 1e-4), 1, 3)
+				p.stage = math.clamp(math.floor(p.grow / (p.quick and 1 or C.Crops[p.crop].days) * 3 + 1e-4), 1, 3)
 				p.wet = p.stage < 3 and math.random() < C.shed("pipes")
 				drawPlant(p)
 			end
@@ -375,7 +378,8 @@ function Farm.setupChests()
 			if p.chests[key] then return Data.toast(plr, "You already emptied this chest") end
 			p.chests[key] = true
 			local l = loot[chest:GetAttribute("Loot")]
-			Data.coins(plr, l.coins)
+			Data.coins(plr, l.coins, "stashes")
+			Ledger.did(plr, "stash")
 			local found, rare = {}, false
 			for id, n in l.items do
 				Data.give(plr, id, n)
@@ -390,7 +394,7 @@ end
 -- Saving --------------------------------------------------------------------
 function Farm.export(w)
 	w.plots, w.decor, w.east = {}, {}, Farm.eastOpen
-	w.byDay = true -- plots saved before crops grew by the day don't have this
+	w.byDay = 2 -- which set of growing times these plots were saved with
 	for name, p in Farm.plots do
 		if p.state ~= "wild" then w.plots[name] = { p.crop or "", p.stage, math.floor(p.grow * 100) / 100, p.wet, p.quick or nil } end
 	end
@@ -409,7 +413,8 @@ function Farm.import(w)
 		if p then
 			p.state, p.crop, p.stage, p.grow, p.wet = "tilled", s[1] ~= "" and s[1] or nil, s[2], s[3], s[4]
 			p.quick = s[5]
-			if p.crop and not w.byDay then p.grow = p.stage / 3 * C.Crops[p.crop].days end
+			-- growing times have changed since: keep how grown it looks, and let it finish on the new times. Ripe stays ripe
+			if p.crop and not p.quick and w.byDay ~= 2 then p.grow = p.stage / 3 * C.Crops[p.crop].days end
 			drawPlant(p)
 			paint(p)
 		end

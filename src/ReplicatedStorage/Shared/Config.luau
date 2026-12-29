@@ -23,6 +23,7 @@ function C.clock(h: number): string
 end
 
 -- ECONOMY ------------------------------------------------------------
+C.Track = true -- prints playtest numbers to the server log (Server.Ledger). Switch off before the game opens to everyone
 -- The depot: biggest group, seconds before a bus leaves, seconds once it is full.
 -- studio is where a Studio test begins: "Lobby", or "Farm" to skip the depot.
 C.Lobby = { size = 4, wait = 30, full = 6, studio = "Lobby" }
@@ -31,19 +32,20 @@ C.StartCoins = 250
 C.StartItems = { seed_carrot = 10, seed_lettuce = 6, carrot = 6 }
 C.DownPenalty = 0.1 -- share of coins lost when knocked out
 C.DownPenaltyMax = 500
-C.EastFieldCost = 1200
+C.EastFieldCost = 4000
 
 -- CROPS: days = nights a crop needs before it is ripe. It grows overnight, if it was watered that day (or it rained).
+-- Profit for each tile and day runs from 24 coins (carrot) to 36 (pumpkin), so quick crops stay useful and patient ones pay a little more.
 C.CropOrder = { "carrot", "lettuce", "cabbage", "tomato", "corn", "chili", "sunflower", "pumpkin" }
 C.Crops = {
-	carrot = { name = "Carrot", days = 1, seed = 8, sell = 18, yield = 4, color = rgb(240, 130, 40), hearts = 0 },
-	lettuce = { name = "Lettuce", days = 1, seed = 12, sell = 27, yield = 3, color = rgb(130, 200, 70), hearts = 0 },
-	cabbage = { name = "Cabbage", days = 2, seed = 20, sell = 46, yield = 4, color = rgb(90, 170, 110), hearts = 0 },
-	tomato = { name = "Tomato", days = 2, seed = 26, sell = 38, yield = 5, color = rgb(220, 60, 45), hearts = 1 },
-	corn = { name = "Corn", days = 2, seed = 34, sell = 50, yield = 5, color = rgb(245, 205, 70), hearts = 2 },
-	chili = { name = "Chili", days = 3, seed = 42, sell = 62, yield = 6, color = rgb(215, 35, 35), hearts = 3 },
-	sunflower = { name = "Sunflower", days = 3, seed = 60, sell = 150, yield = 3, color = rgb(255, 200, 40), hearts = 4 },
-	pumpkin = { name = "Pumpkin", days = 4, seed = 85, sell = 320, yield = 2, color = rgb(235, 120, 30), hearts = 5 },
+	carrot = { name = "Carrot", days = 2, seed = 8, sell = 14, yield = 4, color = rgb(240, 130, 40), hearts = 0 },
+	lettuce = { name = "Lettuce", days = 2, seed = 12, sell = 21, yield = 3, color = rgb(130, 200, 70), hearts = 0 },
+	cabbage = { name = "Cabbage", days = 3, seed = 20, sell = 26, yield = 4, color = rgb(90, 170, 110), hearts = 0 },
+	tomato = { name = "Tomato", days = 5, seed = 26, sell = 36, yield = 5, color = rgb(220, 60, 45), hearts = 1 },
+	corn = { name = "Corn", days = 4, seed = 34, sell = 30, yield = 5, color = rgb(245, 205, 70), hearts = 2 },
+	chili = { name = "Chili", days = 5, seed = 42, sell = 35, yield = 6, color = rgb(215, 35, 35), hearts = 3 },
+	sunflower = { name = "Sunflower", days = 6, seed = 60, sell = 90, yield = 3, color = rgb(255, 200, 40), hearts = 4 },
+	pumpkin = { name = "Pumpkin", days = 7, seed = 85, sell = 170, yield = 2, color = rgb(235, 120, 30), hearts = 5 },
 }
 
 -- TURRETS: built from crops plus coins ---------------------------------
@@ -51,7 +53,7 @@ C.Turrets = {
 	carrot = { name = "Carrot Turret", need = 4, coins = 40, hp = 120, range = 64, rate = 0.55, damage = 14, mode = "dart", desc = "Fast, accurate carrot darts." },
 	lettuce = { name = "Lettuce Turret", need = 5, coins = 50, hp = 130, range = 50, rate = 0.8, damage = 7, mode = "slow", splash = 9, slow = 0.5, desc = "Leaf bursts that slow groups." },
 	cabbage = { name = "Cabbage Turret", need = 5, coins = 90, hp = 170, range = 84, rate = 2.2, damage = 48, mode = "lob", splash = 12, desc = "Lobs heavy exploding cabbages." },
-	tomato = { name = "Tomato Turret", need = 6, coins = 110, hp = 140, range = 60, rate = 1.4, damage = 16, mode = "burn", splash = 8, dot = 12, desc = "Acid splats that keep burning." },
+	tomato = { name = "Tomato Turret", need = 6, coins = 140, hp = 140, range = 60, rate = 1.4, damage = 16, mode = "burn", splash = 8, dot = 12, desc = "Acid splats that keep burning." },
 	corn = { name = "Corn Turret", need = 7, coins = 160, hp = 150, range = 92, rate = 0.14, damage = 7, mode = "dart", desc = "A kernel gatling gun." },
 	chili = { name = "Chili Turret", need = 7, coins = 200, hp = 170, range = 30, rate = 0.25, damage = 13, mode = "cone", desc = "Breathes fire at close range." },
 	sunflower = { name = "Sunflower Turret", need = 4, coins = 260, hp = 140, range = 70, rate = 1.6, damage = 60, mode = "beam", heal = 0.4, desc = "Sunbeams that pierce, and every shot heals the Heart Tree a little." },
@@ -77,7 +79,7 @@ function C.ripens(id: string): string
 	local n = C.Crops[id].days
 	return n == 1 and "Ripe the next morning" or "Ripe after " .. n .. " nights"
 end
-C.RareDrop = { least = 0.02, most = 0.1 } -- chance per harvested plant, cheapest crop to priciest
+C.RareDrop = { least = 0.04, most = 0.16 } -- chance per harvested plant, cheapest crop to priciest
 C.RareSeeds = {
 	carrot = { name = "Twinroot Essence", power = "Twin Shot", desc = "Hits a second zombie with every shot.", color = rgb(255, 150, 50) },
 	lettuce = { name = "Frostleaf Essence", power = "Frost", desc = "Every hit slows zombies.", color = rgb(140, 225, 255) },
@@ -371,7 +373,7 @@ C.Tree = {
 	turretCap = 10, capPerLevel = 4,
 	pulseNeed = 100, pulseDamage = 150, pulsePerLevel = 120,
 	sunPerHour = 5, -- sunlight stored per daylight hour
-	feedHeal = 1.2, feedSun = 0.35, -- per coin of crop value
+	feedHeal = 1.7, feedSun = 0.5, -- per coin of crop value
 }
 
 -- ZOMBIES ------------------------------------------------------------------
@@ -379,15 +381,15 @@ C.Zombies = {
 	-- THE FIVE ARCHETYPES (models: Z_WALKER, Z_GIANT, Z_SHADOW, Z_CRAWLER, Z_BLOATER). look: which body it wears, if not its own id
 	shambler = { name = "Walker", look = "walker", hp = 70, speed = 10, damage = 12, rate = 1.2, coins = 10, scale = 1, reach = 5, height = 6 },
 	-- treeOnly: walks past players and turrets, straight to the Heart Tree
-	brute = { name = "Giant", look = "giant", treeOnly = true, hp = 480, speed = 8, damage = 40, rate = 1.9, coins = 60, scale = 1, reach = 8, height = 12, from = 3 },
+	brute = { name = "Giant", look = "giant", treeOnly = true, hp = 480, speed = 8, damage = 40, rate = 1.9, coins = 60, scale = 1, reach = 8, height = 12, from = 6 },
 	shadow = { name = "Shadow", hp = 30, speed = 24, damage = 24, rate = 1, coins = 18, scale = 1, reach = 5, height = 5.6, from = 3 },
 	crawler = { name = "Crawler", hp = 50, speed = 13, damage = 9, rate = 1, coins = 11, scale = 1, reach = 5, height = 2.4, from = 2 },
 	-- fuse: a player this close sets it off. It stops, swells for fuseTime seconds, then blows up (blast is the radius)
 	bloater = { name = "Bloater", tint = rgb(150, 220, 90), plain = true, hp = 90, speed = 9, damage = 14, burst = 45, rate = 1.8, coins = 30, scale = 1, reach = 5, height = 6.4, from = 4, blast = 16, fuse = 9, fuseTime = 1.1 },
 	-- THE SPECIAL ONES
 	-- look: borrows another zombie's body and habits. tint: washes it in a color
-	husk = { name = "Halden Husk", look = "walker", tint = rgb(108, 124, 92), hp = 230, speed = 9, damage = 16, rate = 1.3, coins = 32, scale = 1, reach = 5, height = 6, from = 5, armor = true },
-	screamer = { name = "Screamer", look = "walker", tint = rgb(190, 120, 255), hp = 80, speed = 13, damage = 8, rate = 1, coins = 34, scale = 1, reach = 5, height = 5.4, from = 6 },
+	husk = { name = "Halden Husk", look = "walker", tint = rgb(108, 124, 92), hp = 230, speed = 9, damage = 16, rate = 1.3, coins = 32, scale = 1, reach = 5, height = 6, from = 7, armor = true },
+	screamer = { name = "Screamer", look = "walker", tint = rgb(190, 120, 255), hp = 80, speed = 13, damage = 8, rate = 1, coins = 34, scale = 1, reach = 5, height = 5.4, from = 8 },
 	gilded = { name = "Gilded Walker", look = "walker", tint = rgb(255, 200, 50), hp = 160, speed = 15, damage = 6, rate = 1.4, coins = 120, scale = 1, reach = 5, height = 6, rare = true },
 	king = { name = "The Harvest King", model = "HARVEST", glow = rgb(255, 150, 50), hp = 4300, speed = 8, damage = 70, rate = 2, coins = 600, scale = 1, reach = 12, height = 16, boss = true, cool = 7, hurt = 34, moves = { { "Quake", 38 }, { "Meteors", 60 }, { "Salvo", 80 }, { "Star", 36, true }, { "Spiral", 56, true } } },
 	warden = { name = "The Rootbound Warden", look = "king", model = "ROOTBOUND", tint = rgb(120, 200, 255), hp = 4100, speed = 10, damage = 60, rate = 1.6, coins = 900, scale = 1, reach = 12, height = 16, boss = true, brings = "shadow", cool = 6, hurt = 32, moves = { { "Vines", 60 }, { "Volley", 64 }, { "Star", 36 }, { "Storm", 46, true }, { "Salvo", 80, true } } },
@@ -406,10 +408,10 @@ for id, d in {
 end
 C.Zombies.pod = { name = "Spore Pod", look = "pod", hp = 70, speed = 0, damage = 0, rate = 9, coins = 0, scale = 1, reach = 0, height = 5, rare = true, plain = true, prop = true, tint = rgb(190, 255, 120) }
 C.MiniOrder = { "jackknuckle", "belladonna", "wreckmaster", "deadair", "kiln" }
--- Which mini boss joins a wave. From night 3 one leads the last wave (the big boss has every fifth night), and from night 8 another comes halfway.
+-- Which mini boss joins a wave. From night 4 one leads the last wave (the big boss has every fifth night), and from night 8 another comes halfway.
 function C.mini(day: number, wave: number, waves: number): string?
-	if day < 3 then return nil end
-	local n = day - math.floor(day / C.BossEvery) - 3
+	if day < 4 then return nil end
+	local n = day - math.floor(day / C.BossEvery) - 4
 	if wave == waves and day % C.BossEvery ~= 0 then return C.MiniOrder[n % 5 + 1] end
 	if day >= 8 and wave == math.ceil(waves / 2) then return C.MiniOrder[(n + 2) % 5 + 1] end
 	return nil
@@ -430,6 +432,7 @@ C.GildedChance = 0.012 -- of each zombie in a night. It drops a crate
 function C.boss(day: number): string? return day % C.BossEvery == 0 and (day / C.BossEvery % 2 == 1 and "king" or "warden") or nil end
 -- SPECIAL NIGHTS: announced at dawn. speed and pay multiply, count multiplies the size of each wave.
 C.EventChance = 0.45
+C.EventFrom = 4 -- the first night that can be a special one
 C.EventOrder = { "blood", "fog", "stampede", "gilded" }
 C.Events = {
 	blood = { name = "Blood Moon", desc = "Zombies are faster, and every kill pays double.", speed = 1.18, pay = 2, color = rgb(255, 70, 60) },
@@ -444,9 +447,12 @@ C.Ruins = {
 	{ count = 15, first = 7, hurt = 1.35, kinds = { "shambler", "shambler", "crawler", "shadow", "husk" }, hp = 1.8, crates = { "army" } },
 	{ count = 21, first = 10, hurt = 1.5, kinds = { "shambler", "shadow", "crawler", "husk", "screamer", "bloater" }, hp = 2.2, crates = { "army", "rusty" } },
 }
--- THE FIRST DAYS: smaller waves on nights 1 and 2, one-night crops that a learning player plants ripen in FirstDay.quick hours, and the sun waits for anyone still in the tutorial.
-C.FirstNights = { 0.6, 0.8 }
-C.FirstNightsTree = { 0.4, 0.7 } -- and how hard they hit the tree
+-- THE FIRST DAYS: smaller waves on nights 1 and 2, quick crops that a learning player plants ripen in FirstDay.quick hours, and the sun waits for anyone still in the tutorial.
+C.FirstNights = { 0.6, 0.8, 0.65, 0.75, 0.8, 0.85, 0.95, 0.75, 0.85, 0.85, 0.95, 0.85, 0.95 } -- share of the full wave size on each of the first nights
+C.FirstWaves = { 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6 } -- and how many waves they have
+C.TopUp = 3 -- until this night, Juniper refills everyone's ammo between waves
+C.Party = { 1, 1.6, 2.15, 2.65 } -- how much bigger a wave is for 1 to 4 players
+C.FirstNightsTree = { 0.4, 0.7, 0.85 } -- and how hard they hit the tree
 C.FirstDay = { hour = 7.5, quick = 2, waitHour = 16.5, waitMost = 600 }
 -- The tutorial, saved as profile.tutorial: 0 is new, Done is finished. Gifts are given once, when that step is reached.
 C.Tutorial = { Done = 99, gifts = { [5] = { rare_carrot = 1, rare_lettuce = 1 }, [99] = { crate_rusty = 1, coins = 100 } } }
@@ -466,11 +472,15 @@ C.ZombieTips = {
 C.BossEvery = 5
 
 function C.waves(day: number): number
-	return math.min(2 + math.floor((day - 1) / 2), 7)
+	return C.FirstWaves[day] or 7
+end
+-- how many gates open: one on the first two nights, all four from night 8. The third wave and later open one more
+function C.lanes(day: number, wave: number): number
+	return math.clamp((day >= 8 and 4 or day >= 6 and 3 or day >= 3 and 2 or 1) + (wave > 2 and 1 or 0), 1, 4)
 end
 function C.waveSize(day: number, wave: number, players: number): number
 	local gentle = C.FirstNights[day] or 1
-	return math.floor((5 + day * 1.6 + wave * 2) * (1 + (players - 1) * 0.5) * gentle)
+	return math.floor((5 + day * 1.6 + wave * 2) * (C.Party[players] or 1 + (players - 1) * 0.55) * gentle)
 end
 -- HOW THE HORDE GROWS. Every night is harder than the one before it, slowly at first and faster after the first week.
 -- Weapons (+6), turrets (Mk V), tonics, the tree and the workshop are what keep up with it.

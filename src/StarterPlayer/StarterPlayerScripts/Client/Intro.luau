@@ -355,7 +355,7 @@ local function lesson(at: number)
 	if at < 5 then
 		reach(5)
 		Hud.checklist({ "Your first harvest", { "Harvest 4 crops", true } })
-		say("Look at those carrots! Those first ones were in a hurry. From now on crops grow overnight: water them every day, and the quick kinds are ripe the next morning.", "Next")
+		say("Look at those carrots! Those first ones were in a hurry. From now on crops grow overnight: water them every day. Carrots take two nights, and pricier crops take longer but earn more.", "Next")
 		press()
 		if over() then return end
 	end

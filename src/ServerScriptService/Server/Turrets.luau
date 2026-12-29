@@ -9,6 +9,7 @@ local State = RS.State
 local Net = RS.Net
 
 local T = { list = {} }
+local Ledger = require(script.Parent.Ledger)
 local BY = { turret = true } -- marks damage done by a turret
 local folder = Instance.new("Folder")
 folder.Name = "Turrets"
@@ -74,7 +75,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number)
 			return Data.toast(plr, "Needs " .. need .. " " .. C.Crops[crop].name .. " and " .. coins .. " coins", "bad")
 		end
 		Data.take(plr, crop, need)
-		Data.spend(plr, coins)
+		Data.spend(plr, coins, "turret upgrades")
 		t.level += 1
 		Look.gear(t.model, id, t.level)
 		show(t)
@@ -93,7 +94,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number)
 				Data.toast(plr, def.name .. " is back in your bag")
 			else
 				Data.give(plr, id, math.ceil(def.need * t.level * 0.75))
-				Data.coins(plr, def.coins * 0.5)
+				Data.coins(plr, def.coins * 0.5, "turrets packed up")
 				Data.toast(plr, "Packed up. Most of the parts were returned")
 			end
 		end
@@ -121,12 +122,14 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	if def.mix then
 		if not Data.take(plr, id, 1) then return false, "You don't have one" end
 		T.add(id, pos, yaw, 1)
+		Ledger.did(plr, "turret", id)
 		Data.note(plr, "turret", id)
 		return true, def.name .. " planted"
 	end
 	if Data.count(plr, id) < def.need then return false, "Needs " .. def.need .. " " .. C.Crops[id].name end
-	if not Data.spend(plr, def.coins) then return false, "Needs " .. def.coins .. " coins" end
+	if not Data.spend(plr, def.coins, "turrets") then return false, "Needs " .. def.coins .. " coins" end
 	Data.take(plr, id, def.need)
+	Ledger.did(plr, "turret", id)
 	T.add(id, pos, yaw, 1)
 	Data.note(plr, "turret", id)
 	return true, def.name .. " planted"
@@ -163,7 +166,7 @@ local function strike(t, z, dmg, near)
 	if has(t, "tomato") then
 		-- a fast gun must not cancel a stronger poison that is still working
 		local burn = dmg * P.venom * n / 4 / math.max(def.rate, 0.25)
-		if z.burnUntil < os.clock() or burn >= z.burn then z.burn, z.burnUntil = burn, os.clock() + 4 end
+		if z.burnUntil < os.clock() or burn >= z.burn then z.burn, z.burnUntil, z.burnBy = burn, os.clock() + 4, true end
 	end
 	-- slow guns grip more often, so every body gets the same use out of it
 	if has(t, "pumpkin") and not z.def.boss and not z.def.treeOnly and math.random() < P.grip * n * math.clamp(def.rate, 0.2, 2) then z.rootUntil = os.clock() + P.gripTime end
@@ -242,7 +245,7 @@ local function wildAttack(t,target,dmg)
 			local delta=z.pos-t.pos
 			if name=="Pyrodrake" then
 				if delta.Magnitude<=t.def.range+1 and delta:Dot(dir)>=delta.Magnitude*0.88 then
-					if z.burnUntil<now or z.burn<=dmg then z.burn,z.burnUntil=dmg,now+2 end
+					if z.burnUntil<now or z.burn<=dmg then z.burn,z.burnUntil,z.burnBy=dmg,now+2,true end
 					Z.damage(z,dmg,nil, BY)
 				end
 			elseif dist<=10+t.level then
@@ -280,7 +283,7 @@ local function fire(t, target, dist, share)
 	elseif def.mode == "burn" then
 		task.delay(0.6, function()
 			burst(t, at, def.splash, dmg, function(z)
-				z.burn, z.burnUntil = def.dot * C.TurretLevelScale[t.level], os.clock() + 4
+				z.burn, z.burnUntil, z.burnBy = def.dot * C.TurretLevelScale[t.level], os.clock() + 4, true -- burning still counts as the turret's work
 			end)
 		end)
 	elseif def.mode == "slam" then
