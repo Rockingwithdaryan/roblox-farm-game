@@ -10,7 +10,7 @@ local Atlas = require(script.Parent.Atlas)
 local make, col, rgb = Kit.make, Kit.color, Color3.fromRGB
 local V2, U, px = Vector2.new, UDim2.new, UDim2.fromOffset
 
-local W, SPAN = 440, 80 -- how wide it is, and how many degrees fit on each side of the middle
+local W, SPAN = 440, 80 -- W shrinks on narrow screens -- how wide it is, and how many degrees fit on each side of the middle
 local STEP = (W / 2 - 16) / SPAN
 local B = {}
 local hot = {} -- when each side last had zombies at the tree
@@ -49,10 +49,25 @@ local function set(m, d: number, color: Color3, stay: boolean): ()
 	m.f.Visible = stay or not out
 	if not m.f.Visible then return end
 	local s = math.sign(d)
-	m.f.Position = U(0.5, math.clamp(d, -SPAN, SPAN) * STEP, 0, 25)
+	m.x = math.clamp(d, -SPAN, SPAN) * STEP
 	m.disc.UIStroke.Color, m.turn.TextColor3 = color, color
 	m.turn.Visible, m.turn.Text = out, s < 0 and "\u{25C0}" or "\u{25B6}"
 	m.turn.Position = U(0.5, s * 25, 0.5, -1)
+end
+-- marks that would lie on each other are pushed apart, and none hangs past the ends of the strip
+local function spread(list)
+	local on = {}
+	for _, m in list do
+		if m.f.Visible then
+			m.half = math.max(m.text.Text ~= "" and #m.text.Text * 3.9 or 0, m.turn.Visible and 34 or 17)
+			table.insert(on, m)
+		end
+	end
+	table.sort(on, function(a, b) return a.x < b.x end)
+	local edge = W / 2 + 6
+	for i, m in on do m.x = math.max(m.x, i == 1 and m.half - edge or on[i - 1].x + on[i - 1].half + m.half + 4) end
+	for i = #on, 1, -1 do local m = on[i] m.x = math.min(m.x, i == #on and edge - m.half or on[i + 1].x - on[i + 1].half - m.half - 4) end
+	for _, m in on do m.f.Position = U(0.5, m.x, 0, 25) end
 end
 local pin, story = mark("map_marker", 150), mark("quest_marker", 60)
 -- today's event, while the player looks its way
@@ -97,7 +112,14 @@ local function fit()
 	local t = UIS.PreferredInput == Enum.PreferredInput.Touch
 	box.Position = U(0.5, 0, 0, t and 86 * Kit.tall() or 74)
 	size.Scale = t and 1.2 or 1
+	-- it ends before the plates in the two upper corners
+	local ui = Kit.gui:FindFirstChildOfClass("UIScale")
+	local half = workspace.CurrentCamera.ViewportSize.X / (ui and ui.Scale or 1) / 2 - (t and 12 + 306 * Kit.tall() or 250) - 14
+	W = math.clamp(half * 2 / size.Scale, 220, 440)
+	STEP = (W / 2 - 16) / SPAN
+	box.Size = px(W, 30)
 end
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() task.defer(fit) end)
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
 fit()
 
@@ -105,7 +127,7 @@ local goalAt, asked = nil, 0
 RunService.PreRender:Connect(function()
 	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 	local night = Kit.night()
-	box.Visible = root ~= nil and not Kit.hub() and not Hud.busy
+	box.Visible = root ~= nil and not Kit.hub() and not Hud.busy and not (Kit.gui:GetAttribute("Building") == true and UIS.PreferredInput == Enum.PreferredInput.Touch)
 	for _, m in gates do m.sign.Enabled = night and box.Visible end
 	if not box.Visible then return end
 	local cam = workspace.CurrentCamera.CFrame
@@ -130,20 +152,15 @@ RunService.PreRender:Connect(function()
 		look()
 		local lanes = Kit.State:GetAttribute("Lanes") or ""
 		local left = (Kit.State:GetAttribute("Left") or 0) > 0
-		local piled = { [-1] = 0, [1] = 0 } -- gates past the same end of the strip stand under each other
+		local building = Kit.State:GetAttribute("Building") == true
 		for i, g in C.Gates do
 			local m = gates[i]
 			local n = busy[g.name] or 0
 			local red = n > 0 or (hot[g.name] or 0) > os.clock()
-			local amber = left and lanes:find(g.name, 1, true) ~= nil
+			local amber = left and lanes:find(g.name, 1, true) ~= nil or building and Hud.from ~= nil and Hud.from[g.name] == true
 			local color = red and rgb(255, 74, 58) or amber and col.gold or col.dim
 			local d = to(m.at)
 			set(m, d, color, red or amber)
-			if m.f.Visible and m.turn.Visible then
-				local s = math.sign(d)
-				m.f.Position += UDim2.fromOffset(0, piled[s] * 46)
-				piled[s] += 1
-			end
 			if m.red ~= red then m.red = red Kit.Art.apply(m.pic, red and "icon_skull" or "icon_shield") end
 			m.pic.ImageTransparency, m.disc.BackgroundTransparency = (red or amber) and 0 or 0.4, (red or amber) and 0.1 or 0.45
 			m.disc.BackgroundColor3 = red and rgb(96, 20, 16) or rgb(27, 31, 37)
@@ -151,6 +168,7 @@ RunService.PreRender:Connect(function()
 			m.text.Text, m.text.TextColor3 = (red or amber) and g.name .. (n > 0 and " x" .. n or "") or "", color:Lerp(col.text, 0.3)
 			m.name.TextColor3 = red and rgb(255, 110, 92) or amber and col.gold or col.text
 		end
+		spread(gates)
 		return
 	end
 	for _, m in gates do m.f.Visible = false end
@@ -168,10 +186,12 @@ RunService.PreRender:Connect(function()
 		set(today, d, e.tone, false)
 		glyph.Text, today.text.Text = e.glyph, string.format("%dm", far / 3)
 	else today.f.Visible = false end
-	if goalAt then
+	if goalAt and not (at and ((goalAt - at) * Vector3.new(1, 0, 1)).Magnitude < 50) then -- one mark is enough for one place
 		local d, far = to(goalAt)
 		set(story, d, col.gold, true)
 		story.text.Text = string.format("%dm", far / 3)
 	else story.f.Visible = false end
+	if at and (today.f.Visible or story.f.Visible) and #pin.text.Text > 14 then pin.text.Text = pin.text.Text:match("%d+m$") or pin.text.Text end
+	spread({ pin, today, story })
 end)
 return B

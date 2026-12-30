@@ -616,7 +616,7 @@ function Menus.start()
 			UIS:GetPropertyChangedSignal("PreferredInput"):Connect(function() task.defer(hide) end)
 			hide()
 		end
-		make("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -18, 0.5, 0), Size = UDim2.fromOffset(110, 20), Font = Kit.head, TextSize = 15, Text = text, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, Parent = b })
+		make("TextLabel", { Name = "Label", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -18, 0.5, 0), Size = UDim2.fromOffset(110, 20), Font = Kit.head, TextSize = 15, Text = text, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, Parent = b })
 		b.MouseEnter:Connect(function() plate.Visible, on.Visible = false, true end)
 		b.MouseLeave:Connect(function() plate.Visible, on.Visible = true, false end)
 		b.Activated:Connect(fn)
@@ -659,6 +659,7 @@ function Menus.start()
 		local up, over = 0, 0
 		local most = UIS.PreferredInput == Enum.PreferredInput.Touch and 4 or 99 -- two columns on a phone
 		for _, b in { bag, build, map, weapon, table.unpack(extra) } do
+			b.Label.Visible = not (Kit.night() and UIS.PreferredInput == Enum.PreferredInput.Touch) -- the wave's card needs that room
 			if b.Visible then
 				b.Position = UDim2.new(1, over, 1, -up)
 				up += 56

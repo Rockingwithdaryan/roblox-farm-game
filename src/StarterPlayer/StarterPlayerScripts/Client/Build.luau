@@ -36,7 +36,7 @@ local foot = make("Frame", { Position = px(8, 390), Size = px(288, 134), Backgro
 -- on a phone the panel stands on the right, so the thumb that walks stays free
 local function side()
 	local t = UIS.PreferredInput == Enum.PreferredInput.Touch
-	panel.AnchorPoint, panel.Position = V2(t and 1 or 0, 0), t and U(1, -12, 0, 20) or px(12, 134)
+	panel.AnchorPoint, panel.Position = V2(t and 1 or 0, 0), t and U(1, -12, 0, 8) or px(12, 134)
 	-- and it is shorter and bigger there. The jump button is put away while building
 	bigger.Scale = Kit.thumb()
 	panel.Size, list.Size, foot.Position = px(304, t and 400 or 532), px(290, t and 166 or 296), px(8, t and 258 or 390)

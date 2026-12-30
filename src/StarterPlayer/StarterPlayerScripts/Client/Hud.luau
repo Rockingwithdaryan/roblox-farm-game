@@ -203,14 +203,16 @@ local function drawArms()
 end
 
 -- How to get back to farming. The mouse is locked in first person, so the key matters most.
-local away = make("TextButton", { AnchorPoint = V2(0, 0.5), Position = U(1, 12, 0.5, 0), Size = px(110, 26), BackgroundTransparency = 1, Visible = false, Parent = arms })
+local away = make("TextButton", { AnchorPoint = V2(0, 0.5), Position = U(1, 12, 0.5, 0), Size = px(128, 34), BackgroundTransparency = 1, Visible = false, Parent = arms })
 do
-	local holder = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = away }, { Kit.list(Enum.FillDirection.Horizontal, 7) })
+	local row = Kit.list(Enum.FillDirection.Horizontal, 7)
+	row.HorizontalAlignment, row.VerticalAlignment = Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center
+	local holder = make("Frame", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(1.25, 1.25), BackgroundTransparency = 1, ZIndex = 2, Parent = away }, { row })
 	make("UIScale", { Scale = 0.8, Parent = holder })
 	Kit.key({ LayoutOrder = 1, Parent = holder }, "G", "D-pad down")
 	make("TextLabel", { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = px(0, 28), Font = Kit.head, TextSize = 18, Text = "Put away", Outline = 2, Parent = holder })
 end
-local awayBack = Kit.picture("btn_slate", { Size = UDim2.fromScale(1, 1), ZIndex = 0, Visible = false, Parent = away }, 0.4) -- it looks like a button only where it is tapped
+local awayBack = Kit.picture("btn_slate", { Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = away }, 0.4)
 away.Activated:Connect(function() Kit.draw(false) end)
 
 local health = group({ AnchorPoint = V2(0, 1), Position = U(0, 14, 1, -10), Size = px(270, 34) })
@@ -249,7 +251,9 @@ function Hud.toast(text: string, kind: string?)
 	text = Kit.say(text)
 	order += 1
 	local t = Kit.picture("distance_tag", { LayoutOrder = order, AutomaticSize = Enum.AutomaticSize.X, Size = px(0, 36), ZIndex = 40, Parent = toasts }, 0.5)
-	local label = make("TextLabel", { AutomaticSize = Enum.AutomaticSize.X, Size = U(0, 0, 1, -2), Font = Kit.head, Text = text, TextColor3 = col[kind or "text"] or col.text, TextSize = 16, Outline = 1.5, Parent = t })
+	-- numbers stand out in gold
+	local shown = text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub("[%+%-]?%d[%d:,%.]*%%?", function(n) return '<font color="#FFC84A">' .. n .. "</font>" end)
+	local label = make("TextLabel", { AutomaticSize = Enum.AutomaticSize.X, Size = U(0, 0, 1, -2), Font = Kit.head, RichText = true, Text = shown, TextColor3 = col[kind or "text"] or col.text, TextSize = 16, Outline = 1.5, Parent = t })
 	make("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), Parent = t })
 	local all = {}
 	for _, o in toasts:GetChildren() do if o:IsA("GuiObject") then table.insert(all, o) end end
@@ -361,18 +365,24 @@ function Hud.loot(items)
 end
 
 -- WHO IS COMING: a card under the wave plate with every kind in the wave and how to deal with it
-local coming = group({ AnchorPoint = V2(1, 0), Position = U(1, -12, 0, 118), Size = px(236, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false }, 1.25)
+local coming = group({ AnchorPoint = V2(1, 0), Position = U(1, -12, 0, 122), Size = px(236, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false }, 1.25)
 Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), ImageTransparency = 0.08, Parent = coming }, 0.42)
 local comingIn = make("Frame", { Position = px(12, 8), Size = px(212, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = coming }, { Kit.list(nil, 3) })
 make("UIPadding", { PaddingBottom = UDim.new(0, 14), Parent = comingIn })
-local comingId = 0
+local comingId, comingOn = 0, false
 function Hud.nextWave(_w: number, _total: number, kinds, head: string, hold: number?, names)
 	comingId += 1
 	local mine = comingId
 	for _, c in comingIn:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
+	if names then
+		local last = #names > 1 and " and " .. names[#names] or ""
+		Hud.fromText = #names > 3 and "From all four gates" or "From the " .. (#names > 1 and table.concat(names, ", ", 1, #names - 1) .. last or names[1] or ""):lower() .. (#names > 1 and " gates" or " gate")
+		Hud.from = {}
+		for _, n in names do Hud.from[n] = true end
+	end
 	make("TextLabel", { LayoutOrder = 0, Size = U(1, 0, 0, 22), Font = Kit.head, TextSize = 17, TextColor3 = col.gold, Text = head, TextXAlignment = LEFT, Outline = 1.5, ZIndex = 3, Parent = comingIn })
 	-- where they will come from, so turrets can go where they are needed
-	if names then make("TextLabel", { LayoutOrder = 0, Size = U(1, 0, 0, 36), TextSize = 15, TextColor3 = col.bad:Lerp(col.text, 0.4), Text = #names > 3 and "From all four gates" or "From the " .. table.concat(names, " and "):lower() .. (#names > 1 and " gates" or " gate"), TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, Outline = 1.5, ZIndex = 3, Parent = comingIn }) end
+	if names then make("TextLabel", { LayoutOrder = 0, Size = U(1, 0, 0, 36), TextSize = 15, TextColor3 = col.bad:Lerp(col.text, 0.4), Text = Hud.fromText, TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, Outline = 1.5, ZIndex = 3, Parent = comingIn }) end
 	for i, q in kinds do
 		if i > (touch() and 3 or 7) then break end
 		local d = C.Zombies[q[1]]
@@ -381,17 +391,18 @@ function Hud.nextWave(_w: number, _total: number, kinds, head: string, hold: num
 		words(r, 42, 0, 170, 20, 16, d.boss and col.bad or d.tint and d.tint:Lerp(Color3.new(1, 1, 1), 0.35) or col.text).Text = (q[2] > 1 and q[2] .. " " or "") .. d.name .. (q[2] > 1 and "s" or "")
 		words(r, 42, 18, 170, 16, 13, col.dim, LEFT, false).Text = d.boss and "Boss" or C.ZombieTips[q[1]] or ""
 	end
-	coming.Visible = Kit.night()
-	task.delay(hold or 16, function() if comingId == mine then coming.Visible = false end end)
+	comingOn = Kit.night()
+	task.delay(hold or 16, function() if comingId == mine then comingOn = false end end)
 end
 
--- BUILDING TIME: the clock and the Ready button, in the middle under the compass
-local plan = group({ AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 112), Size = px(440, 56), Visible = false, ZIndex = 8 }, 1.2)
+-- BUILDING TIME: the clock and the Ready button, in the corner where the wave plate is during a wave
+local plan = group({ AnchorPoint = V2(1, 0), Position = U(1, -12, 0, 62), Size = px(236, 54), Visible = false, ZIndex = 8 }, 1.25)
 Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = plan }, 0.42)
-local planTime = make("TextLabel", { Position = px(16, 4), Size = px(82, 48), Font = Kit.head, TextSize = 31, TextColor3 = col.gold, TextXAlignment = LEFT, Outline = 2, ZIndex = 9, Parent = plan })
-local planText = make("TextLabel", { Position = px(100, 6), Size = px(186, 22), Font = Kit.head, TextSize = 17, Text = "Build your defenses", TextXAlignment = LEFT, Outline = 1.5, ZIndex = 9, Parent = plan })
-local planSub = make("TextLabel", { Position = px(100, 28), Size = px(186, 18), TextSize = 14, TextColor3 = col.dim, TextXAlignment = LEFT, ZIndex = 9, Parent = plan })
-local readyB, readyText = Kit.button({ AnchorPoint = V2(1, 0.5), Position = U(1, -8, 0.5, 0), Size = px(136, 42), ZIndex = 9, Parent = plan }, col.leaf, "Ready", 19)
+local planTime = make("TextLabel", { Position = px(14, 4), Size = px(90, 28), Font = Kit.head, TextSize = 25, TextColor3 = col.gold, TextXAlignment = LEFT, Outline = 2, ZIndex = 9, Parent = plan })
+local planSub = make("TextLabel", { Position = px(14, 30), Size = px(100, 16), TextSize = 13, TextColor3 = col.dim, TextXAlignment = LEFT, ZIndex = 9, Parent = plan })
+local readyB, readyText = Kit.button({ AnchorPoint = V2(1, 0.5), Position = U(1, -8, 0.5, 0), Size = px(116, 40), ZIndex = 9, Parent = plan }, col.leaf, "Ready", 16)
+-- while the build panel hides the wave's card on a touch screen, this still says where they come from
+local planFrom = make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 1, 4), Size = px(330, 20), Font = Kit.head, TextSize = 15, TextColor3 = col.bad:Lerp(col.text, 0.4), Text = "", Outline = 2, Visible = false, ZIndex = 9, Parent = plan })
 local asking = false
 local function ready()
 	if asking or not State:GetAttribute("Building") or not Kit.night() then return end
@@ -402,19 +413,32 @@ local function ready()
 end
 readyB.Activated:Connect(ready)
 UIS.InputBegan:Connect(function(i, used) if not used and (i.KeyCode == Enum.KeyCode.H or i.KeyCode == Enum.KeyCode.ButtonSelect) then ready() end end)
-local beat = -1
+local beat, planAside = -1, false
 RunService.Heartbeat:Connect(function()
 	local ends = State:GetAttribute("BuildEnds")
 	local on = Kit.night() and State:GetAttribute("Building") == true and ends ~= nil and not Hud.busy
-	if plan.Visible ~= on then
-		plan.Visible = on
-		toasts.Position = U(0.5, 0, 0, (Hud.low or 132) + (on and 68 or 0))
+	-- on a touch screen the build panel stands in the right corner, so the clock moves to the middle,
+	-- between it and the day, in the place of the tree's bar and the compass
+	local aside = touch() and Kit.gui:GetAttribute("Building") == true
+	plan.Visible, waveGroup.Visible = on, Kit.night() and not on
+	planFrom.Visible, planFrom.Text = aside, Hud.fromText or ""
+	coming.Visible = comingOn and not aside and Kit.night()
+	if planAside ~= (on and aside) then
+		planAside = on and aside
+		plan.AnchorPoint = V2(aside and 0.5 or 1, 0)
+		plan.Position = U(1, -12, 0, 62)
+		toasts.Position = U(0.5, 0, 0, Hud.low or 132)
+	end
+	treeGroup.Visible = not Kit.hub() and not (touch() and Kit.gui:GetAttribute("Building") == true)
+	local panel = planAside and gui:FindFirstChild("Build")
+	if panel then
+		local ui = gui:FindFirstChildOfClass("UIScale")
+		local s = ui and ui.Scale or 1
+		local from, to = dayGroup.AbsolutePosition.X + dayGroup.AbsoluteSize.X, panel.AbsolutePosition.X
+		local room = to - from > plan.AbsoluteSize.X + 8
+		plan.Position = px((room and (from + to) / 2 or dayGroup.AbsolutePosition.X + plan.AbsoluteSize.X / 2) / s - gui.AbsolutePosition.X / s, room and 24 or 200 * Kit.tall())
 	end
 	if not on then return end
-	-- on a phone the build panel covers the right half, so the clock moves to the left
-	local aside = touch() and Kit.gui:GetAttribute("Building")
-	plan.AnchorPoint = V2(aside and 0 or 0.5, 0)
-	plan.Position = aside and U(0, 12, 0, 250) or U(0.5, 0, 0, (Hud.low or 132) + 2)
 	local left = math.max(0, math.ceil(ends - workspace:GetServerTimeNow()))
 	planTime.Text = string.format("%d:%02d", left // 60, left % 60)
 	planTime.TextColor3 = left <= 10 and col.bad or col.gold
@@ -423,8 +447,7 @@ RunService.Heartbeat:Connect(function()
 	local n, all, mine = 0, 0, Kit.player:GetAttribute("Ready") == true
 	for _, p in game:GetService("Players"):GetPlayers() do all += 1 if p:GetAttribute("Ready") then n += 1 end end
 	local wave = (State:GetAttribute("Wave") or 0) + 1
-	waveLeft.Text = "Wave " .. wave .. " in " .. planTime.Text -- also seen while a menu covers the middle
-	planSub.Text = all > 1 and n .. " of " .. all .. " ready for wave " .. wave or "Wave " .. wave .. " comes next"
+	planSub.Text = all > 1 and n .. " of " .. all .. " ready" or "until wave " .. wave
 	readyText.Text = mine and "Not yet" or touch() and "Ready" or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "Ready (Select)" or "Ready (H)"
 end)
 
@@ -450,7 +473,7 @@ function Hud.fade(hold: number)
 end
 
 local downAt = -9
-local headText = make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, 30), Size = px(240, 30), Font = Kit.head, TextSize = 24, Text = "HEADSHOT", TextColor3 = col.gold, TextTransparency = 1, Outline = 2, Parent = gui })
+local headText = make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, 70), Size = px(240, 30), Font = Kit.head, TextSize = 24, Text = "HEADSHOT", TextColor3 = col.gold, TextTransparency = 1, Outline = 2, Parent = gui })
 headText.UIStroke.Transparency = 1
 local body, told = 0, 0
 -- says so when a shot hit the head, and reminds a new player who only ever hits the body
@@ -601,13 +624,15 @@ function Hud.cover(on: boolean)
 	local shown = not on and not Kit.armed() and not Kit.night() and not Kit.hub()
 	seeds.Visible = shown
 	banner.Visible, under.Visible = not on, not on
+	local place = gui:FindFirstChild("PlaceBar") -- the bar for placing a turret waits under an open page
+	if place then place.Visible = not on and gui:GetAttribute("Placing") == true end
 	if newsCard then newsCard.Visible = not on or Kit.night() end -- it doesn't lie over an open page
 	health.Visible = not on and not Kit.hub()
 	Hud.goals()
 end
 -- the depot has no clock, tree or crops
 local function hub()
-	dayGroup.Visible, treeGroup.Visible = not Kit.hub(), not Kit.hub()
+	dayGroup.Visible = not Kit.hub()
 	Hud.cover(covered)
 	Hud.goals()
 end
@@ -629,9 +654,10 @@ function Hud.stay()
 end
 
 local function phase()
-	local night, armed = Kit.night(), Kit.armed()
+	local armed = Kit.armed()
 	Hud.cover(covered)
-	ammo.Visible, cross.Visible, waveGroup.Visible = armed, armed, night
+	ammo.Visible, cross.Visible = armed, armed
+	Hud.fit()
 	drawArms()
 	-- weapons cannot be put away at night, so the prompt is for the day only
 	away.Visible = Kit.drawn
@@ -693,8 +719,7 @@ local function fit()
 	-- the bars at the bottom stay between the thumbs
 	if k > 1 then for _, g in { seeds, arms, ammo } do g:FindFirstChildOfClass("UIScale").Scale = 1.45 end end
 	away.Position = t and U(1,14,0.5,-45) or U(1,12,0.5,0)
-	away.Size = t and px(110,42) or px(110,26)
-	awayBack.Visible = t
+	away.Size = px(128, t and 42 or 34)
 	-- Roblox's own buttons take a fixed strip at the top, which is a bigger share of a small screen
 	local ui = gui:FindFirstChildOfClass("UIScale")
 	local top = t and math.max(62, (game:GetService("GuiService"):GetGuiInset().Y + 2) / (ui and ui.Scale or 1)) or 62
@@ -703,7 +728,8 @@ local function fit()
 	goalBox.Position = t and px(12, top + 140 * k) or px(12, 134)
 	Hud.low = t and math.floor(150 * k) or 132 -- where messages start, under the compass and what hangs from it
 	toasts.Position = U(0.5, 0, 0, Hud.low)
-	coming.Position = t and U(1, -12, 0, 62 + 72 * k) or U(1, -12, 0, 118)
+	-- beside the round buttons on a touch screen, and on a tablet below the compass's marks
+	coming.Position = t and U(1, Kit.armed() and -12 or -12 - 74 * k, 0, 62 + 72 * k + (k > 1 and not Kit.armed() and 46 or 0)) or U(1, -12, 0, 122)
 	arms.AnchorPoint, arms.Position = V2(t and 0.5 or 0, 1), t and U(0.5, -60, 1, -12) or U(0, 14, 1, -52)
 	ammo.AnchorPoint, ammo.Position = V2(0, 1), t and U(0.5, k > 1 and 96 or 76, 1, -12) or U(0, 290, 1, -4)
 	if Kit.profile then place() end
@@ -775,8 +801,8 @@ function Hud.start()
 		if night then
 			local w = State:GetAttribute("Wave") or 0
 			local rest = State:GetAttribute("Building") == true
-			waveText.Text = rest and (w == 0 and "Night begins" or "Wave " .. w .. " cleared") or w == 0 and "Get ready" or "Wave " .. w .. " of " .. waves
-			waveLeft.Text = rest and waves - w .. (waves - w == 1 and " wave to go" or " waves to go") or w == 0 and "They are coming" or math.max(0, State:GetAttribute("Left") or 0) .. " left  \u{00B7}  " .. (State:GetAttribute("Lanes") or "")
+			waveText.Text = rest and w > 0 and "Wave " .. w .. " cleared" or w == 0 and "Get ready" or "Wave " .. w .. " of " .. waves
+			waveLeft.Text = w == 0 and "They are coming" or math.max(0, State:GetAttribute("Left") or 0) .. " left  \u{00B7}  " .. (State:GetAttribute("Lanes") or "")
 			waveGroup.Size = px(math.max(150, 66 + math.max(waveText.TextBounds.X, waveLeft.TextBounds.X) / math.max(0.1, waveText.AbsoluteSize.Y / 20)), 48)
 		end
 		Hud.goals()

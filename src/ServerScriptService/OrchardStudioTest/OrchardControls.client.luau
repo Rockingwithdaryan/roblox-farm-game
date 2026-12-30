@@ -33,11 +33,11 @@ local gui=script.Parent
 gui.Enabled=not game:GetService("UserInputService").TouchEnabled
 local function button(y,label)
  local b=Instance.new("TextButton")
- b.Size=UDim2.fromOffset(150,36)
- b.Position=UDim2.new(1,-335,0,y) -- left of the game's own side buttons, so those can be clicked
+ b.Size=UDim2.fromOffset(116,36)
+ b.Position=UDim2.new(1,-380,0,y) -- left of the game's own side buttons, so those can be clicked
  b.BackgroundColor3=Color3.fromRGB(45,36,33)
  b.TextColor3=Color3.fromRGB(255,234,177)
- b.Font=Enum.Font.FredokaOne b.TextSize=16 b.Text=label
+ b.Font=Enum.Font.FredokaOne b.TextSize=13 b.Text=label
  Instance.new("UICorner",b).CornerRadius=UDim.new(0,10)
  local edge=Instance.new("UIStroke",b) edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border edge.Color=Color3.fromRGB(231,180,92)
  b.Parent=gui return b
@@ -55,7 +55,7 @@ local FLY,FLY_FAST,RUN=140,340,130
 local fly=button(133,"Fly • Z")
 local fast=button(176,"Speed • C")
 local flying,running,push,turn=false,false,nil,nil
-local function place(on) fly.Position=UDim2.new(1,-335,0,on and 219 or 133) fast.Position=UDim2.new(1,-335,0,on and 262 or 176) end
+local function place(on) fly.Position=UDim2.new(1,-380,0,on and 219 or 133) fast.Position=UDim2.new(1,-380,0,on and 262 or 176) end
 local function show()
  fly.Text=flying and "Fly • ON" or "Fly • Z"
  fast.Text=running and "Speed • ON" or "Speed • C"

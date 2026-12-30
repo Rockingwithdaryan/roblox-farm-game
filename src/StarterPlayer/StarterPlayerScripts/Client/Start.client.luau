@@ -312,7 +312,7 @@ local function pads()
 	for _, b in nightPads do b.Visible = Kit.armed() end
 	for _, b in dayPads do b.Visible = false end -- the bar in Client.Day has these buttons now
 	-- by day it sits beside the jump button, clear of the side buttons and the talk box
-	runPad.Position = Kit.armed() and UDim2.fromOffset(0, 100) or UDim2.fromOffset(70, 166)
+	runPad.Position = Kit.armed() and UDim2.fromOffset(0, 100) or UDim2.fromOffset(68, 166)
 	-- Roblox's jump button is bigger and higher on a tablet
 	local v = workspace.CurrentCamera.ViewportSize
 	touch.Position = UDim2.new(1, -24, 1, Kit.armed() and math.min(v.X, v.Y) > 500 and -232 or -170)
