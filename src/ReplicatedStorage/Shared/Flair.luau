@@ -11,10 +11,11 @@ function F.paint(model, id: string?, motes: boolean?)
 	local k = id and L.look[id]
 	-- crate weapons keep their own colors
 	if not k or k.kind ~= "wrap" or model:GetAttribute("Ashfall") then return end
+	local function plain(d) return d.Name:find("glow") or d.Name == "lens" or d.Name == "sight" end -- lights and glass stay as they are
 	if k.variant then
 		local big
 		for _, d in model:GetDescendants() do
-			if d:IsA("MeshPart") or d:IsA("PartOperation") then
+			if (d:IsA("MeshPart") or d:IsA("PartOperation")) and not plain(d) then
 				d.TextureID = ""
 				if d:IsA("PartOperation") then d.UsePartColor = true end
 				d.Color, d.Material, d.MaterialVariant = Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, k.variant
@@ -35,7 +36,7 @@ function F.paint(model, id: string?, motes: boolean?)
 		return
 	end
 	for _, d in model:GetDescendants() do
-		if d:IsA("MeshPart") or d:IsA("PartOperation") then
+		if (d:IsA("MeshPart") or d:IsA("PartOperation")) and not plain(d) then
 			local trim = moving[d.Name]
 			if d:IsA("MeshPart") or d:IsA("PartOperation") then pcall(function() d.TextureID = "" end) end
 			if d:IsA("PartOperation") then d.UsePartColor = true end

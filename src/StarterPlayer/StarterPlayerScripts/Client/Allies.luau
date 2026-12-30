@@ -39,6 +39,8 @@ local function pick(plr, char, held)
 	local made = {}
 	local r = { hum = hum, root = root, held = held, d = d, made = made, size = size, kick = 0, swung = -9, side = 1, tuck = 0, pitch = 0 }
 	r.ahead = -held:GetPivot():PointToObjectSpace(box.Position).Z + size.Z / 2 -- from the grip to the muzzle
+	r.up = held:GetPivot():PointToObjectSpace(box.Position).Y
+	r.reach = held:GetAttribute("Left")
 	r.arm = parts.RightUpperArm.Size.Y * 0.85 + parts.RightLowerArm.Size.Y * 0.85 + parts.RightHand.Size.Y * 0.5
 	r.high = root.CFrame:PointToObjectSpace(parts.UpperTorso.Position).Y + parts.UpperTorso.Size.Y * 0.3
 	r.wide = parts.UpperTorso.Size.X / 2
@@ -63,7 +65,7 @@ function A.muzzle(plr): Vector3?
 	local held = plr and plr.Character and plr.Character:FindFirstChild("HeldWeapon")
 	if not held then return nil end
 	local r = rigs[plr]
-	return (held:GetPivot() * CF(0, 0.1, -(r and r.ahead or 1))).Position
+	return (held:GetPivot() * CF(held:GetAttribute("Nose") or V(0, 0.1, -(r and r.ahead or 1)))).Position
 end
 Fx.fired, Fx.gunpoint = A.fired, A.muzzle
 
@@ -101,7 +103,7 @@ local function pose(plr, r, dt: number, now: number)
 		-- running: across the chest, or down by the hip
 		at = at:Lerp(long and CF(r.wide * 0.7, -L * 0.42, -L * 0.42) * turn(-28, 48, 0) or CF(r.wide * 0.8, -L * 0.4, -L * 0.5) * turn(-38, 12, 0), r.tuck)
 		at *= CF(0, r.kick * 0.05, r.kick * 0.22) * turn(r.kick * 9, 0, 0)
-		local grab = long and CF(-0.12, -0.12, -math.clamp(r.ahead * 0.5, 0.5, L * 0.75)) or CF(-0.28, -0.12, 0.02)
+		local grab = long and CF(-0.12, r.reach and math.min(0.45, r.reach.Y - 0.12) or -0.12, -math.clamp(r.reach and -r.reach.Z or r.ahead * 0.5, 0.5, L * 0.75)) or CF(-0.28, -0.12, 0.02)
 		-- reloading: the gun tips over while the free hand goes down to the belt and comes back
 		local began = plr:GetAttribute("ReloadAt")
 		local t = began and (workspace:GetServerTimeNow() - began) / math.max(0.3, plr:GetAttribute("ReloadFor") or 1) or 2

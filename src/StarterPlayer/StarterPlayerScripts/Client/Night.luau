@@ -8,7 +8,6 @@ local Flair = require(game:GetService("ReplicatedStorage").Shared.Flair)
 local Hud = require(script.Parent.Hud)
 local Fx = require(script.Parent.Fx)
 local Puppets = require(script.Parent.Puppets)
-local GunParts = require(RS.Shared.GunParts)
 local Arcana = require(script.Parent.Arcana)
 local Glow = require(script.Parent.Glow)
 local Impact = require(script.Parent.Impact)
@@ -23,7 +22,7 @@ local actions = Kit.Inputs:WaitForChild("Night")
 local queued = false
 
 -- SCOPES: these rifles are aimed through the glass. The gun goes out of sight and a lens fills the screen
-local SCOPED = { longstalk = true, lookout = true, whiteout = true }
+local SCOPED = { longspur = true, longstalk = true, lookout = true, whiteout = true }
 local lens
 local function scope(on: boolean)
 	if not lens then
@@ -65,8 +64,8 @@ local function track(keys, t: number)
 	return keys[#keys][2]
 end
 
--- the pieces of a gun that move on their own (see Shared.GunParts)
-local moves = { mag = true, slide = true, pump = true, drum = true, round = true, bolt = true, lever = true, barrel = true, arrow = true, string = true }
+-- the pieces of a gun that move on their own. Each is a part of the W_ model with that name
+local moves = { mag = "mag", slide = "slide", pump = "pump", drum = "drum", round = "round", bolt = "bolt", lever = "lever", barrel = "barrel", arrow = "arrow", string = "string", blade = "blade", hot_glow = "blade", harpoon = "harpoon" }
 local rackedAt = -9 -- when the slide was last let go
 -- the drum turned out on its hinge. n: 0 shut, 1 open
 local function swung(hinge: Vector3, n: number) return CF(hinge) * turn(0, 0, 78 * n) * CF(-hinge) end
@@ -77,12 +76,11 @@ local style = {
 	latch = "pistol", switchback = "pistol", deputy = "cylinder", marshal = "cylinder", cutdown = "break", gatekeeper = "shells", copperline = "shells", longspur = "bolt", lookout = "bolt",
 	rattle = "rifle", ranger = "rifle", kestrel = "rifle", undertow = "rifle", breach = "rifle", ox = "rifle",
 	-- crate weapons. Those without a loose magazine borrow the movement
-	whiteout = "bolt", basilisk = "rifle", ripsaw = "rifle", leviathan = "rifle", requiem = "rifle", cindermaw = "shells", eventide = "rifle", encore = "rifle", hivequeen = "rifle", sunfall = "bow",
+	whiteout = "bolt", basilisk = "rifle", ripsaw = "rifle", leviathan = "rifle", requiem = "rifle", cindermaw = "rifle", eventide = "rifle", encore = "rifle", hivequeen = "rifle", sunfall = "bow",
 }
 -- guns with tall pieces near the eye are carried further out
-local carry = { marshal = Vector3.new(0, 0.24, 0), sunfall = Vector3.new(-0.2, 0.12, -1.15), whiteout = V(0.1, -0.35, -1.5), encore = V(0.1, -0.1, -0.5), ripsaw = V(0.1, -0.15, -0.5), requiem = V(0.1, -0.2, -0.6), cindermaw = V(0.05, -0.05, -0.2) }
--- aiming: how far below the eye the middle of the gun sits, for guns with a scope or horns on top
-local sights = { whiteout = -0.96, cindermaw = -1.35, encore = -1.2, requiem = -1.3, ripsaw = -1.45, basilisk = -1.05, eventide = -1.05, hivequeen = -1.25, leviathan = -1.15, sunfall = -0.35 }
+local carry = { marshal = V(0, 0.1, -0.1), sunfall = V(-0.2, 0.12, -1.15), leviathan = V(0.2, -0.35, -1.6), encore = V(0.15, -0.3, -1.5) }
+local LONG, HEAVY = V(0.05, -0.1, -0.7), V(0.15, -0.3, -1.35) -- rifles, and the big crate weapons
 local STILL = CF()
 -- turning a weapon over in the hands to look at it
 local INSPECT = { { 0, STILL }, { 0.18, CF(-0.4, 0.3, 0.1) * turn(10, 46, -26) }, { 0.42, CF(-0.42, 0.32, 0.12) * turn(12, 56, -34) }, { 0.6, CF(-0.45, 0.32, 0.15) * turn(6, -36, 32) }, { 0.82, CF(-0.45, 0.34, 0.15) * turn(4, -44, 40) }, { 1, STILL } }
@@ -202,7 +200,6 @@ end
 
 -- THE AXE ---------------------------------------------------------------------
 -- An axe pose, seen from the camera: where the hands are, where the head points, and which way the edge faces.
-local GRIP = V(0, 0.32, 0.8) -- the point on the handle between the two hands
 local function hold(at: Vector3, head: Vector3, edge: Vector3) return CF(at) * CFrame.lookAlong(Vector3.zero, head, -edge) end
 local UPRIGHT = hold(V(0.95, -1.5, -2.6), V(-0.1, 1, -0.12), V(-0.1, 0, -1))
 -- Three blows that follow one another: right to left, left to right, then straight down from overhead.
@@ -330,7 +327,7 @@ local function bowstring(b, cf: CFrame, cam: CFrame, t: number?, since: number, 
 end
 local function buildView(id)
 	clearView()
-	local model = GunParts.clone("W_" .. id:upper())
+	local model = RS.Assets["W_" .. id:upper()]:Clone()
 	Flair.paint(model, Kit.profile and Kit.profile.wear.wrap, not Glow.lowParticles)
 	Night.flare, inspectAt = 1, -9
 	local center, size = model:GetBoundingBox()
@@ -347,7 +344,8 @@ local function buildView(id)
 	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
-			add(d, center:Inverse() * d.CFrame, moves[(d.Name:gsub("%d", ""))] and d.Name or "gun")
+			local moving = moves[(d.Name:gsub("%d", ""))]
+			add(d, center:Inverse() * d.CFrame, moving and (d.Name:find("%d") and d.Name or moving) or "gun")
 			local half = d.Name:match("^string(%d)")
 			if half then
 				-- each half of a bow's string runs from a tip of the bow to the arrow
@@ -369,7 +367,10 @@ local function buildView(id)
 	end
 	local melee = C.Weapons[id].melee
 	local left, right
+	-- the pivot of a weapon is where the right hand holds it, and the attribute Left is where the other hand goes from there
 	local g = kept or V(0, 0, size.Z * 0.2)
+	local other = model:GetAttribute("Left")
+	local small = not melee and size.Z <= 2.6
 	if style[id] == "bow" then
 		-- one hand on the bow, the other on the string
 		left = arm("left", g.X, g.Z + 0.05, g.Y - 0.12)
@@ -377,16 +378,15 @@ local function buildView(id)
 	elseif big then
 		right = arm("right", g.X, g.Z - 0.35, g.Y)
 		left = arm("left", g.X, g.Z + 0.75, g.Y)
-	elseif kept and not melee then
-		-- the pivot of a pistol sits halfway up its grip, and the hand closes right under the slide
-		local small = size.Z <= 2.6
-		right = arm("right", g.X, g.Z + 0.12, g.Y - (small and (id == "popper" and 0 or -0.06) or 0.3))
-		if not small then left = arm("left", g.X - 0.1, g.Z - math.min(1.15, size.Z * 0.28), g.Y - 0.2)
-		else left = arm("left", g.X - 0.16, g.Z + 0.06, g.Y - (id == "popper" and 0.18 or 0.12)) end -- a second hand steadies the pistol
 	elseif melee then
 		-- both hands around the lower half of the handle
-		right = arm("right", GRIP.X, GRIP.Z - 0.42, GRIP.Y)
-		left = arm("left", GRIP.X, GRIP.Z + 0.42, GRIP.Y)
+		right = arm("right", g.X, g.Z - 0.42, g.Y)
+		left = arm("left", g.X, g.Z + 0.42, g.Y)
+	elseif kept then
+		right = arm("right", g.X, g.Z, g.Y)
+		if other then left = arm("left", g.X + other.X - 0.1, g.Z + other.Z, g.Y + other.Y - 0.1)
+		else left = arm("left", g.X - 0.16, g.Z - 0.06, g.Y - 0.15) end -- a second hand steadies the pistol
+		g += V(0, small and 0 or 0.3, -0.12) -- what a reload is measured from
 	else
 		right = arm("right", 0.05, size.Z * 0.2)
 		left = arm("left", -0.15, -size.Z * 0.16)
@@ -421,6 +421,9 @@ local function buildView(id)
 		end
 	end
 	model.Name = "View"
+	local eye, nose = model:FindFirstChild("sight"), model:GetAttribute("Nose")
+	eye = eye and center:PointToObjectSpace(eye.Position)
+	nose = nose and center:PointToObjectSpace(model:GetPivot() * nose)
 	-- glowing pieces light up the dark a little
 	if C.Weapons[id].relic and parts[1] then
 		local l = Instance.new("PointLight")
@@ -428,7 +431,7 @@ local function buildView(id)
 	end
 	if C.Weapons[id].relic and parts[1] then Glow.wear(parts[1], C.Weapons[id].color, 9, 0.16) end
 	model.Parent = workspace.CurrentCamera
-	view = { model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box, ready = big and big.ready, held = big and g, bow = bow, far = big and big.far or Vector3.zero, tilt = style[id] == "bow" and turn(0, 0, -58) or STILL }
+	view = { model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box, ready = big and big.ready, held = g, eye = eye and V(-eye.X, -eye.Y, -eye.Z - (model:GetAttribute("Eye") or 2.1)), nose = nose, spin = 0, bow = bow, far = big and big.far or Vector3.zero, tilt = style[id] == "bow" and turn(0, 0, -58) or STILL }
 	axeFrom, axeNow = view.ready or UPRIGHT, view.ready or UPRIGHT
 	draw = 1
 end
@@ -514,6 +517,7 @@ end
 
 local function muzzle()
 	local cam = workspace.CurrentCamera.CFrame
+	if view and view.nose and view.cf and not (SCOPED[view.id] and aim > 0.82) then return view.cf * view.nose end
 	return view and (cam * CFrame.new(0.7 * (1 - aim), -0.55 + aim * 0.3, -1.6 - view.out - view.size.Z * 0.5)).Position or cam.Position
 end
 
@@ -697,7 +701,6 @@ end
 
 -- the weapon in hand was swapped for another
 function Night.refresh()
-	for _, id in Night.owned() do GunParts.want("W_" .. id:upper()) end
 	if view and Kit.armed() and not table.find(Night.owned(), Night.held) then phase() end
 end
 
@@ -723,10 +726,6 @@ local function onZombie(d): boolean
 end
 
 function Night.start()
-	-- a gun drawn before its pieces were ready is swapped for the cut one
-	GunParts.start(function(name)
-		if view and "W_" .. view.id:upper() == name and os.clock() > reloadEnd then buildView(view.id) end
-	end)
 	actions.Fire.Pressed:Connect(function() queued = true end)
 	actions.Aim.Pressed:Connect(function() if Kit.armed() then Night.altTap = true end end) -- a quick click can be over before the next frame
 	actions.Reload.Pressed:Connect(function() if Kit.armed() then Night.reload() end end)
@@ -828,8 +827,8 @@ function Night.start()
 		bob += dt * speed * (0.55 - run * 0.14)
 		local walk = math.min(1, speed / 16) * (1 - aim * 0.85) * (1 - run)
 		local calm = 1 - aim * 0.8
-		local hip = V(0.75, -0.78 - view.low, -1.5 - view.out - view.size.Z * 0.12) + (carry[Night.held] or Vector3.zero)
-		local sight = V(0, sights[Night.held] or -view.size.Y * 0.5 - 0.06, -1.25 - view.size.Z * 0.42)
+		local hip = V(0.75, -0.78 - view.low, -1.5 - view.out - view.size.Z * 0.12) + (carry[Night.held] or d.relic and HEAVY or view.size.Z > 2.6 and LONG or Vector3.zero)
+		local sight = view.eye or V(0, -view.size.Y * 0.5 - 0.06, -1.25 - view.size.Z * 0.42)
 		local at = d.melee and Vector3.zero or hip:Lerp(sight, aim)
 		local cf = cam.CFrame * CF(at + V(math.sin(bob) * 0.05 * walk + sway.X * 2 * calm, -math.abs(math.cos(bob)) * 0.06 * walk + sway.Y * 2 * calm - draw * draw * 1.4 + math.sin(now * 1.6) * 0.012 * calm, kick * 0.16 + Arcana.pull * 0.22) + (Arcana.pull > 0.95 and V(math.random() - 0.5, math.random() - 0.5, 0) * 0.02 or Vector3.zero))
 		cf *= CFrame.Angles(rad(kick * 5 * (1 - aim * 0.6) - draw * draw * 50), rad(2) * (1 - aim) + sway.X * calm, rad(sway.X * 60 * calm + draw * 20))
@@ -848,7 +847,7 @@ function Night.start()
 
 		local left, right = view.left, view.right
 		-- where each moving piece is, in gun space. false hides it
-		local piece: any = { mag = STILL, slide = STILL, pump = STILL, drum = STILL, bolt = STILL, lever = STILL, barrel = STILL, shell = false }
+		local piece: any = { mag = STILL, slide = STILL, pump = STILL, drum = STILL, bolt = STILL, lever = STILL, barrel = STILL, shell = false, harpoon = STILL }
 		-- the lever swings down round its front end, and the hand goes with it
 		local function levered(n: number)
 			local p = view.at.lever + V(0, view.box.lever.Y / 2 - 0.05, 0.08 - view.box.lever.Z / 2)
@@ -861,6 +860,16 @@ function Night.start()
 			else cf *= track(INSPECT, (now - inspectAt) / 2.6) end
 		end
 		local since = now - lastShot
+		if view.at.blade then
+			-- the saw turns slowly in the hand and screams while it cuts
+			view.spin += dt * (since < d.rate + 0.15 and 34 or 3)
+			piece.blade = CF(view.at.blade) * CFrame.Angles(-view.spin % (math.pi * 2), 0, 0) * CF(-view.at.blade)
+		end
+		if view.at.harpoon and not reloading then
+			-- the harpoon is gone until the next one slides into the jaws
+			local a, back = Kit.ammo[Night.held], math.clamp(since / math.max(0.3, d.rate * 0.9), 0, 1)
+			piece.harpoon = a and a.mag > 0 and back > 0.45 and CF(0, 0, 0.9 * (1 - (back - 0.45) / 0.55)) or false
+		end
 		local pistol = style[Night.held] == "pistol"
 		if pistol or style[Night.held] == "rifle" then
 			-- the slide kicks back with each shot, and a pistol's stays back when it runs dry
@@ -951,8 +960,9 @@ function Night.start()
 				local stride, step = math.sin(bob), math.abs(math.cos(bob))
 				axeNow = ready:Lerp(hold(V(0.85 + stride * 0.08, -1.5 - step * 0.12, -2.3), V(0.42 + stride * 0.05, 0.9, 0.25), V(-0.3, 0.2, -1)), run)
 			end
-			cf *= axeNow * CF(-(view.held or GRIP))
+			cf *= axeNow * CF(-view.held)
 		end
+		view.cf = cf
 		-- each arm runs from the hand to its own shoulder, below the view
 		local function reach(hand: CFrame, shoulder: Vector3)
 			local p = cf * hand.Position
