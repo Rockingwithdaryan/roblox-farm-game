@@ -1,5 +1,5 @@
 -- Build mode (B): every turret in a panel on the left. Click one, click the ground, and keep going.
--- Clicking a turret that already stands lets you move, upgrade or pack it up from anywhere in the arena.
+-- Clicking a turret that already stands lets you upgrade or remove it from anywhere in the arena.
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -88,15 +88,14 @@ local function drawFoot()
 		words(foot, d.name .. C.TurretRank[level], 6, 0, 210, 22, 17, col.gold).TextTruncate = Enum.TextTruncate.AtEnd
 		local max = level >= C.TurretMaxLevel
 		words(foot, max and "Fully upgraded" or "Next: " .. need .. " " .. crop .. " (have " .. Kit.count(d.crop) .. ") and " .. coins .. " coins", 6, 20, 280, 30, 13, col.text, LEFT, true)
-		press(0, 52, 141, col.leaf, "Move", false, function() Day.move(m, id, level) end)
-		press(147, 52, 141, col.honey, max and "Max" or "Upgrade", max or Kit.count(d.crop) < need or Kit.profile.coins < coins, function() act("up") end)
-		press(0, 94, 288, col.berry, "Pack up", false, function() act("pack") end)
+		press(0, 52, 288, col.honey, max and "Max" or "Upgrade", max or Kit.count(d.crop) < need or Kit.profile.coins < coins, function() act("up") end)
+		press(0, 94, 288, col.berry, "Remove turret (half back)", false, function() act("pack") end)
 		return
 	end
 	local touch = UIS.PreferredInput == Enum.PreferredInput.Touch
 	local tip = not room() and "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it."
 		or Day.placing() and (touch and "Drag it into place, then press Place it." or "Click a spot, then press E or Place it.")
-		or "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to move or upgrade it."
+		or "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to upgrade or remove it."
 
 	words(foot, tip, 6, 2, 278, 46, 15, col.text, LEFT, true)
 	press(0, 52, 288, col.plum, "Mix crops", false, function() Menus.mix() end)

@@ -10,7 +10,7 @@ C.TreeHarm = 0.6 -- share of a zombie's damage that the tree takes, so there is 
 C.TreeRadius = 73 -- how close zombies stand to hit the tree
 
 -- TIME ---------------------------------------------------------------
-C.HourSeconds = 16 -- real seconds per in-game hour in the day
+C.HourSeconds = 32 -- real seconds per in-game hour in the day, so a day lasts 8 minutes
 C.DawnHour = 6
 C.DuskHour = 21
 C.WarnHour = 18.5
@@ -66,6 +66,29 @@ C.TurretReach = 400 -- how far from the player a turret can be put down, so the 
 -- what the next level costs: crops, then coins
 function C.turretUpgrade(def, level: number): (number, number)
 	return def.need * (level >= 3 and 2 or 1), def.coins * level * (level >= 3 and 2 or 1)
+end
+-- What removing a turret gives back: half of everything it cost, upgrades too. The turret itself is gone
+function C.turretRefund(id: string, level: number): ({ [string]: number }, number)
+	local d, crops, coins = C.turret(id), {}, 0
+	local body, shot = id:match("^mix_(%a+)_(%a+)_x")
+	if body then
+		local a, b, c = C.mixCost(body, shot)
+		crops[body], crops[shot], coins = a, b, c
+	else crops[d.crop], coins = d.need, d.coins end
+	for l = 1, level - 1 do
+		local n, c = C.turretUpgrade(d, l)
+		crops[d.crop] = (crops[d.crop] or 0) + n
+		coins += c
+	end
+	for id, n in crops do crops[id] = math.floor(n / 2) end
+	return crops, math.floor(coins / 2)
+end
+-- the same in words: "2 Carrot, 1 Corn and 40 coins"
+function C.refundText(id: string, level: number): string
+	local crops, coins = C.turretRefund(id, level)
+	local t = {}
+	for _, crop in C.CropOrder do if (crops[crop] or 0) > 0 then table.insert(t, crops[crop] .. " " .. C.Crops[crop].name) end end
+	return table.concat(t, ", ") .. (#t > 0 and " and " or "") .. coins .. " coins"
 end
 C.TurretSize = 1.25 -- every turret model is made this much bigger, on the ground and in the hand
 C.TurretSpacing = 7.5
@@ -141,11 +164,11 @@ function C.mixCost(body: string, shot: string): (number, number, number)
 	local a, b = C.Turrets[body], C.Turrets[shot]
 	return math.ceil(a.need * C.Mix.crops), math.ceil(b.need * C.Mix.crops), math.floor((a.coins + b.coins) * C.Mix.coins / 5 + 0.5) * 5
 end
--- Turrets are placed, moved and upgraded from 9 PM until the first wave, and in the break after each wave. Never by day and never during a wave.
+-- Turrets are placed, removed and upgraded from 9 PM until the first wave, and in the break after each wave. Never by day and never during a wave.
 -- Mixing at the cauldron only needs calm(): by day too. The turret waits in the inventory.
-C.BreakTime = 20
+C.BreakTime = 120 -- pressing Ready ends it early
 C.ReadyTime = 15 -- once most of the group is ready, the wave starts after this many seconds
-function C.buildTime(day: number): number return day <= 3 and 120 or 90 end
+function C.buildTime(_day: number): number return 120 end
 function C.canBuild(): boolean return game:GetService("ReplicatedStorage").State:GetAttribute("Building") == true end
 -- no wave is on: by day, and while building
 function C.calm(): boolean return C.canBuild() or game:GetService("ReplicatedStorage").State:GetAttribute("Phase") == "Day" end
@@ -449,12 +472,11 @@ C.Forage = {
 -- THE HEART TREE ---------------------------------------------------------
 C.Tree = {
 	baseHP = 2500, hpPerLevel = 1000, maxLevel = 7,
-	upgradeCost = { 500, 1200, 2600, 5000, 9000, 15000 },
+	upgradeCost = { 2000, 4000, 7500, 12000, 18000, 26000 },
 	turretCap = 10, capPerLevel = 4,
 	pulseNeed = 100, pulseDamage = 150, pulsePerLevel = 120,
-	sunPerHour = 5, -- sunlight stored per daylight hour
-	dawnHeal = 0.4, -- share of its health that comes back after a night
-	feedHeal = 4, feedSun = 0.5, -- per coin of crop value
+	sunPerHour = 7, -- sunlight stored per daylight hour: a whole day fills it
+	dawnHeal = 0.25, -- share of its health that comes back after a night
 }
 
 -- ZOMBIES ------------------------------------------------------------------
@@ -545,7 +567,7 @@ C.WaveBoost = { 1, 1, 1, 1, 1, 1.15, 1.15, 1.05, 1.05, 1.25, 1.25 } -- fewer wav
 C.TopUp = 3 -- until this night, Juniper refills everyone's ammo between waves
 C.Party = { 1, 1.6, 2.15, 2.65 } -- how much bigger a wave is for 1 to 4 players
 C.FirstNightsTree = { 0.4, 0.7, 0.85 } -- and how hard they hit the tree
-C.FirstDay = { hour = 12, quick = 2, waitHour = 16.5, waitMost = 600, buildMost = 180 } -- buildMost: how long the first night waits for a new player's first turret
+C.FirstDay = { hour = 12, quick = 1, waitHour = 16.5, waitMost = 900, buildMost = 180 } -- buildMost: how long the first night waits for a new player's first turret
 -- The tutorial, saved as profile.tutorial: 0 is new, Done is finished. Gifts are given once, when that step is reached.
 C.Tutorial = { Done = 99, Ready = 6, Built = 7, gifts = { [5] = { carrot = 3, cabbage = 3, rare_lettuce = 1, coins = 100 }, [99] = { crate_rusty = 1, coins = 100 } } }
 function C.learning(p): boolean return p ~= nil and p.nights <= 1 and (p.tutorial or 0) < C.Tutorial.Done end

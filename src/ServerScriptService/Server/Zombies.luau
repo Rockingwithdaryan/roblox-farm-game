@@ -26,7 +26,7 @@ function Z.addSun(n) State:SetAttribute("Sun", math.clamp(State:GetAttribute("Su
 
 function Z.pulse(plr)
 	if State:GetAttribute("Phase") ~= "Night" or State:GetAttribute("Building") then return false, "The Sunburst only works during a wave" end
-	if State:GetAttribute("Sun") < C.Tree.pulseNeed then return false, "The tree needs more sunlight. Offer it crops in the day" end
+	if State:GetAttribute("Sun") < C.Tree.pulseNeed then return false, "The tree is still gathering light. It fills up by day" end
 	State:SetAttribute("Sun", 0)
 	Net.Push:FireAllClients("Sunburst")
 	local dmg = C.Tree.pulseDamage + (State:GetAttribute("TreeLevel") - 1) * C.Tree.pulsePerLevel
@@ -425,8 +425,9 @@ local function think(z, dt, now, people)
 		local gate = Z.gates[z.gate]
 		goal = dir * (C.WallRadius + 1) + side * z.lane
 		if gate.planks > 0 then
-			reach, strike = 4, function() hitGate(gate, z.damage * (z.look == "giant" and 2 or 1)) end
-		elseif here:Dot(dir) < C.WallRadius + 3 then
+			-- the ones behind the first row reach over it, so nobody is left standing behind the hedge
+			reach, strike = here:Dot(dir) < C.WallRadius + 10 and math.abs(here:Dot(side)) < 14.5 and 60 or 4, function() hitGate(gate, z.damage * (z.look == "giant" and 2 or 1)) end
+		elseif here:Dot(dir) < C.WallRadius + 3 and math.abs(here:Dot(side)) < 14 then
 			z.stage = "in"
 		end
 	end
@@ -503,17 +504,28 @@ local function think(z, dt, now, people)
 				if d < 3.4 and d > 0.05 then move += gap.Unit * (3.4 - d) * 0.35 end
 			end
 		end
+		if z.stage == "walk" then
+			-- a crowd at a gate is pushed sideways, behind the hedge. Back in front of the opening
+			local off = here:Dot(side)
+			if math.abs(off) > 12 and here:Dot(dir) < C.WallRadius + 34 then move -= side * math.sign(off) * 0.9 end
+		end
 		if z.stage == "in" then
+			local around = nil
 			for _, o in C.Obstacles do
 				local gap = here - Vector3.new(o[1], 0, o[2])
 				local d = gap.Magnitude
-				if d < o[3] + 3 and d > 0.05 then
+				-- one that already walks away from it needs no help
+				if d < o[3] + 3 and d > 0.05 and (d < o[3] or gap:Dot(to) < 0) then
 					local out = gap.Unit
 					local tangent = Vector3.new(-out.Z, 0, out.X)
-					if tangent:Dot(to) < 0 then tangent = -tangent end
+					-- it keeps the side it chose, or it would turn back and forth in front of it
+					if z.around ~= o then z.turn = tangent:Dot(to) < 0 and -1 or 1 end
+					around = o
+					tangent *= z.turn
 					move = tangent + out * math.clamp((o[3] + 3 - d) * 0.5, 0, 2)
 				end
 			end
+			z.around = around
 		end
 		move = move.Magnitude > 0.05 and move.Unit or to.Unit
 		z.face = z.face:Lerp(move, 0.4)

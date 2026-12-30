@@ -93,6 +93,29 @@ function Z.hunt(z, plr)
 	end
 end
 
+-- A way round walls, asked for only when something stands between a zombie and its goal, and never more than a few at a time.
+local Paths = game:GetService("PathfindingService")
+local asking = 0
+local function ask(z, goal: Vector3, now: number)
+	if asking >= 4 or now < (z.pathNext or 0) then return end
+	z.pathNext = now + 1.4 + math.random() * 0.6
+	asking += 1
+	task.spawn(function()
+		local wide = z.def.mini and 4 or 2
+		local path = Paths:CreatePath({ AgentRadius = wide, AgentHeight = z.def.mini and 9 or 5, AgentCanJump = false, WaypointSpacing = 6 })
+		local from = z.pos + V(0, 1, 0)
+		local ok = pcall(function() path:ComputeAsync(from, V(goal.X, z.goalY or z.pos.Y, goal.Z)) end)
+		asking -= 1
+		if z.dead or not ok or path.Status ~= Enum.PathStatus.Success then return end
+		z.path, z.pathAt, z.pathGoal = path:GetWaypoints(), 2, goal
+	end)
+end
+-- nothing solid between two points, at knee and at chest height
+local function clear(from: Vector3, to: Vector3): boolean
+	for _, up in { 1.6, 4 } do if workspace:Raycast(from + V(0, up, 0), to - from, solid) then return false end end
+	return true
+end
+
 local function step(z, dt, now, people)
 	local def = z.def
 	local mini = def.mini
@@ -116,6 +139,7 @@ local function step(z, dt, now, people)
 	if prey then
 		z.still = nil
 		goal = flat(prey.pos)
+		z.goalY = prey.pos.Y - 2.5
 		if z.kind == "screamer" and not z.screamed then
 			z.screamed = true
 			Net.Fx:FireAllClients("Scream", z.pos)
@@ -162,6 +186,23 @@ local function step(z, dt, now, people)
 		end
 		return
 	end
+	if not prey then z.path = nil end
+	if prey then
+		if z.path and ((z.pathGoal - goal).Magnitude > 14 or not z.path[z.pathAt]) then z.path = nil end
+		if now > (z.lookNext or 0) then
+			z.lookNext = now + 0.4
+			local seen = clear(z.pos, z.pos + to.Unit * math.min(to.Magnitude, 40))
+			-- hardly moved for two seconds: the straight way doesn't work, whatever it looks like
+			if not z.wasAt or (z.wasAt - z.pos).Magnitude > 3 then z.wasAt, z.wasThen = z.pos, now end
+			local stuck = now - z.wasThen > 2
+			if seen and not stuck then z.path = nil elseif not z.path or stuck then ask(z, goal, now) end
+		end
+		if z.path then
+			local way = z.path[z.pathAt]
+			while way and flat(way.Position - z.pos).Magnitude < 2 do z.pathAt += 1 way = z.path[z.pathAt] end
+			if way then to = flat(way.Position) - flat(z.pos) end
+		end
+	end
 	local move = to.Unit
 	for _, o in Z.alive do
 		if o ~= z and o.roam then
@@ -172,9 +213,14 @@ local function step(z, dt, now, people)
 	move = move.Magnitude > 0.05 and move.Unit or to.Unit
 	-- feel for a way round walls: straight on, then further and further to each side
 	local eye, open = z.pos + V(0, 3, 0), nil
-	for _, turn in { 0, 40, -40, 80, -80, 120, -120 } do
-		local dir = CFrame.Angles(0, math.rad(turn * (z.id % 2 == 0 and 1 or -1)), 0) * move
-		if not workspace:Raycast(eye, dir * (mini and 7 or 3.4), solid) then open = dir break end
+	z.hand = z.hand or (z.id % 2 == 0 and 1 or -1)
+	for _, turn in { 0, 40, 80, 120, -40, -80, -120 } do
+		local dir = CFrame.Angles(0, math.rad(turn * z.hand), 0) * move
+		if not workspace:Raycast(eye, dir * (mini and 7 or 3.4), solid) then
+			open = dir
+			if turn < 0 then z.hand = -z.hand end -- it goes on round the side that was open, instead of back and forth
+			break
+		end
 	end
 	if not open then z.wait = 0 return end
 	local new = z.pos + open * math.min(speed * dt, to.Magnitude)

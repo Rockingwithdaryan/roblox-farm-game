@@ -54,14 +54,6 @@ local clock = words(dayGroup, 140, 12, 72, 20, 13, col.dim, RIGHT)
 art(dayGroup, "icon_coin", 71, 32, 18, 18)
 local coins = words(dayGroup, 92, 31, 80, 20, 16, col.gold)
 local dayFill = gauge(dayGroup, 162, 37, 50, 10, rgb(255, 211, 107))
--- skip to nightfall: everyone has to agree
-local skipB = make("TextButton", { Position = px(226, 9), Size = px(46, 46), BackgroundTransparency = 1, Text = "", Visible = false, Parent = dayGroup })
-Kit.picture("card", { Size = UDim2.fromScale(1, 1), Parent = skipB }, 0.3)
-art(skipB, "icon_moon", 9, 5, 28, 28, nil, nil, 2)
-local skipT = words(skipB, 0, 31, 46, 14, 12)
-skipT.TextXAlignment, skipT.ZIndex = Enum.TextXAlignment.Center, 3
-skipB.Activated:Connect(function() Hud.askSkip() end)
-function Hud.askSkip() end -- set by Client.Rewards
 
 -- under it: what to do next
 local goalBox = group({ Position = px(12, 134), Size = px(236, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false })
@@ -490,7 +482,7 @@ local function goals()
 		elseif (s.shed or 0) == 0 and Kit.count("scrap") >= C.ShedCosts[1].scrap then text = "You have enough scrap for a project. Visit the workshop in the shed"
 		else text = "Night is close. Sleep in the bed in your house to skip to nightfall. The earlier you sleep, the bigger the bonus" end
 	elseif State:GetAttribute("Day") % C.BossEvery == 0 then
-		text = C.Zombies[C.boss(State:GetAttribute("Day"))].name .. " comes tonight. Fill the tree with sunlight"
+		text = C.Zombies[C.boss(State:GetAttribute("Day"))].name .. " comes tonight. Save the Sunburst for him"
 	elseif C.Events[State:GetAttribute("Event") or ""] then
 		local e = C.Events[State:GetAttribute("Event")]
 		text = "Tonight: " .. e.name .. ". " .. e.desc
@@ -687,8 +679,6 @@ function Hud.start()
 		n = 0
 		local night = Kit.night()
 		local hour = State:GetAttribute("Hour") or 6
-		skipB.Visible = not night and hour < C.LastWarnHour and not C.learning(Kit.profile)
-		skipT.Text = State:GetAttribute("Skip") or "Skip"
 		dayText.Text = (night and "Night " or "Day ") .. (State:GetAttribute("Day") or 1)
 		local h, m = math.floor(hour), math.floor(hour % 1 * 6) * 10
 		clock.Text = night and "" or string.format("%d:%02d %s", (h - 1) % 12 + 1, m, h < 12 and "am" or "pm")

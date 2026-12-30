@@ -172,28 +172,14 @@ local turnB = Kit.button({ Position = UDim2.fromOffset(200, 43), Size = UDim2.fr
 local cancelB = Kit.button({ Position = UDim2.fromOffset(316, 43), Size = UDim2.fromOffset(108, 46), ZIndex = 5, Parent = bar }, Kit.color.berry, "Cancel", 18)
 function Day.stop()
 	if ghost then ghost.model:Destroy() ghost = nil end
-	if placing and placing.move and placing.move.Parent then
-		for _, d in placing.move:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
-	end
 	placing = nil
 	bar.Visible = false
 	game:GetService("ProximityPromptService").Enabled = true
 	Kit.gui:SetAttribute("Placing",false)
 	Day.changed()
 end
-function Day.held(): string? return placing and not placing.move and placing.id or nil end
+function Day.held(): string? return placing and placing.id or nil end
 function Day.placing(): boolean return placing ~= nil end
--- moving a turret that stands already: the ghost has its armor, and the real one fades until it lands
-function Day.move(model: Model, id: string, level: number)
-	Day.place("turret", id)
-	if not placing or not ghost then return end
-	placing.move = model
-	Look.gear(ghost.model, id, level)
-	for _, d in ghost.model:GetDescendants() do
-		if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.Transparency = true, false, false, math.max(d.Transparency, 0.35) end
-	end
-	for _, d in model:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0.75 end end
-end
 function Day.place(kind: string, id: string)
 	if Kit.hub() then return end
 	Day.stop()
@@ -220,6 +206,10 @@ function Day.place(kind: string, id: string)
 	model.Parent = workspace
 	ghost = { model = model, size = size, glow = glow, range = range }
 	placing = { kind = kind, id = id }
+	-- turrets shoot all the way round, so only decorations can be turned
+	turnB.Visible = kind == "decor"
+	cancelB.Position = UDim2.fromOffset(kind == "decor" and 316 or 200, 43)
+	cancelB.Size = UDim2.fromOffset(kind == "decor" and 108 or 224, 46)
 	game:GetService("ProximityPromptService").Enabled = false -- E means "Place it" for now
 	Kit.gui:SetAttribute("Placing",true)
 end
@@ -229,7 +219,7 @@ local function target(at: Vector2?)
 	local r = cast(decor and { workspace.Terrain, workspace.Farm.House } or { workspace.Terrain }, at)
 	if not r then return nil end
 	local pos, turn = r.Position, yaw
-	if not decor then return pos, turn end
+	if not decor then return pos, math.atan2(-pos.X, -pos.Z) end -- away from the tree
 	if C.Decor[placing.id].wall then
 		local n = r.Normal
 		if math.abs(n.Y) > 0.3 then return pos, turn, "This hangs on a wall" end
@@ -247,7 +237,7 @@ local function fits(pos: Vector3): (boolean, string?)
 	local ok, why = C.canPlace(pos)
 	if not ok then return false, why end
 	for _, m in workspace.Turrets:GetChildren() do
-		if m ~= placing.move and ((m:GetPivot().Position - pos) * Vector3.new(1, 0, 1)).Magnitude < C.TurretSpacing then return false, "Too close to another turret" end
+		if ((m:GetPivot().Position - pos) * Vector3.new(1, 0, 1)).Magnitude < C.TurretSpacing then return false, "Too close to another turret" end
 	end
 	return true
 end
@@ -262,7 +252,7 @@ end
 local function where()
 	if not placing.spot then return target(ahead()) end
 	local wall = placing.kind == "decor" and C.Decor[placing.id].wall
-	return placing.spot, wall and placing.turn or yaw, placing.why
+	return placing.spot, (wall or placing.kind == "turret") and placing.turn or yaw, placing.why
 end
 local function confirm()
 	if busy or not placing then return end
@@ -275,8 +265,7 @@ local function confirm()
 	end
 	busy = true
 	local ok, why
-	if placing.move then ok, why = Kit.call("turret", placing.move, "move", pos, turn)
-	else ok, why = Kit.call("place", placing.kind, placing.id, pos, turn) end
+	ok, why = Kit.call("place", placing.kind, placing.id, pos, turn)
 	busy = false
 	if why then Hud.toast(why, ok and "good" or "bad") end
 	if ok then
@@ -284,13 +273,13 @@ local function confirm()
 		Kit.sound("thud", pos)
 		Fx.ring(pos + Vector3.new(0, 0.4, 0), 6, Kit.color.good, 0.5)
 		-- keep the same thing in hand while there is enough for another
-		if not placing or placing.move then return Day.stop() end
+		if not placing then return Day.stop() end
 		placing.spot = nil
 		-- on a phone the next one waits beside it
 		if touch() and placing.kind == "turret" then
 			for i = 0, 7 do
 				local next = pos + CFrame.Angles(0, math.rad(i * 45), 0) * Vector3.new(C.TurretSpacing + 1.5, 0, 0)
-				if fits(next) then placing.spot = next break end
+				if fits(next) then placing.spot, placing.turn = next, math.atan2(-next.X, -next.Z) break end
 			end
 		end
 		busy = true
@@ -415,9 +404,9 @@ function Day.start()
 			barText.Text = pos and not ok and (why or "It doesn't fit there")
 				or touch() and "Drag it, or tap the ground to move it. Then press Place it."
 				or placing.spot and "Good spot? Press E to place it, or click somewhere else."
-				or "Click the ground to choose a spot. R turns it, X puts it away."
+				or "Click the ground to choose a spot." .. (placing.kind == "decor" and " R turns it, X puts it away." or " X puts it away.")
 			barText.TextColor3 = pos and not ok and Kit.color.bad or Kit.color.text
-			placeB.Label.Text = placing.move and "Move it here" or "Place it"
+			placeB.Label.Text = "Place it"
 			placeB.Label.TextColor3 = set and ok and Kit.color.text or Kit.color.dim
 			placeB.Face.ImageTransparency = set and ok and 0 or 0.55
 			bar.Position = UDim2.new(0.5, touch() and Kit.gui:GetAttribute("Building") and -152 or 0, 1, (touch() or Kit.gui:GetAttribute("Building")) and -14 or -118)

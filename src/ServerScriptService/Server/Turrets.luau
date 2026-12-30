@@ -27,7 +27,7 @@ local function show(t)
 		t.up.ActionText = "Upgrade: " .. need .. " " .. C.Crops[t.def.crop].name .. " + " .. coins .. "c"
 	end
 	t.up.Enabled = open and t.level < C.TurretMaxLevel
-	t.fix.ActionText, t.fix.Enabled = "Pack up", open
+	t.fix.ActionText, t.fix.Enabled = "Remove (half back)", open
 end
 function T.refresh() State:SetAttribute("Turrets", #T.list) State:SetAttribute("TurretCap", T.cap()) for _, t in T.list do show(t) end end
 
@@ -88,26 +88,19 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, owner: numb
 	function acts.pack(plr, sure)
 		if t.gone or not Data.get(plr) then return end
 		if C.canBuild() then
-			if t.level > 1 and not sure then
-				-- upgrades are not paid back, so ask first
-				local lost = 0
-				for l = 1, t.level - 1 do local _, c = C.turretUpgrade(def, l) lost += c end
-				Net.Push:FireClient(plr, "AskPack", t.model, def.name .. C.TurretRank[t.level], lost, def.mix ~= nil)
+			-- it can't be undone, so ask first
+			if not sure then
+				Net.Push:FireClient(plr, "AskPack", t.model, def.name .. C.TurretRank[t.level], C.refundText(id, t.level))
 				return false
 			end
 			remove(t)
 			local by = plr
-			plr = Farm.keeper(t.owner, plr) -- it goes back to whoever planted it
-			if by ~= plr then Data.toast(by, def.name .. " went back to " .. plr.DisplayName) end
-			if def.mix then
-				Data.give(plr, id, 1, t.owner ~= nil and t.owner ~= plr.UserId)
-				if t.level > 1 then Data.give(plr, crop, math.ceil(def.need * (t.level - 1) * 0.75)) end
-				Data.toast(plr, def.name .. " is back in your bag")
-			else
-				Data.give(plr, id, math.ceil(def.need * t.level * 0.75))
-				Data.coins(plr, def.coins * 0.5, "turrets packed up")
-				Data.toast(plr, "Packed up. Most of the parts were returned")
-			end
+			plr = Farm.keeper(t.owner, plr) -- what it cost goes back to whoever planted it
+			if by ~= plr then Data.toast(by, plr.DisplayName .. " planted it, so they got half its cost back") end
+			local crops, coins = C.turretRefund(id, t.level)
+			for c, n in crops do if n > 0 then Data.give(plr, c, n) end end
+			Data.coins(plr, coins, "turrets removed")
+			Data.toast(plr, "Removed. You got back " .. C.refundText(id, t.level), "good")
 		end
 		return true
 	end
@@ -151,24 +144,15 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	return true, def.name .. " planted"
 end
 
--- Build mode: what can be done to a turret that stands already. what: up, pack or move
-function T.manage(plr, model, what: string, pos: Vector3?, yaw: number?)
+-- Build mode: what can be done to a turret that stands already. what: up or pack
+function T.manage(plr, model, what: string, sure: boolean?)
 	local t = nil
 	for _, o in T.list do if o.model == model then t = o end end
 	if not t then return false end
 	if not C.canBuild() then return false, LOCKED end
 	if what == "up" then return t.acts.up(plr) == true end
-	if what == "pack" then return t.acts.pack(plr, pos == true) == true end
-	if what ~= "move" or typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or not (math.abs(yaw) < 1e4) then return false end
-	yaw %= 2 * math.pi
-	local ok, why = C.canPlace(pos)
-	if not ok then return false, why end
-	for _, o in T.list do
-		if o ~= t and (Vector3.new(pos.X, C.Ground, pos.Z) - o.pos).Magnitude < C.TurretSpacing then return false, "Too close to another turret" end
-	end
-	remove(t)
-	T.add(t.id, pos, yaw, t.level, t.owner).work = t.work
-	return true, t.def.name .. " moved"
+	if what == "pack" then return t.acts.pack(plr, sure == true) == true end
+	return false
 end
 
 -- WHAT EACH TURRET DID TONIGHT, for the morning report: damage, kills, seconds it held zombies back, healing

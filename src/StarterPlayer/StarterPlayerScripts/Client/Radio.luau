@@ -128,16 +128,16 @@ function Menus.trader()
 	end)
 end
 
--- packing up a turret that was upgraded asks first
-function Menus.packUp(model, name: string, lost: number, mixed: boolean?)
-	Menus.show("pack", "Pack up " .. name .. "?", mixed and "The turret comes back at its first level." or "It is taken apart into crops.", function()
-		Menus.row("icon_turret", "Pack it up", "Most of the crops come back. The " .. lost .. " coins spent on upgrades do not", {
-			{ text = "Pack up", w = 130, color = col.berry, fn = function()
+-- removing a turret asks first
+function Menus.packUp(model, name: string, back: string)
+	Menus.show("pack", "Remove " .. name .. "?", "Turrets can't be moved. Removing one gives back half of what it cost.", function()
+		Menus.row("icon_turret", "Remove it", "You get back " .. C.tone(back, col.gold), {
+			{ text = "Remove", w = 130, color = col.berry, fn = function()
 				local ok, why = Kit.call("turret", model, "pack", true)
 				if why then Hud.toast(why, ok and "good" or "bad") end
 				Menus.close()
 			end } })
-		Menus.row("icon_shield", "Keep it standing", "You can also move it. A moved turret keeps every upgrade", { { text = "Keep it", w = 130, fn = function() Menus.close() end } })
+		Menus.row("icon_shield", "Keep it standing", "Upgrading it makes it much stronger", { { text = "Keep it", w = 130, fn = function() Menus.close() end } })
 	end)
 end
 

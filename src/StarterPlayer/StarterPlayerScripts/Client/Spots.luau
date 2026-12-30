@@ -37,7 +37,7 @@ function Spots.start()
 	for i, f in C.Fields do if f.cost > 0 then spot("Field" .. i, "icon_seeds", "More farmland", "Clear this field for " .. f.cost .. " coins", 60, 14, "Day", Color3.fromRGB(150, 225, 120)) end end
 	spot("Crate", "icon_weapon", "Mystery box", "Hold E by the box: " .. Loot.Box.cost .. " coins", 110, 20, nil, Color3.fromRGB(190, 160, 255))
 	spot("Ammo", "icon_ammo", "Ammo", "Refill your guns", 70, 9, "Night")
-	spot("Tree", "icon_tree", "Offer crops to the tree", "Heals it and charges the Sunburst", 60, 8, nil, Color3.fromRGB(255, 170, 205))
+	spot("Tree", "icon_tree", "Sunburst ready", "Hold E here to burn every zombie", 160, 8, "Night", Color3.fromRGB(255, 170, 205))
 
 	-- missing planks
 	local gates = {}
@@ -60,7 +60,7 @@ function Spots.start()
 			local hub, night, busy = Kit.hub(), Kit.night(), Kit.gui:GetAttribute("Placing") or Kit.gui:GetAttribute("Building")
 			for _, s in list do
 				s.gui.Adornee = find("Spots", s.name)
-				s.gui.Enabled = not hub and not busy and (s.when == nil or (s.when == "Night") == night) and not (s.name:sub(1, 5) == "Field" and State:GetAttribute(s.name))
+				s.gui.Enabled = not hub and not busy and (s.when == nil or (s.when == "Night") == night) and (s.name ~= "Tree" or Kit.fighting() and (State:GetAttribute("Sun") or 0) >= C.Tree.pulseNeed) and not (s.name:sub(1, 5) == "Field" and State:GetAttribute(s.name))
 			end
 			for name, g in gates do
 				local model = find("Gates", name)

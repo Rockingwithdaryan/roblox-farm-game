@@ -60,8 +60,7 @@ function push.Purse(n)
 	Build.refresh()
 end
 function push.Ammo(a)
-	Kit.ammo = a
-	if Kit.armed() then Hud.gun(Night.held, false) end
+	Night.counted(a)
 end
 function push.Toast(text, kind) Hud.toast(text, kind) end
 function push.Gain(id, n, pos) Hud.gain("+" .. n .. " " .. C.itemName(id), pos) end
@@ -133,7 +132,7 @@ function push.BoxTaken(id, where, had)
 end
 function push.Slept(voted)
 	Hud.fade(3.6)
-	if voted then task.delay(0.8, function() Hud.banner("Skipping to nightfall", "You are taken to the arena", Color3.fromRGB(190, 205, 255), 2.4) end) return end
+	if voted then task.delay(0.8, function() Hud.banner("Night falls", "Get ready to build your defenses", Color3.fromRGB(190, 205, 255), 2.4) end) return end
 	task.delay(0.8, function() Hud.banner("Sleeping", "The day passes while you rest. You will wake up in the arena", Color3.fromRGB(190, 205, 255), 2.4) end)
 end
 function push.Rested(n, percent)
@@ -187,7 +186,7 @@ function push.Lair(name, place)
 	Hud.banner(name, "Walks in " .. place .. ". Beat it for a crate", col.bad, 4)
 	Kit.sound("groan", nil, 0.6)
 end
-function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", C.BreakTime .. " seconds to build, upgrade and repair the gates", col.good, 2.2) end
+function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Two minutes to build, upgrade and repair the gates. Press Ready to go on sooner", col.good, 2.2) end
 function push.NightOver(won, day, n, all)
 	if all then Hud.banner("YOU SURVIVED ALL " .. day .. " NIGHTS", "The Heart Tree still stands. From here on the nights are endless. How far can you go?", col.gold, 9)
 	elseif won then Hud.banner("You survived night " .. day, "+" .. n .. " coins", col.gold, 4)

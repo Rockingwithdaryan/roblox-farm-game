@@ -48,32 +48,19 @@ end
 -- Sleeping: once everyone is in bed the day rushes by, and each sleeper is paid for the hours they gave up.
 local asleep = {} -- player = { hour, position }
 local rushing = false
-local votes = {} -- players who want to skip to nightfall. Unlike sleep it pays nothing, and nobody has to walk to a bed
 local function checkSleep()
 	local n, all = 0, 0
 	for _, plr in Players:GetPlayers() do
 		if Data.get(plr) then
 			all += 1
-			if asleep[plr] or votes[plr] then n += 1 end
+			if asleep[plr] then n += 1 end
 		end
 	end
-	State:SetAttribute("Skip", n > 0 and not rushing and n .. "/" .. all or nil)
 	if n > 0 and n >= all and not rushing then
 		rushing = true
-		State:SetAttribute("Skip", nil)
-		Net.Push:FireAllClients("Slept", next(asleep) == nil)
+		Net.Push:FireAllClients("Slept", false)
 	end
 	return n, all
-end
-local function skip(plr)
-	if State:GetAttribute("Phase") ~= "Day" or rushing or State:GetAttribute("Hour") > C.LastWarnHour then return false end
-	for _, q in Players:GetPlayers() do if C.learning(Data.get(q)) then return false, "The day can be skipped once everyone has finished Juniper's tutorial" end end
-	votes[plr] = not votes[plr] or nil
-	if votes[plr] then
-		local n, all = checkSleep()
-		if n < all then Data.toast(nil, plr.DisplayName .. " wants to skip to nightfall (" .. n .. " of " .. all .. "). Press the moon by the clock to agree") end
-	else checkSleep() end
-	return true
 end
 -- The bed asks first: sleeping skips the rest of the day.
 Farm.askSleep = function(plr)
@@ -282,7 +269,6 @@ function calls.sleep(plr)
 	end
 	return false
 end
-function calls.skip(plr) return skip(plr) end
 function calls.pause(plr) return pauseRun(plr) end
 function calls.place(plr, kind, id, pos, yaw)
 	if typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or not (math.abs(yaw) < 1e4) or type(id) ~= "string" then return false end
@@ -354,6 +340,9 @@ end)
 local function seat(plr, i: number, dawn: boolean)
 	local char = plr.Character
 	if not char then return end
+	-- whoever walked to the arena in time stays where they are
+	local now = char:GetPivot().Position
+	if not dawn and C.inArena(now) and (now * Vector3.new(1, 0, 1)).Magnitude > C.PlanterRadius + 6 and math.abs(now.Y - C.Ground) < 12 then return end
 	local a = (i - 1) / math.max(1, #Players:GetPlayers()) * math.pi * 2 + math.pi / 8 -- clear of the mystery box
 	local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 	-- on the first night everyone stands behind the one gate the zombies use, looking at it
@@ -366,6 +355,22 @@ local function seat(plr, i: number, dawn: boolean)
 end
 local function gather(dawn: boolean)
 	for i, plr in Players:GetPlayers() do task.spawn(seat, plr, i, dawn) end
+	if not dawn then return end
+	-- someone who was knocked out, or whose screen was still busy, stayed behind in the arena now and then. So look again for a while
+	task.spawn(function()
+		local home, from = {}, os.clock()
+		task.wait(2.4)
+		while os.clock() - from < 20 and State:GetAttribute("Phase") == "Day" do
+			for i, plr in Players:GetPlayers() do
+				local char = plr.Character
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				if hum and hum.Health > 0 and home[plr] ~= char and char:FindFirstChild("HumanoidRootPart") then
+					if C.inYard(char:GetPivot().Position, 30) then home[plr] = char else seat(plr, i, true) end
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
 end
 -- The spawn is on the farm, so anyone who arrives or gets back up at night is put in the arena
 function arrive(plr)
@@ -373,10 +378,10 @@ function arrive(plr)
 end
 
 -- Build mode: working on a turret that stands already, and a quick way between the farm and the arena
-function calls.turret(plr, model, what, pos, yaw)
+function calls.turret(plr, model, what, sure)
 	local char = plr.Character
 	if typeof(model) ~= "Instance" or type(what) ~= "string" or not char or (char:GetPivot().Position * Vector3.new(1, 0, 1)).Magnitude > C.TurretReach then return false end
-	return T.manage(plr, model, what, pos, yaw)
+	return T.manage(plr, model, what, sure)
 end
 function calls.hop(plr)
 	local char = plr.Character
@@ -398,8 +403,6 @@ local function runDay()
 	resume = nil
 	rushing = false
 	table.clear(asleep)
-	table.clear(votes)
-	State:SetAttribute("Skip", nil)
 	Farm.resetWrecks(back and back.today.wrecks)
 	Roam.done, Titans.done = back and back.today.packs or {}, back and back.today.lairs or {}
 	for _, plr in Players:GetPlayers() do plr:SetAttribute("Rested", nil) end
@@ -438,8 +441,7 @@ local function runDay()
 		local dt = now - last
 		last = now
 		-- anyone who walks off has got up again
-		if not rushing and (next(asleep) or next(votes)) then
-			for plr in votes do if not plr.Parent then votes[plr] = nil end end
+		if not rushing and next(asleep) then
 			for plr, s in asleep do
 				if not plr.Parent or not plr.Character or (plr.Character:GetPivot().Position - s.at).Magnitude > 12 then asleep[plr] = nil end
 			end

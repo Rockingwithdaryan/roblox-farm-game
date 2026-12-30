@@ -232,20 +232,6 @@ function calls.sell(plr, item, amount)
 	return true, "+" .. price * n .. " coins"
 end
 
-function calls.feed(plr, item, amount)
-	local at = plr.Character and plr.Character:GetPivot().Position * Vector3.new(1, 0, 1)
-	if not at or at.Magnitude > 96 or at.Magnitude < 1 then return false end
-	local price = type(item) == "string" and C.sellPrice(item)
-	if not price then return false end
-	if State:GetAttribute("Sun") >= C.Tree.pulseNeed and State:GetAttribute("TreeHP") >= Z.treeMax() then return false, "The tree is full of light" end
-	local n = math.min(whole(amount), Data.count(plr, item))
-	if n < 1 or not Data.take(plr, item, n) then return false, "None left" end
-	Z.healTree(price * n * C.Tree.feedHeal)
-	Z.addSun(price * n * C.Tree.feedSun)
-	Net.Fx:FireAllClients("LevelUp", at.Unit * 71 + Vector3.new(0, 3, 0))
-	return true, "The tree drinks it in"
-end
-
 -- Mixing two different crops, with an Essence or without. The same picks always give the same turret.
 -- At any time but during a wave. What comes out waits in the inventory, because turrets are only placed at night.
 function calls.mix(plr, body, shot, essence)
@@ -371,18 +357,16 @@ function Town.setupSpots()
 	prompt(spots.Mixer, "Mix crops into a turret", "Cauldron", 0, function(plr)
 		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "Mix from the build panel (B)", "bad") end
 	end)
-	-- the Heart Tree itself, from any side of its planter
+	-- the Heart Tree itself, from any side of its planter: the Sunburst, while a wave is on and the tree is full of light
 	for _, spot in spots:GetChildren() do
 		if spot.Name:sub(1, 4) == "Tree" then
-			local tree = prompt(spot, "Offer crops", "Heart Tree", 0, function(plr)
-				if not C.calm() then
-					local ok, why = Z.pulse(plr)
-					if not ok then Data.toast(plr, why, "bad") end
-				else
-					Net.Push:FireClient(plr, "Open", "feed")
-				end
+			local tree = prompt(spot, "Release Sunburst (burns all zombies)", "Heart Tree", 0.7, function(plr)
+				local ok, why = Z.pulse(plr)
+				if not ok then Data.toast(plr, why, "bad") end
 			end)
-			for _, name in { "Phase", "Building" } do State:GetAttributeChangedSignal(name):Connect(function() tree.ActionText = C.calm() and "Offer crops" or "Release Sunburst (burns all zombies)" end) end
+			local function show() tree.Enabled = not C.calm() and State:GetAttribute("Sun") >= C.Tree.pulseNeed end
+			for _, name in { "Phase", "Building", "Sun" } do State:GetAttributeChangedSignal(name):Connect(show) end
+			show()
 		end
 	end
 	prompt(spots.Shed, "Use the workshop", "Salvage Workshop", 0, function(plr) Net.Push:FireClient(plr, "Open", "shed") end)

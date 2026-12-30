@@ -477,19 +477,6 @@ function Menus.nextRun()
 		if #wait > 0 then Menus.row("icon_bag", "Packed for your next run", table.concat(wait, ", "), {}) end
 	end)
 end
-function Hud.askSkip()
-	if Kit.night() then return end
-	if Kit.State:GetAttribute("Skip") then return Kit.call("skip") end -- somebody asked already, so this is a yes (or taking it back)
-	Menus.show("skip", "Skip to nightfall?", "The rest of the day is gone, and crops you didn't water won't grow.", function()
-		Menus.row("icon_moon", "Skip the day", "Everyone in your group has to agree. Sleeping in the house does the same and pays a bonus.", {
-			{ text = "Stay", w = 90, color = col.wood, fn = function() Menus.close() end },
-			{ text = "Skip", w = 100, fn = function()
-				local ok, why = Kit.call("skip")
-				if ok then Menus.close() elseif why then Hud.toast(why, "bad") end
-			end },
-		})
-	end)
-end
 
 -- THE BUS BACK ----------------------------------------------------------------------------------
 function Menus.depot()

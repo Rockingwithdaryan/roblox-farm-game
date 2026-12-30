@@ -1,4 +1,4 @@
--- Menus: bag, selling, offering to the tree, turret building, shops and conversations.
+-- Menus: bag, selling, turret building, shops and conversations.
 local RS = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
 local C = require(RS.Shared.Config)
@@ -65,7 +65,7 @@ local function clear()
 	for _, c in list:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
 	canvas:ClearAllChildren()
 end
-local SIGNS = { map = "icon_map", bag = "icon_bag", quests = "icon_quests", crates = "icon_key", odds = "icon_key", looks = "icon_petal", relics = "icon_weapon", robux = "icon_shop", depot = "icon_bus", mystery = "icon_weapon", feed = "icon_tree", build = "icon_turret", market = "icon_sell", sell = "icon_sell", shed = "icon_workshop" }
+local SIGNS = { map = "icon_map", bag = "icon_bag", quests = "icon_quests", crates = "icon_key", odds = "icon_key", looks = "icon_petal", relics = "icon_weapon", robux = "icon_shop", depot = "icon_bus", mystery = "icon_weapon", build = "icon_turret", market = "icon_sell", sell = "icon_sell", shed = "icon_workshop" }
 
 -- How much bigger windows are under a finger: as far as the screen has room for them. w, h: the window with its sign
 local function room(w: number, h: number, most: number): number
@@ -211,20 +211,6 @@ function Menus.sell(town)
 				{ text = "Sell 1", w = 84, pay = price, fn = function() ask("sell", id, 1) end },
 				{ text = "Sell 5", w = 84, pay = price * 5, off = have < 5, fn = function() ask("sell", id, 5) end },
 				{ text = "Sell all", w = 100, color = col.honey, pay = price * have, fn = function() sure = id Menus.redraw() end },
-			})
-		end
-	end)
-end
-
-function Menus.feed()
-	show("feed", "Heart Tree", "Crops heal the tree and fill its sunlight. At 100% you can release a Sunburst at night: a blast that burns and slows every zombie in the arena.", function()
-		local g = goods()
-		if #g == 0 then row("C_LETTUCE", "Nothing to offer", "Any crop or wild plant will do. Valuable ones give more light.", {}) end
-		for _, id in g do
-			local have, price = Kit.count(id), C.sellPrice(id)
-			row(Kit.itemKey(id), C.itemName(id) .. "  x" .. have, string.format("+%d health, +%d%% sunlight each", price * C.Tree.feedHeal, math.ceil(price * C.Tree.feedSun)), {
-				{ text = "Offer 1", fn = function() ask("feed", id, 1) end },
-				{ text = "Offer 5", off = have < 5, fn = function() ask("feed", id, 5) end },
 			})
 		end
 	end)

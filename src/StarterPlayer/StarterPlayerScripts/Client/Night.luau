@@ -449,12 +449,39 @@ function Night.owned()
 end
 function Night.slot(i: number) local id = Night.owned()[i] if id and id ~= Night.held then Night.equip(id) end end
 
+-- The server fills the gun as well, but its answer takes a moment to travel here. Without filling it on this side at once,
+-- the gun was still empty when its reload was over, and it reloaded a second time.
+local refill, filled = nil, nil
+local function settle()
+	local q = refill
+	if not q or os.clock() < q.at then return end
+	refill = nil
+	local d, a = C.Weapons[q.id], Kit.ammo[q.id]
+	if Night.held ~= q.id or not a or a.mag ~= q.mag then return end -- the answer was here first
+	local n = math.min(d.mag - a.mag, a.reserve)
+	a.mag += n
+	a.reserve -= n
+	filled = { id = q.id, at = os.clock() }
+	Hud.gun(q.id, false)
+end
+-- ammo from the server. A count sent before the last shots were fired must not put them back
+function Night.counted(guns)
+	local mine = filled and os.clock() - filled.at < 1.5 and Kit.ammo[filled.id]
+	local new = mine and guns[filled.id]
+	if new and new.mag > mine.mag then new.mag = mine.mag end
+	Kit.ammo = guns
+	if Kit.armed() then Hud.gun(Night.held, os.clock() < reloadEnd) end
+end
+local function empty(id: string) local a = Kit.ammo[id] if Night.held == id and a and a.mag <= 0 then Night.reload() end end
+
 function Night.reload()
+	settle()
 	local d, a = C.Weapons[Night.held], Kit.ammo[Night.held]
 	if d.melee or not a or a.mag >= d.mag or a.reserve <= 0 or os.clock() < reloadEnd then return end
 	reloadStart = os.clock()
 	-- topping up a gun that still has a round in it is quicker, because it needs no racking
 	reloadEnd = reloadStart + d.reload * (Kit.profile.perks.quickpick and 0.6 or 1) * (a.mag > 0 and C.QuickReload or 1)
+	refill = { id = Night.held, mag = a.mag, at = reloadEnd }
 	if view then
 		reload = makeReload(Night.held, a.mag <= 0, math.clamp(math.min(d.mag - a.mag, a.reserve), 1, 6))
 		reload.last = 0
@@ -490,6 +517,7 @@ local function muzzle()
 end
 
 local function shoot()
+	settle()
 	local now = os.clock()
 	local d, a = C.Weapons[Night.held], Kit.ammo[Night.held]
 	if now < nextShot or now < reloadEnd or not alive() then return end
@@ -584,13 +612,13 @@ local function shoot()
 	if headshot then Night.flare = math.max(Night.flare, 0.6) end
 	Kit.Net.Shot:FireServer(origin, tip, hits)
 	Hud.gun(Night.held, false)
-	if a and a.mag <= 0 and a.reserve > 0 then task.delay(d.rate + 0.1, Night.reload) end
+	if a and a.mag <= 0 and a.reserve > 0 then task.delay(d.rate + 0.1, empty, Night.held) end
 end
 
 -- What Client.Arcana needs to fire a crate weapon that has its own way of attacking.
 local act = { muzzle = muzzle }
 Fx.muzzle = muzzle
-function act.ready(): boolean return os.clock() >= nextShot and os.clock() >= reloadEnd and alive() end
+function act.ready(): boolean settle() return os.clock() >= nextShot and os.clock() >= reloadEnd and alive() end
 function act.ammo(): number return Kit.ammo[Night.held] and Kit.ammo[Night.held].mag or 0 end
 function act.spend(n: number, quiet: boolean?): boolean
 	local d, a = C.Weapons[Night.held], Kit.ammo[Night.held]
@@ -603,7 +631,7 @@ function act.spend(n: number, quiet: boolean?): boolean
 	if not quiet then Glow.shot(muzzle(), workspace.CurrentCamera.CFrame.LookVector, d.color, math.min(1.6, 0.4 + d.recoil * 0.28)) end
 	if not quiet then Kit.sound("shot", nil, d.recoil > 3 and 0.55 or 0.8) end
 	Hud.gun(Night.held, false)
-	if a.mag <= 0 and a.reserve > 0 then task.delay(d.rate + 0.1, function() if Kit.ammo[Night.held] and Kit.ammo[Night.held].mag <= 0 then Night.reload() end end) end
+	if a.mag <= 0 and a.reserve > 0 then task.delay(d.rate + 0.1, empty, Night.held) end
 	return true
 end
 -- What lies along the view: the point it stops at and up to most zombies on the way.
@@ -745,6 +773,7 @@ function Night.start()
 		local d = C.Weapons[Night.held]
 		local root = Kit.player.Character:FindFirstChild("HumanoidRootPart")
 		local speed = root and (root.AssemblyLinearVelocity * V(1, 0, 1)).Magnitude or 0
+		settle()
 		local reloading = now < reloadEnd and reload
 		local aiming = (actions.Aim:GetState() or Night.aimTap) and not Night.free and not d.melee and not reloading and not Night.blocked
 		-- running lowers the gun, and it can't fire until it is back up

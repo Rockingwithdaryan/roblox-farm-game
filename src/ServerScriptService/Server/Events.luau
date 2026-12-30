@@ -776,7 +776,7 @@ local function news(day: number)
 	local e = C.Events[t.night or ""]
 	local boss = C.boss(day)
 	if e then table.insert(list, { k = "night", i = e.icon, h = "Tonight: " .. e.name, t = e.desc .. " " .. e.tip .. ".", hard = e.hard })
-	elseif boss then table.insert(list, { k = "night", i = "👑", h = "Tonight: " .. C.Zombies[boss].name, t = "Something huge is on its way to the Heart Tree. Fill the tree with sunlight and repair every gate.", hard = true })
+	elseif boss then table.insert(list, { k = "night", i = "👑", h = "Tonight: " .. C.Zombies[boss].name, t = "Something huge is on its way to the Heart Tree. Save the Sunburst for it and repair every gate.", hard = true })
 	else table.insert(list, { k = "night", i = "🌙", h = "Tonight", t = "No special warnings. " .. C.threat(day) }) end
 	local n = E.Weather[ev.next]
 	table.insert(list, { k = "next", i = n.icon, h = "Tomorrow", t = n.name .. (hardNight(day + 1) and ". A boss is expected tomorrow night." or " expected.") })

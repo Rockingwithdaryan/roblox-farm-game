@@ -158,14 +158,16 @@ function W.reload(plr)
 	-- so that others can see it
 	plr:SetAttribute("ReloadFor", long)
 	plr:SetAttribute("ReloadAt", workspace:GetServerTimeNow())
-	task.delay(long - 0.08, function()
+	a.fillAt = os.clock() + long - 0.08
+	a.fill = function()
 		if a.reloading ~= token then return end
 		a.reloading = nil
 		local n = math.min(d.mag - g.mag, g.reserve)
 		g.mag += n
 		g.reserve -= n
 		if plr.Parent then W.push(plr) end
-	end)
+	end
+	task.delay(long - 0.08, a.fill)
 	return true
 end
 
@@ -234,6 +236,8 @@ function W.start()
 		pace[1] -= 1
 		local g = a.guns[a.held]
 		if not d.melee then
+			-- the player's screen can be a little ahead: the first shot after a reload is not refused for that
+			if a.reloading and os.clock() > a.fillAt - 0.35 then a.fill() end
 			if not g or g.mag <= 0 or a.reloading then return W.push(plr) end
 			g.mag -= d.act == "lock" and math.clamp(#hits, 1, math.min(6, g.mag)) or 1
 		end
