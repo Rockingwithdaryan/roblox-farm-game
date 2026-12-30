@@ -97,6 +97,17 @@ local inNight = false -- a night is being fought. Whoever leaves now comes back 
 local over = false -- the tree died: there is no farm left to save
 local started = false -- until the farm has begun its day there is nothing new to save, and the old save must not be touched
 local pausedOn = nil -- the last day this run was paused on
+-- NIGHT 0: a short practice night at the end of the tutorial. One small wave, the tree can't die, and it counts for nothing.
+-- It is held once in a run, on day 1, when somebody plays who has never built a turret. The turrets placed in it stay.
+local practiced = false
+local function practicing(): boolean
+	if practiced or State:GetAttribute("Day") ~= 1 then return false end
+	for _, plr in Players:GetPlayers() do
+		local p = Data.get(plr)
+		if p and p.nights == 0 and p.tutorial < C.Tutorial.Built then return true end
+	end
+	return false
+end
 local function world()
 	if over or not started then return nil end
 	local w = { day = State:GetAttribute("Day"), treeLevel = State:GetAttribute("TreeLevel"), treeHP = math.max(1, State:GetAttribute("TreeHP")), treeMax = Z.treeMax(), sun = State:GetAttribute("Sun") }
@@ -105,8 +116,9 @@ local function world()
 	T.export(w)
 	Events.export(w)
 	w.paused = pausedOn
-	w.night = inNight or nil
-	w.nightPaid = inNight and Z.paid or nil -- a night that starts again doesn't pay twice for the same boss
+	w.zero = practiced or nil
+	w.night = inNight and not State:GetAttribute("Practice") or nil -- whoever leaves in the practice night comes back to the morning
+	w.nightPaid = w.night and Z.paid or nil -- a night that starts again doesn't pay twice for the same boss
 	if State:GetAttribute("Phase") == "Day" and not inNight then
 		-- how far this day has come and what was already taken, so that joining again doesn't fill everything up
 		w.hour = State:GetAttribute("Hour")
@@ -166,6 +178,7 @@ local function onCharacter(plr, char)
 	hum.Died:Once(function()
 		local p = Data.get(plr)
 		if not p then return end
+		if State:GetAttribute("Practice") and State:GetAttribute("Phase") == "Night" then return Data.toast(plr, "You were knocked out. In a real night that costs a few coins", "bad") end
 		local lost = math.min(math.floor(p.coins * C.DownPenalty), C.DownPenaltyMax)
 		Ledger.did(plr, State:GetAttribute("Phase") == "Night" and "knockout" or "knockout by day")
 		Data.coins(plr, -lost, "knocked out")
@@ -201,7 +214,7 @@ local function onPlayer(plr)
 		T.import(w)
 		T.refresh()
 		Events.import(w)
-		pausedOn = w.paused
+		pausedOn, practiced = w.paused, w.zero == true
 		nightFirst = w.night == true
 		if nightFirst then Z.repeated(w.nightPaid) end
 		if not nightFirst and w.today and w.hour then resume = { hour = w.hour, today = w.today } end
@@ -294,7 +307,7 @@ function calls.tutorial(plr, n)
 	Data.touch(plr)
 	if n == C.Tutorial.Done then Net.Push:FireClient(plr, "Found", "rusty") end
 	-- the first evening comes as soon as every new player is ready for it. Someone who knows the game keeps the rest of the day
-	if n == C.Tutorial.Ready and State:GetAttribute("Day") == 1 and State:GetAttribute("Phase") == "Day" and not rushing then
+	if n == C.Tutorial.Ready and State:GetAttribute("Practice") and State:GetAttribute("Phase") == "Day" and not rushing then
 		for _, q in Players:GetPlayers() do
 			local o = Data.get(q)
 			if not o or not C.learning(o) or o.tutorial < C.Tutorial.Ready then return true end
@@ -406,8 +419,9 @@ local function runDay()
 	Farm.resetWrecks(back and back.today.wrecks)
 	Roam.done, Titans.done = back and back.today.packs or {}, back and back.today.lairs or {}
 	for _, plr in Players:GetPlayers() do plr:SetAttribute("Rested", nil) end
+	State:SetAttribute("Practice", practicing() or nil)
 	Events.dawn(d, back ~= nil) -- the weather, the market, today's event, tonight, and what the radio says about them
-	local first = State:GetAttribute("Day") == 1 and C.FirstDay.hour or C.DawnHour
+	local first = d == 1 and not practiced and C.FirstDay.hour or C.DawnHour
 	if back then first = math.clamp(back.hour, first, C.DuskHour) end
 	State:SetAttribute("Hour", first)
 	State:SetAttribute("Phase", "Day")
@@ -437,6 +451,7 @@ local function runDay()
 	end
 	while hour < C.DuskHour do
 		task.wait(0.2)
+		if d == 1 then State:SetAttribute("Practice", practicing() or nil) end -- a new player may join, or learn enough
 		local now = os.clock()
 		local dt = now - last
 		last = now
@@ -530,8 +545,10 @@ end
 
 local function runNight()
 	local d = State:GetAttribute("Day")
+	local zero = practicing()
+	State:SetAttribute("Practice", zero or nil)
 	inNight = true
-	Net.Push:FireAllClients("Dusk", d)
+	Net.Push:FireAllClients("Dusk", zero and 0 or d)
 	Events.dusk()
 	Roam.clear()
 	Titans.clear()
@@ -551,7 +568,26 @@ local function runNight()
 	task.wait(1)
 	Ledger.night()
 	T.fresh()
-	local won = Z.runNight(d)
+	local won = Z.runNight(d, zero)
+	if zero then
+		practiced = true
+		State:SetAttribute("TreeHP", Z.treeMax())
+		State:SetAttribute("Sun", 0)
+		State:SetAttribute("Ripe", Farm.dawn())
+		inNight = false
+		local w = world()
+		for _, plr in Players:GetPlayers() do task.spawn(Data.save, plr, w) end
+		Net.Push:FireAllClients("Practiced")
+		task.wait(4.5)
+		State:SetAttribute("Wave", 0)
+		State:SetAttribute("Left", 0)
+		for _, plr in Players:GetPlayers() do W.draw(plr, false) W.hold(plr, nil) end
+		fought = true
+		State:SetAttribute("Practice", nil)
+		Net.Push:FireAllClients("Homeward")
+		task.wait(1.4)
+		return
+	end
 	local reward = 60 + d * 30
 	local treeLeft = State:GetAttribute("TreeHP")
 	if won then

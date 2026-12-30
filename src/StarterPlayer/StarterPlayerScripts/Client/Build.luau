@@ -109,7 +109,7 @@ local function drawFoot()
 		or tab == "plain" and "Regular turrets are built from one crop. Pick one, choose a spot and place it." or "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to upgrade it."
 
 	words(foot, tip, 6, 2, 278, 46, 15, col.text, LEFT, true)
-	press(0, 52, 142, col.plum, "Mix crops", false, function() Day.stop() Menus.mix() end)
+	Kit.guide(press(0, 52, 142, col.plum, "Mix crops", false, function() Day.stop() Menus.mix() end), "mix_crops")
 	press(146, 52, 142, col.honey, "Special ones", false, function() Day.stop() Menus.special() end)
 	press(0, 94, 288, above and col.honey or col.sky, above and "Normal view" or "View from above", false, function() B.view(not above) end)
 end
@@ -141,7 +141,9 @@ function B.draw()
 	if tab == "mixed" and n == 0 and hadMixed then tab = "plain" end -- the last one was just placed
 	hadMixed = n > 0
 	tabs.mixed[2].Text = n > 0 and "Mixed (" .. n .. ")" or "Mixed"
-	for id, q in tabs do q[1].Face.ImageTransparency, q[2].TextTransparency = id == tab and 0 or 0.55, id == tab and 0 or 0.25 end
+	for id, q in tabs do
+		if id == tab then q[1]:RemoveTag("Guide_tab_" .. id) else Kit.guide(q[1], "tab_" .. id) end
+		q[1].Face.ImageTransparency, q[2].TextTransparency = id == tab and 0 or 0.55, id == tab and 0 or 0.25 end
 	shown = tab == "mixed" and mixed or table.clone(C.CropOrder)
 	if #shown == 0 then
 		words(make("Frame", { Size = px(276, 120), BackgroundTransparency = 1, Parent = list }), "No mixed turrets yet. Press Mix crops below, or use the cauldron on the farm by day.\n\nRegular turrets need only one crop.", 8, 8, 260, 110, 16, col.text, CENTER, true)
@@ -170,6 +172,7 @@ function B.draw()
 		end
 		if i <= 8 and UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then words(b, tostring(i), 238, 4, 28, 22, 15, col.dim, RIGHT) end
 		Card.on(b, id)
+		if ok and not on then Kit.guide(b, "turret_" .. id) if d.mix then Kit.guide(b, "turret_mixed") end end
 		b.Activated:Connect(function() B.pick(i) end)
 	end
 	list.CanvasPosition = keep
@@ -237,6 +240,7 @@ end
 function Menus.build(id: string?)
 	if Kit.hub() then return end
 	B.show(true)
+	if B.on and id then tab = C.turret(id).mix and "mixed" or "plain" B.draw() end -- the tab it is listed in
 	local i = B.on and id and table.find(shown, id)
 	if i and Day.held() ~= id then B.pick(i) end
 end
@@ -302,6 +306,10 @@ task.spawn(function()
 		task.wait(0.2)
 		if B.on then
 			panel.Visible = Menus.open() == nil and not Menus.talking() and not Hud.busy
+			-- Roblox shows its jump button again after a menu
+			local t = Kit.player.PlayerGui:FindFirstChild("TouchGui")
+			local jump = t and t:FindFirstChild("JumpButton", true)
+			if jump and jump.Visible then jump.Visible = false end
 			local r = root()
 			local arena = r ~= nil and C.inArena(r.Position)
 			if dirty or arena ~= was then dirty, was = false, arena if not busy then B.draw() end end

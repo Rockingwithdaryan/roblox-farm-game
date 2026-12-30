@@ -15,7 +15,11 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-**2026-12-30, later: version 239 is saved on Roblox and `src/` matches it (apart from what a newer commit says).** New since 221, all approved or picked by the user:
+**2026-12-30, second playtest: version 253 is saved on Roblox and `src/` matches it (apart from what a newer commit says).** New since 239 (User, 2026-12-30): tutorial arrows, practice night 0, turret stats on hover and tap, the special turrets page, compass changes, bigger weapon display, no headshot text, nothing that gives away the first mystery box. See "Second playtest" in AGENTS.md. Played through as a new player on PC and a simulated iPhone 14, as a returning player, and the depot.
+- **Next, in this order:** remove the old round-leaf trees and pale mossy boulders everywhere (version 253 is the safe copy), put in the new `NA_` models from `assets and models/Nature-Overhaul`, more dead trees and pines.
+- Weapons made after this (five melee weapons) stay in Blender until the user says so.
+
+Before that, version 239. New since 221, all approved or picked by the user:
 - Right click abilities for the crate weapons and stronger weapon effects (227).
 - All 34 new weapon models (231). See "Weapons in hand" in AGENTS.md. Old ones are in `ServerStorage.ReplacedArt.WeaponsBeforeOverhaul`.
 - New turrets (237): the first crop is the body and gives a bonus, the second crop's gun is the attack, an Essence adds one effect. See "Turret kit" in AGENTS.md.

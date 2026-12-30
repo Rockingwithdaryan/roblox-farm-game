@@ -26,6 +26,7 @@ local signArt = make("Frame", { LayoutOrder = 1, Size = UDim2.fromOffset(38, 38)
 local title = make("TextLabel", { LayoutOrder = 2, Size = UDim2.new(0, 0, 1, -4), AutomaticSize = Enum.AutomaticSize.X, Font = Kit.head, TextSize = 27, Outline = 2, Parent = sign })
 local close = Kit.button({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -26, 0, 5), Size = UDim2.fromOffset(46, 44), ZIndex = 5, Parent = frame }, col.berry, "", 30)
 Kit.picture("close", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromOffset(24, 24), Parent = close })
+Kit.guide(close, "menu_close")
 local note = make("TextLabel", { Position = UDim2.fromOffset(16, 20), Size = UDim2.new(1, -150, 0, 42), TextSize = 16, TextWrapped = true, TextColor3 = col.inkDim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = page })
 local wallet = make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0, 34), Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = page }, { Kit.list(Enum.FillDirection.Horizontal, 6) })
 Kit.coin({ LayoutOrder = 1, Parent = wallet }, 24)
@@ -145,6 +146,7 @@ local function row(icon: string, name: string, desc: string, buttons)
 		local price = b.cost or b.pay or b.scrap
 		local btn, label = Kit.button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, x, 0.5, price and -13 or 0), Size = UDim2.fromOffset(w, price and 40 or 50), Active = not b.off, Parent = r }, b.off and Color3.fromRGB(196, 176, 146) or b.color or col.leaf, b.text, 17)
 		label.TextColor3 = b.off and col.dim or col.text
+		if b.guide and not b.off then Kit.guide(btn, b.guide) end
 		if price then
 			local short = b.cost and (Kit.profile and Kit.profile.coins or 0) < b.cost or b.scrap and Kit.count("scrap") < b.scrap
 			local tag = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0.5, 10), Size = UDim2.fromOffset(w, 24), BackgroundColor3 = Color3.fromRGB(38, 28, 22), BackgroundTransparency = 0.15, Round = 8, Parent = r }, {
@@ -218,7 +220,7 @@ function Menus.sell(town)
 		for _, id in g do
 			local have, price = Kit.count(id), C.sellPrice(id, town)
 			row(Kit.itemKey(id), C.itemName(id) .. "  x" .. have, price .. " coins each", {
-				{ text = "Sell 1", w = 84, pay = price, fn = function() ask("sell", id, 1) end },
+				{ text = "Sell 1", w = 84, pay = price, guide = _ == 1 and "sell" or nil, fn = function() ask("sell", id, 1) end },
 				{ text = "Sell 5", w = 84, pay = price * 5, off = have < 5, fn = function() ask("sell", id, 5) end },
 				{ text = "Sell all", w = 100, color = col.honey, pay = price * have, fn = function() sure = id Menus.redraw() end },
 			})
@@ -253,7 +255,7 @@ function Menus.shed()
 			local text = d.desc:format(math.floor(d.step * math.min(level + 1, d.max or #C.ShedCosts) * 100 + 0.5))
 			local ok = cost and have >= cost.scrap
 			row(d.icon, d.name .. (level > 0 and "  Lv " .. level or ""), text, {
-				{ text = not cost and "Finished" or ok and "Upgrade" or "Need scrap", w = 120, off = not ok, scrap = cost and cost.scrap, fn = function() ask("shed", "build", id) end },
+				{ text = not cost and "Finished" or ok and "Upgrade" or "Need scrap", w = 120, off = not ok, guide = "shed", scrap = cost and cost.scrap, fn = function() ask("shed", "build", id) end },
 			})
 		end
 		row("F_SCRAP", "Scrap  x" .. have, "Save it for the upgrades above, or sell what you don't need. " .. C.scrapPrice() .. " coins each", {
@@ -273,7 +275,7 @@ local function made(id: string, bonus: string?)
 	show("mixed", "You made a turret!", "It is in your inventory, under Turrets.", function()
 		tint(row(Look.key(id), d.name, C.bonuses(d, true), {}), d.tier.color)
 		if bonus then tint(row(Look.key(bonus), "Lucky! " .. C.turret(bonus).name, "The Essence gave you a bonus plant. " .. C.turret(bonus).desc .. ".", {}), C.turret(bonus).tier.color) end
-		if C.canBuild() then row("icon_turret", "Place it now", "Pick a spot in the arena", { { text = "Place it", w = 130, fn = function() Menus.close() Menus.build(id) end } })
+		if C.canBuild() then row("icon_turret", "Place it now", "Pick a spot in the arena", { { text = "Place it", w = 130, guide = "place_now", fn = function() Menus.close() Menus.build(id) end } })
 		else row("icon_turret", "Ready for tonight", "At " .. C.clock(C.DuskHour) .. " it is under Mixed in the build panel. Pick a spot for it then.", {}) end
 		row("icon_mix", "Mix another", "Try a different pair, or turn this one around", { { text = "Mix", w = 130, color = col.plum, fn = function() Menus.mix() end } })
 	end)
@@ -336,6 +338,7 @@ function Menus.mix(a: string?, b: string?)
 		end
 		local go, label = Kit.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 144 + low), Size = UDim2.fromOffset(150, 46), Active = able, Parent = top }, able and col.leaf or col.wood, "Mix", 23)
 		label.TextColor3 = able and col.text or col.dim
+		if able then Kit.guide(go, "mix_go") end
 		local sent = false
 		go.Activated:Connect(function()
 			if not able or sent then return end
@@ -375,6 +378,7 @@ function Menus.mix(a: string?, b: string?)
 			local on = i < 3 and essences == (i == 2)
 			local b, word = Kit.button({ Name = "Tab" .. i, Position = UDim2.new((i - 1) / 3, (i - 1) * 2, 0, 0), Size = UDim2.new(1 / 3, -4, 1, 0), Parent = tabs }, q[2], q[1], 18)
 			if not on then b.Face.ImageTransparency = i == 3 and 0.2 or 0.55 word.TextTransparency = i == 3 and 0 or 0.25 end
+			if i == 1 and essences then Kit.guide(b, "tab_crops") end
 			b.Activated:Connect(function()
 				Kit.sound("click")
 				if i == 3 then return Menus.special() end
@@ -397,14 +401,19 @@ function Menus.mix(a: string?, b: string?)
 			return
 		end
 		local any = false
+		-- what the tutorial's arrow suggests: a cabbage body with a carrot gun, or whatever there is enough of
+		local function good(id, other) return id ~= other and Kit.count(id) >= math.ceil(C.Turrets[id].need * C.Mix.crops) end
+		local function best(first, other) if good(first, other) then return first end for _, id in C.CropOrder do if good(id, other) then return id end end return nil end
+		local forBody = not body and best("cabbage", shot)
+		local forShot = body and not shot and best("carrot", body)
 		for _, id in C.CropOrder do
 			local have = Kit.count(id)
 			if have > 0 or body == id or shot == id then
 				any = true
 				local need = math.ceil(C.Turrets[id].need * C.Mix.crops)
 				tint(row("C_" .. id:upper(), C.Crops[id].name .. "  x" .. have, "Body: " .. C.toned(C.Bodies[id].text) .. "\nGun: " .. C.toned(C.Shots[id]) .. "\nTakes " .. need, {
-					{ text = body == id and "Body \u{2713}" or "Body", w = 104, color = body == id and col.honey or nil, off = shot == id or have < 1, fn = function() body = body ~= id and id or nil Menus.redraw() end },
-					{ text = shot == id and "Gun \u{2713}" or "Gun", w = 104, color = shot == id and col.honey or col.sky, off = body == id or have < 1, fn = function() shot = shot ~= id and id or nil Menus.redraw() end },
+					{ text = body == id and "Body \u{2713}" or "Body", w = 104, color = body == id and col.honey or nil, off = shot == id or have < 1, guide = forBody == id and "mix_body" or nil, fn = function() body = body ~= id and id or nil Menus.redraw() end },
+					{ text = shot == id and "Gun \u{2713}" or "Gun", w = 104, color = shot == id and col.honey or col.sky, off = body == id or have < 1, guide = forShot == id and "mix_gun" or nil, fn = function() shot = shot ~= id and id or nil Menus.redraw() end },
 				}), C.Crops[id].color)
 			end
 		end
@@ -673,6 +682,7 @@ function Menus.start()
 	local bagKey
 	local bag = corner("Inventory", "I", "Up", "icon_bag", function() Menus.bag() end)
 	local build = corner("Build", "B", "Left", "icon_turret", function() Menus.toggleBuild() end)
+	Kit.guide(build, "side_build")
 	local map = corner("Map", "M", "", "icon_map", function() Menus.map() end)
 	-- One press of I can arrive here two or three times (the action below, the input action, the plain key), and which ones do differs between computers.
 	-- So every way in is listened to and only the first one counts. Without this the inventory opened and closed again at once.

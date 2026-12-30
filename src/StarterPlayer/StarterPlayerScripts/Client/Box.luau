@@ -28,6 +28,7 @@ local take = make("TextLabel", { Position = UDim2.fromOffset(20, 330), Size = UD
 local pick = make("Frame", { Position = UDim2.fromOffset(20, 394), Size = UDim2.fromOffset(260, 46), BackgroundTransparency = 1, Parent = card })
 for i, q in { { "Equip it", "hand", col.leaf }, { "Inventory", "bag", col.sky } } do
 	local b = Kit.button({ Position = UDim2.fromOffset((i - 1) * 134, 0), Size = UDim2.fromOffset(126, 46), Parent = pick }, q[3], q[1], 18)
+	if i == 1 then Kit.guide(b, "box_equip") end
 	b.Activated:Connect(function() Kit.sound("click") Kit.call("box", q[2]) end)
 end
 local fill, track = Kit.bar({ Position = UDim2.fromOffset(34, 366), Size = UDim2.fromOffset(232, 20), Parent = card }, col.gold)

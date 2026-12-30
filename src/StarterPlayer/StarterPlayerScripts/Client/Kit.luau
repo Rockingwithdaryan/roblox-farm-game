@@ -370,6 +370,8 @@ function Kit.count(id: string): number return Kit.profile and Kit.profile.items[
 function Kit.call(...) return Kit.Net.Call:InvokeServer(...) end
 
 -- True while the pointer is on a button or panel, so clicks do not also use a tool.
+-- gives a button a name the tutorial's arrow can find (Client.Pointer)
+function Kit.guide(b: GuiObject, name: string) b:AddTag("Guide_" .. name) return b end
 function Kit.overUi(pos: Vector2): boolean
 	pos -= game:GetService("GuiService"):GetGuiInset() -- mouse positions count from under the top bar here
 	for _, o in Kit.player.PlayerGui:GetGuiObjectsAtPosition(pos.X, pos.Y) do

@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-30 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 239, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 253 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -62,13 +62,21 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - **Days:** a day lasts 8 minutes. Only sleeping skips it: there is no skip button. Building time is `C.buildTime(day)` (4 minutes on night 1, 2 minutes after that) and `C.BreakTime` is 120 seconds. Everybody goes back to the farm after every night.
 - **Tree:** no crops are offered to it. It heals 25% for each night survived, and its upgrades cost more.
 - **Turrets:** they can't be moved or turned. "Remove turret" gives back half the cost. The build panel has the tabs Regular and Mixed.
-- **Mystery box:** the first spin is free and always Common (`Loot.firstBox`), and the game says so.
+- **Mystery box:** the first spin is free and always Common (`Loot.firstBox`). Players aren't told, on the owner's wish, and no odds are shown for that one spin. Every other spin shows the exact odds.
 - **Town:** `ServerStorage.Tools.Stands` builds six shop stands on the square (`Map.Stands`, places in `Places.Stands`). The shopkeepers stand behind them and never move. `Server.Folk` and the five extra townsfolk are gone, and so is the escort event (`evac`). The old buildings are scenery. Pell buys crops (`Farm.Spots.Market` only says who is near enough). Run `Stands.build()` after `BuildMap` or `Settlement`. A model `ST_MARLA`, `ST_BRAM`, `ST_WREN`, `ST_OSRIC`, `ST_PELL` or `ST_SORREL` in `Assets` replaces a stand built from parts. The approved models are in the game.
 - **Inventory:** eight tabs (Weapons, Skins, Looks, Crates, Turrets, Seeds, Goods, Decor). Skins, auras, finishers and trims are worn here, and the four slots beside the loadout show them. What the player owns comes first.
 - **Cauldron:** Crops and Essences are two tabs. `counted()` in `Client.Menus` writes how many a player has in gold.
 - **Tutorial:** pages are given to `say` as a list: "Next" on every page, "Got it" on the last. New steps: the walk to the arena, the mystery box, regular turrets and the workshop (`C.Tutorial.Shed`).
 - **Screen:** the wave clock with Ready is in the top right corner (`plan` in `Client.Hud`). The compass pushes its marks apart (`spread`) and shows the coming gates in amber. Check PC, iPad and a small phone after any change here.
 - Labels that are always on top (`AlwaysOnTop`) and Roblox's prompts don't show in screenshots.
+
+## Second playtest (2026-12-30, on the owner's wish)
+
+- **Practice night 0:** while someone on day 1 has not finished the first lessons, `State.Practice` is true. The day shows as 0, night 0 is one small wave, the tree can't fall below 30%, nothing is lost and the night doesn't count. Then day 1 starts from the morning. `practicing()` in `Server.Main` decides, and `w.zero` in the save says it is over. Veterans never see it.
+- **Tutorial arrows:** `Client.Pointer` points at a button, or at a place in the world. A button gets a name with `Kit.guide(button, "name")` (tag `Guide_name`), menu rows with `guide = "name"`. Each step in `Client.Intro` says what to point at: the third argument of `untilDone`. New tutorial steps need one.
+- **Turret stats:** `Client.TurretCard` shows them when the mouse is on a turret, in the build list or in the arena, and on touch while placing or after a tap. The numbers come from `C.turretStats`.
+- **Special turrets:** `Menus.special()` is the page that says how to get each one. It opens from the build panel and the cauldron, and its odds come from the tables that are rolled.
+- **Compass:** an event's mark goes when it is finished (`E.Keys`, `finished`). A gate that zombies come through pulses.
 
 ## Turret kit (2026-12-30, the owner's picks)
 

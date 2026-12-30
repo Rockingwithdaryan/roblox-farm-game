@@ -337,7 +337,7 @@ end
 local alarmAt = {}
 local function hurtTree(z)
 	Ledger.damage("tree", z.damage * C.TreeHarm * (C.FirstNightsTree[State:GetAttribute("Day")] or 1))
-	State:SetAttribute("TreeHP", math.max(0, State:GetAttribute("TreeHP") - z.damage * C.TreeHarm * (C.FirstNightsTree[State:GetAttribute("Day")] or 1)))
+	State:SetAttribute("TreeHP", math.max(State:GetAttribute("Practice") and Z.treeMax() * 0.3 or 0, State:GetAttribute("TreeHP") - z.damage * C.TreeHarm * (C.FirstNightsTree[State:GetAttribute("Day")] or 1)))
 	local out = flat(z.pos).Unit
 	local at = z.def.ranged and out * 22 + Vector3.new(0, 20, 0) or z.pos - out * 3 + Vector3.new(0, z.def.height * 0.6, 0)
 	Net.Fx:FireAllClients("TreeHit", at, z.look)
@@ -620,8 +620,9 @@ local function plan(day: number, wave: number, waves: number, event)
 end
 
 -- Runs a whole night. Returns true if the tree survived.
-function Z.runNight(day: number): boolean
-	local waves = C.waves(day)
+-- zero: the practice night, with only the scripted first wave
+function Z.runNight(day: number, zero: boolean?): boolean
+	local waves = zero and 1 or C.waves(day)
 	State:SetAttribute("Waves", waves)
 	local event = C.Events[State:GetAttribute("Event") or ""] or {}
 	Z.payRate, Z.tally = event.pay or 1, {}

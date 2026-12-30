@@ -401,9 +401,11 @@ local plan = group({ AnchorPoint = V2(1, 0), Position = U(1, -12, 0, 62), Size =
 Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = plan }, 0.42)
 local planTime = make("TextLabel", { Position = px(14, 4), Size = px(90, 28), Font = Kit.head, TextSize = 25, TextColor3 = col.gold, TextXAlignment = LEFT, Outline = 2, ZIndex = 9, Parent = plan })
 local planSub = make("TextLabel", { Position = px(14, 30), Size = px(100, 16), TextSize = 13, TextColor3 = col.dim, TextXAlignment = LEFT, ZIndex = 9, Parent = plan })
-local readyB, readyText = Kit.button({ AnchorPoint = V2(1, 0.5), Position = U(1, -8, 0.5, 0), Size = px(116, 40), ZIndex = 9, Parent = plan }, col.leaf, "Ready", 16)
+local readyB, readyText
+readyB, readyText = Kit.button({ AnchorPoint = V2(1, 0.5), Position = U(1, -8, 0.5, 0), Size = px(116, 40), ZIndex = 9, Parent = plan }, col.leaf, "Ready", 16)
 -- while the build panel hides the wave's card on a touch screen, this still says where they come from
 local planFrom = make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 1, 4), Size = px(330, 20), Font = Kit.head, TextSize = 15, TextColor3 = col.bad:Lerp(col.text, 0.4), Text = "", Outline = 2, Visible = false, ZIndex = 9, Parent = plan })
+Kit.guide(readyB, "ready")
 local asking = false
 local function ready()
 	if asking or not State:GetAttribute("Building") or not Kit.night() then return end
@@ -770,7 +772,7 @@ function Hud.start()
 		n = 0
 		local night = Kit.night()
 		local hour = State:GetAttribute("Hour") or 6
-		dayText.Text = (night and "Night " or "Day ") .. (State:GetAttribute("Day") or 1)
+		dayText.Text = (night and "Night " or "Day ") .. (State:GetAttribute("Practice") and 0 or State:GetAttribute("Day") or 1)
 		local h, m = math.floor(hour), math.floor(hour % 1 * 6) * 10
 		clock.Text = night and "" or string.format("%d:%02d %s", (h - 1) % 12 + 1, m, h < 12 and "am" or "pm")
 		-- the small bar fills through the day, and at night through the waves

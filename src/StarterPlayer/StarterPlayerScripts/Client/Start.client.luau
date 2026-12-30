@@ -170,11 +170,12 @@ end)
 function push.Dusk(day)
 	Kit.sound("bell")
 	Hud.fade(3.2)
+	if day == 0 then task.delay(0.7, function() Hud.banner("Night 0: practice", "This one doesn't count, and the Heart Tree can't die. Try everything!", col.gold, 4.5) end) return end
 	task.delay(0.7, function() Hud.banner("Night " .. day, "Build your turrets before the zombies come. " .. C.threat(day), col.bad, 4) end)
 end
 function push.Dawn(day)
 	Intro.dawn()
-	Hud.banner("Day " .. day, Events.wet() and "You are back on the farm, and rain waters every crop today" or (State:GetAttribute("Ripe") or 0) > 0 and "You are back on the farm. " .. State:GetAttribute("Ripe") .. (State:GetAttribute("Ripe") == 1 and " crop is" or " crops are") .. " ripe and ready to harvest" or "You are back on the farm. Plant, water, shop or explore", col.gold)
+	Hud.banner("Day " .. (State:GetAttribute("Practice") and 0 or day), Events.wet() and "You are back on the farm, and rain waters every crop today" or (State:GetAttribute("Ripe") or 0) > 0 and "You are back on the farm. " .. State:GetAttribute("Ripe") .. (State:GetAttribute("Ripe") == 1 and " crop is" or " crops are") .. " ripe and ready to harvest" or "You are back on the farm. Plant, water, shop or explore", col.gold)
 	Kit.sound("coin", nil, 0.6)
 	Radio.dawn()
 	local e = C.Events[State:GetAttribute("Event") or ""]
@@ -194,6 +195,11 @@ end
 function push.Lair(name, place)
 	Hud.banner(name, "Walks in " .. place .. ". Beat it for a crate", col.bad, 4)
 	Kit.sound("groan", nil, 0.6)
+end
+-- the practice night is over
+function push.Practiced()
+	Kit.sound("coin", nil, 0.6)
+	Hud.banner("Practice done!", "Your turrets stay. Now the real thing starts: day 1", col.good, 4)
 end
 function push.WaveClear(w) Hud.banner("Wave " .. w .. " cleared", "Two minutes to build, upgrade and repair the gates. Press Ready to go on sooner", col.good, 2.2) end
 function push.NightOver(won, day, n, all)

@@ -186,6 +186,7 @@ Kit.picture("card", { Size = UDim2.fromScale(1, 1), Parent = bar }, 0.5)
 local barScale = Kit.make("UIScale", { Parent = bar })
 local barText = Kit.make("TextLabel", { Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -28, 0, 36), TextSize = 16, TextWrapped = true, ZIndex = 4, Parent = bar })
 local placeB = Kit.button({ Position = UDim2.fromOffset(12, 43), Size = UDim2.fromOffset(180, 46), ZIndex = 5, Parent = bar }, Kit.color.leaf, "Place it", 20)
+Kit.guide(placeB, "place_it")
 local turnB = Kit.button({ Position = UDim2.fromOffset(200, 43), Size = UDim2.fromOffset(108, 46), ZIndex = 5, Parent = bar }, Kit.color.sky, "Turn", 18)
 local cancelB = Kit.button({ Position = UDim2.fromOffset(316, 43), Size = UDim2.fromOffset(108, 46), ZIndex = 5, Parent = bar }, Kit.color.berry, "Cancel", 18)
 function Day.stop()
@@ -198,6 +199,7 @@ function Day.stop()
 end
 function Day.held(): string? return placing and placing.id or nil end
 function Day.placing(): boolean return placing ~= nil end
+function Day.ready(): boolean return placing ~= nil and placing.ready == true end -- "Place it" would work now
 function Day.place(kind: string, id: string)
 	if Kit.hub() then return end
 	Day.stop()
@@ -419,6 +421,7 @@ function Day.start()
 			local ok, why = false, bad
 			if pos and not bad then ok, why = fits(pos) end
 			local set = placing.spot ~= nil or touch()
+			placing.ready = set and ok
 			barText.Text = pos and not ok and (why or "It doesn't fit there")
 				or touch() and "Drag it, or tap the ground to move it. Then press Place it."
 				or placing.spot and "Good spot? Press E to place it, or click somewhere else."
