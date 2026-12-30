@@ -15,6 +15,18 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
+**2026-12-30, later: version 239 is saved on Roblox and `src/` matches it (apart from what a newer commit says).** New since 221, all approved or picked by the user:
+- Right click abilities for the crate weapons and stronger weapon effects (227).
+- All 34 new weapon models (231). See "Weapons in hand" in AGENTS.md. Old ones are in `ServerStorage.ReplacedArt.WeaponsBeforeOverhaul`.
+- New turrets (237): the first crop is the body and gives a bonus, the second crop's gun is the attack, an Essence adds one effect. See "Turret kit" in AGENTS.md.
+- The six shop stand models in town (239).
+- **Tested in Studio:** every gun, body and Essence on real zombies, Wildbloom, special pairs, old tiers and upgrades up to Mk V, a full night, the mixing screen and a big wave on a simulated iPhone 14, the depot and the bus ride.
+- Two players, checked briefly on one night: both see each other holding the new pistol and one crate weapon, and turrets fight for both. Abilities and reloads were not watched from the second screen.
+- **Not tested:** real phones, Bloodmoon thrown at a second player's view, scopes and bolt rifles after the new models, how strong the new turrets are over a whole run.
+- **Not settled by the user:** which rarity a mix has. The arena and map look wait for a later phase, on the user's wish.
+
+Older notes for version 221:
+
 2026-12-30: version 221 is saved on Roblox and `src/` matches it. **This is the version for the next playtest (2h).**
 - **New in 211 to 221:** everything from a casual player's playtest: guns reload once, zombies find their way round walls, longer days and breaks, a tutorial that shows the arena, mystery box, regular turrets and workshop, skins and crates in the inventory, an Essence tab at the cauldron, nothing overlapping on PC, iPad and phone, shop stands in town, no roaming townsfolk and no escort event. AGENTS.md has the list. Picks: the first box spin is free, and night 1 has 4 minutes to build.
 - **Tested in Studio for 221:** the tutorial on both days, all six stands, selling, wearing a skin, harvesting by the tick, two players through a night, inventory and stands on a simulated iPhone 14, the bus ride from the depot.
@@ -32,31 +44,8 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 
 How it works: `Server.Run` holds the rules. `profile.vault` is what a player owns for good, `profile.bring` the two picks, `profile.pack` what was won in the depot and waits for the next run, `profile.run` the run they are in, `profile.old` their farm from before (never read, never deleted). Everybody saves a copy of the farm they are on, so any of them can bring the run back for `C.Rejoin` seconds. If the leader leaves, the next player takes over the farm.
 
-## NEXT: right click abilities for the crate weapons (list approved by the user, 2026-12-30)
-**Written as drafts in `drafts/powers`, never run. Nothing of it is in the game yet. Wait until the user says they are done playtesting version 221 before changing anything in Studio.**
-
-The user also asked for stronger particles and effects ("we need to feel the IMPACT", 2026-12-30): flying tracers, chips, dust and holes in walls, bodies thrown by the shot that killed them, a flash on the zombie that is hit, scorched ground, and more weight under every crate weapon's own attack. That is in the same drafts.
-
-How to put the drafts in:
-1. Run `python -I drafts/powers/make_edits.py` from the repo root. It checks that every edit still fits `src/` and writes `edits.luau`.
-2. New ModuleScripts: `Server.Powers` (ServerPowers.luau), and `Impact`, `PowersFx` and `AltBadge` in Client. Then run `edits.luau` in Edit mode (it needs the edit helper `_G.E(script, { { old, new } })`).
-3. Test each ability on normal zombies and a boss, the Dark Step at walls, the gates and the tree, a phone, and two players. The number of scripts grows by four.
-
-**New weapon models:** all 34 are approved by the user (2026-12-30). They are in `assets and models/Weapons-Overhaul` (not in git) and in the project's files under `assets/overhaul/weapons`, with pivots and sight points in `weapons.json`. They need importing in Studio, the attributes in AGENTS.md ("Weapons in hand"), the `sight` points in place of the `sights` table in `Client.Night`, and a check of every reload. The mystery box stretches pistols too much: cap the factor in `put` in `Client.Box` at 1.6.
-
-Right click does an ability instead of zooming. It uses no ammo, and left click stays as it is. Whiteout keeps its scope; Bloodmoon (3 s) and Stormbell (4 s) keep the ability they have.
-- [ ] Basilisk, Stone Gaze, 12 s: zombies in front turn to stone for 3 seconds, bosses only slow down
-- [ ] Ripsaw, Saw Ring, 14 s: three blades circle the player for 5 seconds
-- [ ] Leviathan, Tidal Wave, 12 s: a wave rolls forward and washes zombies back
-- [ ] Requiem, Grand Chord, 14 s: six exploding notes hit the nearest zombies at once, no marking
-- [ ] Cindermaw, Fireball, 10 s: one big blast that leaves the ground burning
-- [ ] Eventide, Dark Step, 12 s: blink forward, leaving a small black hole behind
-- [ ] Sunfall, Phoenix, 14 s: a fire bird flies straight through the horde
-- [ ] Encore, Bass Drop, 12 s: a shockwave around the player knocks back and stuns
-- [ ] Hivequeen, Swarm, 14 s: all hives burst and the bees hunt at once; with no hives out, a swarm flies from the gun
-- [ ] Phones: the aim button becomes the ability button on these weapons, with an icon and a cooldown ring. Today it only sets `Night.aimTap`, which `Arcana.step` never reads, so by the code Bloodmoon and Stormbell have no ability on phones (not tested)
-
-Where: `on` and `special` in `Client.Arcana`, `act` in `Server.Arcana`, the special branch of the shot in `Server.Combat` (only melee weapons reach it now), `cool` in `Config`.
+## Right click abilities and weapon models (done, 2026-12-30)
+In the game since 227 and 231. Code: `Server.Powers`, `Impact`, `PowersFx` and `AltBadge` in Client.
 
 ## 1. Turret and night overhaul (done, one test left)
 - [x] Cauldron: two different crops make one turret (User). The first is the body, the second the shot, and turning them around gives another turret, so there are 56 mixes. Same crop twice is refused by the server

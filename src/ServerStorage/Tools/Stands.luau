@@ -58,6 +58,13 @@ local function stand(p, id: string, cf: CFrame)
 		for _, q in c:GetDescendants() do if q:IsA("BasePart") then q.Anchored, q.CanCollide = true, false end end
 		c.Parent = m
 		part(m, V(14, 4, 2.6), cf * CF(0, 2, -1.8), DARK, M.Wood, nil, { Transparency = 1 })
+		part(m, V(14, 10, 0.6), cf * CF(0, 5, 4), DARK, M.Wood, nil, { Transparency = 1, CanQuery = false })
+		-- light under the roof and on the sign
+		for _, q in { { V(0, 8, -1), 18, 1 }, { V(0, 14, -7), 11, 1.4 } } do
+			local lamp = part(m, V(0.4, 0.4, 0.4), cf * CF(q[1]), WARM, M.Neon, nil, { CanCollide = false, CanQuery = false, Transparency = 1 })
+			local l = Instance.new("PointLight")
+			l.Color, l.Range, l.Brightness, l.Parent = WARM, q[2], q[3], lamp
+		end
 		return
 	end
 	local deep = L.color:Lerp(DARK, 0.35)

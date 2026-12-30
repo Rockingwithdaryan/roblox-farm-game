@@ -286,7 +286,10 @@ function Menus.mix()
 	show("mix", "Cauldron", "Pick two different crops: the body gives a bonus, the gun decides the attack." .. (Kit.night() and "" or " It waits in your inventory until you place it at " .. C.clock(C.DuskHour) .. "."), function()
 		if extra and Kit.count("rare_" .. extra) < 1 then extra = nil end
 		n += 1
-		local top = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 196), BackgroundColor3 = Color3.fromRGB(44, 40, 62), Round = 10, Line = col.plum, Parent = list })
+		-- a finished pair needs more room, for up to six lines about what it does
+		local both0 = body and shot
+		local low = both0 and 66 or 0
+		local top = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, both0 and 262 or 196), BackgroundColor3 = Color3.fromRGB(44, 40, 62), Round = 10, Line = col.plum, Parent = list })
 		make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 168, 201)), Rotation = 28, Parent = top })
 		local both = body and shot
 		local pic = both and C.turret(C.crossId(body, shot, extra))
@@ -316,20 +319,20 @@ function Menus.mix()
 			a, b, coins = C.mixCost(body, shot)
 			able = C.calm() and Kit.count(body) >= a and Kit.count(shot) >= b and Kit.profile.coins >= coins
 			text(8, 28, 23, pic.name, pic.tier.color:Lerp(Color3.new(1, 1, 1), 0.4), true)
-			text(36, 58, 15, C.bonuses(pic, true))
-						text(96, 18, 15, string.format("Damage %d   Range %d   %.1f attacks a second", pic.damage, pic.range, 1 / pic.rate), col.paper)
-			if extra then text(116, 26, 12, C.wildLabel(), col.dim) end
+			text(36, 100, 15, C.bonuses(pic, true))
+			text(138, 18, 15, string.format("Damage %d   Range %d   %.1f attacks a second", pic.damage, pic.range, 1 / pic.rate), col.paper)
+			if extra then text(158, 46, 12, C.wildLabel(), col.dim) end
 		else
 			text(8, 28, 22, "Mix two crops", col.gold, true)
 			text(38, 104, 16, body and "Now pick the crop for its gun." or shot and "Now pick the crop for its body." or "A corn body with a carrot gun fires piercing darts 25% faster. Turn it around and you get a stream of kernels that reaches 30% farther. An Essence adds one more ability.")
 		end
 		-- the price, and what is still missing in red
-		local cost = make("TextLabel", { Position = UDim2.fromOffset(14, 146), Size = UDim2.new(1, -190, 0, 44), RichText = true, TextSize = 17, TextScaled = true, TextWrapped = true, TextColor3 = col.text, TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = top }, { make("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11 }) })
+		local cost = make("TextLabel", { Position = UDim2.fromOffset(14, 146 + low), Size = UDim2.new(1, -190, 0, 44), RichText = true, TextSize = 17, TextScaled = true, TextWrapped = true, TextColor3 = col.text, TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = top }, { make("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11 }) })
 		if both then
 			local function part(have, need, name) return C.tone(need .. " " .. name, have >= need and col.good or col.bad) .. " (have " .. have .. ")" end
 			cost.Text = "Costs " .. part(Kit.count(body), a, C.Crops[body].name) .. ",  " .. part(Kit.count(shot), b, C.Crops[shot].name) .. ",  " .. C.tone(coins .. " coins", Kit.profile.coins >= coins and col.good or col.bad) .. (extra and "  and 1 " .. C.RareSeeds[extra].name or "")
 		end
-		local go, label = Kit.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 144), Size = UDim2.fromOffset(150, 46), Active = able, Parent = top }, able and col.leaf or col.wood, "Mix", 23)
+		local go, label = Kit.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 144 + low), Size = UDim2.fromOffset(150, 46), Active = able, Parent = top }, able and col.leaf or col.wood, "Mix", 23)
 		label.TextColor3 = able and col.text or col.dim
 		local sent = false
 		go.Activated:Connect(function()

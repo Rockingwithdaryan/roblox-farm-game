@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-30 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 221, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 239, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -63,12 +63,23 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - **Tree:** no crops are offered to it. It heals 25% for each night survived, and its upgrades cost more.
 - **Turrets:** they can't be moved or turned. "Remove turret" gives back half the cost. The build panel has the tabs Regular and Mixed.
 - **Mystery box:** the first spin is free and always Common (`Loot.firstBox`), and the game says so.
-- **Town:** `ServerStorage.Tools.Stands` builds six shop stands on the square (`Map.Stands`, places in `Places.Stands`). The shopkeepers stand behind them and never move. `Server.Folk` and the five extra townsfolk are gone, and so is the escort event (`evac`). The old buildings are scenery. Pell buys crops (`Farm.Spots.Market` only says who is near enough). Run `Stands.build()` after `BuildMap` or `Settlement`. A model `ST_MARLA`, `ST_BRAM`, `ST_WREN`, `ST_OSRIC`, `ST_PELL` or `ST_SORREL` in `Assets` replaces a stand built from parts. The approved models wait in `assets and models/Shop-Stands` (not in git) for the owner to import.
+- **Town:** `ServerStorage.Tools.Stands` builds six shop stands on the square (`Map.Stands`, places in `Places.Stands`). The shopkeepers stand behind them and never move. `Server.Folk` and the five extra townsfolk are gone, and so is the escort event (`evac`). The old buildings are scenery. Pell buys crops (`Farm.Spots.Market` only says who is near enough). Run `Stands.build()` after `BuildMap` or `Settlement`. A model `ST_MARLA`, `ST_BRAM`, `ST_WREN`, `ST_OSRIC`, `ST_PELL` or `ST_SORREL` in `Assets` replaces a stand built from parts. The approved models are in the game.
 - **Inventory:** eight tabs (Weapons, Skins, Looks, Crates, Turrets, Seeds, Goods, Decor). Skins, auras, finishers and trims are worn here, and the four slots beside the loadout show them. What the player owns comes first.
 - **Cauldron:** Crops and Essences are two tabs. `counted()` in `Client.Menus` writes how many a player has in gold.
 - **Tutorial:** pages are given to `say` as a list: "Next" on every page, "Got it" on the last. New steps: the walk to the arena, the mystery box, regular turrets and the workshop (`C.Tutorial.Shed`).
 - **Screen:** the wave clock with Ready is in the top right corner (`plan` in `Client.Hud`). The compass pushes its marks apart (`spread`) and shows the coming gates in amber. Check PC, iPad and a small phone after any change here.
 - Labels that are always on top (`AlwaysOnTop`) and Roblox's prompts don't show in screenshots.
+
+## Turret kit (2026-12-30, the owner's picks)
+
+**Where the sections below speak of shots, tiers' strengths or turret healing, this one is right.**
+
+- A mix is a **body** (first crop, a passive bonus), a **gun** (second crop, the attack) and an optional **Essence** (one effect). A plain turret has its own crop's gun and half of the body's bonus.
+- Numbers: `C.Turrets` (guns, by `mode`), `C.Pass` (bodies), `C.Powers` (Essences), `C.AcidHurt`. Words: `C.Shots`, `C.Bodies`, `C.RareSeeds`. In a turret's row `base` is the body's crop, `pass` how much of its bonus counts, `powers` the Essence.
+- Code: `guns` and `strike` in `Server.Turrets`, `shots` and `extras` in `Client.Fx`. Every gun damages through `strike`, so bodies and Essences work with all of them. Essence effects have their own waiting time (`ready`), so fast guns don't get more out of them.
+- Turrets never heal or strengthen players or the tree. Slows, acid pools and sunflower bodies don't add up. Bosses and Giants are never pushed far or frozen, only held for a moment by Ironrind.
+- Models in `Assets`: `TB_<CROP>` (body: `base`, `head`), `TG_<CROP>` and `TG_PLAIN` (guns), `TE_ESSENCE`, `TU_2` to `TU_5` (upgrades, they add up). All have their pivot on the ground in the middle. `TurretLook` puts them together and sets the attribute `Muzzle`. Their `SurfaceAppearance` color darkens them a little, or the arena's lamps wash them out.
+- Special pairs with an Essence, old tiers and Wildbloom keep their own models. The icon pictures still show the older turrets.
 
 ## Mixing and building at night (2026-12-29, on the owner's wish)
 
@@ -92,12 +103,9 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 
 `Client.Night` moves the gun and both hands with short key tracks. `style` holds each weapon's poses, `makeReload` builds its reload, and `chops` is the axe's three blows. Nobody can fire while running. Right mouse, left trigger or the Aim pad aims.
 
-Reloads move the gun's own pieces. The models are one mesh each, so `ReplicatedStorage.Shared.GunParts` cuts out the magazine, slide, pump or drum when the game starts (cut meshes can't be saved in the place file). If you replace a `W_` model, either:
+All 34 weapons have models made for the first person view (2026-12-30). The pivot is the right hand (`KeepPivot`). Attributes, measured from it: `Left` (left hand), `Eye` (where the eye is when aiming through the gun's own sight), `Nose` (end of the barrel). Moving pieces are parts named `mag`, `slide`, `pump`, `drum`, `round1` to `round6`, `bolt`, `lever`, `barrel`, `arrow`, `string1`, `string2`, `blade` or `harpoon`, each with `At` (its middle) and `Box` (its size). `makeReload` moves whichever ones a gun has. `Shared.GunParts` is gone. The 12 crate weapons have the attribute `Ashfall`, so skins don't paint them.
 
-- supply it as separate parts named `body`, `mag`, `slide`, `pump`, `drum` and `round1` to `round6` (whichever that gun has), and add `At` (the piece's middle, from the grip) and `Box` (its size) as Vector3 attributes, then remove its rule from `GunParts`, or
-- keep its pieces unjoined in the one mesh, and check that the gun's rule in `GunParts` still finds them.
-
-If a gun can't be cut, it stays in one piece and the game still works.
+Right click aims, except on crate weapons, where it is an ability with its own waiting time (`Server.Powers`, `Client.PowersFx`, `Client.AltBadge`). Whiteout keeps its scope.
 
 The arms are copies of the player's own character (`ownArms` in `Client.Night`), with its skin and shirt, so there is no separate hand model. The axe is held upright by its handle. Its three blows go right to left, left to right, then overhead.
 
@@ -270,7 +278,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 
 - A player carries one melee weapon and two primary weapons (`profile.kit = { melee, one, two }`). The rules are `C.Slots`, `C.fits`, `C.arsenal` and `C.firstKit` in `Config`; the server checks every change. The loadout changes by day only, except for a weapon just taken from the mystery box (E takes it in hand, F sends it to the inventory). Older saves get their first loadout from the best guns they own, and nothing owned is lost.
 - `Client.Bag` is the inventory (I): tabs, filters, sorting (and its direction), search, a detail panel that compares a gun with the one carried, "New" marks, a "Not found" list that says where each weapon comes from, and the loadout strip. A double click equips, plants or builds. The CLASS slot is a placeholder. Classes are not built yet, on the owner's wish.
-- To add a gun: a `W_` model, an entry in `Config` (with `class` and rarity), a row in `Loot.Box`, a rule in `GunParts` and a style in `Client.Night` (pistol, rifle, bolt, cylinder, lever, break and so on). `GunParts.want(name)` cuts only the guns being carried.
+- To add a gun: a `W_` model, an entry in `Config` (with `class` and rarity), a row in `Loot.Box` and a style in `Client.Night` (pistol, rifle, bolt, cylinder, lever, break and so on).
 - `SCOPED` in `Client.Night` lists the rifles that aim through a scope picture. T (or the right pad button) looks the weapon over.
 - Weapon skins are material variants named `Wrap_...` in `MaterialService`, listed in `Shared.Loot` and put on by `Shared.Flair`.
 
