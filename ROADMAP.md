@@ -33,7 +33,17 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 How it works: `Server.Run` holds the rules. `profile.vault` is what a player owns for good, `profile.bring` the two picks, `profile.pack` what was won in the depot and waits for the next run, `profile.run` the run they are in, `profile.old` their farm from before (never read, never deleted). Everybody saves a copy of the farm they are on, so any of them can bring the run back for `C.Rejoin` seconds. If the leader leaves, the next player takes over the farm.
 
 ## NEXT: right click abilities for the crate weapons (list approved by the user, 2026-12-30)
-**Not started. Wait until the user says they are done playtesting version 221 before changing anything in Studio.** The new models for these weapons come separately.
+**Written as drafts in `drafts/powers`, never run. Nothing of it is in the game yet. Wait until the user says they are done playtesting version 221 before changing anything in Studio.**
+
+The user also asked for stronger particles and effects ("we need to feel the IMPACT", 2026-12-30): flying tracers, chips, dust and holes in walls, bodies thrown by the shot that killed them, a flash on the zombie that is hit, scorched ground, and more weight under every crate weapon's own attack. That is in the same drafts.
+
+How to put the drafts in:
+1. Run `python -I drafts/powers/make_edits.py` from the repo root. It checks that every edit still fits `src/` and writes `edits.luau`.
+2. New ModuleScripts: `Server.Powers` (ServerPowers.luau), and `Impact`, `PowersFx` and `AltBadge` in Client. Then run `edits.luau` in Edit mode (it needs the edit helper `_G.E(script, { { old, new } })`).
+3. Test each ability on normal zombies and a boss, the Dark Step at walls, the gates and the tree, a phone, and two players. The number of scripts grows by four.
+
+**New weapon models:** all 34 are approved by the user (2026-12-30). They are in `assets and models/Weapons-Overhaul` (not in git) and in the project's files under `assets/overhaul/weapons`, with pivots and sight points in `weapons.json`. They need importing in Studio, the attributes in AGENTS.md ("Weapons in hand"), the `sight` points in place of the `sights` table in `Client.Night`, and a check of every reload. The mystery box stretches pistols too much: cap the factor in `put` in `Client.Box` at 1.6.
+
 Right click does an ability instead of zooming. It uses no ammo, and left click stays as it is. Whiteout keeps its scope; Bloodmoon (3 s) and Stormbell (4 s) keep the ability they have.
 - [ ] Basilisk, Stone Gaze, 12 s: zombies in front turn to stone for 3 seconds, bosses only slow down
 - [ ] Ripsaw, Saw Ring, 14 s: three blades circle the player for 5 seconds
