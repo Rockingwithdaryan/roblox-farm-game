@@ -15,8 +15,8 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-**2026-12-30, second playtest: version 253 is saved on Roblox and `src/` matches it (apart from what a newer commit says).** New since 239 (User, 2026-12-30): tutorial arrows, practice night 0, turret stats on hover and tap, the special turrets page, compass changes, bigger weapon display, no headshot text, nothing that gives away the first mystery box. See "Second playtest" in AGENTS.md. Played through as a new player on PC and a simulated iPhone 14, as a returning player, and the depot.
-- **Next, in this order:** remove the old round-leaf trees and pale mossy boulders everywhere (version 253 is the safe copy), put in the new `NA_` models from `assets and models/Nature-Overhaul`, more dead trees and pines.
+**2026-12-30, second playtest: version 255 is saved on Roblox and `src/` matches it (apart from what a newer commit says).** New since 239 (User, 2026-12-30): tutorial arrows, practice night 0, turret stats on hover and tap, the special turrets page, compass changes, bigger weapon display, no headshot text, nothing that gives away the first mystery box. See "Second playtest" in AGENTS.md. Played through as a new player on PC and a simulated iPhone 14, as a returning player, and the depot.
+- **New in 255 (User, 2026-12-30):** the old round-leaf trees, the pond willows and the pale mossy boulders are gone everywhere (map, `Assets`, storage and the tool scripts). `NA_` models from `assets and models/Nature-Overhaul` stand in their place, with 300 more dead trees and pines. See "Trees and rocks" in AGENTS.md. Version 253 is the last one with the old trees.
 - Weapons made after this (five melee weapons) stay in Blender until the user says so.
 
 Before that, version 239. New since 221, all approved or picked by the user:

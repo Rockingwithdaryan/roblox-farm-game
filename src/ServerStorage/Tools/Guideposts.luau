@@ -79,10 +79,10 @@ function G.fields()
 			local weeds = Instance.new("Model")
 			weeds.Name = "Weeds" .. i
 			for k = 1, 20 do
-				local m = RS.Assets[k % 5 == 0 and "N_ROCK" or "N_BUSH"]:Clone()
+				local m = RS.Assets[({ "N_BUSH", "NA_STUMP", "N_BUSH", "NA_LOG", "NA_ROCK_4" })[(k - 1) % 5 + 1]]:Clone()
 				m:ScaleTo(m:GetScale() * rng:NextNumber(0.6, 1.1))
 				local _, s = m:GetBoundingBox()
-				m:PivotTo(CF(f.x + 5 + rng:NextNumber() * (w - 10), C.Ground + s.Y * 0.4, f.z + 5 + rng:NextNumber() * (d - 10)) * CFrame.Angles(0, rng:NextNumber() * 6, 0))
+				m:PivotTo(CF(f.x + 5 + rng:NextNumber() * (w - 10), C.Ground + (m:GetAttribute("KeepPivot") and 0 or s.Y * 0.4), f.z + 5 + rng:NextNumber() * (d - 10)) * CFrame.Angles(0, rng:NextNumber() * 6, 0))
 				for _, q in m:GetDescendants() do if q:IsA("BasePart") then q.Anchored, q.CanCollide = true, false end end
 				m.Parent = weeds
 			end

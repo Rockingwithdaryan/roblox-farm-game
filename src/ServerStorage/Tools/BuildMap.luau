@@ -182,7 +182,7 @@ return function()
 			local a, r = r2:NextNumber() * 6.28, r2:NextNumber(46, 62)
 			local x, z = math.cos(a) * r, math.sin(a) * r
 			if not workspace:Raycast(V(x, 40, z), V(0, -36, 0), tr) then
-				if i % 5 == 0 then put(pl, i % 10 == 0 and "N_BUSH" or "N_ROCK", x, z, r2:NextNumber() * 6, r2:NextNumber(0.35, 0.6), false, 0.4, 5.4)
+				if i % 5 == 0 then put(pl, i % 10 == 0 and "N_BUSH" or "NA_ROCK_7", x, z, r2:NextNumber() * 6, r2:NextNumber(0.8, 1.1), false, i % 10 == 0 and 0.4 or 1.5, 5.4)
 				else
 					local h = r2:NextNumber(1, 2.4)
 					local c = ({ rgb(255, 170, 214), rgb(255, 240, 246), rgb(255, 214, 120), rgb(200, 160, 255) })[r2:NextInteger(1, 4)]
@@ -335,8 +335,7 @@ return function()
 	for i = 0, 9 do local a = i / 10 * 6.28 lamp(town, cx + math.cos(a) * 88, math.sin(a) * 88, 8.25) put(town, "D_BENCH", cx + math.cos(a + 0.3) * 40, math.sin(a + 0.3) * 40, facing(math.cos(a + 0.3), math.sin(a + 0.3), 0, 0), 1.3, true, 0, 8.25) end
 	for x = -320, -110, 42 do for _, z in { -17, 17 } do lamp(town, cx + x, z) end end
 	for _, t in { { -60, -110 }, { 78, -105 }, { -75, 112 }, { 88, 95 }, { -205, -160 }, { -210, 165 }, { 220, -95 }, { 240, 110 }, { 0, -245 }, { 5, 250 }, { -170, -245 }, { 180, 260 }, { 190, -250 } } do
-		put(town, "N_OAK", cx + t[1], t[2], rng:NextNumber() * 6, 1.7 + rng:NextNumber() * 0.6, false, 1)
-		part(town, "Trunk", V(24, 5, 5), CF(cx + t[1], 18, t[2]) * CFrame.Angles(0, 0, rad(90)), nil, nil, "Cylinder", { Transparency = 1, CastShadow = false })
+		require(game.ServerStorage.Tools.Woods:Clone()).put(town, "NA_DEAD_4", cx + t[1], t[2], rng:NextNumber() * 6, 1.2 + rng:NextNumber() * 0.3)
 	end
 	local rx, rz = 410, 960
 	part(town, "Plaza", V(1, 64, 64), CF(rx, 7.75, rz) * CFrame.Angles(0, 0, rad(90)), rgb(176, 164, 148), M.Cobblestone, "Cylinder")
@@ -432,7 +431,7 @@ return function()
 			local x, z = fn()
 			if free(x, z) then
 				local s = smin + rng:NextNumber() ^ 1.6 * (smax - smin)
-				local c = put(nat, key, x, z, rng:NextNumber() * 6.28, s, key == "N_ROCK", 1)
+				local c = put(nat, key, x, z, rng:NextNumber() * 6.28, s, false, 1)
 				if trunkR then part(c, "Trunk", V(24, trunkR * 2 * s, trunkR * 2 * s), CF(x, (ground(x, z)) + 11, z) * CFrame.Angles(0, 0, rad(90)), nil, nil, "Cylinder", { Transparency = 1, CastShadow = false }) end
 				done += 1
 				placed += 1
@@ -444,10 +443,7 @@ return function()
 	local function any() return rng:NextNumber(-E, E), rng:NextNumber(-E, E) end
 	local function west() return rng:NextNumber(-E, -480), rng:NextNumber(-E, E) end
 	scatter("N_PINE", 620, west, 1.5, 3.4, 1.3)
-	scatter("N_OAK", 170, west, 1.5, 2.9, 1.6)
-	scatter("N_OAK", 330, any, 1.4, 2.8, 1.6)
 	scatter("N_PINE", 230, any, 1.5, 3.2, 1.3)
-	scatter("N_ROCK", 260, any, 0.8, 4)
 	scatter("N_BUSH", 300, any, 1, 2)
 	for _ = 1, 60 do
 		local a, r = rng:NextNumber() * 6.28, rng:NextNumber(120, 250)
@@ -505,6 +501,7 @@ return function()
 	require(SS.Tools.Arrival:Clone()).build()
 	require(SS.Tools.Homestead:Clone()).build()
 	require(SS.Tools.Settlement:Clone()).build() -- the town's present look, over the older one above
+	require(SS.Tools.Woods:Clone()).scatter(nat) -- dead trees, pines and rocks, where nothing else stands
 	local n = 0
 	for _, d in workspace:GetDescendants() do if d:IsA("BasePart") then n += 1 end end
 	return "parts " .. n .. ", nature " .. placed .. ", blossom clusters " .. #tips

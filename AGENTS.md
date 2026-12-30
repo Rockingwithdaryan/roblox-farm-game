@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-30 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 253 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 255 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -77,6 +77,12 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - **Turret stats:** `Client.TurretCard` shows them when the mouse is on a turret, in the build list or in the arena, and on touch while placing or after a tap. The numbers come from `C.turretStats`.
 - **Special turrets:** `Menus.special()` is the page that says how to get each one. It opens from the build panel and the cauldron, and its odds come from the tables that are rolled.
 - **Compass:** an event's mark goes when it is finished (`E.Keys`, `finished`). A gate that zombies come through pulses.
+
+## Trees and rocks (2026-12-30, on the owner's wish)
+
+- `N_OAK`, `N_ROCK` and the willows are gone for good. Don't bring them back. The old pines (`N_PINE`), dead trees (`N_DEADTREE`) and dry bushes (`N_BUSH`) stay.
+- `NA_DEAD_1` to `5`, `NA_PINE_1` to `5`, `NA_ROCK_1` to `7`, `NA_LOG`, `NA_STUMP`, `NA_RUBBLE_1` and `2` are in `Assets`: one part `Look`, pivot on the ground, all sharing one texture. Trees also have an unseen `Trunk`, the only part that blocks players.
+- `ServerStorage.Tools.Woods` plants them. `Woods.free` keeps them off roads, water, fields, the arena, the town and the ruined places. `BuildMap` runs `Woods.scatter` last. `Woods.more(workspace.Map.Nature, seed)` adds more to the finished map: use a new seed.
 
 ## Turret kit (2026-12-30, the owner's picks)
 

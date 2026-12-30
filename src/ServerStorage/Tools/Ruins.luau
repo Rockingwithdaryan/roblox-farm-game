@@ -254,7 +254,7 @@ local function dust(c: Color3, n: number): Color3
 	local h, s, v = c:ToHSV()
 	return Color3.fromHSV(h, s * (1 - n * 0.6), v * (1 - n * 0.12)):Lerp(rgb(140, 122, 96), n * 0.45)
 end
-local tints = { N_OAK = rgb(236, 158, 92), N_PINE = rgb(214, 158, 104), N_DEADTREE = rgb(200, 186, 168), N_ROCK = rgb(214, 200, 180) }
+local tints = { N_PINE = rgb(214, 158, 104), N_DEADTREE = rgb(200, 186, 168) }
 function R.ageAssets()
 	local assets = RS.Assets
 	for _, a in assets:GetChildren() do
@@ -267,8 +267,7 @@ end
 function R.ageOne(d, key: string)
 	if d:IsA("SurfaceAppearance") then d.Color = tints[key] or rgb(206, 190, 164)
 	elseif d:IsA("BasePart") then
-		if key == "N_BUSH" then d.Color = d.Material == M.Grass and rgb(128, 116, 66) or rgb(150, 132, 96)
-		elseif key == "N_ROCK" then d.Color = d.Color:Lerp(rgb(130, 116, 98), 0.4) end
+		if key == "N_BUSH" then d.Color = d.Material == M.Grass and rgb(128, 116, 66) or rgb(150, 132, 96) end
 	end
 end
 -- Everything inside the shed. cf is the shed's floor, with its door toward -Z.
@@ -330,24 +329,11 @@ function R.age()
 	local map = workspace.Map
 	if map:GetAttribute("Aged") then return end
 	map:SetAttribute("Aged", true)
-	-- close to half of the oaks have died, and the rest are browning
-	local dice = Random.new(5)
+	-- trees and bushes brown
 	local trees = {}
 	for _, d in map:GetDescendants() do if tints[d.Name] or d.Name == "N_BUSH" then table.insert(trees, d) end end
 	for i, d in trees do
-		if d.Name == "N_OAK" and dice:NextNumber() < 0.45 and d:GetExtentsSize().Y < 100 then
-			local dead = RS.Assets.N_DEADTREE:Clone()
-			local box, size = d:GetBoundingBox()
-			local _, s = dead:GetBoundingBox()
-			dead:ScaleTo(dead:GetScale() * size.Y / s.Y * 0.95)
-			_, s = dead:GetBoundingBox()
-			dead:PivotTo(CF(box.Position - V(0, (size.Y - s.Y) / 2, 0)) * A(0, dice:NextNumber() * 6.28, 0))
-			for _, q in dead:GetDescendants() do if q:IsA("BasePart") then q.Anchored, q.CanCollide = true, false end end
-			local trunk = d:FindFirstChild("Trunk")
-			if trunk then trunk.Parent = dead end
-			dead.Parent = d.Parent
-			d:Destroy()
-		else for _, q in d:GetDescendants() do R.ageOne(q, d.Name) end end
+		for _, q in d:GetDescendants() do R.ageOne(q, d.Name) end
 		if i % 200 == 0 then task.wait() end
 	end
 	-- the hedge has gone brown

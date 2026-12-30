@@ -656,7 +656,7 @@ function S.west(parent,c)
 		prop("N_BUSH",q[1],q[2],rand:NextNumber(0.43,0.94),rand:NextNumber(0,360))
 	end
 	for _,q in {{1021,-29},{1030,-26},{1064,-26},{1082,-29},{940,27},{911,-25},{906,26}} do
-		for j=1,3 do prop("N_ROCK",q[1]+rand:NextNumber(-2,2),q[2]+rand:NextNumber(-2,2),rand:NextNumber(0.07,0.21),rand:NextNumber(0,360)) end
+		for j=1,3 do prop("NA_ROCK_7",q[1]+rand:NextNumber(-2,2),q[2]+rand:NextNumber(-2,2),rand:NextNumber(0.25,0.6),rand:NextNumber(0,360)) end
 	end
 	local function fence(x,z,angle)
 		local base=CF(x,ground(x,z),z)*A(0,rad(angle),0)
@@ -727,7 +727,7 @@ function S.build()
 	-- trees and rocks make way
 	local gone = 0
 	for _, d in map:GetDescendants() do
-		if d:IsA("Model") and d.Name:sub(1, 2) == "N_" then
+		if d:IsA("Model") and (d.Name:sub(1, 2) == "N_" or d.Name:sub(1, 3) == "NA_") then
 			local q = d:GetPivot().Position
 			for _, s in P.Points do
 				if s.clear and math.abs(q.X - s.x) < s.clear[1] and math.abs(q.Z - s.z) < s.clear[2] then d:Destroy() gone += 1 break end

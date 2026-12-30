@@ -422,7 +422,7 @@ function T.build()
 				if math.abs(at.X - X) < 345 and math.abs((at * V(1, 0, 1) - V(X, 0, 0)).Magnitude - 88) > 3 then lamp(town, V(at.X, ground(at.X, at.Z), at.Z), at.Z > 0 and 0 or math.pi, rng:NextNumber() < 0.6)
 				elseif math.abs(at.X - X) > 345 then lamp(town, V(at.X, ground(at.X, at.Z), at.Z), rng:NextNumber() * 6, true) end
 				d:Destroy()
-			elseif d.Name == "N_OAK" then
+			elseif d.Name == "NA_DEAD_4" then
 				R.asset(town, "PR_BareOak", CF(at.X, ground(at.X, at.Z) - 0.4, at.Z) * A(0, rng:NextNumber() * 6, 0), rng:NextNumber(1.7, 2.3))
 				d:Destroy()
 			end
