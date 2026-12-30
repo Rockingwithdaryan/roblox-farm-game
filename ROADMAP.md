@@ -32,6 +32,22 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 
 How it works: `Server.Run` holds the rules. `profile.vault` is what a player owns for good, `profile.bring` the two picks, `profile.pack` what was won in the depot and waits for the next run, `profile.run` the run they are in, `profile.old` their farm from before (never read, never deleted). Everybody saves a copy of the farm they are on, so any of them can bring the run back for `C.Rejoin` seconds. If the leader leaves, the next player takes over the farm.
 
+## NEXT: right click abilities for the crate weapons (list approved by the user, 2026-12-30)
+**Not started. Wait until the user says they are done playtesting version 221 before changing anything in Studio.** The new models for these weapons come separately.
+Right click does an ability instead of zooming. It uses no ammo, and left click stays as it is. Whiteout keeps its scope; Bloodmoon (3 s) and Stormbell (4 s) keep the ability they have.
+- [ ] Basilisk, Stone Gaze, 12 s: zombies in front turn to stone for 3 seconds, bosses only slow down
+- [ ] Ripsaw, Saw Ring, 14 s: three blades circle the player for 5 seconds
+- [ ] Leviathan, Tidal Wave, 12 s: a wave rolls forward and washes zombies back
+- [ ] Requiem, Grand Chord, 14 s: six exploding notes hit the nearest zombies at once, no marking
+- [ ] Cindermaw, Fireball, 10 s: one big blast that leaves the ground burning
+- [ ] Eventide, Dark Step, 12 s: blink forward, leaving a small black hole behind
+- [ ] Sunfall, Phoenix, 14 s: a fire bird flies straight through the horde
+- [ ] Encore, Bass Drop, 12 s: a shockwave around the player knocks back and stuns
+- [ ] Hivequeen, Swarm, 14 s: all hives burst and the bees hunt at once; with no hives out, a swarm flies from the gun
+- [ ] Phones: the aim button becomes the ability button on these weapons, with an icon and a cooldown ring. Today it only sets `Night.aimTap`, which `Arcana.step` never reads, so by the code Bloodmoon and Stormbell have no ability on phones (not tested)
+
+Where: `on` and `special` in `Client.Arcana`, `act` in `Server.Arcana`, the special branch of the shot in `Server.Combat` (only melee weapons reach it now), `cool` in `Config`.
+
 ## 1. Turret and night overhaul (done, one test left)
 - [x] Cauldron: two different crops make one turret (User). The first is the body, the second the shot, and turning them around gives another turret, so there are 56 mixes. Same crop twice is refused by the server
 - [x] Plain turrets are still built from one crop, without the cauldron (Pick)
