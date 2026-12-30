@@ -15,10 +15,10 @@ local V2, U, px = Vector2.new, UDim2.new, UDim2.fromOffset
 local LEFT, RIGHT, CENTER = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 local WHITE = Color3.new(1, 1, 1)
 
-local TABS = { { "weapons", "Weapons", "icon_weapon" }, { "skins", "Skins", "icon_petal" }, { "turrets", "Turrets", "icon_turret" }, { "seeds", "Seeds", "icon_seeds" }, { "goods", "Goods", "icon_basket" }, { "decor", "Decor", "icon_house" } }
-local SORTS = { weapons = { "Rarity", "Power", "Name" }, skins = { "Rarity", "Name" }, any = { "Best", "Amount", "Name" } }
+local TABS = { { "weapons", "Weapons", "icon_weapon" }, { "skins", "Skins", "icon_petal" }, { "looks", "Looks", "icon_star" }, { "crates", "Crates", "icon_crate_common" }, { "turrets", "Turrets", "icon_turret" }, { "seeds", "Seeds", "icon_seeds" }, { "goods", "Goods", "icon_basket" }, { "decor", "Decor", "icon_house" } }
+local SORTS = { weapons = { "Rarity", "Power", "Name" }, skins = { "Rarity", "Name" }, looks = { "Rarity", "Name" }, crates = { "Best", "Amount" }, any = { "Best", "Amount", "Name" } }
 local EMPTY = {
-	weapons = "No weapon matches", skins = "No skin matches", turrets = "No turret matches",
+	weapons = "No weapon matches", skins = "No skin matches", looks = "No look matches", crates = "No crates. Survive nights, beat bosses and finish quests to earn them", turrets = "No turret matches",
 	seeds = "No seeds. Marla sells them in Mossbrook", goods = "Nothing here yet. Harvest crops, gather wild plants and strip wrecks", decor = "No decorations. Wren sells them in Mossbrook",
 }
 local tab, query = "weapons", ""
@@ -49,7 +49,8 @@ local groups = {
 	weapons = C.WeaponClasses,
 	seeds = { { "seed", "Seeds" }, { "rare", "Essences" } }, goods = { { "crop", "Crops" }, { "wild", "Wild plants" }, { "scrap", "Materials" } },
 	decor = { { "indoor", "Furniture" }, { "wall", "Wall" }, { "outdoor", "Outdoor" } },
-	skins = { { "own", "Owned" } }, turrets = {},
+	skins = { { "own", "Owned" } }, turrets = {}, crates = {},
+	looks = { { "own", "Owned" }, { "aura", "Auras" }, { "kill", "Finishers" }, { "trim", "Turret trims" } },
 }
 for i, r in L.Rarity do table.insert(groups.skins, { i, r.name }) end
 for _, t in C.Tiers do table.insert(groups.turrets, { t.name, t.name }) end
@@ -82,7 +83,8 @@ local function home(id: string): string?
 	if C.Weapons[id] then return "weapons" end
 	if id:match("^mix_") then return "turrets" elseif id:match("^seed_") or id:match("^rare_") then return "seeds" elseif id:match("^decor_") then return "decor" end
 	if C.Crops[id] or C.Forage[id] or id == "scrap" then return "goods" end
-	for _, k in L.Looks do if k.id == id then return k.kind == "wrap" and "skins" or nil end end
+	if id:match("^crate_") then return "crates" end
+	for _, k in L.Looks do if k.id == id then return k.kind == "wrap" and "skins" or "looks" end end
 	return nil
 end
 -- once a tab has been open and is left, nothing on it is new any more
@@ -143,21 +145,39 @@ function collect.weapons(p, out)
 		if not p.weapons[id] then
 			local r, class = L.Rarity[d.rarity], d.class
 			for _, q in C.WeaponClasses do if q[1] == class then class = q[2]:gsub("s$", "") end end
-			table.insert(out, { id = id, icon = "W_" .. id:upper(), name = d.name, color = r.color, rank = d.rarity, group = "lost", lost = true, dark = true, lock = true, best = d.rarity * 1e5 + d.damage * (d.pellets or 1) / d.rate, power = d.damage * (d.pellets or 1) / d.rate,
-				sub = r.name .. " " .. (d.kind or class):lower(), text = d.desc .. "\n\n" .. source(id), stats = numbers(id, 0), acts = {} })
+			local acts = {}
+			local relic = L.relic[id]
+			if relic then acts[1] = { "Unlock: " .. L.cost(relic) .. " petals", col.honey, p.petals < L.cost(relic), function() Menus.ask("unlock", "weapon_" .. id) end } end
+			table.insert(out, { id = id, icon = "W_" .. id:upper(), name = d.name, color = r.color, rank = d.rarity, group = "lost", lost = true, ask = true, dark = true, lock = true, best = d.rarity * 1e5 + d.damage * (d.pellets or 1) / d.rate, power = d.damage * (d.pellets or 1) / d.rate,
+				sub = r.name .. " " .. (d.kind or class):lower(), text = d.desc .. "\n\n" .. source(id) .. (relic and " You have " .. p.petals .. " petals." or ""), stats = numbers(id, 0), acts = acts })
 		end
 	end
 end
-function collect.skins(p, out)
+local ABOUT = {
+	aura = "It swirls around you, and everyone can see it.", kill = "It plays whenever you finish off a zombie.", trim = "It colors every turret on your farm.",
+	wrap = "It covers every gun. Crate weapons keep their own look.",
+}
+local function cosmetics(p, out, wraps)
 	for i, k in L.Looks do
-		if k.kind == "wrap" then
-			local r, have, on, cost = L.Rarity[k.rarity], p.looks[k.id], p.wear.wrap == k.id, L.cost(k)
+		if (k.kind == "wrap") == wraps then
+			local r, have, on, cost = L.Rarity[k.rarity], p.looks[k.id], p.wear[k.kind] == k.id, L.cost(k)
 			local act
 			if have then act = { on and "Take off" or "Wear it", on and col.wood or col.leaf, false, function() if Kit.call("wear", k.id) then Kit.sound("coin") end end }
 			elseif k.shop then act = { "From the depot shop", col.berry, true }
 			else act = { "Unlock: " .. cost .. " petals", col.honey, p.petals < cost, function() Menus.ask("unlock", k.id) end } end
-			table.insert(out, { id = k.id, icon = k.id, skin = k.id, name = k.name, color = r.color, rank = k.rarity, group = k.rarity, own = have, best = k.rarity * 100 + (k.variant and 50 or 0) - i / 100, dark = not have,
-				tag = on and "Worn" or nil, lock = not have, sub = r.name .. " weapon skin", text = (k.pulse and "Its pattern glows and pulses, and specks drift off the gun. " or k.variant and "Specks drift off the gun. " or "") .. (have and "It covers every gun. Crate weapons keep their own look." or "Found in crates, or bought with petals. You have " .. p.petals .. " petals."), acts = { act } })
+			table.insert(out, { id = k.id, icon = k.id, skin = wraps and k.id or nil, ask = not have, name = k.name, color = r.color, rank = k.rarity, group = wraps and k.rarity or k.kind, own = have, best = k.rarity * 100 + (k.variant and 50 or 0) - i / 100, dark = not have,
+				tag = on and "Worn" or nil, lock = not have, sub = r.name .. " " .. (wraps and "weapon skin" or L.Kinds[k.kind]:lower()), text = (k.pulse and "Its pattern glows and pulses, and specks drift off the gun. " or k.variant and "Specks drift off the gun. " or "") .. ABOUT[k.kind] .. (have and "" or k.shop and " It comes with a pack in the depot shop." or " Found in crates, or bought with petals. You have " .. p.petals .. " petals."), acts = { act } })
+		end
+	end
+end
+function collect.skins(p, out) cosmetics(p, out, true) end
+function collect.looks(p, out) cosmetics(p, out, false) end
+function collect.crates(p, out)
+	for i, key in L.CrateOrder do
+		local c, n = L.Crates[key], Kit.count("crate_" .. key)
+		if n > 0 then
+			table.insert(out, { id = "crate_" .. key, icon = "crate_" .. key, name = c.name, n = n, color = c.band, rank = i, group = "crate", best = i, sub = "Crate", text = c.desc .. " Weapons, skins, looks and Essences can be inside.",
+				acts = { { Kit.night() and "Open by day" or "Open", col.honey, Kit.night(), function() Menus.crateMenu(key) end } } })
 		end
 	end
 end
@@ -192,8 +212,9 @@ function collect.goods(p, out)
 		local fans = {}
 		for _, who in N.Order do if N.taste(who, id) == "love" and C.hearts(p.friends[who]) >= 1 then table.insert(fans, N.List[who].name:match("^%S+ ?%S*")) end end
 		local crop = C.Crops[id]
-		table.insert(out, { id = id, icon = Kit.itemKey(id), name = C.itemName(id), n = Kit.count(id), color = crop and rgb(255, 181, 46) or C.Forage[id].color, rank = crop and 1 or 2, group = crop and "crop" or "wild", best = C.sellPrice(id), sub = crop and "Crop" or "Wild plant",
-			text = "Sells for " .. C.sellPrice(id) .. " coins, or " .. C.sellPrice(id, true) .. " at the town market." .. (#fans > 0 and " Loved by " .. table.concat(fans, ", ") .. "." or ""), acts = {} })
+		local use = crop and " Turrets are built from it too." or " Or give it to someone in town: friends lower their prices."
+		table.insert(out, { id = id, icon = Kit.itemKey(id), name = C.itemName(id), n = Kit.count(id), color = crop and rgb(255, 181, 46) or C.Forage[id].color, rank = crop and 1 or 2, group = crop and "crop" or "wild", best = C.sellPrice(id), sub = crop and "Crop" or id == "sunstone" and "Gem from bosses. A gift, or worth coins" or "Wild plant. A gift, or worth coins",
+			text = "Sells for " .. C.sellPrice(id) .. " coins, or " .. C.sellPrice(id, true) .. " at the town market." .. use .. (#fans > 0 and " Loved by " .. table.concat(fans, ", ") .. "." or ""), acts = {} })
 	end
 	if Kit.count("scrap") > 0 then table.insert(out, { id = "scrap", icon = "F_SCRAP", name = "Scrap", n = Kit.count("scrap"), color = rgb(160, 172, 184), rank = 1, group = "scrap", best = 1e4, sub = "Material", text = "Spend it on projects at the workshop in the shed.", acts = {} }) end
 end
@@ -248,13 +269,13 @@ local function draw(page)
 	for id in look(p) do local h = fresh(id) and home(id) if h then news[h] = (news[h] or 0) + 1 end end
 	for i, t in TABS do
 		local on = t[1] == tab
-		local b = make("TextButton", { Position = px(34 + (i - 1) * 148, on and 42 or 45), Size = px(142, on and 50 or 46), BackgroundTransparency = 1, ZIndex = 3, Parent = page })
+		local b = make("TextButton", { Position = px(34 + (i - 1) * 113, on and 42 or 45), Size = px(109, on and 50 or 46), BackgroundTransparency = 1, ZIndex = 3, Parent = page })
 		Kit.picture(on and "tab_on" or "tab_off", { Size = UDim2.fromScale(1, 1), Parent = b }, 0.6)
-		art(b, t[3], 12, 9, 28, 28, nil, nil, 4)
-		words(b, t[2], 44, 0, 94, 46, 19, on and col.gold or col.text)
+		art(b, t[3], 8, 11, 24, 24, nil, nil, 4)
+		words(b, t[2], 35, 0, 74, 46, 16, on and col.gold or col.text).TextWrapped = false
 		if news[t[1]] then
-			art(b, "count_badge", 119, -5, 26, 26, 0.6, nil, 5)
-			words(b, tostring(math.min(99, news[t[1]])), 119, -6, 26, 26, 14, nil, CENTER).ZIndex = 6
+			art(b, "count_badge", 88, -5, 26, 26, 0.6, nil, 5)
+			words(b, tostring(math.min(99, news[t[1]])), 88, -6, 26, 26, 14, nil, CENTER).ZIndex = 6
 		end
 		b.Activated:Connect(function()
 			if tab == t[1] then return end
@@ -264,7 +285,7 @@ local function draw(page)
 			Menus.redraw()
 		end)
 	end
-	local hunt = make("TextBox", { Position = px(930, 47), Size = px(156, 38), BackgroundColor3 = col.slot, Round = 10, Line = col.line, FontFace = Kit.body, TextSize = 18, TextColor3 = col.text, PlaceholderText = "Search", PlaceholderColor3 = col.dim, Text = query, ClearTextOnFocus = false, ZIndex = 4, Parent = page })
+	local hunt = make("TextBox", { Position = px(944, 47), Size = px(142, 38), BackgroundColor3 = col.slot, Round = 10, Line = col.line, FontFace = Kit.body, TextSize = 18, TextColor3 = col.text, PlaceholderText = "Search", PlaceholderColor3 = col.dim, Text = query, ClearTextOnFocus = false, ZIndex = 4, Parent = page })
 
 	local top = 100
 	if tab == "weapons" then
@@ -273,24 +294,26 @@ local function draw(page)
 			local id = C.arsenal(p)[i]
 			local d = id and C.Weapons[id]
 			local color = d and L.Rarity[d.rarity].color or col.line
-			local b = make("TextButton", { Position = px(34 + (i - 1) * 180, 100), Size = px(173, 116), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
+			local b = make("TextButton", { Position = px(34 + (i - 1) * 139, 100), Size = px(i == 4 and 86 or 133, 116), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
 			Kit.picture("prize_card", { Size = UDim2.fromScale(1, 1), ImageColor3 = soft(color, 0.35), ImageTransparency = i == 4 and 0.35 or 0, Parent = b }, 0.5)
-			words(b, s[2]:upper(), 14, 7, 160, 20, 15, soft(color, 0.45))
+			words(b, s[2]:upper(), 10, 7, 100, 20, 14, soft(color, 0.45))
 			if i == 4 then
-				art(b, "icon_lock", 58, 26, 56, 56, nil, nil, 3)
-				words(b, "Coming later", 6, 84, 161, 26, 18, col.dim, CENTER)
+				art(b, "icon_lock", 23, 34, 40, 40, nil, nil, 3)
+				words(b, "Later", 4, 86, 78, 24, 16, col.dim, CENTER)
 			elseif d then
-				art(b, "fx_glow", 16, 6, 140, 96, nil, color, 1).ImageTransparency = 0.45
-				picture("W_" .. id:upper(), { Position = px(8, 22), Size = px(157, 66), ZIndex = 3, Parent = b }, p.wear.wrap)
-				words(b, d.name, 4, 87, 165, 24, 18, nil, CENTER)
-				art(b, "count_badge", 138, 6, 28, 28, 0.6, nil, 4)
-				words(b, tostring(i), 138, 5, 28, 27, 16, nil, CENTER).ZIndex = 5
+				art(b, "fx_glow", 6, 10, 120, 88, nil, color, 1).ImageTransparency = 0.45
+				picture("W_" .. id:upper(), { Position = px(6, 26), Size = px(121, 60), ZIndex = 3, Parent = b }, p.wear.wrap)
+				local called = words(b, d.name, 5, 87, 123, 24, 17, nil, CENTER)
+				called.TextScaled = true
+				make("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = called })
+				art(b, "count_badge", 101, 5, 26, 26, 0.6, nil, 4)
+				words(b, tostring(i), 101, 4, 26, 25, 15, nil, CENTER).ZIndex = 5
 			else
-				words(b, "+", 0, 24, 173, 50, 44, col.gold, CENTER)
-				words(b, "Choose a gun", 4, 84, 165, 26, 17, col.dim, CENTER)
+				words(b, "+", 0, 24, 133, 50, 44, col.gold, CENTER)
+				words(b, "Choose a gun", 4, 84, 125, 26, 16, col.dim, CENTER)
 			end
 			if flash == s[1] then
-				local glow = art(b, "focus_ring", -8, -8, 189, 132, 0.5, nil, 6)
+				local glow = art(b, "focus_ring", -8, -8, 149, 132, 0.5, nil, 6)
 				local pop = make("UIScale", { Scale = 1.1, Parent = b })
 				Kit.tween(pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 				Kit.tween(glow, 0.9, { ImageTransparency = 1 })
@@ -304,6 +327,26 @@ local function draw(page)
 			end)
 		end
 		flash = nil
+		-- what the player wears: a press goes to where it is changed
+		for i, w in { { "wrap", "Skin", "skins" }, { "aura", "Aura", "looks" }, { "kill", "Finisher", "looks" }, { "trim", "Trim", "looks" } } do
+			local k = p.wear[w[1]] and L.look[p.wear[w[1]]]
+			local color = k and L.Rarity[k.rarity].color or col.line
+			local b = make("TextButton", { Position = px(544 + ((i - 1) % 2) * 104, i > 2 and 160 or 100), Size = px(100, 56), BackgroundTransparency = 1, ZIndex = 2, Parent = page })
+			Kit.picture("prize_card", { Size = UDim2.fromScale(1, 1), ImageColor3 = soft(color, 0.35), Parent = b }, 0.4)
+			if k then Kit.icon(k.id, { Position = px(5, 8), Size = px(40, 40), ZIndex = 3, Parent = b }) else words(b, "+", 5, 5, 40, 42, 32, col.gold, CENTER) end
+			words(b, w[2], 47, 5, 51, 22, 14, soft(color, 0.5)).TextWrapped = false
+			local on = words(b, k and k.name or "Choose", 47, 24, 49, 28, 13, k and col.text or col.dim, LEFT, true)
+			on.TextScaled = true
+			make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 9, Parent = on })
+			b.Activated:Connect(function()
+				Kit.sound("click")
+				settle()
+				tab, query, typing = w[3], "", false
+				chosen[tab], scroll[tab] = k and k.id or nil, nil
+				filter[tab] = w[3] == "looks" and w[1] or nil
+				Menus.redraw()
+			end)
+		end
 		top = 226
 	end
 
@@ -435,7 +478,7 @@ local function draw(page)
 				if again then
 					clicked = nil
 					if e.gun then if e.quick then e.quick() end return end
-					if first and not first[3] and not (e.skin and not e.own) then first[4]() return end
+					if first and not first[3] and not e.ask then first[4]() return end
 				end
 				detail(e)
 			end)
@@ -485,13 +528,17 @@ function Menus.same(): boolean
 	last = now
 	return false
 end
-function Menus.bag(page: string?)
+-- page: the tab to open. pick: the thing on it to show
+function Menus.bag(page: string?, pick: string?)
 	if Kit.hub() then return Menus.nextRun() end -- there is nothing to carry in the depot, only what to bring
 	if Menus.open() == "bag" and type(page) ~= "string" then return Menus.close() end
 	if Kit.fighting() then return Hud.toast("Your inventory opens between waves. Press 1, 2, 3 or Q to switch weapons", "bad") end
 	Menus.hush()
 	if Menus.talking() then return end
-	if type(page) == "string" then tab = page end
+	if type(page) == "string" then
+		tab = page
+		filter[tab], scroll[tab], chosen[tab] = nil, nil, pick
+	end
 	query, typing, last = "", false, mark()
 	Menus.show("bag", "Inventory", "", draw, V2(1120, 620))
 end

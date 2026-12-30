@@ -75,6 +75,13 @@ local function room(w: number, h: number, most: number): number
 end
 Menus.room = room
 
+-- how many the player has stands out in every text: "You have 24", "(have 3)" and "x12" at the end
+local function counted(text: string): string
+	local gold = "#" .. col.gold:ToHex()
+	text = text:gsub("(You have )(%d[%d,]*)", '%1<font color="' .. gold .. '">%2</font>')
+	text = text:gsub("(%(have )(%d[%d,]*)", '%1<font color="' .. gold .. '">%2</font>')
+	return (text:gsub("  (x%d+)$", '  <font color="' .. gold .. '">%1</font>'))
+end
 -- size: set for menus that draw their own page on the canvas
 local function show(id: string, name: string, text: string, draw, size: Vector2?)
 	Kit.draw(false)
@@ -84,6 +91,8 @@ local function show(id: string, name: string, text: string, draw, size: Vector2?
 	signArt:ClearAllChildren()
 	signArt.Visible = SIGNS[id] ~= nil
 	if SIGNS[id] then Kit.picture(SIGNS[id], { Size = UDim2.fromScale(1, 1), Parent = signArt }) end
+	note.RichText = true
+	note.Text = counted(note.Text)
 	list.Visible, note.Visible, wallet.Visible, canvas.Visible = not size, not size, not size, size ~= nil
 	redraw = function()
 		purse.Text = Kit.profile and (Kit.hub() and C.StartCoins + Kit.profile.pack.coins or Kit.profile.coins) or 0
@@ -115,6 +124,7 @@ local WIDE = SMALL.X - 62 -- a row
 -- A row is as tall as its words need. A button can carry a price tag: cost (coins it takes), pay (coins it gives) or scrap (scrap it takes)
 local function row(icon: string, name: string, desc: string, buttons)
 	n += 1
+	name, desc = counted(name), counted(desc)
 	local space = 100
 	for _, b in buttons do space += (b.w or 96) + 8 end
 	local plain = desc:gsub("<[^>]->", "")
@@ -126,7 +136,7 @@ local function row(icon: string, name: string, desc: string, buttons)
 	if Kit.Art.ITEMS[icon] then Kit.picture(icon, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), Parent = box })
 	elseif Kit.Assets:FindFirstChild(icon) or icon:match("^crate_") or icon:match("^E_") or Loot.look[icon] then Kit.icon(icon, { Size = UDim2.fromScale(1, 1), Parent = box })
 	else make("TextLabel", { Size = UDim2.fromScale(1, 1), Text = icon, Font = Kit.head, TextSize = 34, TextColor3 = col.gold, Parent = box }) end
-	make("TextLabel", { Position = UDim2.fromOffset(84, 11), Size = UDim2.new(1, -space, 0, 26), Font = Kit.head, TextSize = 21, TextScaled = true, TextColor3 = col.ink, Text = name, TextXAlignment = Enum.TextXAlignment.Left, Parent = r }, { make("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 11 }) })
+	make("TextLabel", { Position = UDim2.fromOffset(84, 11), Size = UDim2.new(1, -space, 0, 26), Font = Kit.head, TextSize = 21, TextScaled = true, RichText = true, TextColor3 = col.ink, Text = name, TextXAlignment = Enum.TextXAlignment.Left, Parent = r }, { make("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 11 }) })
 	make("TextLabel", { Position = UDim2.fromOffset(84, 37), Size = UDim2.new(1, -space, 1, -40), RichText = true, TextSize = 16, TextColor3 = col.inkDim, Text = desc, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = r })
 	local x = -10
 	for i = #buttons, 1, -1 do
@@ -236,7 +246,7 @@ Menus.mixes = mixes
 function Menus.shed()
 	show("shed", "Salvage Workshop", "Upgrades for the whole farm, paid with scrap from wrecks. They last for the whole run.", function()
 		local have = Kit.count("scrap")
-		note.Text = "You have " .. have .. " scrap from wrecks. Upgrades help the whole farm for the rest of the run."
+		note.Text = "You have " .. C.tone(tostring(have), col.gold) .. " scrap from wrecks. Upgrades help the whole farm for the rest of the run."
 		for _, id in C.ShedOrder do
 			local d, level = C.Shed[id], Kit.State:GetAttribute("Shed_" .. id) or 0
 			local cost = C.shedCost(id, level)
@@ -264,13 +274,14 @@ local function made(id: string, bonus: string?)
 		tint(row(Look.key(id), d.name, C.bonuses(d, true), {}), d.tier.color)
 		if bonus then tint(row(Look.key(bonus), "Lucky! " .. C.turret(bonus).name, "The Essence gave you a bonus plant. " .. C.turret(bonus).desc .. ".", {}), C.turret(bonus).tier.color) end
 		if C.canBuild() then row("icon_turret", "Place it now", "Pick a spot in the arena", { { text = "Place it", w = 130, fn = function() Menus.close() Menus.build(id) end } })
-		else row("icon_turret", "Ready for tonight", "At " .. C.clock(C.DuskHour) .. " it is at the top of the build panel. Pick a spot for it then.", {}) end
+		else row("icon_turret", "Ready for tonight", "At " .. C.clock(C.DuskHour) .. " it is under Mixed in the build panel. Pick a spot for it then.", {}) end
 		row("icon_mix", "Mix another", "Try a different pair, or turn this one around", { { text = "Mix", w = 130, color = col.plum, fn = function() Menus.mix() end } })
 	end)
 end
+local essences = false -- which tab of the cauldron is open
 function Menus.mix()
 	if Kit.fighting() then return Hud.toast("The cauldron is locked while a wave is on", "bad") end
-	extra = nil
+	extra, essences = nil, false
 	roaming.mix, roaming.mixed = Kit.night() or nil, true -- at night it is opened from the build panel, anywhere in the arena
 	show("mix", "Cauldron", "Pick two different crops: the turret's body and what it shoots." .. (Kit.night() and "" or " It waits in your inventory until you place it at " .. C.clock(C.DuskHour) .. "."), function()
 		if extra and Kit.count("rare_" .. extra) < 1 then extra = nil end
@@ -285,6 +296,12 @@ function Menus.mix()
 			{ extra and "E_" .. extra:upper(), "3. Essence", extra and C.RareSeeds[extra].power or "Optional bonus", extra and C.RareSeeds[extra].color },
 		} do
 			local x = 12 + (i - 1) * 116
+			-- a press on a slot shows what can go in it
+			make("TextButton", { Position = UDim2.fromOffset(x, 4), Size = UDim2.fromOffset(108, 138), BackgroundTransparency = 1, ZIndex = 5, Parent = top }).Activated:Connect(function()
+				essences = i == 3
+				Kit.sound("click")
+				Menus.redraw()
+			end)
 			make("TextLabel", { Position = UDim2.fromOffset(x, 8), Size = UDim2.fromOffset(104, 22), Font = Kit.head, TextSize = 18, TextColor3 = col.gold, Text = p[2], Outline = 1.5, Parent = top })
 			local box = make("Frame", { Position = UDim2.fromOffset(x + 14, 32), Size = UDim2.fromOffset(76, 76), BackgroundColor3 = p[1] and p[4]:Lerp(col.slot, 0.6) or col.slot, Round = 10, Line = p[1] and col.gold or col.line, Parent = top })
 			if p[1] then Kit.icon(p[1], { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), Parent = box })
@@ -344,6 +361,31 @@ function Menus.mix()
 				end },
 			}), d.tier.color)
 		end
+		-- crops and Essences have a tab each
+		local kinds = 0
+		for _, id in C.CropOrder do kinds += Kit.count("rare_" .. id) end
+		n += 1
+		local tabs = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 44), BackgroundTransparency = 1, Parent = list })
+		for i, q in { { "Crops", col.leaf }, { "Essences (" .. kinds .. ")", col.plum } } do
+			local on = essences == (i == 2)
+			local b, word = Kit.button({ Position = UDim2.new((i - 1) / 2, i == 2 and 4 or 0, 0, 0), Size = UDim2.new(0.5, -4, 1, 0), Parent = tabs }, q[2], q[1], 19)
+			if not on then b.Face.ImageTransparency = 0.55 word.TextTransparency = 0.25 end
+			b.Activated:Connect(function() essences = i == 2 Kit.sound("click") Menus.redraw() end)
+		end
+		if essences then
+			local found = false
+			for _, id in C.CropOrder do
+				local r, count = C.RareSeeds[id], Kit.count("rare_" .. id)
+				if count > 0 then
+					found = true
+					tint(row("E_" .. id:upper(), r.name .. "  x" .. count, "Adds: " .. C.tone(r.desc, r.color:Lerp(Color3.new(1, 1, 1), 0.25)), {
+						{ text = extra == id and "Added \u{2713}" or "Add", w = 104, color = extra == id and col.honey or col.plum, fn = function() extra = extra ~= id and id or nil Menus.redraw() end },
+					}), r.color)
+				end
+			end
+			if not found then row("E_PUMPKIN", "No Essences yet", "An Essence gives a mixed turret one more ability. You don't need one to mix. They are rare finds in crates, chests and labs, and once in a while in a harvest.", {}) end
+			return
+		end
 		local any = false
 		for _, id in C.CropOrder do
 			local have = Kit.count(id)
@@ -357,17 +399,6 @@ function Menus.mix()
 			end
 		end
 		if not any then row("C_CARROT", "No crops yet", "Harvest some crops first. You need two different kinds.", {}) end
-		local found = false
-		for _, id in C.CropOrder do
-			local r, count = C.RareSeeds[id], Kit.count("rare_" .. id)
-			if count > 0 then
-				found = true
-				tint(row("E_" .. id:upper(), r.name .. "  x" .. count, "Optional. " .. C.tone(r.desc, r.color:Lerp(Color3.new(1, 1, 1), 0.25)), {
-					{ text = extra == id and "Added \u{2713}" or "Add", w = 104, color = extra == id and col.honey or col.plum, fn = function() extra = extra ~= id and id or nil Menus.redraw() end },
-				}), r.color)
-			end
-		end
-		if not found then row("E_PUMPKIN", "No Essences", "You don't need one. They are rare finds in crates, chests and labs, and once in a while in a harvest.", {}) end
 	end)
 end
 

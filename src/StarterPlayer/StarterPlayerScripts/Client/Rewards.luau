@@ -211,7 +211,7 @@ function R.open(id: string)
 	make("UIStroke", { Color = rgb(24, 17, 14), Thickness = 2, Parent = called })
 	local kind = L.look[prize.id]
 	local gun = L.relic[prize.id:match("^weapon_(.+)") or ""]
-	local about = prize.petals and "You already own it, so you get " .. prize.petals .. " petals" or kind and L.Kinds[kind.kind] .. ". Wear it from Crates, Looks" or gun and C.Weapons[gun.id].kind .. ". Equip it in your inventory" or "Sent to your bag"
+	local about = prize.petals and "You already own it, so you get " .. prize.petals .. " petals" or kind and L.Kinds[kind.kind] .. ". Wear it now, or later in your inventory under " .. (kind.kind == "wrap" and "Skins" or "Looks") or gun and C.Weapons[gun.id].kind .. ". Equip it in your inventory" or "Sent to your bag"
 	words(prizeCard, about, 24, 272, 242, 40, 16, rgb(240, 236, 228), CENTER, true)
 	art(prizeCard, "distance_tag", 60, 320, 170, 36, 0.5)
 	words(prizeCard, "Chance " .. L.percent(prize.chance), 60, 320, 170, 34, 16, col.gold, CENTER)
@@ -282,7 +282,11 @@ function R.openAll()
 			end
 		end
 		fresh = false
-		push(page, 390, 476, 200, 52, col.leaf, "Done", 21, function() Menus.crateMenu() end)
+		if Kit.hub() then push(page, 390, 476, 200, 52, col.leaf, "Done", 21, function() Menus.crateMenu() end)
+		else
+			push(page, 286, 476, 200, 52, col.leaf, "Done", 21, function() Menus.crateMenu() end)
+			push(page, 496, 476, 200, 52, col.sky, "Open inventory", 19, function() Menus.bag("weapons") end)
+		end
 	end, V2(980, 556))
 end
 
@@ -324,8 +328,10 @@ function Menus.crateMenu(id: string?)
 		for _, key in L.CrateOrder do every += Kit.count("crate_" .. key) end
 		push(page, 42, 474, 132, 54, col.honey, have > 0 and "Open 1" or "None", 20, function() R.open(chosen) end, have < 1)
 		push(page, 182, 474, 168, 54, col.leaf, every > 1 and "Open all " .. every or "Open all", 20, function() R.openAll() end, every < 2)
-		push(page, 358, 474, 118, 54, col.sky, "Weapons", 17, function() Menus.relics() end)
-		push(page, 484, 474, 106, 54, col.plum, "Looks", 18, function() Menus.looks() end)
+		if Kit.hub() then
+			push(page, 358, 474, 118, 54, col.sky, "Weapons", 17, function() Menus.relics() end)
+			push(page, 484, 474, 106, 54, col.plum, "Looks", 18, function() Menus.looks() end)
+		else push(page, 358, 474, 232, 54, col.sky, "Skins and looks", 18, function() Menus.bag("skins") end) end
 
 		-- the real odds, always beside the crate: the same table the server rolls with
 		art(page, "choice_card", 612, 48, 326, 486, 0.62)
