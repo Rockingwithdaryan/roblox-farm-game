@@ -15,8 +15,11 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-**2026-12-30, second playtest: version 255 is saved on Roblox and `src/` matches it (apart from what a newer commit says).** New since 239 (User, 2026-12-30): tutorial arrows, practice night 0, turret stats on hover and tap, the special turrets page, compass changes, bigger weapon display, no headshot text, nothing that gives away the first mystery box. See "Second playtest" in AGENTS.md. Played through as a new player on PC and a simulated iPhone 14, as a returning player, and the depot.
-- **New in 255 (User, 2026-12-30):** the old round-leaf trees, the pond willows and the pale mossy boulders are gone everywhere (map, `Assets`, storage and the tool scripts). `NA_` models from `assets and models/Nature-Overhaul` stand in their place, with 300 more dead trees and pines. See "Trees and rocks" in AGENTS.md. Version 253 is the last one with the old trees.
+**2026-12-30, second playtest: version 256 is saved on Roblox and `src/` matches it (apart from what a newer commit says).** New since 239 (User, 2026-12-30): tutorial arrows, practice night 0, turret stats on hover and tap, the special turrets page, compass changes, bigger weapon display, no headshot text, nothing that gives away the first mystery box. See "Second playtest" in AGENTS.md. Played through as a new player on PC and a simulated iPhone 14, as a returning player, and the depot.
+- **New in 255 (User, 2026-12-30):** the old round-leaf trees, the pond willows and the pale mossy boulders are gone everywhere (map, `Assets`, storage and the tool scripts). `NA_` models from `assets and models/Nature-Overhaul` stand in their place, with 300 more dead trees and pines. See "Trees and rocks" in AGENTS.md. Version 253 is the last one with the old trees. The map picture (M) was taken again (256).
+- **Tested in Studio for 256:** the map, a wave of 41 zombies from all four gates on night 12, and ways clear from every gate. On the PC it ran at 60 frames a second with the small phone screen, which says little about a real phone. Triangles went up by about 2 to 8 percent, depending on the view.
+- **Not tested for 256:** real phones, and clearing a field that is for sale with the new rocks and stumps on it.
+- **Next:** wait for the user's playtest of 256. On hold: the story, the day 25 boss, the arena's look, which rarity a mix has.
 - Weapons made after this (five melee weapons) stay in Blender until the user says so.
 
 Before that, version 239. New since 221, all approved or picked by the user:

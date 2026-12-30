@@ -88,7 +88,7 @@ P.Points = {
 -- Take the picture again when a lot of the land has changed. CODEX-GUIDE says how.
 P.Map = {
 	size = 1750,
-	tiles = { "rbxassetid://134352785752715", "rbxassetid://140383603772346", "rbxassetid://90814749283929", "rbxassetid://93424590345074" }, -- top left, top right, bottom left, bottom right
+	tiles = { "rbxassetid://71407889107317", "rbxassetid://118825115590048", "rbxassetid://98240639174923", "rbxassetid://75891971327464" }, -- top left, top right, bottom left, bottom right
 	marks = {
 		{ id = "arena", name = "The Arena", sub = "The Heart Tree. Turrets stand here, and zombies come here at night", icon = "icon_tree", x = 0, z = 0 },
 		{ id = "farm", name = "Your Farm", sub = "Fields, your house, the workshop and the cauldron", icon = "icon_house", x = 425, z = -186 },
