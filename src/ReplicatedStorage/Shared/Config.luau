@@ -319,6 +319,18 @@ function C.bonuses(d, lines: boolean?): string
 	return table.concat(list, lines and "\n" or " + ")
 end
 function C.turretCrop(id: string): string return C.turret(id).crop end
+-- The numbers of a turret at a level, for every card that shows them: { word, value, share of a full bar }. The workshop's turret upgrade counts.
+function C.turretStats(d, level: number?)
+	local hit = d.damage * C.TurretLevelScale[level or 1] * (1 + C.shed("plating"))
+	local function fill(n, most) return math.clamp(math.sqrt(n / most), 0.04, 1) end
+	local function show(n) return n < 20 and (("%.1f"):format(n):gsub("%.0$", "")) or tostring(math.floor(n + 0.5)) end
+	return {
+		{ "Damage", show(hit), fill(hit, 1500) },
+		{ "Attacks a second", show(1 / d.rate), fill(1 / d.rate, 7) },
+		{ "Damage a second", show(hit / d.rate), fill(hit / d.rate, 500) },
+		{ "Range", show(d.range), fill(d.range, 130) },
+	}
+end
 
 -- WEAPONS --------------------------------------------------------------
 C.QuickReload = 0.8 -- share of the reload time when a round is still loaded

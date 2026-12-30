@@ -13,7 +13,7 @@ local make, col = Kit.make, Kit.color
 
 local Menus = {}
 local current, redraw, anchor = nil, nil, nil
-local roaming = { bag = true, quests = true, crates = true, odds = true, looks = true, relics = true, robux = true, map = true, radio = true, pack = true } -- menus that stay open while walking
+local roaming = { bag = true, quests = true, crates = true, odds = true, looks = true, relics = true, robux = true, map = true, radio = true, pack = true, special = true } -- menus that stay open while walking
 
 -- The one window every menu uses. The sign hangs over its top edge. Most menus fill the list; quests and crates draw on the canvas.
 local SMALL = Vector2.new(760, 530)
@@ -190,7 +190,7 @@ function Menus.order(): number n += 1 return n end
 -- The mystery box: every weapon in it with its exact odds. Spinning it happens at the box.
 function Menus.mystery()
 	local box = Loot.Box
-	show("mystery", "Mystery Box", (Kit.profile and Loot.firstBox(Kit.profile, Random.new()) and "Your first spin is free and always gives a Common weapon. After that " or "") .. box.cost .. " coins a spin. These are the exact odds, the same for everyone.", function()
+	show("mystery", "Mystery Box", (Kit.profile and Loot.firstBox(Kit.profile, Random.new()) and "Your first spin is free. " or "") .. "These are the exact odds of every " .. box.cost .. " coin spin, the same for everyone.", function()
 		row("icon_coin", "Already own it?", "You get " .. box.back .. " coins back and all your ammo is filled.", {})
 		for _, w in box.weapons do
 			local d, r = C.Weapons[w.id], Loot.Rarity[w.rarity]
@@ -279,9 +279,11 @@ local function made(id: string, bonus: string?)
 	end)
 end
 local essences = false -- which tab of the cauldron is open
-function Menus.mix()
+function Menus.mix(a: string?, b: string?)
+	if a and b then body, shot = a, b end -- a recipe from the page of special turrets
 	if Kit.fighting() then return Hud.toast("The cauldron is locked while a wave is on", "bad") end
 	extra, essences = nil, false
+	if a and b then for _, id in C.CropOrder do if not extra and Kit.count("rare_" .. id) > 0 then extra = id end end end
 	roaming.mix, roaming.mixed = Kit.night() or nil, true -- at night it is opened from the build panel, anywhere in the arena
 	show("mix", "Cauldron", "Pick two different crops: the body gives a bonus, the gun decides the attack." .. (Kit.night() and "" or " It waits in your inventory until you place it at " .. C.clock(C.DuskHour) .. "."), function()
 		if extra and Kit.count("rare_" .. extra) < 1 then extra = nil end
@@ -369,11 +371,16 @@ function Menus.mix()
 		for _, id in C.CropOrder do kinds += Kit.count("rare_" .. id) end
 		n += 1
 		local tabs = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 44), BackgroundTransparency = 1, Parent = list })
-		for i, q in { { "Crops", col.leaf }, { "Essences (" .. kinds .. ")", col.plum } } do
-			local on = essences == (i == 2)
-			local b, word = Kit.button({ Position = UDim2.new((i - 1) / 2, i == 2 and 4 or 0, 0, 0), Size = UDim2.new(0.5, -4, 1, 0), Parent = tabs }, q[2], q[1], 19)
-			if not on then b.Face.ImageTransparency = 0.55 word.TextTransparency = 0.25 end
-			b.Activated:Connect(function() essences = i == 2 Kit.sound("click") Menus.redraw() end)
+		for i, q in { { "Crops", col.leaf }, { "Essences (" .. kinds .. ")", col.plum }, { "Special turrets", col.honey } } do
+			local on = i < 3 and essences == (i == 2)
+			local b, word = Kit.button({ Name = "Tab" .. i, Position = UDim2.new((i - 1) / 3, (i - 1) * 2, 0, 0), Size = UDim2.new(1 / 3, -4, 1, 0), Parent = tabs }, q[2], q[1], 18)
+			if not on then b.Face.ImageTransparency = i == 3 and 0.2 or 0.55 word.TextTransparency = i == 3 and 0 or 0.25 end
+			b.Activated:Connect(function()
+				Kit.sound("click")
+				if i == 3 then return Menus.special() end
+				essences = i == 2
+				Menus.redraw()
+			end)
 		end
 		if essences then
 			local found = false
@@ -403,6 +410,43 @@ function Menus.mix()
 		end
 		if not any then row("C_CARROT", "No crops yet", "Harvest some crops first. You need two different kinds.", {}) end
 	end)
+end
+
+-- HOW TO GET SPECIAL TURRETS: the five pairs, the lucky plants, and what can only be found
+function Menus.special()
+	show("special", "Special Turrets", "The strongest turrets, and how to get each one.", function()
+		local jar = 0
+		for _, id in C.CropOrder do jar += Kit.count("rare_" .. id) end
+		local here = C.calm() and not Kit.fighting()
+		row("E_PUMPKIN", "Start with an Essence  x" .. jar, "Every special mix needs one, and any kind works. They come from chests, crates, traders and events. Now and then a harvested plant hides one.", {})
+		for _, k in { "chili_tomato", "cabbage_lettuce", "chili_corn", "corn_sunflower", "pumpkin_sunflower" } do
+			local a, b = k:match("^(%a+)_(%a+)$")
+			local x, y, coins = C.mixCost(a, b)
+			local ok = here and jar > 0 and Kit.count(a) >= x and Kit.count(b) >= y and Kit.profile.coins >= coins
+			local function part(id, need) return C.tone(need .. " " .. C.Crops[id].name, Kit.count(id) >= need and col.good or col.bad) end
+			tint(row(C.Blooms[k][1], C.Blooms[k][2], "Mix " .. part(a, x) .. " and " .. part(b, y) .. " with " .. C.tone("any Essence", jar > 0 and col.good or col.bad) .. " and " .. C.tone(coins .. " coins", Kit.profile.coins >= coins and col.good or col.bad) .. ". Either crop can be the body. It always works.", {
+				{ text = ok and "Mix it" or "Missing", w = 104, color = col.plum, off = not ok, fn = function()
+					if Kit.night() or Menus.nearMixer() then Menus.mix(a, b) else Hud.toast("Go to the cauldron on the farm to mix it", "gold") end
+				end },
+			}), C.Crops[a].color)
+		end
+		-- the lucky ones: the same odds the server rolls
+		for from = 1, 5, 4 do
+			local names = {}
+			for i = from, from + 3 do table.insert(names, C.Wild[C.WildOrder[i] ].wild) end
+			local d = C.Wild[C.WildOrder[from] ]
+			tint(row(Look.key(C.WildOrder[from]), d.tier.name .. " plants", C.tone(string.format("%.1f%% each", d.weight / 100), col.gold) .. ", as a bonus whenever you mix with an Essence: " .. table.concat(names, ", ") .. ". You keep them after a run.", {}), d.tier.color)
+		end
+		tint(row("TR_SUNFLOWER", "Mythic and Prismatic turrets", "These can't be mixed. Crates can hold either one. The Black Market sells a Mythic one, and the old research lab grows one when it wakes up. You keep them after a run.", {
+			{ text = "Crate odds", w = 118, color = col.honey, fn = function() Menus.crates() end },
+		}), C.Tiers[4].color)
+	end)
+end
+-- the cauldron only works close to it by day
+function Menus.nearMixer(): boolean
+	local r = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+	local s = workspace:FindFirstChild("Farm") and workspace.Farm.Spots:FindFirstChild("Mixer")
+	return r ~= nil and s ~= nil and ((s.Position - r.Position) * Vector3.new(1, 0, 1)).Magnitude < 16
 end
 
 function Menus.house()

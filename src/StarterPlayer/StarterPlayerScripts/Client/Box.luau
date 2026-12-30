@@ -42,7 +42,7 @@ local function reveal(w, first: boolean?)
 	rays.ImageColor3, pill.ImageColor3 = r.color, r.color
 	rank.Text, name.Text = r.name:upper(), d.name
 	local own = Kit.profile and Kit.profile.weapons[w.id] ~= nil
-	chance.Text = own and "You own it: " .. L.Box.back .. " coins and full ammo" or first and "First spin: always a Common" or "Chance " .. L.percent(L.boxChance(w))
+	chance.Text = own and "You own it: " .. L.Box.back .. " coins and full ammo" or first and "Your free spin" or "Chance " .. L.percent(L.boxChance(w))
 	local keys = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 	local function choice()
 		pick.Visible = not Kit.armed() and not own

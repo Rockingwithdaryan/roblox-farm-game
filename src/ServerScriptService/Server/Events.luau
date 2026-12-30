@@ -31,7 +31,7 @@ local function flat(v: Vector3): Vector3 return V(v.X, 0, v.Z) end
 -- MARKS AND NEWS -------------------------------------------------------------------------------
 local marks = {}
 local function mark(id: string, at: Vector3?, name: string?, sub: string?, icon: string?, color: Color3?)
-	marks[id] = at and { id = id, name = name, sub = sub, x = math.floor(at.X), z = math.floor(at.Z), icon = icon, color = (color or rgb(255, 211, 107)):ToHex() } or nil
+	marks[id] = at and { id = id, name = name, sub = sub, x = math.floor(at.X), z = math.floor(at.Z), icon = icon, color = (color or rgb(255, 211, 107)):ToHex(), kind = id == "event" and ev.today and ev.today.kind or nil } or nil
 	local list = {}
 	for _, m in marks do table.insert(list, m) end
 	State:SetAttribute("Marks", Http:JSONEncode(list))
@@ -289,7 +289,11 @@ local function shop(at: Vector3, kind: string)
 	local seller = actor(dark and "NPC_WREN" or "NPC_PELL", dark and "The Masked Trader" or "Traveling Merchant", dark and "Rare goods, today only" or "Goods from far away", at + cf:VectorToWorldSpace(V(E.model("EV_STALL") and 3.2 or 0, E.model("EV_STALL") and 1.84 or 0, E.model("EV_STALL") and 1 or -6)), cf.LookVector)
 	if dark then seller:SetAttribute("Tint", rgb(78, 70, 92)) end
 	local h = handle(cf * CF(0, 3, -5.5))
-	prompt(h, "Trade", dark and "The Masked Trader" or "Traveling Merchant", 0, function(plr) Net.Push:FireClient(plr, "Trader") end)
+	prompt(h, "Trade", dark and "The Masked Trader" or "Traveling Merchant", 0, function(plr)
+		local got = book(plr)
+		if got and not got.met then got.met = true Data.touch(plr) end
+		Net.Push:FireClient(plr, "Trader")
+	end)
 	live.shop = h
 	-- the goods are the same for everyone, one of each for every player
 	if not ev.today.stock then

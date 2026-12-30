@@ -9,6 +9,7 @@ local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Day = require(script.Parent.Day)
 local Menus = require(script.Parent.Menus)
+local Card = require(script.Parent.TurretCard)
 local make, col, rgb = Kit.make, Kit.color, Color3.fromRGB
 local V2, U, px = Vector2.new, UDim2.new, UDim2.fromOffset
 local LEFT, RIGHT, CENTER = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
@@ -79,6 +80,9 @@ local function drawFoot()
 	foot:ClearAllChildren()
 	if picked and not picked.Parent then picked = nil end
 	ring.Adornee, ring.Enabled = picked, picked ~= nil
+	-- its stats: for a turret that stands, and on a touch screen for the one in hand too
+	local held = UIS.PreferredInput == Enum.PreferredInput.Touch and Day.held() or nil
+	if picked then Card.beside(panel, picked:GetAttribute("Id"), picked:GetAttribute("Level") or 1) else Card.beside(held and panel, held) end
 	if picked then
 		local m = picked
 		local id, level = m:GetAttribute("Id"), m:GetAttribute("Level") or 1
@@ -105,7 +109,8 @@ local function drawFoot()
 		or tab == "plain" and "Regular turrets are built from one crop. Pick one, choose a spot and place it." or "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to upgrade it."
 
 	words(foot, tip, 6, 2, 278, 46, 15, col.text, LEFT, true)
-	press(0, 52, 288, col.plum, "Mix crops", false, function() Day.stop() Menus.mix() end)
+	press(0, 52, 142, col.plum, "Mix crops", false, function() Day.stop() Menus.mix() end)
+	press(146, 52, 142, col.honey, "Special ones", false, function() Day.stop() Menus.special() end)
 	press(0, 94, 288, above and col.honey or col.sky, above and "Normal view" or "View from above", false, function() B.view(not above) end)
 end
 
@@ -164,6 +169,7 @@ function B.draw()
 			words(b, tostring(d.coins), 176, 31, 60, 22, 15, Kit.profile.coins >= d.coins and col.good or col.bad)
 		end
 		if i <= 8 and UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then words(b, tostring(i), 238, 4, 28, 22, 15, col.dim, RIGHT) end
+		Card.on(b, id)
 		b.Activated:Connect(function() B.pick(i) end)
 	end
 	list.CanvasPosition = keep
@@ -222,6 +228,7 @@ function B.show(on: boolean)
 		Day.stop()
 		B.view(false)
 		picked, ring.Enabled, ring.Adornee = nil, false, nil
+		Card.beside()
 		panel.Visible = false
 	end
 	Hud.goals()
@@ -241,7 +248,12 @@ Kit.Inputs.Common.Build.Pressed:Connect(toggle)
 
 -- a click on a turret that stands already
 function Day.touched(at: Vector2?): boolean
-	if not B.on then return false end
+	if not B.on then
+		-- not building: a tap or a click still shows its stats for a while
+		local m = Day.turretAt(at, true)
+		Card.see(m, os.clock() + 6)
+		return m ~= nil
+	end
 	local m = Day.turretAt(at)
 	if m == picked then return m ~= nil end
 	picked = m
@@ -258,6 +270,17 @@ UIS.InputBegan:Connect(function(i, used)
 	for k = 1, #shown do
 		local n = (now + k - 1) % #shown + 1
 		if B.can(shown[n]) and n ~= now then return B.pick(n) end
+	end
+end)
+-- the mouse on a turret in the arena
+task.spawn(function()
+	while true do
+		task.wait(0.12)
+		if UIS.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse or Kit.hub() or Kit.armed() or Day.placing() or Menus.open() ~= nil or Menus.talking() or Hud.busy then continue end
+		local r = root()
+		if not r or not C.inArena(r.Position) or Kit.overUi(UIS:GetMouseLocation()) then continue end
+		local m = Day.turretAt(nil, true)
+		if m and m ~= picked then Card.see(m) end
 	end
 end)
 local dirty = false

@@ -96,7 +96,7 @@ local function build(at: Vector3): Model
 	for _, y in { -4.4, 4.4 } do part(m, "glow", V(12, 0.3, 0.7), cf * CF(0, 10.6 + y, 4), GLOW, M.Neon, { CanCollide = false }) end
 	local g = face(board, Enum.NormalId.Front, 50)
 	label(g, "MYSTERY BOX", 0.02, 0.17, GLOW)
-	label(g, "First spin: free, always Common. After that " .. L.Box.cost .. " coins, real odds:", 0.18, 0.08, rgb(255, 238, 208))
+	label(g, "Your first spin is free. Real odds of every " .. L.Box.cost .. " coin spin:", 0.18, 0.08, rgb(255, 238, 208))
 	local rows, relics = {}, {}
 	for _, w in L.Box.weapons do
 		if w.relic then relics[w.rarity] = (relics[w.rarity] or 0) + 1 else table.insert(rows, { C.Weapons[w.id].name, L.percent(L.boxChance(w)), L.Rarity[w.rarity].color }) end

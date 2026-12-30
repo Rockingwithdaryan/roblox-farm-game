@@ -28,11 +28,11 @@ local function cast(list, at: Vector2?)
 	return workspace:Raycast(ray.Origin, ray.Direction * 1000, pickParams)
 end
 -- the planted turret under the pointer, for build mode
-function Day.turretAt(at: Vector2?): Model?
+function Day.turretAt(at: Vector2?, exact: boolean?): Model?
 	local r = cast({ workspace.Turrets }, at)
 	local o = r and r.Instance
 	while o and o.Parent ~= workspace.Turrets do o = o.Parent end
-	if o then return o end
+	if o or exact then return o end
 	-- a near miss counts too: the closest one to the spot on the ground
 	local g = cast({ workspace.Terrain }, at)
 	local best, near = nil, 7.5

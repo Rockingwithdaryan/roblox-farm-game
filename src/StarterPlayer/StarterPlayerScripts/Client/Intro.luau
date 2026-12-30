@@ -367,10 +367,10 @@ local function lesson(at: number)
 			lead(ARENA, "Arena")
 			return { "Before nightfall", { "Walk to the arena", root() ~= nil and C.inArena(root().Position) } }
 		end, function() return root() ~= nil and C.inArena(root().Position) end) then return end
-		-- the first spin of the mystery box is free, and always a Common
+		-- the first spin of the mystery box is free
 		if Kit.profile and not Kit.profile.boxed then
 			local spins = table.clone(Hud.steps)
-			say({ "This is the arena, and that is the Heart Tree. If it dies, the run is over.", "See the big box on the other side? The mystery box holds new weapons. Your first spin is free, and always gives a Common one.", "Later spins cost coins and can give anything, up to Mythic. The sign shows the real odds. Go and try it!" })
+			say({ "This is the arena, and that is the Heart Tree. If it dies, the run is over.", "See the big box on the other side? The mystery box holds new weapons. Your first spin is free!", "Later spins cost coins, and the sign shows their real odds. Go and try it!" })
 			local since = nil
 			if not untilDone(function()
 				lead(BOX, "Mystery box")

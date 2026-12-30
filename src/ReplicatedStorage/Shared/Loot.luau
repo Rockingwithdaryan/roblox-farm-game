@@ -155,7 +155,7 @@ function L.rollBox(rng: Random)
 	end
 	error("odds")
 end
--- A player's very first spin is free and always gives a Common weapon they don't have yet. It is announced on the box and on the card
+-- A player's very first spin is free and always gives a Common weapon they don't have yet. Players are not told, so no odds are shown for it: the box, the menu and the card only show the odds of paid spins
 function L.firstBox(p, rng: Random)
 	if p.boxed then return nil end
 	local list = {}

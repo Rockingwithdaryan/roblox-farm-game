@@ -1,5 +1,5 @@
 -- The compass under the Heart Tree's bar. By day it points to the tracked place and the story's next stop.
--- By night it shows the four gates: amber when a wave comes through one, red when zombies are at it.
+-- By night it shows the four gates: amber when a wave comes through one, red when zombies are at it. During a wave both pulse and send out a ring.
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
@@ -40,9 +40,12 @@ local function mark(art: string, wide: number)
 	local pop = make("UIScale", { Parent = f })
 	local disc = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(27, 31, 37), BackgroundTransparency = 0.15, Round = 15, Line = col.gold, Parent = f })
 	local pic = Kit.picture(art, { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = px(20, 20), ZIndex = 2, Parent = f })
+	-- a ring that runs outward, for a gate under attack
+	local ping = make("Frame", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = px(30, 30), BackgroundTransparency = 1, Round = 40, Line = col.gold, Visible = false, Parent = f })
+	ping.UIStroke.Thickness = 3
 	local text = make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 1, 0), Size = px(wide, 15), Font = Kit.head, TextSize = 13, Outline = 1.5, ZIndex = 3, Parent = f })
 	local turn = make("TextLabel", { AnchorPoint = V2(0.5, 0.5), Size = px(20, 24), TextSize = 18, TextColor3 = col.gold, Outline = 1.5, Visible = false, ZIndex = 3, Parent = f })
-	return { f = f, pop = pop, disc = disc, pic = pic, text = text, turn = turn }
+	return { f = f, pop = pop, disc = disc, pic = pic, text = text, turn = turn, ping = ping }
 end
 local function set(m, d: number, color: Color3, stay: boolean): ()
 	local out = math.abs(d) > SPAN
@@ -164,7 +167,13 @@ RunService.PreRender:Connect(function()
 			if m.red ~= red then m.red = red Kit.Art.apply(m.pic, red and "icon_skull" or "icon_shield") end
 			m.pic.ImageTransparency, m.disc.BackgroundTransparency = (red or amber) and 0 or 0.4, (red or amber) and 0.1 or 0.45
 			m.disc.BackgroundColor3 = red and rgb(96, 20, 16) or rgb(27, 31, 37)
-			m.pop.Scale = red and 1.08 + math.sin(os.clock() * 9) * 0.1 or 1
+			local under = (red or amber) and not building
+			m.pop.Scale = under and (red and 1.22 or 1.12) + math.sin(os.clock() * (red and 9 or 6)) * 0.13 or 1
+			m.ping.Visible = under
+			if under then
+				local k = os.clock() * (red and 1.6 or 1) % 1
+				m.ping.Size, m.ping.UIStroke.Color, m.ping.UIStroke.Transparency = px(28 + 34 * k, 28 + 34 * k), color, k
+			end
 			m.text.Text, m.text.TextColor3 = (red or amber) and g.name .. (n > 0 and " x" .. n or "") or "", color:Lerp(col.text, 0.3)
 			m.name.TextColor3 = red and rgb(255, 110, 92) or amber and col.gold or col.text
 		end

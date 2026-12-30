@@ -113,6 +113,8 @@ N.Tips = {
 	"The market in Mossbrook pays a quarter more than the bin by the field.",
 	"A green tick over a crop means it is ripe. Once in a while a harvest hides a jar of Essence. Add it to a mix at the cauldron for a bonus ability. You can't plant it.",
 	"Turrets only stand in the arena. Put them between a gate and the tree.",
+	"Want a special turret? Open the cauldron and look under Special turrets. It lists every recipe and what you still need.",
+	"Five pairs of crops bloom into something special when you add an Essence. Chili and tomato make a Dragonfruit.",
 	"Strip the wrecks along the roads each morning. Scrap pays for the workshop in the shed.",
 	"Something big walks in Crystal Hollow, among the mushrooms. Bring a full magazine.",
 	"The graveyard has a keeper now. When the ground lights up, move out of the light.",

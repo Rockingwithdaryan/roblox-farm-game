@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local C = require(RS.Shared.Config)
 local P = require(RS.Shared.Places)
+local E = require(RS.Shared.Events)
 local Scav = require(RS.Shared.Scav)
 local Q = require(RS.Shared.Quests)
 local Kit = require(script.Parent.Kit)
@@ -29,12 +30,21 @@ for _, m in all do
 	for _, l in C.Lairs do if math.abs(l.x - m.x) < 130 and math.abs(l.z - m.z) < 130 then m.boss = C.Zombies[l.kind] end end
 end
 local RISK = { rgb(150, 214, 110), rgb(255, 181, 46), rgb(242, 96, 80) }
+-- an event this player has taken everything from
+local function finished(q): boolean
+	local keys = q.kind and E.Keys[q.kind]
+	local evt = Kit.profile and Kit.profile.evt
+	if not keys or not evt or evt.id ~= Kit.State:GetAttribute("EventId") then return false end
+	for _, k in keys do if not evt.got[k] then return false end end
+	return true
+end
 -- today's event and what else the server marks (State.Marks). They come and go, and some of them move
 local function refreshLive()
 	for i = #all, 1, -1 do if all[i].live then byId[all[i].id] = nil table.remove(all, i) end end
 	local ok, list = pcall(game:GetService("HttpService").JSONDecode, game:GetService("HttpService"), Kit.State:GetAttribute("Marks") or "[]")
 	for _, q in ok and list or {} do
-		local m = { id = q.id, name = q.name, sub = q.sub, x = q.x, z = q.z, glyph = q.icon, tone = Color3.fromHex(q.color), icon = "icon_target", live = true }
+		local m = { id = q.id, name = q.name, sub = q.sub, x = q.x, z = q.z, glyph = q.icon, tone = Color3.fromHex(q.color), icon = "icon_target", live = true, kind = q.kind }
+		if finished(q) then continue end
 		table.insert(all, m)
 		byId[m.id] = m
 	end
@@ -44,7 +54,11 @@ local function refreshLive()
 	end
 end
 function A.find(id: string) return byId[id] end
-function A.live() return all[#all].live and all[#all] or nil end
+function A.live()
+	local m = all[#all]
+	if m.live and finished(m) then refreshLive() m = all[#all] end -- also lets go of it when it was tracked
+	return m.live and m or nil
+end
 local function face(m, props)
 	if m.glyph then
 		props.ImageColor3 = nil

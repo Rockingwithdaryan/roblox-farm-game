@@ -219,6 +219,7 @@ local health = group({ AnchorPoint = V2(0, 1), Position = U(0, 14, 1, -10), Size
 local healthFill = gauge(health, 26, 9, 190, 18, rgb(226, 72, 61))
 art(health, "icon_heart", 0, 0, 34, 34, nil, nil, 3)
 local healthText = words(health, 224, 7, 50, 20, 16)
+Hud.health = health
 local ammo = group({ AnchorPoint = V2(0, 1), Position = U(0, 290, 1, -4), Size = px(150, 44), Visible = false })
 Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), Parent = ammo }, 0.42)
 art(ammo, "icon_ammo", 8, 7, 30, 30)
@@ -473,18 +474,10 @@ function Hud.fade(hold: number)
 end
 
 local downAt = -9
-local headText = make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, 70), Size = px(240, 30), Font = Kit.head, TextSize = 24, Text = "HEADSHOT", TextColor3 = col.gold, TextTransparency = 1, Outline = 2, Parent = gui })
-headText.UIStroke.Transparency = 1
 local body, told = 0, 0
--- says so when a shot hit the head, and reminds a new player who only ever hits the body
+-- reminds a new player who only ever hits the body
 local function headshot(head: boolean)
-	if head then
-		body = 0
-		headText.TextTransparency, headText.UIStroke.Transparency = 0, 0
-		Kit.tween(headText, 0.7, { TextTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-		Kit.tween(headText.UIStroke, 0.7, { Transparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-		return
-	end
+	if head then body = 0 return end
 	body += 1
 	if body >= 14 and told < 3 and (State:GetAttribute("Day") or 1) <= 3 then
 		body, told = 0, told + 1
@@ -716,6 +709,8 @@ local function fit()
 	local t = touch()
 	local k = Kit.tall()
 	for scale, big in groups do scale.Scale = t and big * k or 1 end
+	-- on a computer the weapons, ammo and health in the corner are read in the middle of a fight, so they are big
+	if not t then for g, n in { [arms] = 1.4, [ammo] = 1.4, [health] = 1.3 } do g:FindFirstChildOfClass("UIScale").Scale = n end end
 	-- the bars at the bottom stay between the thumbs
 	if k > 1 then for _, g in { seeds, arms, ammo } do g:FindFirstChildOfClass("UIScale").Scale = 1.45 end end
 	away.Position = t and U(1,14,0.5,-45) or U(1,12,0.5,0)
@@ -730,8 +725,8 @@ local function fit()
 	toasts.Position = U(0.5, 0, 0, Hud.low)
 	-- beside the round buttons on a touch screen, and on a tablet below the compass's marks
 	coming.Position = t and U(1, Kit.armed() and -12 or -12 - 74 * k, 0, 62 + 72 * k + (k > 1 and not Kit.armed() and 46 or 0)) or U(1, -12, 0, 122)
-	arms.AnchorPoint, arms.Position = V2(t and 0.5 or 0, 1), t and U(0.5, -60, 1, -12) or U(0, 14, 1, -52)
-	ammo.AnchorPoint, ammo.Position = V2(0, 1), t and U(0.5, k > 1 and 96 or 76, 1, -12) or U(0, 290, 1, -4)
+	arms.AnchorPoint, arms.Position = V2(t and 0.5 or 0, 1), t and U(0.5, -60, 1, -12) or U(0, 14, 1, -66)
+	ammo.AnchorPoint, ammo.Position = V2(0, 1), t and U(0.5, k > 1 and 96 or 76, 1, -12) or U(0, 376, 1, -6)
 	if Kit.profile then place() end
 end
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(fit)

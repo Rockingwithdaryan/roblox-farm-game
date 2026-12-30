@@ -32,6 +32,11 @@ E.Day = {
 	black = { name = "Black Market", icon = "🎭", rarity = "epic", from = 6, say = "They say a masked trader was seen near %s. You didn't hear it from us.", todo = "Rare goods at high prices, today only" },
 	research = { name = "Research Breakthrough", icon = "🧪", rarity = "legendary", from = 8, say = "The old lab at %s switched itself on last night.", todo = "Start the three consoles and take what they grew" },
 }
+-- What each player takes from an event. Once they have it all, its mark leaves their compass and map. "met": they have seen the trader's goods
+E.Keys = {
+	merchant = { "met" }, black = { "met" }, convoy = { "truck1", "truck2", "truck3" }, shipment = { "box1", "box2", "box3" }, distress = { "saved" }, airdrop = { "drop" },
+	infest = { "nest" }, crystal = { "cr1", "cr2", "cr3", "cr4", "cr5" }, radio = { "cache" }, elite = { "elite" }, research = { "lab" },
+}
 E.DayOrder = { "merchant", "convoy", "shipment", "distress", "airdrop", "infest", "crystal", "radio", "elite", "black", "research" }
 
 -- WEATHER, known a day ahead. weight: how often. wet: waters every crop. hard: see above.
