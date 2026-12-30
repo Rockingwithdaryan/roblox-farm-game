@@ -10,12 +10,16 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 ## Rules
 - One Claude edits the Studio place at a time. ChatGPT (Codex) makes models and stays out of the game file.
 - Work in small steps. After each one: test, save to Roblox, push to GitHub, tick it here.
-- Never save a half-finished change over a working version. Last version tested from start to end: 179 (commit `45b2b23`). Version 207 is newer, see the next section. Don't publish 167 to 171, 182 or 185.
+- Never save a half-finished change over a working version. Last version tested from start to end: 179 (commit `45b2b23`). Version 221 is newer, see the next section. Don't publish 167 to 171, 182 or 185.
 - Publishing and creating Robux passes need the user's yes.
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-2026-12-30: version 207 is saved on Roblox and `src/` matches it. **This is the version for the playtest with 5 new people (2h).**
+2026-12-30: version 221 is saved on Roblox and `src/` matches it. **This is the version for the next playtest (2h).**
+- **New in 211 to 221:** everything from a casual player's playtest: guns reload once, zombies find their way round walls, longer days and breaks, a tutorial that shows the arena, mystery box, regular turrets and workshop, skins and crates in the inventory, an Essence tab at the cauldron, nothing overlapping on PC, iPad and phone, shop stands in town, no roaming townsfolk and no escort event. AGENTS.md has the list. Picks: the first box spin is free, and night 1 has 4 minutes to build.
+- **Tested in Studio for 221:** the tutorial on both days, all six stands, selling, wearing a skin, harvesting by the tick, two players through a night, inventory and stands on a simulated iPhone 14, the bus ride from the depot.
+- **Not tested for 221:** real phones, one of two players sleeping while the other stays up, mini bosses finding their way.
+- **Waiting for the user:** importing the approved shop stand models (`assets and models/Shop-Stands`). Until then the stands are built from parts.
 - **In it:** the whole run structure with the user's four answers, the playtest log and the new morning report (section 2, up to 2j without 2h and 2i).
 - **Tested in Studio:** the first day and first turret, day 2, buying and building the unlocks, "Back to your run", a pause and the way back by the real bus, losing a run, the ready vote, day skip and the leader leaving with two players, the depot page and the building and report screens on a small phone.
 - **New in 198:** grown crops to find at 11 ruined places (`S.Crops` in `Shared.Scav`), a red mark and sound for your own kills, flashes on turrets, frost, poison and roots shown on zombies (attribute `Mood`), dust when a turret lands, and a fix for a Ready press right at nightfall that was lost.
@@ -46,7 +50,7 @@ The user's four answers (2026-12-29 13:41 UTC): turrets stay all run and are nev
 - [x] 2b. Test losing a run, rejoining and two players
 - [x] 2c. Building only at 9 PM and between waves. When more than half are ready, 15 seconds are left; when all are ready it starts at once
 - [ ] 2d. Crops grow in 1 to 4 days (done). Check the prices in real play
-- [x] 2e. Fewer but bigger waves and 20 second breaks (`C.FirstWaves`, `C.WaveBoost`, `C.BreakTime`). Fighting time without building, measured with turrets and a simulated shooter, one player: night 2 1:44, night 4 2:35, night 8 4:11, night 13 4:07, night 18 4:23. With a 4 minute day and 2 to 3 minutes of building a late day takes about 11 minutes. A tree at level 1 is not enough from night 13
+- [x] 2e. Fewer but bigger waves and breaks, now 2 minutes (`C.FirstWaves`, `C.WaveBoost`, `C.BreakTime`). Fighting time without building, measured with turrets and a simulated shooter, one player: night 2 1:44, night 4 2:35, night 8 4:11, night 13 4:07, night 18 4:23. With a 4 minute day and 2 to 3 minutes of building a late day takes about 11 minutes. A tree at level 1 is not enough from night 13
 - [x] 2f. New first day: plant, harvest, "don't sell these", first turret at 9 PM, a scripted first wave from the east gate
 - [x] 2g. Track first turret, first turret kill, night length, cause of defeat, mixes built and when players leave (`Server.Ledger`)
 - [ ] 2h. **Playtest with 5 new people, no help given. Nothing bigger gets built before this**
