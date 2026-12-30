@@ -277,15 +277,8 @@ local function made(id: string, bonus: string?)
 	show("mixed", "You made a turret!", "It is in your inventory, under Turrets.", function()
 		tint(row(Look.key(id), d.name, C.bonuses(d, true), {}), d.tier.color)
 		if bonus then tint(row(Look.key(bonus), "Lucky! " .. C.turret(bonus).name, "The Essence gave you a bonus plant. " .. C.turret(bonus).desc .. ".", {}), C.turret(bonus).tier.color) end
-		row("icon_turret", "Place it now", "Pick a spot in the arena", { { text = "Place it", w = 130, fn = function()
-			local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
-			if root and not C.inArena(root.Position) then
-				if not Kit.call("hop") then Menus.close() return Hud.toast(Kit.say("It is saved in your inventory (I), under Turrets")) end
-				task.wait(0.5)
-			end
-			Menus.close()
-			Menus.build(id)
-		end } })
+		if C.canBuild() then row("icon_turret", "Place it now", "Pick a spot in the arena", { { text = "Place it", w = 130, fn = function() Menus.close() Menus.build(id) end } })
+		else row("icon_turret", "Ready for tonight", "At " .. C.clock(C.DuskHour) .. " it is at the top of the build panel. Pick a spot for it then.", {}) end
 		row("icon_mix", "Mix another", "Try a different pair, or turn this one around", { { text = "Mix", w = 130, color = col.plum, fn = function() Menus.mix() end } })
 	end)
 end
@@ -293,7 +286,7 @@ function Menus.mix()
 	if Kit.fighting() then return Hud.toast("The cauldron is locked while a wave is on", "bad") end
 	extra = nil
 	roaming.mix, roaming.mixed = Kit.night() or nil, true -- at night it is opened from the build panel, anywhere in the arena
-	show("mix", "Cauldron", Kit.night() and "Pick two different crops. The first is the turret's body, the second is what it shoots." or "Try out pairs and plan for tonight. You mix and build from " .. C.clock(C.DuskHour) .. " on.", function()
+	show("mix", "Cauldron", "Pick two different crops: the turret's body and what it shoots." .. (Kit.night() and "" or " It waits in your inventory until you place it at " .. C.clock(C.DuskHour) .. "."), function()
 		if extra and Kit.count("rare_" .. extra) < 1 then extra = nil end
 		n += 1
 		local top = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 196), BackgroundColor3 = Color3.fromRGB(44, 40, 62), Round = 10, Line = col.plum, Parent = list })
@@ -318,7 +311,7 @@ function Menus.mix()
 		local a, b, coins, able = 0, 0, 0, false
 		if both then
 			a, b, coins = C.mixCost(body, shot)
-			able = C.canBuild() and Kit.count(body) >= a and Kit.count(shot) >= b and Kit.profile.coins >= coins
+			able = C.calm() and Kit.count(body) >= a and Kit.count(shot) >= b and Kit.profile.coins >= coins
 			text(8, 28, 23, pic.name, pic.tier.color:Lerp(Color3.new(1, 1, 1), 0.4), true)
 			text(36, 58, 15, C.bonuses(pic, true))
 						text(96, 18, 15, string.format("Damage %d   Range %d   %.1f shots a second", pic.damage, pic.range, 1 / pic.rate), col.paper)
@@ -333,7 +326,7 @@ function Menus.mix()
 			local function part(have, need, name) return C.tone(need .. " " .. name, have >= need and col.good or col.bad) .. " (have " .. have .. ")" end
 			cost.Text = "Costs " .. part(Kit.count(body), a, C.Crops[body].name) .. ",  " .. part(Kit.count(shot), b, C.Crops[shot].name) .. ",  " .. C.tone(coins .. " coins", Kit.profile.coins >= coins and col.good or col.bad) .. (extra and "  and 1 " .. C.RareSeeds[extra].name or "")
 		end
-		local go, label = Kit.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 144), Size = UDim2.fromOffset(150, 46), Active = able, Parent = top }, able and col.leaf or col.wood, C.canBuild() and "Mix" or "At " .. C.clock(C.DuskHour), C.canBuild() and 23 or 18)
+		local go, label = Kit.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 144), Size = UDim2.fromOffset(150, 46), Active = able, Parent = top }, able and col.leaf or col.wood, "Mix", 23)
 		label.TextColor3 = able and col.text or col.dim
 		local sent = false
 		go.Activated:Connect(function()
@@ -356,9 +349,9 @@ function Menus.mix()
 			local d = C.turret(run.turret)
 			local need, price, from = C.unlockTurret(run.turret, run.built)
 			local early = (Kit.State:GetAttribute("Day") or 1) < from
-			local ok = C.canBuild() and not early and Kit.count(d.crop) >= need and Kit.profile.coins >= price
+			local ok = C.calm() and not early and Kit.count(d.crop) >= need and Kit.profile.coins >= price
 			tint(row(Look.key(run.turret), d.name, (early and "Unlocks once the first boss is beaten. " or "") .. "Takes " .. C.tone(need .. " " .. C.Crops[d.crop].name, Kit.count(d.crop) >= need and col.good or col.bad) .. " (have " .. Kit.count(d.crop) .. ") and " .. C.tone(price .. " coins", Kit.profile.coins >= price and col.good or col.bad) .. ". Each one after it costs more.", {
-				{ text = C.canBuild() and "Build" or "At " .. C.clock(C.DuskHour), w = 104, color = col.honey, off = not ok, fn = function()
+				{ text = "Make", w = 104, color = col.honey, off = not ok, fn = function()
 					local id = run.turret
 					local done, why = Kit.call("rare")
 					if done then Hud.did("mix") Kit.sound("boom", nil, 1.5) made(id) elseif why then Hud.toast(why, "bad") end

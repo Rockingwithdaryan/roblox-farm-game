@@ -10,15 +10,16 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 ## Rules
 - One Claude edits the Studio place at a time. ChatGPT (Codex) makes models and stays out of the game file.
 - Work in small steps. After each one: test, save to Roblox, push to GitHub, tick it here.
-- Never save a half-finished change over a working version. Last version tested from start to end: 179 (commit `45b2b23`). Version 201 is newer, see the next section. Don't publish 167 to 171, 182 or 185.
+- Never save a half-finished change over a working version. Last version tested from start to end: 179 (commit `45b2b23`). Version 207 is newer, see the next section. Don't publish 167 to 171, 182 or 185.
 - Publishing and creating Robux passes need the user's yes.
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-2026-12-29: version 201 is saved on Roblox and `src/` matches it. **This is the version for the playtest with 5 new people (2h).**
+2026-12-30: version 207 is saved on Roblox and `src/` matches it. **This is the version for the playtest with 5 new people (2h).**
 - **In it:** the whole run structure with the user's four answers, the playtest log and the new morning report (section 2, up to 2j without 2h and 2i).
 - **Tested in Studio:** the first day and first turret, day 2, buying and building the unlocks, "Back to your run", a pause and the way back by the real bus, losing a run, the ready vote, day skip and the leader leaving with two players, the depot page and the building and report screens on a small phone.
 - **New in 198:** grown crops to find at 11 ruined places (`S.Crops` in `Shared.Scav`), a red mark and sound for your own kills, flashes on turrets, frost, poison and roots shown on zombies (attribute `Mood`), dust when a turret lands, and a fix for a Ready press right at nightfall that was lost.
+- **New in 207:** the cauldron mixes by day too, and the run's rare turret can be made there. The turret waits in the inventory and is placed from 9 PM (User, 2026-12-30). Checked: mixing by day with clicks, placing refused by day and allowed at night, mixing refused in a wave, the lesson for a new player who mixed early, a stored turret after leaving and coming back to a run, and none left after a run ends.
 - **New in 201:** real shots for pistols, SMGs, rifles, snipers, shotguns and the machine gun (`Kit.shot`), and zombies that moan (the old groan was too quiet to hear). All sounds are Pro Sound Effects from Roblox's own library. Don't use Creator Store sounds taken from other games.
 - **Cheating check:** about 36,000 wrong requests to the server gave no free coins or items and no errors.
 - **Also checked:** night 25, its banner, night 26, and night 35 through to the next morning (zombies removed by a test script, so its difficulty is not judged). The ready vote for 3 and 4 players ran only with stand-in players. On a simulated Galaxy A06 a wave of 41 zombies draws about 455,000 triangles in 330 calls (PC: 1.4 million in 860). Hiding far places at night on phones made no difference, so it was taken out.

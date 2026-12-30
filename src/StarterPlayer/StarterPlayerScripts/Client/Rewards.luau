@@ -467,7 +467,7 @@ function Menus.nextRun()
 		local ids = {}
 		for id in p.vault.turrets do if C.turret(id) then table.insert(ids, id) end end
 		table.sort(ids)
-		for _, id in ids do local d = C.turret(id) pick("turret", id, Kit.itemKey(id), d.name, "Build it at night from " .. C.unlockTurret(id) .. " " .. C.Crops[d.crop].name .. " and " .. select(2, C.unlockTurret(id)) .. " coins" .. (select(3, C.unlockTurret(id)) > 1 and ", after the first boss. " or ". ") .. (d.desc or ""), L.Rarity[5].color) end
+		for _, id in ids do local d = C.turret(id) pick("turret", id, Kit.itemKey(id), d.name, "Make it at the cauldron from " .. C.unlockTurret(id) .. " " .. C.Crops[d.crop].name .. " and " .. select(2, C.unlockTurret(id)) .. " coins" .. (select(3, C.unlockTurret(id)) > 1 and ", after the first boss. " or ". ") .. (d.desc or ""), L.Rarity[5].color) end
 		if #ids == 0 then Menus.row("icon_turret", "No rare turret yet", "Wildbloom plants from crates, or from mixing with an Essence, are yours for good.", {}) end
 		-- won here in the depot and waiting for the bus
 		local wait = {}

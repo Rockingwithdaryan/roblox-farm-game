@@ -34,7 +34,7 @@ end
 function R.begin(p, id: string)
 	R.strip(p)
 	local w, t = p.bring.weapon, p.bring.turret
-	-- weapon and turret: what this run lets them buy from Bram and build at night. built: how many of that turret they made
+	-- weapon and turret: what this run lets them buy from Bram and make at the cauldron. built: how many of that turret they made
 	p.run = { id = id, at = os.time(), built = 0, weapon = w and p.vault.weapons[w] and C.Weapons[w] and w or nil, turret = t and p.vault.turrets[t] and C.turret(t) and t or nil }
 	p.coins = C.StartCoins + p.pack.coins
 	for q, n in C.StartItems do p.items[q] = (p.items[q] or 0) + n end

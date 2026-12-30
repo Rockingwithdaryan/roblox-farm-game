@@ -191,7 +191,7 @@ end)
 
 function B.show(on: boolean)
 	if on and (Kit.hub() or Menus.talking() or Hud.busy) then return end
-	if on and not C.canBuild() then return Hud.toast(Kit.night() and "Turrets are locked while a wave is on. You can build again when it is cleared" or "Turrets are built at night. At " .. C.clock(C.DuskHour) .. " you get time to build before the zombies come", "bad") end
+	if on and not C.canBuild() then return Hud.toast(Kit.night() and "Turrets are locked while a wave is on. You can build again when it is cleared" or "Turrets are placed at night. At " .. C.clock(C.DuskHour) .. " you get time to build before the zombies come", "bad") end
 	if on == B.on then return end
 	B.on = on
 	Kit.gui:SetAttribute("Building", on)

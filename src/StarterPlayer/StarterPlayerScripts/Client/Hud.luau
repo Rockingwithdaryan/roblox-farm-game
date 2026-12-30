@@ -14,6 +14,12 @@ local State = Kit.State
 local Hud = { seed = "carrot", steps = {}, stayAt = 0 }
 local covered_ = function(): boolean return false end -- set below: a menu is open
 local gui = Kit.gui
+-- mixed turrets waiting in the inventory
+function Hud.stored(): number
+	local n = 0
+	for id, have in Kit.profile and Kit.profile.items or {} do if id:match("^mix_") then n += have end end
+	return n
+end
 function Hud.did(what: string) Hud.steps[what] = (Hud.steps[what] or 0) + 1 end
 
 local V2, U, px, rgb = Vector2.new, UDim2.new, UDim2.fromOffset, Color3.fromRGB
@@ -492,7 +498,7 @@ local function goals()
 	-- the nights keep growing, so the arena should too
 	local day, have, cap = State:GetAttribute("Day"), State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0
 	if day >= 3 and hour <= C.WarnHour and have < math.min(cap, 2 + day * 2) then
-		text = (text ~= "" and text .. "\n\n" or "") .. "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more. Keep crops for tonight, turrets are built from them"
+		text = (text ~= "" and text .. "\n\n" or "") .. "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more. " .. (Hud.stored() > 0 and Hud.stored() .. " more in your inventory. " or "") .. "Mix crops at the cauldron, or keep some for tonight"
 		text = Kit.say(text)
 	end
 	-- after the first day the mystery takes over

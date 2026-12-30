@@ -188,7 +188,7 @@ end)
 local DAY = {
 	{ name = "Farm", art = "pic_plant", color = col.leaf, text = "Plant seeds and water them. They grow overnight. Keep some of the harvest for turrets and sell the rest." },
 	{ name = "Explore", art = "pic_explore", color = col.honey, text = "Ruined places all around hold a stash of loot, a letter and scrap. Visit the town too." },
-	{ name = "Get ready", art = "pic_home", color = col.sky, text = "At 9 PM you are taken to the arena. Build turrets from your crops before the zombies come." },
+	{ name = "Get ready", art = "pic_home", color = col.sky, text = "Mix crops into turrets at the cauldron. At 9 PM you are taken to the arena to place them." },
 	{ name = "Survive", art = "pic_turret", color = col.berry, text = "Keep the Heart Tree standing until dawn. Then you wake up back on the farm." },
 }
 local WAYS = {
@@ -345,7 +345,7 @@ local function lesson(at: number)
 		press()
 		if over() then return end
 		if not saves then
-			say("At 9 PM everyone is taken to the arena. Mix two crops into a turret, place it near a gate and press Ready. After each wave you can build again. Good luck out there!", "Let's go!")
+			say("Mix two crops into a turret at the cauldron, now or later. At 9 PM everyone is taken to the arena. Place it near a gate and press Ready. After each wave you can build again. Good luck out there!", "Let's go!")
 			press()
 			finished = true
 			return
@@ -470,6 +470,7 @@ local function firstNight()
 		end
 		return false
 	end
+	if mixed() then say("The Heart Tree is behind you, and zombies come through the gate in front of you. If the tree dies, the run is over. You already mixed a turret, so it is ready to go!", "Next") press() end
 	if able() and not mixed() then
 		say("The Heart Tree is behind you, and zombies come through the gate in front of you. If the tree dies, the run is over. Turrets do most of the fighting, so let's make one! Press Mix crops, then pick a cabbage body and a carrot shot.")
 		untilDone(function() return { "Build your first turret", { (TOUCH() and "Tap" or "Press") .. " Mix crops in the build panel", Menus.open() == "mix" or count("mix", start) > 0 }, { "Pick a body and a shot, then mix", count("mix", start) > 0 } } end, function() return count("mix", start) > 0 or not able() end)

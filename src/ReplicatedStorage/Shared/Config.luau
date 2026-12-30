@@ -141,7 +141,8 @@ function C.mixCost(body: string, shot: string): (number, number, number)
 	local a, b = C.Turrets[body], C.Turrets[shot]
 	return math.ceil(a.need * C.Mix.crops), math.ceil(b.need * C.Mix.crops), math.floor((a.coins + b.coins) * C.Mix.coins / 5 + 0.5) * 5
 end
--- Turrets are built, mixed and upgraded from 9 PM until the first wave, and in the break after each wave. Never by day and never during a wave.
+-- Turrets are placed, moved and upgraded from 9 PM until the first wave, and in the break after each wave. Never by day and never during a wave.
+-- Mixing at the cauldron only needs calm(): by day too. The turret waits in the inventory.
 C.BreakTime = 20
 C.ReadyTime = 15 -- once most of the group is ready, the wave starts after this many seconds
 function C.buildTime(day: number): number return day <= 3 and 120 or 90 end
@@ -381,7 +382,7 @@ C.Rejoin = 600 -- seconds to get back into a run after leaving it
 function C.keptWeapon(id: string): boolean return C.Weapons[id] ~= nil and (C.Weapons[id].rarity or 1) >= 5 end
 function C.keptTurret(id: string): boolean return id:match("^mix_wild_") ~= nil or (tonumber(id:match("^mix_%a+_%a+_(%d)$")) or 0) >= 4 end
 -- The legendary weapon and the rare turret picked in the depot are unlocked for the run, not handed over: Bram sells the weapon, and the turret
--- is built at night from crops and coins. Mythic ones wait until the first boss is beaten. Each further turret costs more.
+-- is made at the cauldron from crops and coins. Mythic ones wait until the first boss is beaten. Each further turret costs more.
 C.Unlock = { weapon = { 1800, 3200 }, turret = { 500, 1000 }, crops = { 6, 10 }, mythicDay = C.BossEvery and C.BossEvery + 1 or 6 }
 function C.unlockWeapon(id: string): (number, number)
 	local top = (C.Weapons[id].rarity or 1) >= 6

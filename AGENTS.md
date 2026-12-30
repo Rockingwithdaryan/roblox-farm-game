@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-29 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 201, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 207, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -63,7 +63,7 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - Old tiered ids (`mix_corn_chili_4`) are not made at the cauldron any more. They still come from crates, the trader and the lab, so keep them working. There is no wheel.
 - A mix with an Essence also has a small shown chance of a Wildbloom plant (`C.wildBonus`, `C.wildLabel`). Show the same odds as are rolled.
 - A mixed turret looks like its body and carries two of the crop it shoots (`TurretLook`).
-- **Building time:** `State.Building` is true for `C.buildTime(day)` before the first wave and `C.BreakTime` (20 s) between waves. `Z.rest` in `Server.Main` runs it: all `Ready` (button or H) starts the wave, more than half leaves `C.ReadyTime` (15 s). `C.canBuild()` is the one check for placing, moving, upgrading, packing up and mixing, and it is **never true by day**. `C.calm()` (day or building) is for the loadout and the tree. By day the cauldron only plans.
+- **Building time:** `State.Building` is true for `C.buildTime(day)` before the first wave and `C.BreakTime` (20 s) between waves. `Z.rest` in `Server.Main` runs it: all `Ready` (button or H) starts the wave, more than half leaves `C.ReadyTime` (15 s). `C.canBuild()` is the one check for placing, moving, upgrading and packing up, and it is **never true by day**. `C.calm()` (day or building) is for mixing, the loadout and the tree. A mixed turret waits in the inventory (`p.items`) until it is placed at night (the owner's wish, 2026-12-30). It survives a pause or a rejoin and is gone when the run ends.
 - On the client `Kit.night()` is the whole night, `Kit.fighting()` only a wave. First person and weapons follow `Kit.armed()`.
 - Holding Ctrl in first person frees the mouse and stops firing (`Night.free`).
 

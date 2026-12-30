@@ -247,9 +247,9 @@ function calls.feed(plr, item, amount)
 end
 
 -- Mixing two different crops, with an Essence or without. The same picks always give the same turret.
--- Only while building at night. By day the cauldron shows what a pair would become.
+-- At any time but during a wave. What comes out waits in the inventory, because turrets are only placed at night.
 function calls.mix(plr, body, shot, essence)
-	if not C.canBuild() then return false, State:GetAttribute("Phase") == "Day" and "Turrets are mixed at night, from " .. C.clock(C.DuskHour) or "The cauldron is locked while a wave is on" end
+	if not C.calm() then return false, "The cauldron is locked while a wave is on" end
 	local p = Data.get(plr)
 	if not p or type(body) ~= "string" or type(shot) ~= "string" or not C.Turrets[body] or not C.Turrets[shot] then return false end
 	if essence ~= nil and (type(essence) ~= "string" or not C.RareSeeds[essence]) then return false end
@@ -276,10 +276,10 @@ function calls.rare(plr)
 	local p = Data.get(plr)
 	local id = p and p.run and p.run.turret
 	if not id then return false end
-	if not C.canBuild() then return false, "Turrets are built at night, from " .. C.clock(C.DuskHour) end
+	if not C.calm() then return false, "The cauldron is locked while a wave is on" end
 	local d = C.turret(id)
 	local need, coins, from = C.unlockTurret(id, p.run.built)
-	if State:GetAttribute("Day") < from then return false, "It can be built once the first boss is beaten" end
+	if State:GetAttribute("Day") < from then return false, "It can be made once the first boss is beaten" end
 	if Data.count(plr, d.crop) < need then return false, "Needs " .. need .. " " .. C.Crops[d.crop].name end
 	if not Data.spend(plr, coins, "rare turrets") then return false, "Needs " .. coins .. " coins" end
 	Data.take(plr, d.crop, need)
@@ -368,7 +368,7 @@ function Town.setupSpots()
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
 	if spots:FindFirstChild("Market") then prompt(spots.Market, "Sell your crops", "Town Market", 0, function(plr) Net.Push:FireClient(plr, "Open", "market") end) end
 	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
-	prompt(spots.Mixer, "Plan a mix for tonight", "Cauldron", 0, function(plr)
+	prompt(spots.Mixer, "Mix crops into a turret", "Cauldron", 0, function(plr)
 		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "Mix from the build panel (B)", "bad") end
 	end)
 	-- the Heart Tree itself, from any side of its planter
