@@ -61,8 +61,12 @@ function Town.setup()
 		prompt.Triggered:Connect(function(plr)
 			local p = Data.get(plr)
 			if not p or State:GetAttribute("Phase") ~= "Day" then return end
-			-- the first meeting is an introduction
-			local line = not d.guide and p.talked[id] == nil and d.hello or Town.onTalk(plr, id) or d.guide and N.Tips[math.random(#N.Tips)] or N.lineFor(id, hearts(plr, id), day())
+			p.hi = p.hi or {}
+			if p.talked[id] == nil and d.hello then p.hi[id] = true end
+			-- the story comes first. Whoever had something to say introduces themselves the next time
+			local line = Town.onTalk(plr, id)
+			if not line and p.hi[id] then line, p.hi[id] = d.hello, nil end
+			line = line or d.guide and N.Tips[math.random(#N.Tips)] or N.lineFor(id, hearts(plr, id), day())
 			if not d.guide and p.talked[id] ~= day() then
 				p.talked[id] = day()
 				befriend(plr, id, C.TalkPoints)
@@ -297,6 +301,7 @@ function calls.house(plr, action, value)
 end
 
 -- The salvage workshop in the shed. Projects belong to the whole farm.
+function calls.box(plr, how) return Box.choose(plr, how == "hand") end
 function calls.shed(plr, action, id)
 	if State:GetAttribute("Phase") ~= "Day" or not nearPart(plr, spots.Shed) then return false end
 	if action == "melt" then

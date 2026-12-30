@@ -570,7 +570,7 @@ local function shoot()
 		if style[Night.held] == "pistol" or style[Night.held] == "rifle" then Glow.case(cam) end
 		Glow.shot(from, cam.LookVector, d.color, math.min(1, 0.2 + d.recoil * 0.16))
 		for _ = 1, d.pellets or 1 do
-			local s = d.spread * (1 - aim * (d.pellets and 0.3 or 0.65))
+			local s = d.spread * (1 - aim * (d.pellets and 0.45 or 0.92))
 			local dir = (cam * CFrame.Angles(rad((math.random() - 0.5) * s), rad((math.random() - 0.5) * s), 0)).LookVector
 			local params = RaycastParams.new()
 			local skip = ghosts()

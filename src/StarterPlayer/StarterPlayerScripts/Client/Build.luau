@@ -31,7 +31,7 @@ local tally = words(panel, "", 120, 8, 130, 32, 17, col.text, RIGHT)
 local shut = Kit.button({ Position = px(260, 8), Size = px(34, 32), ZIndex = 5, Parent = panel }, col.berry, "", 18)
 Kit.picture("close", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0.5, -1), Size = px(16, 16), Parent = shut })
 local bigger = make("UIScale", { Parent = panel })
-local list = make("ScrollingFrame", { Position = px(8, 46), Size = px(290, 338), BackgroundTransparency = 1, ScrollBarThickness = 6, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = panel }, { make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }), make("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4) }) })
+local list = make("ScrollingFrame", { Position = px(8, 88), Size = px(290, 296), BackgroundTransparency = 1, ScrollBarThickness = 9, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 2, Parent = panel }, { make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }), make("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4) }) })
 local foot = make("Frame", { Position = px(8, 390), Size = px(288, 134), BackgroundTransparency = 1, ZIndex = 3, Parent = panel })
 -- on a phone the panel stands on the right, so the thumb that walks stays free
 local function side()
@@ -39,7 +39,7 @@ local function side()
 	panel.AnchorPoint, panel.Position = V2(t and 1 or 0, 0), t and U(1, -12, 0, 20) or px(12, 134)
 	-- and it is shorter and bigger there. The jump button is put away while building
 	bigger.Scale = Kit.thumb()
-	panel.Size, list.Size, foot.Position = px(304, t and 400 or 532), px(290, t and 206 or 338), px(8, t and 258 or 390)
+	panel.Size, list.Size, foot.Position = px(304, t and 400 or 532), px(290, t and 166 or 296), px(8, t and 258 or 390)
 end
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(side)
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() task.defer(side) end)
@@ -52,6 +52,13 @@ end)
 side()
 local ring = make("Highlight", { FillTransparency = 0.75, FillColor = col.gold, OutlineColor = col.gold, Enabled = false, Parent = workspace })
 
+-- two tabs: the regular turrets, built from one crop, and the mixed ones from the cauldron
+local tab, tabs, hadMixed = "plain", {}, false
+for i, q in { { "plain", "Regular", col.leaf }, { "mixed", "Mixed", col.plum } } do
+	local b, l = Kit.button({ Position = px(8 + (i - 1) * 146, 46), Size = px(142, 36), ZIndex = 5, Parent = panel }, q[3], q[2], 17)
+	tabs[q[1]] = { b, l, q[2] }
+	b.Activated:Connect(function() Kit.sound("click") tab = q[1] list.CanvasPosition = Vector2.zero B.draw() end)
+end
 local function root(): BasePart? return Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart") end
 local function room(): boolean return (Kit.State:GetAttribute("Turrets") or 0) < (Kit.State:GetAttribute("TurretCap") or 0) end
 -- can one more of these go down right now?
@@ -87,7 +94,7 @@ local function drawFoot()
 		end
 		words(foot, d.name .. C.TurretRank[level], 6, 0, 210, 22, 17, col.gold).TextTruncate = Enum.TextTruncate.AtEnd
 		local max = level >= C.TurretMaxLevel
-		words(foot, max and "Fully upgraded" or "Next: " .. need .. " " .. crop .. " (have " .. Kit.count(d.crop) .. ") and " .. coins .. " coins", 6, 20, 280, 30, 13, col.text, LEFT, true)
+		words(foot, max and "Fully upgraded" or "Next: " .. need .. " " .. crop .. " (have " .. C.tone(tostring(Kit.count(d.crop)), Kit.count(d.crop) >= need and col.good or col.bad) .. ") and " .. C.tone(coins .. " coins", Kit.profile.coins >= coins and col.gold or col.bad), 6, 20, 280, 30, 14, col.text, LEFT, true).RichText = true
 		press(0, 52, 288, col.honey, max and "Max" or "Upgrade", max or Kit.count(d.crop) < need or Kit.profile.coins < coins, function() act("up") end)
 		press(0, 94, 288, col.berry, "Remove turret (half back)", false, function() act("pack") end)
 		return
@@ -95,10 +102,10 @@ local function drawFoot()
 	local touch = UIS.PreferredInput == Enum.PreferredInput.Touch
 	local tip = not room() and "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it."
 		or Day.placing() and (touch and "Drag it into place, then press Place it." or "Click a spot, then press E or Place it.")
-		or "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to upgrade or remove it."
+		or tab == "plain" and "Regular turrets are built from one crop. Pick one, choose a spot and place it." or "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to upgrade it."
 
 	words(foot, tip, 6, 2, 278, 46, 15, col.text, LEFT, true)
-	press(0, 52, 288, col.plum, "Mix crops", false, function() Menus.mix() end)
+	press(0, 52, 288, col.plum, "Mix crops", false, function() Day.stop() Menus.mix() end)
 	press(0, 94, 288, above and col.honey or col.sky, above and "Normal view" or "View from above", false, function() B.view(not above) end)
 end
 
@@ -124,8 +131,16 @@ function B.draw()
 	tally.TextColor3 = room() and col.text or col.bad
 	local keep = list.CanvasPosition
 	for _, c in list:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
-	shown = Menus.mixes()
-	for _, id in C.CropOrder do table.insert(shown, id) end
+	local mixed = Menus.mixes()
+	local n = Hud.stored()
+	if tab == "mixed" and n == 0 and hadMixed then tab = "plain" end -- the last one was just placed
+	hadMixed = n > 0
+	tabs.mixed[2].Text = n > 0 and "Mixed (" .. n .. ")" or "Mixed"
+	for id, q in tabs do q[1].Face.ImageTransparency, q[2].TextTransparency = id == tab and 0 or 0.55, id == tab and 0 or 0.25 end
+	shown = tab == "mixed" and mixed or table.clone(C.CropOrder)
+	if #shown == 0 then
+		words(make("Frame", { Size = px(276, 120), BackgroundTransparency = 1, Parent = list }), "No mixed turrets yet. Press Mix crops below, or use the cauldron on the farm by day.\n\nRegular turrets need only one crop.", 8, 8, 260, 110, 16, col.text, CENTER, true)
+	end
 	for i, id in shown do
 		local d, ok, on = C.turret(id), B.can(id), Day.held() == id
 		local color = d.mix and d.tier.color or col.gold

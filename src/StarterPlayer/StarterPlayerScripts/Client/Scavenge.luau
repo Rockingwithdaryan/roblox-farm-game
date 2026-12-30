@@ -126,7 +126,11 @@ function M.found(_key: string, at: Vector3, items)
 		Kit.sound("click", at, 0.7)
 		return Hud.gain("Empty", at, Color3.fromRGB(190, 180, 165))
 	end
+	local list = {}
+	for _, q in items do if q[1] ~= "ammo" and q[1] ~= "bandage" then table.insert(list, q) end end
+	Hud.loot(list)
 	for i, q in items do
+		if q[1] ~= "ammo" and q[1] ~= "bandage" then task.delay((i - 1) * 0.25, Kit.sound, "coin", nil, 1 + i * 0.1) continue end
 		task.delay((i - 1) * 0.35, function()
 			Kit.sound("coin", nil, 1 + i * 0.1)
 			local text = q[1] == "ammo" and "Spare ammo" or q[1] == "bandage" and "Bandages: +" .. S.Bandage .. " health until morning" or "+" .. q[2] .. " " .. C.itemName(q[1])

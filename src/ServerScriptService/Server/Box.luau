@@ -96,7 +96,7 @@ local function build(at: Vector3): Model
 	for _, y in { -4.4, 4.4 } do part(m, "glow", V(12, 0.3, 0.7), cf * CF(0, 10.6 + y, 4), GLOW, M.Neon, { CanCollide = false }) end
 	local g = face(board, Enum.NormalId.Front, 50)
 	label(g, "MYSTERY BOX", 0.02, 0.17, GLOW)
-	label(g, L.Box.cost .. " coins a spin. Real odds:", 0.18, 0.08, rgb(255, 238, 208))
+	label(g, "First spin: free, always Common. After that " .. L.Box.cost .. " coins, real odds:", 0.18, 0.08, rgb(255, 238, 208))
 	local rows, relics = {}, {}
 	for _, w in L.Box.weapons do
 		if w.relic then relics[w.rarity] = (relics[w.rarity] or 0) + 1 else table.insert(rows, { C.Weapons[w.id].name, L.percent(L.boxChance(w)), L.Rarity[w.rarity].color }) end
@@ -155,20 +155,28 @@ function Box.setup(prompt)
 		end
 		Net.Push:FireClient(plr, "BoxTaken", w.id, C.slotOf(p, w.id) and "hand" or "bag", had)
 	end
+	-- from the card on the screen, wherever the player is by then
+	function Box.choose(plr, inHand: boolean): boolean
+		if state ~= "ready" or plr ~= owner then return false end
+		hand(inHand)
+		return true
+	end
 	spin = prompt(spot, "", "Mystery Box", 0.8, function(plr)
 		if state == "ready" then
 			if plr == owner then hand(true) else Data.toast(plr, "That one belongs to " .. owner.DisplayName, "bad") end
 			return
 		end
 		if state ~= "idle" or not Data.get(plr) then return end
-		if not Data.spend(plr, L.Box.cost, "mystery box") then return Data.toast(plr, "A spin costs " .. L.Box.cost .. " coins", "bad") end
+		local gift = L.firstBox(Data.get(plr), rng)
+		if gift then Data.get(plr).boxed = true Data.touch(plr)
+		elseif not Data.spend(plr, L.Box.cost, "mystery box") then return Data.toast(plr, "A spin costs " .. L.Box.cost .. " coins", "bad") end
 		Ledger.did(plr, "box spin")
 		-- decided here, before anything is shown
-		state, owner, prize = "spinning", plr, L.rollBox(rng)
+		state, owner, prize = "spinning", plr, gift or L.rollBox(rng)
 		turn += 1
 		local mine = turn
 		spin.Enabled = false
-		Net.Fx:FireAllClients("Box", prize.id, plr.UserId)
+		Net.Fx:FireAllClients("Box", prize.id, plr.UserId, gift ~= nil)
 		task.wait(L.Box.spin)
 		if turn ~= mine then return end
 		state = "ready"

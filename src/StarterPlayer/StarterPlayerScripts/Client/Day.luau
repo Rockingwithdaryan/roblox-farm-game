@@ -52,13 +52,15 @@ outline.LineThickness, outline.SurfaceTransparency = 0.05, 0.85
 outline.Parent = workspace
 
 local drops = {} -- the water icons over thirsty crops
+local ticks = {} -- a green tick over every ripe crop
 local function plotAt(at: Vector2?)
 	-- pressing a water icon counts as pressing its crop
 	local p, cam = at or pointer(), workspace.CurrentCamera
 	local best, near = nil, math.huge
-	for _, d in drops do
+	for i = 1, #drops + #ticks do
+		local d = drops[i] or ticks[i - #drops]
 		if d.Enabled and d.Adornee and d.Adornee.Parent then
-			local v, seen = cam:WorldToViewportPoint(d.Adornee.Position + Vector3.new(0, 3.4, 0))
+			local v, seen = cam:WorldToViewportPoint(d.Adornee.Position + d.StudsOffsetWorldSpace)
 			local r = math.max(14, cam.ViewportSize.Y / (2 * math.tan(math.rad(cam.FieldOfView / 2)) * math.max(v.Z, 1)))
 			local off = (Vector2.new(v.X, v.Y) - p).Magnitude
 			if seen and off < r and v.Z < near then best, near = d.Adornee, v.Z end
@@ -123,6 +125,22 @@ local function thirst()
 		end
 	end
 	for i = n + 1, #drops do drops[i].Enabled = false end
+	n = 0
+	if root and not Kit.armed() and not Kit.hub() then
+		for _, p in workspace.Farm.Plots:GetChildren() do
+			if n < 60 and p:GetAttribute("Crop") and p:GetAttribute("Ripe") and (p.Position - root.Position).Magnitude < 90 then
+				n += 1
+				local d = ticks[n]
+				if not d then
+					d = Kit.make("BillboardGui", { Size = UDim2.fromScale(2.4, 2.4), StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0), LightInfluence = 0, ResetOnSpawn = false, Parent = Kit.player.PlayerGui })
+					Kit.picture("ready_tick", { Size = UDim2.fromScale(1, 1), Parent = d })
+					ticks[n] = d
+				end
+				d.Adornee, d.Enabled = p, true
+			end
+		end
+	end
+	for i = n + 1, #ticks do ticks[i].Enabled = false end
 end
 
 local asked = {} -- when each plot was last watered from here, so one press never counts twice

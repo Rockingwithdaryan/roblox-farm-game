@@ -180,7 +180,7 @@ function Menus.order(): number n += 1 return n end
 -- The mystery box: every weapon in it with its exact odds. Spinning it happens at the box.
 function Menus.mystery()
 	local box = Loot.Box
-	show("mystery", "Mystery Box", box.cost .. " coins a spin. These are the exact odds, the same for everyone.", function()
+	show("mystery", "Mystery Box", (Kit.profile and Loot.firstBox(Kit.profile, Random.new()) and "Your first spin is free and always gives a Common weapon. After that " or "") .. box.cost .. " coins a spin. These are the exact odds, the same for everyone.", function()
 		row("icon_coin", "Already own it?", "You get " .. box.back .. " coins back and all your ammo is filled.", {})
 		for _, w in box.weapons do
 			local d, r = C.Weapons[w.id], Loot.Rarity[w.rarity]

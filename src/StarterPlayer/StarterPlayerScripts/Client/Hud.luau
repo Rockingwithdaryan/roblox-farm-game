@@ -20,6 +20,22 @@ function Hud.stored(): number
 	for id, have in Kit.profile and Kit.profile.items or {} do if id:match("^mix_") then n += have end end
 	return n
 end
+-- the picture, name and color of anything that can be found: coins, crops, seeds, crates, weapons
+local function lootIcon(id: string, props)
+	if id == "coins" then
+		local size = props.Size
+		local c = Kit.coin(props, size.X.Offset)
+		c.Size = size
+		return c
+	end
+	return Kit.icon(Kit.itemKey(id), props)
+end
+local function lootText(it): (string, Color3)
+	local id = it[1]
+	if id == "coins" then return "+" .. it[2] .. " Coins", col.gold end
+	local crop = C.Crops[id] or C.Crops[id:match("^seed_(.+)") or ""]
+	return "+" .. it[2] .. " " .. C.itemName(id), crop and crop.color and crop.color:Lerp(Color3.new(1, 1, 1), 0.35) or id:match("^rare_") and col.gold or col.text
+end
 function Hud.did(what: string) Hud.steps[what] = (Hud.steps[what] or 0) + 1 end
 
 local V2, U, px, rgb = Vector2.new, UDim2.new, UDim2.fromOffset, Color3.fromRGB
@@ -293,10 +309,22 @@ local function nextNews()
 		if Kit.Art.ITEMS[q.icon] then Kit.picture(q.icon, { Position = px(12, 12), Size = U(1, -24, 1, -24), ZIndex = 47, Parent = box })
 		else Kit.icon(q.icon, { Position = px(6, 6), Size = U(1, -12, 1, -12), ZIndex = 47, Parent = box }) end
 		make("TextLabel", { Position = px(138, 52), Size = px(316, 34), Font = Kit.head, TextSize = 27, TextScaled = true, Text = q.name, TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25), Outline = 2, TextXAlignment = LEFT, ZIndex = 47, Parent = card }, { make("UITextSizeConstraint", { MaxTextSize = 27 }) })
-		make("TextLabel", { Position = px(138, 88), Size = px(316, 74), TextSize = 18, TextWrapped = true, Text = Kit.say(q.text), TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 47, Parent = card })
+		make("TextLabel", { Position = px(138, 88), Size = px(316, 74), TextSize = 18, TextWrapped = true, Text = Kit.say(q.text or ""), TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 47, Parent = card })
+		-- what was in it, each with its picture and in its own color
+		for i, it in q.items or {} do
+			if i > 6 then break end
+			local x, y = 138 + (i - 1) % 2 * 160, 88 + (i - 1) // 2 * 28
+			local text, tint = lootText(it)
+			lootIcon(it[1], { Position = px(x, y), Size = px(26, 26), ZIndex = 47, Parent = card })
+			make("TextLabel", { Position = px(x + 31, y), Size = px(126, 26), Font = Kit.head, TextSize = 17, TextScaled = true, Text = text, TextColor3 = tint, Outline = 1.5, TextXAlignment = LEFT, ZIndex = 47, Parent = card }, { make("UITextSizeConstraint", { MaxTextSize = 17 }) })
+		end
+		if q.button and not Kit.armed() then
+			local b = Kit.button({ AnchorPoint = V2(1, 1), Position = U(1, -18, 1, -12), Size = px(150, 40), ZIndex = 48, Parent = card }, col.leaf, q.button[1], 18)
+			b.Activated:Connect(function() b.Visible = false Kit.sound("click") q.button[2]() end)
+		end
 		Kit.tween(scale, 0.35, { Scale = big }, Enum.EasingStyle.Back)
 		Kit.sound("coin", nil, 0.7)
-		task.wait(#news > 1 and 1.8 or q.hold or 3)
+		task.wait(q.button and 6 or #news > 1 and 1.8 or q.hold or 3)
 		Kit.tween(scale, 0.25, { Scale = 0.3 }, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Wait()
 		card:Destroy()
 		newsCard = nil
@@ -307,6 +335,29 @@ end
 function Hud.got(q)
 	table.insert(news, q)
 	if not showing then task.spawn(nextNews) end
+end
+
+-- WHAT WAS PICKED UP: one line for each thing, with its picture, right of the middle
+local pile = group({ AnchorPoint = V2(0, 1), Position = U(0.5, 150, 0.7, 0), Size = px(250, 240), ZIndex = 20 }, 1.15)
+do
+	local l = Kit.list(nil, 5)
+	l.VerticalAlignment, l.Parent = Enum.VerticalAlignment.Bottom, pile
+end
+local piled = 0
+function Hud.loot(items)
+	for i, it in items do
+		task.delay((i - 1) * 0.25, function()
+			piled += 1
+			local text, tint = lootText(it)
+			local r = make("Frame", { LayoutOrder = piled, Size = px(0, 42), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = rgb(24, 27, 32), BackgroundTransparency = 0.15, Round = 10, Line = tint:Lerp(rgb(60, 54, 46), 0.4), ZIndex = 20, Parent = pile })
+			local grow = make("UIScale", { Scale = 0.4, Parent = r })
+			lootIcon(it[1], { Position = px(6, 3), Size = px(36, 36), ZIndex = 21, Parent = r })
+			make("TextLabel", { Position = px(48, 0), Size = px(0, 42), AutomaticSize = Enum.AutomaticSize.X, Font = Kit.head, TextSize = 19, Text = text .. "   ", TextColor3 = tint, Outline = 1.5, ZIndex = 21, Parent = r })
+			Kit.tween(grow, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+			task.wait(4.5)
+			Kit.tween(grow, 0.2, { Scale = 0 }, Enum.EasingStyle.Quad).Completed:Once(function() r:Destroy() end)
+		end)
+	end
 end
 
 -- WHO IS COMING: a card under the wave plate with every kind in the wave and how to deal with it
@@ -399,7 +450,26 @@ function Hud.fade(hold: number)
 end
 
 local downAt = -9
+local headText = make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, 30), Size = px(240, 30), Font = Kit.head, TextSize = 24, Text = "HEADSHOT", TextColor3 = col.gold, TextTransparency = 1, Outline = 2, Parent = gui })
+headText.UIStroke.Transparency = 1
+local body, told = 0, 0
+-- says so when a shot hit the head, and reminds a new player who only ever hits the body
+local function headshot(head: boolean)
+	if head then
+		body = 0
+		headText.TextTransparency, headText.UIStroke.Transparency = 0, 0
+		Kit.tween(headText, 0.7, { TextTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+		Kit.tween(headText.UIStroke, 0.7, { Transparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+		return
+	end
+	body += 1
+	if body >= 14 and told < 3 and (State:GetAttribute("Day") or 1) <= 3 then
+		body, told = 0, told + 1
+		Hud.toast(touch() and "Aim for the head! Headshots do about double damage. Tap the aim button to shoot straighter" or "Aim for the head! Headshots do about double damage. Hold the right mouse button to shoot straighter", "gold")
+	end
+end
 function Hud.hit(head: boolean)
+	headshot(head)
 	if os.clock() - downAt < 0.2 then return end -- the red mark of a kill stays a moment
 	hitMark.TextColor3, hitMark.TextSize = head and col.gold or col.text, 40
 	hitMark.TextTransparency = 0
@@ -693,6 +763,12 @@ function Hud.start()
 		hpFill.ImageColor3 = hp / max < 0.35 and col.bad or rgb(255, 127, 182)
 		local sun = State:GetAttribute("Sun") or 0
 		local full = sun >= C.Tree.pulseNeed
+		-- once in every wave
+		local round = (State:GetAttribute("Day") or 1) * 10 + (State:GetAttribute("Wave") or 0)
+		if full and Kit.fighting() and Hud.sunTold ~= round and (State:GetAttribute("Left") or 0) > 0 then
+			Hud.sunTold = round
+			task.delay(9, function() if Kit.fighting() and (State:GetAttribute("Sun") or 0) >= C.Tree.pulseNeed then Hud.toast(touch() and "Sunburst is ready! Hold the button at the Heart Tree to burn every zombie" or "Sunburst is ready! Hold E at the Heart Tree to burn every zombie", "gold") end end)
+		end
 		sunFill.Size = U(math.min(1, sun / C.Tree.pulseNeed), -2, 1, -2)
 		treeLabel.Text = full and "Sunburst ready" or "Heart Tree Lv " .. (State:GetAttribute("TreeLevel") or 1)
 		treeLabel.TextColor3 = full and col.gold or col.text

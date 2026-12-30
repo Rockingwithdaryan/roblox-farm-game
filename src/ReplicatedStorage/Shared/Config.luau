@@ -168,7 +168,7 @@ end
 -- Mixing at the cauldron only needs calm(): by day too. The turret waits in the inventory.
 C.BreakTime = 120 -- pressing Ready ends it early
 C.ReadyTime = 15 -- once most of the group is ready, the wave starts after this many seconds
-function C.buildTime(_day: number): number return 120 end
+function C.buildTime(day: number): number return day == 1 and 240 or 120 end -- the first night has Juniper's lesson in it
 function C.canBuild(): boolean return game:GetService("ReplicatedStorage").State:GetAttribute("Building") == true end
 -- no wave is on: by day, and while building
 function C.calm(): boolean return C.canBuild() or game:GetService("ReplicatedStorage").State:GetAttribute("Phase") == "Day" end
@@ -569,7 +569,7 @@ C.Party = { 1, 1.6, 2.15, 2.65 } -- how much bigger a wave is for 1 to 4 players
 C.FirstNightsTree = { 0.4, 0.7, 0.85 } -- and how hard they hit the tree
 C.FirstDay = { hour = 12, quick = 1, waitHour = 16.5, waitMost = 900, buildMost = 180 } -- buildMost: how long the first night waits for a new player's first turret
 -- The tutorial, saved as profile.tutorial: 0 is new, Done is finished. Gifts are given once, when that step is reached.
-C.Tutorial = { Done = 99, Ready = 6, Built = 7, gifts = { [5] = { carrot = 3, cabbage = 3, rare_lettuce = 1, coins = 100 }, [99] = { crate_rusty = 1, coins = 100 } } }
+C.Tutorial = { Done = 99, Ready = 6, Built = 7, Shed = 8, gifts = { [5] = { carrot = 3, cabbage = 3, rare_lettuce = 1, coins = 100 }, [8] = { scrap = 8 }, [99] = { crate_rusty = 1, coins = 100 } } }
 function C.learning(p): boolean return p ~= nil and p.nights <= 1 and (p.tutorial or 0) < C.Tutorial.Done end
 C.MarketBonus = 1.25 -- the town pays this much more than the shipping bin
 C.MaxAlive = 40

@@ -106,20 +106,29 @@ function push.Radio() Menus.radio() end
 push.EventPaid = Radio.paid
 -- a stash or a treasure chest. items: { { name, icon, count } }
 function push.Stash(n, items, rare, look)
-	local parts = { n .. " coins" }
-	for _, q in items do table.insert(parts, q[2] .. " " .. C.itemName(q[1])) end
+	local list = { { "coins", n } }
+	for _, q in items do table.insert(list, q) end
 	task.wait(1) -- the lid comes up first
-	Hud.got({ head = "Stash opened!", icon = "CC_" .. look, name = "You found", text = table.concat(parts, ", ") .. (rare and ". Essences go in the cauldron on your farm." or "."), color = col.good })
+	Hud.got({ head = "Stash opened!", icon = "CC_" .. look, name = "You found", items = list, color = col.good, hold = 5 })
+	if rare then Hud.toast("You found an Essence! Add it to a mix at the cauldron for a bonus ability", "gold") end
 end
 function push.Searched(...) Scavenge.found(...) end
 function push.Homeward()
 	Hud.fade(2.8)
 end
 -- a weapon taken from the mystery box goes straight into your hands during a fight
+function push.PowerDrop(text)
+	Hud.toast("Power-up! " .. text:match("^[^:]+") .. ". Walk into the glowing ball before it fades", "gold")
+	Kit.sound("coin", nil, 1.3)
+end
 function push.BoxTaken(id, where, had)
 	local w = C.Weapons[id]
+	Hud.did("box")
 	Hud.got({ head = had and "You already own this" or "New weapon!", icon = "W_" .. id:upper(), name = w.name, color = Loot.Rarity[w.rarity] and Loot.Rarity[w.rarity].color,
-		text = had and "You got " .. Loot.Box.back .. " coins back and full ammo." or where == "bag" and "It is in your inventory. By day press I, then double click it to carry it." or "It is in your hands now, and yours to keep. Your weapons are at the bottom left: press 1, 2, 3 or Q to switch." })
+		text = had and "You got " .. Loot.Box.back .. " coins back and full ammo." or where == "bag" and "It is in your inventory." or C.calm() and "It is equipped. At night it comes out by itself." or "It is in your hands now. Your weapons are at the bottom left: press 1, 2, 3 or Q to switch.",
+		button = not had and where == "bag" and C.calm() and { "Equip now", function()
+			if Kit.call("loadout", w.melee and "melee" or "two", id) then Hud.toast(w.name .. " equipped", "good") else Hud.toast("Weapons can be changed by day", "bad") end
+		end } or nil })
 	task.spawn(function()
 		for _ = 1, 12 do -- the new loadout arrives a moment later
 			task.wait(0.1)

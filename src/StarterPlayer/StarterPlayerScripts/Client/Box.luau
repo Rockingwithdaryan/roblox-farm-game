@@ -14,7 +14,7 @@ for _, w in L.Box.weapons do list[w.id] = w end
 local rng = Random.new()
 
 -- THE CARD, for the player who spun -----------------------------------------------------
-local card = make("Frame", { AnchorPoint = V2(1, 0.5), Position = U(1, -130, 0.5, -20), Size = UDim2.fromOffset(300, 430), BackgroundTransparency = 1, Visible = false, ZIndex = 12, Parent = Kit.gui })
+local card = make("Frame", { AnchorPoint = V2(1, 0.5), Position = U(1, -130, 0.5, -20), Size = UDim2.fromOffset(300, 462), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 12, Parent = Kit.gui })
 local grow = make("UIScale", { Scale = 0.86, Parent = card })
 Kit.picture("tutorial_card", { Size = UDim2.fromScale(1, 1), Parent = card }, 0.85)
 local rays = Kit.picture("fx_rays", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromOffset(150, 140), Size = UDim2.fromOffset(230, 230), ImageTransparency = 0.25, Parent = card })
@@ -24,9 +24,16 @@ local rank = make("TextLabel", { Size = UDim2.fromScale(1, 1), Font = Kit.head, 
 local name = make("TextLabel", { Position = UDim2.fromOffset(20, 268), Size = UDim2.fromOffset(260, 34), Font = Kit.head, TextSize = 27, TextScaled = false, Outline = 2, Parent = card })
 local chance = make("TextLabel", { Position = UDim2.fromOffset(20, 302), Size = UDim2.fromOffset(260, 24), TextSize = 17, TextColor3 = col.dim, Parent = card })
 local take = make("TextLabel", { Position = UDim2.fromOffset(20, 330), Size = UDim2.fromOffset(260, 26), Font = Kit.head, TextSize = 18, Text = "Hold to take it", Parent = card })
+-- by day, or while building, it can be chosen from anywhere with these
+local pick = make("Frame", { Position = UDim2.fromOffset(20, 394), Size = UDim2.fromOffset(260, 46), BackgroundTransparency = 1, Parent = card })
+for i, q in { { "Equip it", "hand", col.leaf }, { "Inventory", "bag", col.sky } } do
+	local b = Kit.button({ Position = UDim2.fromOffset((i - 1) * 134, 0), Size = UDim2.fromOffset(126, 46), Parent = pick }, q[3], q[1], 18)
+	b.Activated:Connect(function() Kit.sound("click") Kit.call("box", q[2]) end)
+end
 local fill, track = Kit.bar({ Position = UDim2.fromOffset(34, 366), Size = UDim2.fromOffset(232, 20), Parent = card }, col.gold)
 local shown = 0
-local function reveal(w)
+card:SetAttribute("Solid", true)
+local function reveal(w, first: boolean?)
 	shown += 1
 	local mine = shown
 	local d, r = C.Weapons[w.id], L.Rarity[w.rarity]
@@ -35,15 +42,20 @@ local function reveal(w)
 	rays.ImageColor3, pill.ImageColor3 = r.color, r.color
 	rank.Text, name.Text = r.name:upper(), d.name
 	local own = Kit.profile and Kit.profile.weapons[w.id] ~= nil
-	chance.Text = own and "You own it: " .. L.Box.back .. " coins and full ammo" or "Chance " .. L.percent(L.boxChance(w))
-	take.Text = "Hold E by the box to " .. (own and "collect" or "take it")
-	if game:GetService("UserInputService").PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse then take.Text = "Hold the button by the box" end
+	chance.Text = own and "You own it: " .. L.Box.back .. " coins and full ammo" or first and "First spin: always a Common" or "Chance " .. L.percent(L.boxChance(w))
+	local keys = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	local function choice()
+		pick.Visible = not Kit.armed() and not own
+		take.Text = pick.Visible and "What do you want to do?" or keys and "Hold E by the box to " .. (own and "collect" or "take it") or "Hold the button by the box"
+	end
+	choice()
 	card.Visible, grow.Scale = true, 0.5
 	Kit.tween(grow, 0.35, { Scale = 0.86 }, Enum.EasingStyle.Back)
 	local t = 0
 	while t < L.Box.keep and mine == shown do
 		t += RunService.RenderStepped:Wait()
 		rays.Rotation += 0.4
+		choice()
 		fill.Size = U(1 - t / L.Box.keep, -2, 1, -2)
 	end
 	if mine == shown then card.Visible = false end
@@ -81,12 +93,12 @@ local function put(id: string)
 	model = Kit.Assets["W_" .. id:upper()]:Clone()
 	model.WorldPivot = model:GetBoundingBox()
 	local _, s = model:GetBoundingBox()
-	model:ScaleTo(model:GetScale() * 5.6 / math.max(s.X, s.Y, s.Z))
+	model:ScaleTo(model:GetScale() * math.min(1.6, 5.6 / math.max(s.X, s.Y, s.Z))) -- small guns stay small
 	for _, d in model:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false end end
 	model.Parent = Fx.bin
 end
 
-function Fx.on.Box(got: string, who: number)
+function Fx.on.Box(got: string, who: number, first: boolean?)
 	live += 1
 	local mine, b = live, box()
 	local at = b and b:GetAttribute("Face")
@@ -134,8 +146,21 @@ function Fx.on.Box(got: string, who: number)
 	if n >= 4 then G.pillar(at.Position, color, 6, 90, 2) end
 	Kit.sound("coin", mid, 1.2 - n * 0.1)
 	Kit.sound("bell", mid, 1.6)
-	if who == Kit.player.UserId then task.spawn(reveal, win) end
+	if who == Kit.player.UserId then task.spawn(reveal, win, first) end
 end
+-- the prompt says so while a player's first spin is still free
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local spots = workspace:FindFirstChild("Farm") and workspace.Farm:FindFirstChild("Spots")
+		local spot = spots and spots:FindFirstChild("Crate")
+		if spot and Kit.profile and L.firstBox(Kit.profile, rng) then
+			for _, p in spot:GetChildren() do
+				if p:IsA("ProximityPrompt") and p.ActionText:find("^Spin for") then p.ActionText = "Spin (first one is free)" end
+			end
+		end
+	end
+end)
 function Fx.on.BoxShut()
 	live += 1
 	shown += 1

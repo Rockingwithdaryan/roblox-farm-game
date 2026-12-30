@@ -145,6 +145,7 @@ local function dropPower(pos)
 	light.Color, light.Range, light.Brightness = orb.Color, 18, 3
 	light.Parent = orb
 	orb.Parent = workspace
+	Net.Push:FireAllClients("PowerDrop", powers[kind][1], powers[kind][2])
 	task.spawn(function()
 		for _ = 1, 200 do
 			task.wait(0.1)
