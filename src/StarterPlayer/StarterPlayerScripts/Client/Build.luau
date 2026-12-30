@@ -100,7 +100,7 @@ local function drawFoot()
 		return
 	end
 	local touch = UIS.PreferredInput == Enum.PreferredInput.Touch
-	local tip = not room() and "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it."
+	local tip = not room() and "Turret limit reached. Elder Sorrel in Mossbrook can raise it."
 		or Day.placing() and (touch and "Drag it into place, then press Place it." or "Click a spot, then press E or Place it.")
 		or tab == "plain" and "Regular turrets are built from one crop. Pick one, choose a spot and place it." or "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to upgrade it."
 
@@ -117,7 +117,7 @@ function B.pick(i: number)
 	if not B.can(id) then
 		local d = C.turret(id)
 		Kit.sound("click", nil, 0.7)
-		Hud.toast(not room() and "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it" or "Needs " .. d.need .. " " .. C.Crops[d.crop].name .. " and " .. d.coins .. " coins", "bad")
+		Hud.toast(not room() and "Turret limit reached. Elder Sorrel in Mossbrook can raise it" or "Needs " .. d.need .. " " .. C.Crops[d.crop].name .. " and " .. d.coins .. " coins", "bad")
 		return
 	end
 	Kit.sound("click")

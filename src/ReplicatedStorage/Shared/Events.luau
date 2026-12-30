@@ -29,11 +29,10 @@ E.Day = {
 	crystal = { name = "Crystal Surge", icon = "💎", rarity = "uncommon", from = 4, say = "Glowing crystals broke through the ground near %s.", todo = "Chip the crystals. They can hold Essences" },
 	radio = { name = "Radio Interference", icon = "📡", rarity = "uncommon", from = 4, say = "A broken transmitter near %s is jamming us.", todo = "Tune the transmitter to find a hidden cache" },
 	elite = { name = "Wandering Elite", icon = "💀", rarity = "rare", from = 6, hard = true, say = "Something big is walking the land near %s.", todo = "Hunt it down. The mark on the map follows it" },
-	evac = { name = "Emergency Evacuation", icon = "🚸", rarity = "rare", from = 6, say = "Survivors are stranded near %s and need an escort.", todo = "Find them and walk them to Mossbrook" },
 	black = { name = "Black Market", icon = "🎭", rarity = "epic", from = 6, say = "They say a masked trader was seen near %s. You didn't hear it from us.", todo = "Rare goods at high prices, today only" },
 	research = { name = "Research Breakthrough", icon = "🧪", rarity = "legendary", from = 8, say = "The old lab at %s switched itself on last night.", todo = "Start the three consoles and take what they grew" },
 }
-E.DayOrder = { "merchant", "convoy", "shipment", "distress", "airdrop", "infest", "crystal", "radio", "elite", "evac", "black", "research" }
+E.DayOrder = { "merchant", "convoy", "shipment", "distress", "airdrop", "infest", "crystal", "radio", "elite", "black", "research" }
 
 -- WEATHER, known a day ahead. weight: how often. wet: waters every crop. hard: see above.
 E.Weather = {

@@ -120,7 +120,7 @@ function T.place(plr, id, pos: Vector3, yaw: number)
 	local p = Data.get(plr)
 	if not def or not p then return false end
 	if not C.canBuild() then return false, LOCKED end
-	if #T.list >= T.cap() then return false, "Turret limit reached. Elder Sorrel in Mossbrook Hall can raise it" end
+	if #T.list >= T.cap() then return false, "Turret limit reached. Elder Sorrel in Mossbrook can raise it" end
 	local ok, why = C.canPlace(pos)
 	if not ok then return false, why end
 	for _, t in T.list do

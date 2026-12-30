@@ -252,7 +252,7 @@ local function cards(headline: string, sub: string, list, rest: string, restColo
 end
 
 -- THE LESSON ----------------------------------------------------------------------------
-local FIELD, BIN, MARKET, MIXER = Vector3.new(398, 2, -104), Vector3.new(403, 5, -144), Vector3.new(1195, 11, -27), Vector3.new(345, 5, -165)
+local FIELD, BIN, MARKET, MIXER = Vector3.new(398, 2, -104), Vector3.new(403, 5, -144), N.List.pell.home, Vector3.new(345, 5, -165)
 local GATE, BOX, SHED = Vector3.new(105, 3, 8), Vector3.new(-80, 5, -80), Vector3.new(350, 6, -319)
 local ARENA, WRECK, FUEL, STASH, RADIO = Vector3.new(215, 3, 24), Vector3.new(406, 5, 19), Vector3.new(660, 6, 340), Vector3.new(679, 8, 354), Vector3.new(-445, 8, 690)
 local running, saves, finished = false, true, false

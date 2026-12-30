@@ -289,34 +289,6 @@ local function lamp(p, at, yaw, lit)
 	if lit then light(g, WARM, 30, 1.1) end
 	return c * V(0, 15.6, 0)
 end
--- a market stall: pipes, a tarp and planks over drums. goods: names of assets, or colors for tins
-local function stall(p, cf, cloth, goods, name)
-	local m = R.model(p, "Stall")
-	for _, x in { -6.4, 6.4 } do for _, z in { -4, 4 } do part(m, V(0.4, z < 0 and 9 or 11, 0.4), cf * CF(x, (z < 0 and 9 or 11) / 2, z), RUST, M.CorrodedMetal) end end
-	for i = -1, 1 do part(m, V(4.7, 0.18, 9.4), cf * CF(i * 4.5, 10 - (i == 0 and 0.5 or 0), 0) * A(rad(-13), 0, rad(-i * 6)), i == 0 and cloth:Lerp(rgb(120, 108, 90), 0.4) or cloth, M.Fabric) end
-	part(m, V(4.2, 2.4, 0.1), cf * CF(-3.4, 7.8, -4.6) * A(0, 0, rad(3)), cloth, M.Fabric, nil, PASS)
-	for _, x in { -4, 4 } do R.drum(m, cf * CF(x, -0.6, -1)) end
-	part(m, V(13, 0.5, 4.4), cf * CF(0, 3.9, -1), WOOD, M.WoodPlanks)
-	for i = 0, 4 do
-		local g = goods[i % #goods + 1]
-		local at = cf * CF(-5 + i * 2.5, 4.15, -1)
-		if typeof(g) == "string" then
-			part(m, V(2.2, 0.8, 3), at * CF(0, 0.4, 0), rgb(128, 98, 68), M.WoodPlanks)
-			for k = -1, 1, 2 do
-				local c = RS.Assets[g]:Clone()
-				local _, s = c:GetBoundingBox()
-				c:ScaleTo(c:GetScale() * 1.5 / math.max(s.X, s.Y, s.Z))
-				c.WorldPivot = CF(c:GetBoundingBox().Position)
-				c:PivotTo(at * CF(0, 1.3, k * 0.7))
-				for _, q in c:GetDescendants() do if q:IsA("BasePart") then q.Anchored, q.CanCollide, q.CastShadow = true, false, false end end
-				c.Parent = m
-			end
-		else for k = -1, 1 do part(m, V(1.3, 0.9, 0.9), at * CF(rng:NextNumber(-0.4, 0.4), 0.65, k * 1.1) * side, k == 0 and g:Lerp(DARK, 0.3) or g, M.Metal, "Cylinder", PASS) end end
-	end
-	H.things.crate(m, cf * CF(4.4, 0, 2.4) * A(0, 0.2, 0), 2.6)
-	if name then local s = part(m, V(8, 1.8, 0.3), cf * CF(1.6, 8, -4.7) * A(0, 0, rad(-2)), rgb(108, 84, 60), M.WoodPlanks) R.text(s, Enum.NormalId.Front, name, rgb(244, 230, 200)) end
-	light(part(m, V(0.5, 0.7, 0.5), cf * CF(0, 8.6, 0), WARM, M.Neon, nil, PASS), WARM, 18, 1)
-end
 local function crowds(p, at) -- where people sit in the evening
 	R.drum(p, CF(at), true)
 	for i = 0, 3 do
@@ -372,15 +344,7 @@ function T.square(p, X)
 		local at = lamp(p, V(X + math.cos(a) * 88, y - 0.3, math.sin(a) * 88), math.atan2(math.cos(a), math.sin(a)), i % 3 ~= 1)
 		if i % 2 == 0 then wire(p, at, V(X + math.cos(a) * 10.4, y + 29, math.sin(a) * 10.4), 9, 14) end
 	end
-	-- stalls stand where the old ones did, so the crop buyer is still at the third one round
-	local cloths = { rgb(80, 104, 116), rgb(148, 78, 54), rgb(104, 108, 74), rgb(176, 130, 62), rgb(82, 106, 104), rgb(132, 72, 70) }
-	local goods = { { rgb(168, 72, 52), rgb(96, 132, 140), rgb(196, 156, 72) }, { "C_CABBAGE", rgb(150, 144, 130) }, { rgb(92, 98, 100), rgb(128, 82, 54) }, { "C_TOMATO", "C_CARROT", "C_CORN", "C_CABBAGE", "C_PUMPKIN" }, { rgb(70, 110, 140), rgb(196, 190, 170) }, { "C_LETTUCE", rgb(176, 98, 60) } }
-	local names = { "TINNED FOOD", "SOUP 5c", "PARTS", nil, "CLEAN WATER", "SWAPS" }
-	for i = 0, 5 do
-		local a = i / 6 * 6.28 + 0.5
-		local at = V(X + math.cos(a) * 62, y, math.sin(a) * 62)
-		stall(p, CFrame.lookAt(at, V(X, y, 0)), cloths[i + 1], goods[i + 1], names[i + 1])
-	end
+	-- the shop stands round the square are built by Tools.Stands
 	for _, q in { { 34, 28 }, { -30, 36 }, { 28, -38 } } do crowds(p, V(X + q[1], y, q[2])) end
 	-- beds of food made from pallets, where the flower boxes were
 	for i = 0, 7 do

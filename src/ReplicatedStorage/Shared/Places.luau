@@ -47,6 +47,14 @@ function P.inside(id: string, x: number, z: number): Vector3
 	return (P.cf(P.byId[id]) * CFrame.new(x, 1, z)).Position
 end
 
+-- The shop stands on Mossbrook's square, all facing its middle. Built by ServerStorage.Tools.Stands
+P.Stands = { marla = 270, bram = 327, osric = 29, wren = 90, pell = 149, sorrel = 211 } -- degrees round the square
+function P.stand(id: string): CFrame
+	local a, y = math.rad(P.Stands[id]), 8.5
+	local mid = Vector3.new(P.Town.X, y, P.Town.Z)
+	return CFrame.lookAt(mid + Vector3.new(math.cos(a), 0, math.sin(a)) * 62, mid)
+end
+
 P.Signs = {
 	{ x = 330, z = 24, text = "Mossbrook", to = Vector3.new(1, 0, 0) },
 	{ x = -330, z = 24, text = "Old Ruins", to = Vector3.new(-1, 0, 0) },

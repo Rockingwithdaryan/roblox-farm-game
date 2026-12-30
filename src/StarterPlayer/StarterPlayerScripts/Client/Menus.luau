@@ -480,6 +480,7 @@ local function shop(id: string)
 			end
 		elseif d.shop == "orders" then
 			local item, count, pay = Kit.State:GetAttribute("OrderItem"), Kit.State:GetAttribute("OrderCount"), Kit.State:GetAttribute("OrderCoins")
+			row("icon_sell", "Sell your crops", "Pays " .. math.floor(C.MarketBonus * 100 - 99.5) .. "% more than the bin on the farm", { { text = "Sell", w = 110, fn = function() Menus.sell(true) end } })
 			row("C_" .. item:upper(), "Today's order: " .. count .. " " .. C.Crops[item].name, "Pays " .. pay .. " coins and the whole town hears about it. You have " .. Kit.count(item), { { text = "Deliver", w = 110, off = Kit.count(item) < count, fn = function() ask("order") end } })
 		else
 			local level = Kit.State:GetAttribute("TreeLevel")
@@ -560,7 +561,7 @@ function Menus.talk(id: string, line: string)
 		end)
 		choice("How to play", col.sky, function() endTalk() if Menus.guide then Menus.guide() end end)
 	else
-		choice(({ weapons = "Upgrade weapons", orders = "See the order", tree = "Grow the tree" })[d.shop] or "Shop", col.leaf, function() endTalk() shop(id) end)
+		choice(({ weapons = "Upgrade weapons", orders = "Sell crops", tree = "Grow the tree" })[d.shop] or "Shop", col.leaf, function() endTalk() shop(id) end)
 		choice("Give a gift", col.berry, function() endTalk() gifts(id) end)
 	end
 	choice("Goodbye", col.wood, endTalk)

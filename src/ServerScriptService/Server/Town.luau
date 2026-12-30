@@ -15,7 +15,6 @@ local Net = RS.Net
 
 local Town = { roots = {}, order = {} }
 local folder = workspace:WaitForChild("Npcs")
-local Folk = require(script.Parent.Folk)
 
 local function day() return State:GetAttribute("Day") end
 local function hearts(plr, id) return C.hearts(Data.get(plr).friends[id]) end
@@ -76,28 +75,10 @@ function Town.setup()
 		root.Parent = folder
 		Town.roots[id] = root
 	end
-	Folk.start(Town.roots)
-end
-
--- Everyone with a shop, and the people in the streets, are moved by Server.Folk. Only the guide is left here.
-function Town.tick(dt)
-	Folk.tick(dt, State:GetAttribute("Hour"))
-	for id, root in Town.roots do
-		local d = N.List[id]
-		if d.at then continue end
-		local goal = (os.clock() + #id * 7) % 46 > 34 and d.stroll or d.home
-		local to = (goal - root.Position) * Vector3.new(1, 0, 1)
-		if to.Magnitude > 0.6 then
-			root.CFrame = CFrame.lookAlong(root.Position + to.Unit * math.min(5 * dt, to.Magnitude), to.Unit)
-		else
-			root.CFrame = CFrame.lookAlong(root.Position, d.face)
-		end
-	end
 end
 
 function Town.special(): (string?, number?, number?) return nil end -- set by Events
 function Town.newDay(saved)
-	Folk.reset()
 	if saved and C.Crops[saved.item or ""] then
 		Town.order = { item = saved.item, count = saved.count, coins = saved.coins, done = saved.done or {}, big = saved.big }
 		State:SetAttribute("OrderItem", saved.item)
@@ -357,7 +338,7 @@ function Town.setupSpots()
 		end
 	end
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
-	if spots:FindFirstChild("Market") then prompt(spots.Market, "Sell your crops", "Town Market", 0, function(plr) Net.Push:FireClient(plr, "Open", "market") end) end
+	-- the town market is Pell's stand: selling is in Pell's menu. Spots.Market only says who is near enough
 	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
 	prompt(spots.Mixer, "Mix crops into a turret", "Cauldron", 0, function(plr)
 		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "Mix from the build panel (B)", "bad") end

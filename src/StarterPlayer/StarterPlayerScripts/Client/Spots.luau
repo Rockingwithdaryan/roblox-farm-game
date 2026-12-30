@@ -31,7 +31,6 @@ function Spots.start()
 		table.insert(list, { gui = label(nil, icon, title, sub, color, far, up), when = when, name = name })
 	end
 	spot("Bin", "icon_sell", "Sell crops", "Turn your harvest into coins", 90, 13, "Day")
-	spot("Market", "icon_sell", "Town market", "Pays more than the bin on the farm", 110, 9, "Day")
 	spot("Mixer", "icon_cauldron", "Cauldron", "Mix crops into turrets", 90, 12, "Day", Color3.fromRGB(255, 170, 215))
 	spot("Shed", "icon_scrap", "Workshop", "Spend scrap on upgrades for the farm", 90, 12, "Day")
 	for i, f in C.Fields do if f.cost > 0 then spot("Field" .. i, "icon_seeds", "More farmland", "Clear this field for " .. f.cost .. " coins", 60, 14, "Day", Color3.fromRGB(150, 225, 120)) end end

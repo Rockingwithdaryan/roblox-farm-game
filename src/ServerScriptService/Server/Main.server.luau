@@ -453,7 +453,6 @@ local function runDay()
 		if not held then hour = math.min(C.DuskHour, hour + dt * speed / C.HourSeconds) end
 		State:SetAttribute("Hour", hour)
 		Farm.tick(dt * speed)
-		Town.tick(dt)
 		Events.tick(dt, hour)
 		if not held then Z.addSun(dt * speed / C.HourSeconds * C.Tree.sunPerHour) end
 		if not warned and not rushing and hour > C.WarnHour then

@@ -233,6 +233,7 @@ local function listed(all)
 		if (not f and (not e.lost or q ~= "") or f and (e.group == f or f == "own" and e.own)) and (q == "" or (e.name .. " " .. e.sub):lower():find(q, 1, true)) then table.insert(out, e) end
 	end
 	table.sort(out, function(a, b)
+		if (tab == "skins" or tab == "looks") and (a.own and true or false) ~= (b.own and true or false) then return a.own and true or false end -- what the player has comes first
 		local x, y = a.best, b.best
 		if s == "Name" then x, y = b.name, a.name elseif s == "Amount" then x, y = a.n or 0, b.n or 0 elseif s == "Power" then x, y = a.power, b.power end
 		if x == y then return a.id < b.id end

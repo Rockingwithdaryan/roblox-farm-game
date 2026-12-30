@@ -133,13 +133,11 @@ function S.build()
 	R.asset(p, "PR_BusStop", CF(396, GROUND, -36) * A(0, rad(180), 0))
 	p.Parent = map
 
-	-- the stall in Mossbrook that buys crops
+	-- Pell's stand in Mossbrook buys crops (Tools.Stands builds it)
 	local spots = workspace.Farm.Spots
 	if spots:FindFirstChild("Market") then spots.Market:Destroy() end
-	local m = part(spots, V(4, 4, 4), CF(1195.5, 11, -29.6), GOLD, nil, nil, { Name = "Market", Transparency = 1, CanCollide = false, CanQuery = false })
+	local m = part(spots, V(4, 4, 4), require(RS.Shared.Places).stand("pell") * CF(4.5, 3, -2.5), GOLD, nil, nil, { Name = "Market", Transparency = 1, CanCollide = false, CanQuery = false })
 	m:SetAttribute("Reach", 15)
-	local sell = part(p, V(9, 2.4, 0.4), CFrame.lookAt(V(1196, 22, -27), V(1215, 22, -5)), rgb(190, 110, 40), M.WoodPlanks)
-	words(sell, Enum.NormalId.Front, { { text = "WE BUY CROPS", at = UDim2.fromScale(0.04, 0.12), size = UDim2.fromScale(0.92, 0.76) } }, 40)
 	local sp = workspace:FindFirstChild("SpawnLocation") or Instance.new("SpawnLocation")
 	sp.Size, sp.CFrame = V(16, 0.4, 16), CFrame.lookAlong(MID + V(0, 0.2, 4), V(0, 0, -1))
 	sp.Anchored, sp.Transparency, sp.CanCollide, sp.Neutral, sp.Duration = true, 1, false, true, 0
