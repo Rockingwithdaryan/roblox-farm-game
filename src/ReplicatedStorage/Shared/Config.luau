@@ -48,15 +48,16 @@ C.Crops = {
 }
 
 -- TURRETS: built from crops plus coins ---------------------------------
+-- mode: how its gun attacks (fire in Server.Turrets, shots in Client.Fx). The gun of a mix is that of its second crop.
 C.Turrets = {
-	carrot = { name = "Carrot Turret", need = 4, coins = 40, hp = 120, range = 64, rate = 0.55, damage = 14, mode = "dart", desc = "Fast, accurate carrot darts." },
-	lettuce = { name = "Lettuce Turret", need = 5, coins = 50, hp = 130, range = 50, rate = 0.8, damage = 7, mode = "slow", splash = 9, slow = 0.5, desc = "Leaf bursts that slow groups." },
-	cabbage = { name = "Cabbage Turret", need = 5, coins = 90, hp = 170, range = 84, rate = 2.2, damage = 48, mode = "lob", splash = 12, desc = "Lobs heavy exploding cabbages." },
-	tomato = { name = "Tomato Turret", need = 6, coins = 140, hp = 140, range = 60, rate = 1.4, damage = 16, mode = "burn", splash = 8, dot = 12, desc = "Acid splats that keep burning." },
-	corn = { name = "Corn Turret", need = 7, coins = 160, hp = 150, range = 92, rate = 0.2, damage = 7, mode = "dart", desc = "A kernel gatling gun." },
-	chili = { name = "Chili Turret", need = 7, coins = 200, hp = 170, range = 30, rate = 0.25, damage = 13, mode = "cone", desc = "Breathes fire at close range." },
-	sunflower = { name = "Sunflower Turret", need = 4, coins = 260, hp = 140, range = 70, rate = 1.6, damage = 60, mode = "beam", heal = 0.4, desc = "Sunbeams that pierce, and every shot heals the Heart Tree a little." },
-	pumpkin = { name = "Pumpkin Turret", need = 3, coins = 300, hp = 600, range = 24, rate = 2.6, damage = 70, mode = "slam", splash = 20, desc = "Slams the ground and slows everything around it." },
+	carrot = { name = "Carrot Turret", need = 4, coins = 40, hp = 120, range = 72, rate = 1.15, damage = 30, mode = "pierce", pierce = 3, width = 2.6 },
+	lettuce = { name = "Lettuce Turret", need = 5, coins = 50, hp = 130, range = 36, rate = 1.4, damage = 8, mode = "gust", push = 9 },
+	cabbage = { name = "Cabbage Turret", need = 5, coins = 90, hp = 170, range = 84, rate = 3.3, damage = 150, mode = "cannon", big = 1.4 },
+	tomato = { name = "Tomato Turret", need = 6, coins = 140, hp = 140, range = 62, rate = 2.6, damage = 18, mode = "acid", splash = 8.5, slow = 0.7, linger = 4 },
+	corn = { name = "Corn Turret", need = 7, coins = 160, hp = 150, range = 78, rate = 0.19, damage = 6.5, mode = "stream" },
+	chili = { name = "Chili Turret", need = 7, coins = 200, hp = 170, range = 30, rate = 0.25, damage = 9, mode = "flame", dot = 10 },
+	sunflower = { name = "Sunflower Turret", need = 4, coins = 260, hp = 140, range = 80, rate = 4.4, damage = 190, mode = "ray", charge = 1.1, width = 3.4 },
+	pumpkin = { name = "Pumpkin Turret", need = 3, coins = 300, hp = 600, range = 48, rate = 4, damage = 240, mode = "mine", splash = 14, most = 3 },
 }
 for id, d in C.Turrets do d.crop = id end
 C.TurretMaxLevel = 5
@@ -103,14 +104,14 @@ function C.ripens(id: string): string
 end
 C.RareDrop = { least = 0.01, most = 0.04 } -- chance per harvested plant, cheapest crop to priciest
 C.RareSeeds = {
-	carrot = { name = "Twinroot Essence", power = "Twin Shot", desc = "Hits a second zombie with every shot.", color = rgb(255, 150, 50) },
-	lettuce = { name = "Frostleaf Essence", power = "Frost", desc = "Every hit slows zombies.", color = rgb(140, 225, 255) },
-	cabbage = { name = "Thunderhead Essence", power = "Blast", desc = "Hits explode and hurt zombies nearby.", color = rgb(150, 255, 170) },
-	tomato = { name = "Venomvine Essence", power = "Venom", desc = "Hits poison zombies for 4 seconds.", color = rgb(170, 90, 255) },
-	corn = { name = "Quicksilk Essence", power = "Frenzy", desc = "Fires much faster.", color = rgb(255, 235, 90) },
-	chili = { name = "Hellpepper Essence", power = "Wildfire", desc = "Zombies it kills burst into flames.", color = rgb(255, 70, 40) },
-	sunflower = { name = "Dawnpetal Essence", power = "Radiance", desc = "Heals the Heart Tree as it fires.", color = rgb(255, 205, 120) },
-	pumpkin = { name = "Ironrind Essence", power = "Iron Grip", desc = "Some hits pin a zombie to the ground.", color = rgb(255, 130, 200) },
+	carrot = { name = "Twinroot Essence", power = "Twin Shot", desc = "Some hits jump to a second zombie.", color = rgb(255, 150, 50) },
+	lettuce = { name = "Frostleaf Essence", power = "Frost", desc = "Now and then it freezes a small group for a moment.", color = rgb(140, 225, 255) },
+	cabbage = { name = "Thunderhead Essence", power = "Blast", desc = "Some hits set off an extra explosion.", color = rgb(150, 255, 170) },
+	tomato = { name = "Venomvine Essence", power = "Venom", desc = "Hits add poison that builds up.", color = rgb(170, 90, 255) },
+	corn = { name = "Quicksilk Essence", power = "Frenzy", desc = "Short bursts of much faster firing.", color = rgb(255, 235, 90) },
+	chili = { name = "Hellpepper Essence", power = "Wildfire", desc = "Zombies it kills explode into flames.", color = rgb(255, 70, 40) },
+	sunflower = { name = "Dawnpetal Essence", power = "Dawnburst", desc = "Every few seconds a beam from the sky hits the strongest zombie in range.", color = rgb(255, 205, 120) },
+	pumpkin = { name = "Ironrind Essence", power = "Iron Grip", desc = "Vines hold the strongest zombie in place. Bosses only for a moment.", color = rgb(255, 130, 200) },
 }
 -- The old tiers. The cauldron doesn't make them any more: they are finds, from crates, the trader and events.
 -- stat: damage and health. power: strength of the bonus.
@@ -123,10 +124,17 @@ C.Tiers = {
 }
 -- Tier 6 never comes out of the cauldron. It is the Prismatic plant, the rarest prize in the crates.
 C.Prismatic = { name = "Prismatic", stat = 9, range = 1.5, power = 4, size = 1.4, color = rgb(255, 110, 200), both = true, rainbow = true }
-C.Powers = { -- numbers at power 1
-	twin = 0.6, -- share of damage the second shot does
-	slow = 0.65, slowTime = 1.5, blast = 0.35, blastRadius = 7, venom = 0.5,
-	frenzy = 0.75, wildfire = 0.2, wildfireRadius = 11, treeHeal = 1.2, grip = 0.14, gripTime = 1.1,
+-- WHAT AN ESSENCE DOES. Each effect has its own pause (every, in seconds), so a fast gun can't set it off nonstop.
+-- share: its damage, as a part of what the gun deals in that time. That way it is worth the same on a slow gun and a fast one.
+C.Powers = {
+	carrot = { every = 1, share = 0.45, reach = 18 },
+	lettuce = { every = 7, reach = 7.5, time = 1.3 },
+	cabbage = { every = 1.8, share = 0.5, reach = 8 },
+	tomato = { every = 0.3, share = 0.06, most = 10, time = 4 }, -- share for each dose, and most doses on one zombie
+	corn = { every = 9, time = 3, faster = 2.1 },
+	chili = { every = 0.6, share = 0.18, reach = 11, time = 3 }, -- share of the dead zombie's health
+	sunflower = { every = 6, share = 0.55 },
+	pumpkin = { every = 8, time = 2.6, boss = 0.6 },
 }
 
 -- Today's market and weather (Server.Events sets them as Deal_... on State). 1 is an ordinary day.
@@ -139,25 +147,38 @@ function C.rareChance(crop: string): number
 end
 function C.mixId(body: string, power: string, tier: number): string return "mix_" .. body .. "_" .. power .. "_" .. tier end
 
--- WHAT EACH CROP DOES IN A MIX. Every crop has one clear job as the body and one as the shot, so all 56 mixes feel different.
--- body: rate, range and damage multiply the shot's numbers. power: that crop's own ability at part strength. text finishes "Cabbage body: ..."
+-- WHAT EACH CROP DOES IN A MIX. The first crop is the body and gives a bonus. The second is the gun, and works like that crop's own turret.
+-- A plain turret is its own body, with half of the bonus (half).
 C.Bodies = {
-	carrot = { rate = 0.8, text = "fires faster" },
-	lettuce = { power = 0.6, text = "hits slow zombies" },
-	cabbage = { power = 0.7, text = "hits explode a little" },
-	tomato = { power = 0.6, text = "hits poison zombies" },
-	corn = { range = 1.4, text = "reaches much farther" },
-	chili = { power = 0.8, text = "zombies it kills burst into flames" },
-	sunflower = { power = 0.6, text = "heals the Heart Tree as it fires" },
-	pumpkin = { damage = 1.45, rate = 1.05, text = "hits much harder" },
+	carrot = { text = "reaches 30% farther", half = "reaches 15% farther" },
+	lettuce = { text = "hits slow zombies by 20%", half = "hits slow zombies by 10%" },
+	cabbage = { text = "30% more damage to giants, glowing zombies and bosses", half = "15% more damage to giants, glowing zombies and bosses" },
+	tomato = { text = "20% chance of double damage", half = "10% chance of double damage" },
+	corn = { text = "fires 25% faster", half = "fires 12% faster" },
+	chili = { text = "hits harder the longer it fires, up to 35%", half = "hits harder the longer it fires, up to 17%" },
+	sunflower = { text = "turrets close to it fire 12% faster", half = "turrets close to it fire 6% faster" },
+	pumpkin = { text = "5% more damage for each zombie in range, up to 40%", half = "2.5% more damage for each zombie in range, up to 20%" },
 }
--- as a shot a crop works like its own turret, except the pumpkin, which is thrown
+C.Pass = { range = 0.3, slow = 0.2, slowTime = 2, big = 0.3, double = 0.2, speed = 0.25, heat = 0.35, heatEach = 0.05, aura = 0.12, auraReach = 20, crowd = 0.4, crowdEach = 0.05 }
+C.AcidHurt = 1.15 -- a zombie standing in acid takes this much more damage from everything
 C.Shots = {
-	carrot = "fast, accurate carrots", lettuce = "leaf bursts that slow groups", cabbage = "heavy exploding cabbages", tomato = "tomatoes that keep burning",
-	corn = "a stream of kernels", chili = "fire at close range", sunflower = "sunbeams that pierce", pumpkin = "giant pumpkins that crush a group",
+	carrot = "slow darts that pierce three zombies in a line", lettuce = "gusts of leaves that push a crowd back", cabbage = "one huge cabbage at the strongest zombie", tomato = "acid pools that slow zombies and make them take 15% more damage",
+	corn = "a nonstop stream of kernels", chili = "a cone of fire at close range", sunflower = "a charged sunbeam through everyone in its line", pumpkin = "spiked pumpkin mines, up to three at a time",
 }
-C.PumpkinShot = { mode = "lob", range = 62, rate = 2.8, damage = 78, splash = 15 }
-C.Mix = { stat = 1.3, essence = 1.6, bloom = 2, power = 1.25, crops = 0.6, coins = 0.6 } -- strength of a mix, with an Essence, with a special pair; how strong the Essence's ability is; and the share of both turrets' prices it costs
+-- body, and how much of its bonus (1 is all). Range and speed are part of the numbers on screen, the rest happens in Server.Turrets.
+local function bonus(d, body: string, pass: number)
+	d.base, d.pass = body, pass
+	if body == "carrot" then d.range *= 1 + C.Pass.range * pass elseif body == "corn" then d.rate /= 1 + C.Pass.speed * pass end
+end
+local raw = {}
+for id, d in C.Turrets do
+	raw[id] = table.clone(d)
+	raw[id].stat = 1
+	d.stat = 1
+	bonus(d, id, 0.5)
+	d.desc = "Fires " .. C.Shots[id] .. ". Its body " .. (C.Bodies[id].half:match("^%d") and "gives " or C.Bodies[id].half:match("^turrets") and "helps: " or "") .. C.Bodies[id].half .. "."
+end
+C.Mix = { stat = 1.3, essence = 1.6, bloom = 2, crops = 0.6, coins = 0.6 } -- strength of a mix, with an Essence, with a special pair; and the share of both turrets' prices it costs
 function C.crossId(body: string, shot: string, essence: string?): string return "mix_" .. body .. "_" .. shot .. "_x" .. (essence or "") end
 -- what a mix takes: crops for the body, crops for the shot, coins
 function C.mixCost(body: string, shot: string): (number, number, number)
@@ -197,7 +218,7 @@ for i,row in {
 	{"Eclipse", "Mythic", Color3.fromHex("#b234ff"), 140, 3.8, 42, "Gravity well", 10},
 } do
 	local id = "mix_wild_" .. row[1]:lower() .. "_1"
-	local d = table.clone(C.Turrets[C.CropOrder[i]])
+	local d = table.clone(raw[C.CropOrder[i]])
 	d.crop, d.mix, d.wild, d.mode = C.CropOrder[i], true, row[1], "wild"
 	d.damage,d.rate,d.range,d.hp,d.coins,d.need = row[4],row[5],row[6],i<=4 and 360 or 440,175,4
 	d.name,d.desc,d.powerText,d.glow = row[2].." "..row[1],row[7],row[7],row[3]
@@ -219,26 +240,23 @@ local mixed = {}
 local function cross(id: string): any
 	local body, shot, extra = id:match("^mix_(%a+)_(%a+)_x(%a*)$")
 	if not body or body == shot or not C.Turrets[body] or not C.Turrets[shot] or extra ~= "" and not C.RareSeeds[extra] then return nil end
-	local b, bloom, essence = C.Bodies[body], C.bloom(id), extra ~= "" and C.RareSeeds[extra] or nil
-	local d = table.clone(C.Turrets[shot])
-	if shot == "pumpkin" then for k, v in C.PumpkinShot do d[k] = v end end
+	local bloom, essence = C.bloom(id), extra ~= "" and C.RareSeeds[extra] or nil
+	local d = table.clone(raw[shot])
 	local stat = bloom and C.Mix.bloom or essence and C.Mix.essence or C.Mix.stat
 	d.mix, d.body, d.shot, d.essence = true, body, shot, essence and extra or nil
 	d.crop, d.need = body, C.Turrets[body].need -- upgrades take the body's crop
 	d.coins = math.floor((C.Turrets[body].coins + C.Turrets[shot].coins) * (essence and 0.75 or 0.6) / 5 + 0.5) * 5
-	d.damage *= stat * (b.damage or 1)
-	if d.dot then d.dot *= stat * (b.damage or 1) end
-	d.rate *= (b.rate or 1) * (extra == "corn" and C.Powers.frenzy or 1)
-	d.range *= b.range or 1
-	d.powers = {}
-	if b.power then d.powers[body] = b.power end
-	if essence and extra ~= "corn" then d.powers[extra] = (d.powers[extra] or 0) + C.Mix.power end
+	d.damage *= stat
+	d.stat = stat
+	if d.dot then d.dot *= stat end
+	bonus(d, body, 1)
+	d.powers = essence and { [extra] = true } or {}
 	d.tierIndex = bloom and 4 or essence and 3 or 1
 	d.tier = { name = essence and "Infused" or "Mixed", color = essence and essence.color or C.Crops[body].color, size = essence and 1.12 or 1.04, range = 1, power = 1, stat = stat }
 	d.glow = C.Crops[shot].color
 	d.name = (essence and essence.power .. " " or "") .. (bloom and bloom[2] or C.Crops[shot].name .. " " .. C.Crops[body].name .. " Turret")
-	d.powerText = essence and essence.power or b.text
-	d.desc = "Shoots " .. C.Shots[shot] .. ", and " .. b.text .. "." .. (essence and " " .. essence.desc or "")
+	d.powerText = essence and essence.power or C.Bodies[body].text
+	d.desc = "Fires " .. C.Shots[shot] .. ". Body: " .. C.Bodies[body].text .. "." .. (essence and " " .. essence.desc or "")
 	return d
 end
 function C.turret(id: string): any
@@ -250,31 +268,32 @@ function C.turret(id: string): any
 	local body, power, n = id:match("^mix_(%a+)_(%a+)_(%d)$")
 	local tier = C.Tiers[tonumber(n)] or tonumber(n) == 6 and C.Prismatic
 	if not tier or not C.Turrets[body] or not C.RareSeeds[power] then return nil end
-	local d = table.clone(C.Turrets[body])
+	local d = table.clone(raw[body])
 	d.mix, d.tier, d.tierIndex = true, tier, tonumber(n)
 	d.powers = { [power] = true }
 	if tier.both then d.powers[body] = true end
 	d.name = tier.name .. " " .. C.Crops[body].name .. " Turret"
 	if C.bloom(id) then d.name = tier.name .. " " .. C.bloom(id)[2] end
 	d.damage *= tier.stat
-	d.hp *= tier.stat * (d.powers.pumpkin and 2 or 1)
+	d.stat = tier.stat
+	bonus(d, body, tier.both and 1 or 0.5)
+	d.hp *= tier.stat
 	d.range *= tier.range
 	d.coins *= 2
 	if d.dot then d.dot *= tier.stat end
-	if d.powers.corn then d.rate *= C.Powers.frenzy end
 	d.glow = C.RareSeeds[power].color
 	local list = {}
 	for _, c in { power, body } do if d.powers[c] and not table.find(list, C.RareSeeds[c].power) then table.insert(list, C.RareSeeds[c].power) end end
 	d.powerText = table.concat(list, " and ")
-	d.desc = d.powerText .. ". " .. (tier.both and "" or C.RareSeeds[power].desc)
+	d.desc = "Fires " .. C.Shots[body] .. ". " .. C.RareSeeds[power].desc .. (tier.both and power ~= body and " " .. C.RareSeeds[body].desc or "")
 	mixed[id] = d
 	return d
 end
 -- The same text with every ability in its own color, for labels with RichText on
 local TONES = {
-	{ "poison", rgb(196, 134, 255) }, { "slow%a*", rgb(140, 225, 255) }, { "[Ff]reez%a*", rgb(140, 225, 255) }, { "burn%a*", rgb(255, 128, 72) }, { "[Bb]urning", rgb(255, 128, 72) }, { "fire at", rgb(255, 128, 72) }, { "flames", rgb(255, 128, 72) },
-	{ "explod%a*", rgb(150, 255, 170) }, { "heals? [Tt]he Heart Tree", rgb(255, 205, 120) }, { "Heals the Heart Tree", rgb(255, 205, 120) }, { "pin a zombie", rgb(255, 150, 210) }, { "pierce", rgb(255, 235, 90) }, { "much faster", rgb(255, 235, 90) },
-	{ "second zombie", rgb(255, 170, 80) }, { "lightning", rgb(140, 170, 255) }, { "[Ss]naring roots", rgb(110, 245, 160) }, { "Gravity well", rgb(206, 130, 255) }, { "knockback", rgb(255, 120, 110) }, { "Devours", rgb(255, 120, 190) }, { "Rapid", rgb(255, 235, 90) },
+	{ "poison", rgb(196, 134, 255) }, { "slow zombies", rgb(140, 225, 255) }, { "push", rgb(140, 225, 255) }, { "freezes", rgb(140, 225, 255) }, { "cone of fire", rgb(255, 128, 72) }, { "flames", rgb(255, 128, 72) }, { "[Bb]urning", rgb(255, 128, 72) },
+	{ "explode%a*", rgb(150, 255, 170) }, { "explosion", rgb(150, 255, 170) }, { "acid pools", rgb(190, 235, 90) }, { "pierce", rgb(255, 235, 90) }, { "%d+%%? faster", rgb(255, 235, 90) }, { "%d+%% farther", rgb(255, 190, 110) }, { "much faster", rgb(255, 235, 90) }, { "double damage", rgb(255, 120, 110) }, { "more damage", rgb(255, 120, 110) },
+	{ "strongest zombie", rgb(255, 205, 120) }, { "sunbeam", rgb(255, 225, 120) }, { "mines", rgb(255, 170, 80) }, { "second zombie", rgb(255, 170, 80) }, { "lightning", rgb(140, 170, 255) }, { "[Ss]naring roots", rgb(110, 245, 160) }, { "Gravity well", rgb(206, 130, 255) }, { "knockback", rgb(255, 120, 110) }, { "Devours", rgb(255, 120, 190) }, { "Rapid", rgb(255, 235, 90) },
 }
 function C.tone(text: string, color: Color3): string return '<font color="#' .. color:ToHex() .. '">' .. text .. "</font>" end
 function C.toned(text: string): string
@@ -288,8 +307,8 @@ function C.bonuses(d, lines: boolean?): string
 	if d.shot then
 		local white = Color3.new(1, 1, 1)
 		local function add(short, long, color) table.insert(list, C.tone(lines and long or short, color:Lerp(white, 0.35))) end
-		add(C.Crops[d.shot].name .. " shots", "Shoots " .. C.Shots[d.shot] .. ".", C.Crops[d.shot].color)
-		add(C.Bodies[d.body].text, C.Crops[d.body].name .. " body: " .. C.Bodies[d.body].text .. ".", C.Crops[d.body].color)
+		add(C.Crops[d.shot].name .. " gun", "Gun: fires " .. C.Shots[d.shot] .. ".", C.Crops[d.shot].color)
+		add(C.Bodies[d.body].text, "Body: " .. C.Bodies[d.body].text .. ".", C.Crops[d.body].color)
 		if d.essence then add(C.RareSeeds[d.essence].power, C.RareSeeds[d.essence].power .. ": " .. C.RareSeeds[d.essence].desc, C.RareSeeds[d.essence].color) end
 		return table.concat(list, lines and "\n" or " + ")
 	end

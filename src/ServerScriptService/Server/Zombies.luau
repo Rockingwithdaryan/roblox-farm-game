@@ -203,7 +203,7 @@ function Z.make(kind: string, day: number, pos: Vector3, face: Vector3, tough: n
 	local power = C.hurtScale(day) * (hard and C.Hardened.damage or 1)
 	local hp = def.hp * C.hpScale(day) * (hard and C.Hardened.hp or 1) * (tough or 1) * (def.boss and (1 + (#Players:GetPlayers() - 1) * 0.6) or 1)
 	local z = {
-		id = nextId, kind = kind, def = def, power = power, damage = def.damage * power, pay = C.payScale(day) * (hard and C.Hardened.pay or 1), hp = hp, max = hp, pos = pos, root = root, face = face, look = def.look or kind,
+		id = nextId, kind = kind, def = def, hard = hard, power = power, damage = def.damage * power, pay = C.payScale(day) * (hard and C.Hardened.pay or 1), hp = hp, max = hp, pos = pos, root = root, face = face, look = def.look or kind,
 		lane = math.random(-10, 10), stage = "walk", next = 0, slow = 1, slowUntil = 0, burnUntil = 0, burn = 0,
 		speed = def.speed * (0.9 + math.random() * 0.25) * (1 + math.min(day, 15) * 0.015), summon = os.clock() + 12,
 	}
@@ -239,6 +239,7 @@ function Z.damage(z, amount: number, plr, opt)
 	opt = opt or {}
 	if os.clock() < Z.insta and not z.def.boss and not opt.dot then amount = 1e6 end
 	if z.def.armor and not opt.head then amount *= 0.6 end -- helmets off: headshots do full damage
+	if (z.acidUntil or 0) > os.clock() then amount *= C.AcidHurt end -- it stands in a turret's acid
 	if z.guard then amount = z.guard(z, amount) end
 	if z.gate then Ledger.damage(opt.turret and "turret" or plr and "player" or "other", math.min(amount, z.hp)) end
 	local worth, from = math.min(amount, z.hp), type(opt.turret) == "table" and opt.turret or nil
@@ -400,9 +401,10 @@ local function think(z, dt, now, people)
 	if not z.gate then return end -- not one of the night's own
 	local def = z.def
 	-- what a turret or weapon is doing to it, so every player can see it: r held, b burning or poisoned, s slowed
-	local mood = now < (z.rootUntil or 0) and "r" or z.burnUntil > now and "b" or z.slowUntil > now and z.slow < 1 and "s" or nil
+	local mood = now < (z.iceUntil or 0) and "s" or (now < (z.rootUntil or 0) or now < (z.vineUntil or 0)) and "r" or (z.burnUntil > now or (z.venomUntil or 0) > now) and "b" or z.slowUntil > now and z.slow < 1 and "s" or nil
 	if mood ~= z.mood then z.mood = mood z.root:SetAttribute("Mood", mood) end
 	if z.burnUntil > now then Z.damage(z, z.burn * dt, not z.burnBy and z.burnFrom or nil, { dot = true, turret = z.burnBy }) if z.dead then return end end
+	if (z.venomUntil or 0) > now then Z.damage(z, z.venom * dt, nil, { dot = true, turret = z.venomBy }) if z.dead then return end end
 	-- thrown, pushed or crowded into the tree's planter: back out to where it can be shot
 	local out = flat(z.pos)
 	local least = C.PlanterRadius + 1.6
@@ -411,6 +413,7 @@ local function think(z, dt, now, people)
 		z.pos = Vector3.new(out.X * least, C.Ground, out.Z * least)
 		z.root.CFrame = CFrame.lookAlong(z.pos, z.root.CFrame.LookVector)
 	end
+	if now < (z.vineUntil or 0) then return end -- held by a turret's vines, giants and bosses too
 	if now < (z.rootUntil or 0) and not def.treeOnly and not def.boss then
 		Z.fuse(z, now, people)
 		return

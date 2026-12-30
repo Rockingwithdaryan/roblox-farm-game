@@ -176,20 +176,78 @@ local function headOf(model)
 end
 
 local shots = {}
-function shots.dart(from, to, color, def) fly(from, to, (to - from).Magnitude / 160, 0, 0.7, color, function() Fx.burst(to, color, 3, 14, 0.35) G.hit(to, color, 0.12) end, def and def.rate > 0.3 and (def.shot or def.crop)) Kit.sound("pop", from) end
-function shots.slow(from, to, color, def) for i = -1, 1 do fly(from, to + Vector3.new(i * 3, 0, i * 2), (to - from).Magnitude / 70, 3, 0.9, color, function() Fx.burst(to, color, 4, 18, 0.5) end, i == 0 and (def.shot or def.crop)) end Kit.sound("swing", from) end
-function shots.lob(from, to, color, def) fly(from, to, 0.9, 26, def.shot == "pumpkin" and 3.2 or 2.4, color, function() Fx.boom(to, def.splash, color) end, def.shot or def.crop) Kit.sound("thud", from, 1.4) end
-function shots.burn(from, to, color) fly(from, to, 0.6, 12, 1.8, color, function() Fx.ring(to - Vector3.new(0, 2, 0), 8, color, 1.4) Fx.burst(to, color, 8, 22, 0.6) Kit.sound("water", to) end) Kit.sound("swing", from) end
-function shots.cone(from, to)
-	local dir = (to - from).Unit
-	for _ = 1, 4 do
-		local p = Fx.part(Vector3.one, CFrame.new(from), rgb(255, 130 + math.random(90), 40), Enum.Material.Neon, BALL)
-		local goal = from + (dir + Vector3.new(math.random() - 0.5, math.random() * 0.2, math.random() - 0.5) * 0.6) * (14 + math.random() * 10)
-		Kit.tween(p, 0.4, { Position = goal, Size = Vector3.one * 4, Transparency = 1 }).Completed:Once(function() p:Destroy() end)
-	end
+local WHITE = Color3.new(1, 1, 1)
+-- the end of a turret's barrel. Unlike G.shot it doesn't shake the player's own view
+local function blaze(pos: Vector3, dir: Vector3, color: Color3, power: number)
+	G.flash(pos, color, 1.4 + power * 2, 0.08 + power * 0.05, 2)
+	G.emit(pos, 1, { tex = "muzzle", color = color:Lerp(WHITE, 0.5), size = { 1.6 + power * 2, 2.2 + power * 2.6 }, life = { 0.05, 0.07 }, speed = { 0, 0.1 } })
+	G.light(pos, color, 12 + power * 8, 2 + power * 2.5, 0.12)
+	G.streaks(pos, color, 3 + power * 6, 30 + 25 * power, 0.2 + power * 0.2, dir, 16)
 end
-function shots.beam(from, to, color, def) local far = from + (to - from).Unit * (def.range + 2) Fx.beam(from, far, def.glow and color or rgb(255, 236, 150), 1.4, 0.4) Kit.sound("shot", from, 0.6) end
-function shots.slam(from) Fx.ring(from - Vector3.new(0, 4, 0), 20, rgb(255, 160, 60), 0.5) Kit.sound("boom", from, 0.8) end
+function shots.dart(from, to, color) fly(from, to, (to - from).Magnitude / 160, 0, 0.7, color, function() Fx.burst(to, color, 3, 14, 0.35) G.hit(to, color, 0.12) end) Kit.sound("pop", from) end
+-- the crop itself flies: point first, straight through everyone in the line
+function shots.pierce(from, to, color, def)
+	local dir = ((to - from) * Vector3.new(1, 0.25, 1)).Unit
+	local far = from + dir * (def.range - 2)
+	local p = fly(from, far, (far - from).Magnitude / 170, 0, 1, color, nil, "carrot")
+	G.wear(p, rgb(255, 170, 80), 40, 0.7)
+	blaze(from, dir, rgb(255, 170, 80), 0.35)
+	Fx.beam(from, far, rgb(255, 190, 120), 0.16, 0.3)
+	Kit.sound("rifle", from, 1.5)
+end
+-- a cone of wind and leaves
+function shots.gust(from, to, color, def)
+	local dir = ((to - from) * Vector3.new(1, 0, 1)).Unit
+	G.emit(from, 12, { tex = "smoke", color = rgb(196, 226, 176), dir = dir, spread = 28, size = { 2, 7 }, speed = { 40, 62 }, life = { 0.35, 0.65 }, drag = 1.5 })
+	G.emit(from, 14, { tex = "petal", color = rgb(120, 210, 90), to = rgb(70, 150, 60), dir = dir, spread = 30, size = { 1.1, 0.5 }, speed = { 36, 70 }, life = { 0.4, 0.8 }, drag = 1, solid = true })
+	for i = 1, 3 do task.delay(i * 0.05, G.shock, from + dir * (4 + i * 6), 2, 5 + i * 2.6, rgb(200, 240, 190), 0.3, dir) end
+	Kit.sound("swing", from, 0.6)
+end
+-- one huge cabbage with a big muzzle blast
+function shots.cannon(from, to, color)
+	local dir = (to - from).Unit
+	blaze(from, dir, rgb(255, 200, 110), 1)
+	G.emit(from, 7, { tex = "smoke", color = rgb(96, 92, 88), solid = true, dir = dir, spread = 40, size = { 1.5, 5 }, speed = { 8, 20 }, life = { 0.4, 0.8 } })
+	Kit.sound("boom", from, 1.5)
+	fly(from, to, (to - from).Magnitude / 150, 0, 2.4, color, function()
+		Fx.burst(to, rgb(150, 220, 110), 10, 34, 0.9)
+		Fx.burst(to, rgb(225, 245, 200), 5, 26, 0.6)
+		G.hit(to, WHITE, 0.9)
+		G.shock(to, 1, 9, rgb(190, 240, 140), 0.35)
+		G.shake(0.12, to, 60)
+		Kit.sound("thud", to, 0.6)
+	end, "cabbage")
+end
+function shots.acid(from, to, color)
+	local p = fly(from, to, 0.65, 13, 1.9, rgb(226, 64, 40), function() Fx.burst(to, rgb(190, 230, 60), 9, 24, 0.7) Kit.sound("water", to, 0.8) end)
+	G.wear(p, rgb(190, 235, 60), 24, 0.8)
+	Kit.sound("swing", from, 1.2)
+end
+function shots.stream(from, to, color)
+	fly(from, to, (to - from).Magnitude / 200, 0, 0.6, rgb(255, 214, 70), function() Fx.burst(to, rgb(255, 240, 180), 1, 14, 0.35) G.hit(to, rgb(255, 214, 90), 0.12) end)
+	G.flash(from, rgb(255, 224, 120), 1.5, 0.06)
+	Kit.sound("pistol", from, 1.5)
+end
+function shots.flame(from, to, _, def)
+	local dir = ((to - from) * Vector3.new(1, 0.3, 1)).Unit
+	G.emit(from, 12, { tex = "flame", color = rgb(255, 190, 70), to = rgb(255, 50, 14), dir = dir, spread = 13, size = { 1.6, 7 }, speed = { def.range * 1.7, def.range * 2.6 }, life = { 0.36, 0.5 }, drag = 0.4 })
+	G.emit(from, 9, { tex = "fire", color = rgb(255, 236, 190), to = rgb(255, 96, 30), dir = dir, spread = 11, size = { 1.4, 6 }, speed = { def.range * 1.5, def.range * 2.6 }, life = { 0.34, 0.5 }, drag = 0.4, solid = true })
+	G.emit(from, 5, { tex = "spark", color = rgb(255, 210, 90), to = rgb(255, 80, 20), dir = dir, spread = 20, size = { 0.7, 0 }, speed = { def.range, def.range * 3 }, life = { 0.4, 0.8 } })
+	G.flash(from + dir, rgb(255, 150, 50), 3, 0.2)
+	G.emit(from, 2, { tex = "smoke", color = rgb(60, 52, 48), solid = true, dir = dir, spread = 18, size = { 2, 6 }, speed = { 30, 46 }, life = { 0.5, 0.8 } })
+	if math.random() < 0.4 then Kit.sound("swing", from, 0.45) end
+end
+function shots.ray(from, to, color, def)
+	local dir = ((to - from) * Vector3.new(1, 0.15, 1)).Unit
+	local far = from + dir * (def.range + 4)
+	G.ray(from, far, rgb(255, 150, 30), 3.6, 0.5, nil, "laser")
+	G.ray(from, far, rgb(255, 176, 60), 1.5, 0.4, nil, "plasma")
+	blaze(from, dir, rgb(255, 214, 100), 1.2)
+	for i = 1, 5 do task.delay(i * 0.02, G.emit, from:Lerp(far, i / 5.5), 5, { tex = "flare", color = WHITE, to = rgb(255, 190, 60), size = { 1.6, 0 }, speed = { 6, 18 }, life = { 0.3, 0.6 } }) end
+	G.shake(0.14, from, 60)
+	Kit.sound("boom", from, 1.9)
+end
+function shots.mine(from, to) fly(from, to, 0.85, 20, 2.4, rgb(255, 140, 40), function() Fx.burst(to, rgb(150, 128, 104), 5, 14, 0.4) Kit.sound("thud", to, 1.3) end, "pumpkin") Kit.sound("thud", from, 1.5) end
 
 local on = {}
 local function snare(pos)
@@ -292,18 +350,113 @@ local function bloomFrame(h,i,o,now)
 	return delta("head")*part
 end
 
+-- where the shot leaves the gun, once it has turned to its target
+local function aim(model, at: Vector3, kick: number): Vector3
+	local h = headOf(model)
+	local here = model:GetPivot().Position
+	local to = (at - here) * Vector3.new(1, 0, 1)
+	to = to.Magnitude > 0.1 and to.Unit or Vector3.zAxis
+	if h then h.goal, h.kick = math.atan2(-to.X, -to.Z), kick end
+	local muzzle = model:GetAttribute("Muzzle")
+	if muzzle then return here + Vector3.yAxis * muzzle.Y - to * muzzle.Z end
+	local _, size = model:GetBoundingBox()
+	return here + Vector3.new(0, size.Y * 0.18, 0) + to * size.Z * 0.45
+end
 function on.Turret(model, id, at)
 	if not model or not model.Parent then return end
-	local h = headOf(model)
-	local _, size = model:GetBoundingBox()
-	local from = model:GetPivot().Position + Vector3.new(0, size.Y * 0.18, 0)
-	local to = at - from
-	if h then h.goal, h.kick = math.atan2(-to.X, -to.Z), 1 end
 	local def = C.turret(id)
-	if def.mode ~= "slam" then from += (to * Vector3.new(1, 0, 1)).Unit * size.Z * 0.45 end
-	local color = def.glow or C.Crops[def.crop].color
-	if def.mode ~= "slam" and def.mode ~= "cone" then G.flash(from, color, def.mode == "beam" and 2.6 or 1.7, 0.09) end
-	shots[def.mode](from, at, color, def)
+	-- guns that never stop only tremble
+	local from = aim(model, at, (def.mode == "stream" or def.mode == "flame") and 0.25 or def.mode == "cannon" and 1.8 or 1)
+	shots[def.mode](from, at, def.glow or C.Crops[def.crop].color, def)
+end
+-- the sunflower's gun gathers light before it lets go
+function on.Charge(model, _, at, time)
+	if not model or not model.Parent then return end
+	local from = aim(model, at, 0)
+	G.card(from, "fx_glow", rgb(255, 214, 90), 0.6, 5, time)
+	G.rays(from, rgb(255, 224, 130), 6, time, 60, true)
+	for i = 0, 4 do task.delay(i * time / 5, G.shock, from, 5 - i * 0.5, 0.4, rgb(255, 226, 130), time / 5) end
+	Kit.sound("bell", from, 2.4)
+end
+-- a pool of acid: a wet disc that bubbles and dries up
+function on.Acid(at, r, time)
+	local floor = Vector3.new(at.X, at.Y + 0.12, at.Z)
+	local green, foam = rgb(170, 214, 40), rgb(222, 255, 110)
+	for i, q in { { r, rgb(104, 132, 24), 0.45 }, { r * 0.7, rgb(150, 178, 36), 0.6 } } do
+		local p = Fx.part(Vector3.new(0.1 + i * 0.05, 2, 2), CFrame.new(floor) * CFrame.Angles(0, 0, math.rad(90)), q[2], Enum.Material.Glass, Enum.PartType.Cylinder)
+		p.Transparency = q[3]
+		Kit.tween(p, 0.2, { Size = Vector3.new(0.1 + i * 0.05, q[1] * 2, q[1] * 2) })
+		task.delay(time - 0.6, function() Kit.tween(p, 0.6, { Transparency = 1 }).Completed:Once(function() p:Destroy() end) end)
+	end
+	G.shock(floor, 1, r, foam, 0.35, Vector3.yAxis)
+	task.spawn(function()
+		for _ = 1, math.floor(time / 0.35) do
+			local a, d = math.random() * 6.3, math.sqrt(math.random()) * r * 0.8
+			G.emit(floor + Vector3.new(math.cos(a) * d, 0.3, math.sin(a) * d), 1, { tex = "goo", color = WHITE, size = { 1.4, 2.6 }, speed = { 0.5, 2 }, life = { 0.5, 0.7 } })
+			G.emit(floor, 3, { tex = "soft", color = foam, to = green, size = { 0.7, 0 }, speed = { 2, r * 1.6 }, life = { 0.4, 0.8 }, fall = 8 })
+			task.wait(0.35)
+		end
+	end)
+end
+-- WHAT AN ESSENCE DOES, each in its own color
+local extras = {}
+function on.Essence(kind, ...) extras[kind](C.RareSeeds[kind].color, ...) end
+function extras.carrot(color, a, b)
+	Fx.beam(a, b, WHITE, 0.25, 0.16)
+	Fx.beam(a, b, color, 0.7, 0.24)
+	G.hit(b, color, 0.4)
+end
+function extras.lettuce(color, at, r)
+	at += Vector3.yAxis * 0.5
+	G.shock(at, 1, r, color, 0.5, Vector3.yAxis)
+	G.emit(at, 18, { tex = "shard", color = WHITE, to = color, size = { 1.3, 0 }, speed = { 10, 26 }, life = { 0.4, 0.8 }, fall = 20 })
+	for i = 1, 7 do
+		local a = i / 7 * 6.28 + math.random()
+		local p = Fx.part(Vector3.new(0.7, 0.4, 0.7), CFrame.new(at + Vector3.new(math.cos(a), 0, math.sin(a)) * r * (0.35 + math.random() * 0.5)) * CFrame.Angles(math.rad(math.random(-22, 22)), a, math.rad(math.random(-22, 22))), color, Enum.Material.Ice)
+		Kit.tween(p, 0.15, { Size = Vector3.new(0.9, 3 + math.random() * 2, 0.9) })
+		task.delay(1.1, function() Kit.tween(p, 0.25, { Transparency = 1, Size = Vector3.new(0.2, 0.3, 0.2) }).Completed:Once(function() p:Destroy() end) end)
+	end
+	Kit.sound("bell", at, 3)
+end
+function extras.cabbage(color, at, r)
+	at += Vector3.yAxis * 2.5
+	G.blast(at, r, color, 0.55)
+	Fx.burst(at, color, 5, 30, 0.6)
+	Kit.sound("boom", at, 1.6)
+end
+function extras.corn(color, at, time)
+	for i = 0, 2 do task.delay(i * 0.12, Fx.ring, at + Vector3.new(0, 0.6 + i * 2.4, 0), 6, color, 0.4) end
+	task.spawn(function() for _ = 1, time / 0.25 do G.emit(at + Vector3.yAxis * 3, 3, { tex = "streak", color = WHITE, to = color, long = 1, size = { 1, 0 }, speed = { 8, 16 }, spread = 40, life = { 0.25, 0.45 } }) task.wait(0.25) end end)
+	Kit.sound("coin", at, 1.8)
+end
+function extras.chili(color, at, r)
+	at += Vector3.yAxis * 2
+	G.emit(at, 16, { tex = "flame", color = rgb(255, 210, 100), to = color, size = { 2, 6 }, speed = { r, r * 2.6 }, life = { 0.35, 0.6 }, drag = 3 })
+	G.shock(at, 1, r, color, 0.4, Vector3.yAxis)
+	Kit.sound("boom", at, 1.3)
+end
+function extras.sunflower(color, at)
+	G.card(at + Vector3.yAxis * 0.4, "fx_glow", color, 9, 3, 0.35)
+	task.delay(0.35, function()
+		Fx.beam(at + Vector3.yAxis * 130, at, WHITE, 2, 0.4)
+		G.pillar(at, color, 6, 110, 0.7)
+		G.blast(at + Vector3.yAxis * 2, 8, color, 0.7)
+		G.shake(0.2, at, 70)
+		Kit.sound("boom", at, 0.9)
+	end)
+end
+function extras.pumpkin(color, at, time)
+	G.shock(at + Vector3.yAxis * 0.4, 6, 1, color, 0.4, Vector3.yAxis)
+	for i = 0, 5 do
+		local a = i / 6 * 6.28
+		local foot = at + Vector3.new(math.cos(a), 0, math.sin(a)) * 3.4
+		local tip = at + Vector3.new(math.cos(a) * 1.1, 5.5, math.sin(a) * 1.1)
+		local d = (tip - foot).Magnitude
+		local p = Fx.part(Vector3.new(0.5, 0.5, 0.3), CFrame.lookAt(foot, tip), rgb(62, 120, 48), Enum.Material.Wood)
+		Kit.tween(p, 0.18, { Size = Vector3.new(0.55, 0.55, d), CFrame = CFrame.lookAt((foot + tip) / 2, tip) })
+		task.delay(time, function() Kit.tween(p, 0.25, { Size = Vector3.new(0.3, 0.3, 0.3), CFrame = CFrame.lookAt(foot, tip), Transparency = 1 }).Completed:Once(function() p:Destroy() end) end)
+	end
+	Kit.sound("creak", at, 1.6)
 end
 -- a new turret lands with a thump and a ring of dust
 function on.Planted(pos, id)
@@ -567,6 +720,14 @@ function Fx.start()
 				local diff = (h.goal - h.yaw + math.pi) % (math.pi * 2) - math.pi
 				h.yaw += diff * math.min(1, dt * 12)
 				h.kick = math.max(0, h.kick - dt * 5)
+				-- the ring of an Essence and the crown turn slowly
+				if model:GetAttribute("Kit") and not G.lowParticles then
+					local base = model.base
+					for _, n in { "ring_glow", "crown", "crown_glow" } do
+						local p = base:FindFirstChild(n)
+						if p and (p.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 130 then p.CFrame = CFrame.new(h.base.Position) * CFrame.Angles(0, dt * (n == "ring_glow" and 1.2 or 0.5), 0) * CFrame.new(-h.base.Position) * p.CFrame end
+					end
+				end
 				local active=h.wild and (workspace.CurrentCamera.CFrame.Position-h.base.Position).Magnitude<150
 				if active then h.spin += dt*(1+h.kick*22) end
 				local animate=active and os.clock()>=(h.nextIdle or 0)

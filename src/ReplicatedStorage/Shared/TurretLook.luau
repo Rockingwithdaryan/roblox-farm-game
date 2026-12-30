@@ -1,5 +1,7 @@
--- Picks the model for a turret and dresses mixed ones in their tier's glow.
--- A mixed turret uses Assets.TR_<CROP> when it exists, and the normal T_<CROP> model until then.
+-- Builds the model for a turret.
+-- Plain turrets and mixes are put together from the kit in Assets: TB_<body crop> (base, head) + TG_<gun crop> (gun, glow) or TG_PLAIN,
+-- + TE_ESSENCE when there is an Essence, + TU_2 to TU_5 for each upgrade. All of them share one origin, on the ground in the middle.
+-- Special pairs with an Essence and the old finds with a tier keep their TR_ models, and Wildbloom plants their B_ models.
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Look = {}
@@ -14,9 +16,69 @@ function Look.key(id: string): string
 	return d.mix and RS.Assets:FindFirstChild(rare) and rare or "T_" .. d.crop:upper()
 end
 
+-- one piece of the kit. tint: the color of its glowing parts
+local function piece(key: string, into: Instance, tint: Color3?)
+	for _, p in RS.Assets[key]:GetChildren() do
+		local c = p:Clone()
+		if tint and c.Name:find("glow") then c.TextureID, c.Color = "", tint end
+		c.Parent = into
+	end
+end
+local KIT = 0.88 -- the kit is drawn a little bigger than the older models
+local function kit(d): (Model, Vector3)
+	local m = Instance.new("Model")
+	local head, base = Instance.new("Model"), Instance.new("Model")
+	head.Name, base.Name, head.Parent, base.Parent = "head", "base", m, m
+	local body = RS.Assets["TB_" .. d.base:upper()]
+	body.base:Clone().Parent, body.head:Clone().Parent = base, head
+	local gun = d.shot and "TG_" .. d.shot:upper() or "TG_PLAIN"
+	piece(gun, head)
+	local tall = body:GetAttribute("Crown") - 0.45
+	if d.essence then piece("TE_ESSENCE", base, C.RareSeeds[d.essence].color) end
+	local g = RS.Assets[gun].gun
+	local muzzle = Vector3.new(0, 4.6, g.Position.Z - (g.CFrame.Rotation:Inverse() * Vector3.zAxis):Abs():Dot(g.Size) / 2)
+	m.WorldPivot = CFrame.identity
+	local k = C.TurretSize * KIT
+	m:ScaleTo(k)
+	m.WorldPivot = CFrame.new(0, tall * k / 2, 0)
+	m:SetAttribute("Kit", k)
+	m:SetAttribute("Crown", tall + 0.45)
+	m:SetAttribute("Muzzle", muzzle * k - Vector3.new(0, tall * k / 2, 0)) -- from the pivot, facing forward
+	if d.essence then
+		local c = C.RareSeeds[d.essence].color
+		local at = Instance.new("Attachment")
+		at.Parent = base.crystals_glow
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Parent = c, 10, 0.7, at
+		local e = Instance.new("ParticleEmitter")
+		e.Texture, e.LightEmission, e.Color = "rbxasset://textures/particles/sparkles_main.dds", 0.8, ColorSequence.new(c)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+		e.Rate, e.Lifetime, e.Speed, e.SpreadAngle, e.Parent = 6, NumberRange.new(0.9, 1.6), NumberRange.new(1, 3), Vector2.new(40, 40), base.crystals_glow
+	end
+	return m, Vector3.new(6.1, tall, 6.1) * k
+end
+
+-- a pumpkin with spikes, for the mine launcher
+function Look.mine(): Model
+	local m = RS.Assets.C_PUMPKIN:Clone()
+	local _, big = m:GetBoundingBox()
+	m:ScaleTo(m:GetScale() * 3.2 / math.max(big.X, big.Z))
+	m.WorldPivot = m:GetBoundingBox()
+	for i = 0, 6 do
+		local out = i == 6 and Vector3.yAxis or CFrame.Angles(0, math.rad(i * 60), 0) * Vector3.new(0, 0.35, -1).Unit
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.Color, p.Material = "Spike", Vector3.new(0.26, 0.26, 0.6), i == 6 and Color3.fromRGB(255, 80, 50) or Color3.fromRGB(84, 86, 90), i == 6 and Enum.Material.Neon or Enum.Material.Metal
+		p.CFrame = CFrame.lookAlong(m:GetPivot().Position + out * 1.35, out)
+		p.Parent = m
+	end
+	for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false end end
+	return m
+end
+
 -- Returns a fresh model and its size. The size leaves out the glow.
 function Look.make(id: string): (Model, Vector3)
 	local d = C.turret(id)
+	if d.base and not (d.mix and (d.tierIndex and not d.shot or C.bloom(id))) then return kit(d) end
 	local m = RS.Assets[Look.key(id)]:Clone()
 	-- the Wildbloom models are small, so they grow a little more
 	m:ScaleTo(m:GetScale() * C.TurretSize * (d.wild and 1.15 or d.mix and d.tier.size or 1))
@@ -105,6 +167,24 @@ local IRON, RUST, OLIVE, YELLOW, BLACK = Color3.fromRGB(84, 86, 90), Color3.from
 function Look.gear(m: Model, id: string, level: number)
 	if C.Wild[id] then return end
 	local done = m:GetAttribute("Gear") or 1
+	local k = m:GetAttribute("Kit")
+	if k then
+		-- the kit has its own upgrades. They stand on the ground and don't turn with the head
+		local d = C.turret(id)
+		local foot = m:GetPivot() * CFrame.new(0, -(m:GetAttribute("Crown") - 0.45) * k / 2, 0)
+		for n = done + 1, math.min(level, 5) do
+			for _, p in RS.Assets["TU_" .. n]:GetChildren() do
+				local c = p:Clone()
+				if c.Name:find("glow") then c.TextureID, c.Color = "", C.Crops[d.shot or d.base].color end
+				local at = c.Name:find("crown") and CFrame.new(0, m:GetAttribute("Crown") * k, 0) or CFrame.identity
+				c.Size *= k
+				c.CFrame = foot * at * (p.CFrame.Rotation + p.Position * k)
+				c.Parent = m.base
+			end
+		end
+		m:SetAttribute("Gear", math.max(done, level))
+		return
+	end
 	local head, base = m:FindFirstChild("head"), m:FindFirstChild("base")
 	if level <= done or not head or not base then return end
 	m:SetAttribute("Gear", level)

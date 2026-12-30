@@ -283,7 +283,7 @@ function Menus.mix()
 	if Kit.fighting() then return Hud.toast("The cauldron is locked while a wave is on", "bad") end
 	extra, essences = nil, false
 	roaming.mix, roaming.mixed = Kit.night() or nil, true -- at night it is opened from the build panel, anywhere in the arena
-	show("mix", "Cauldron", "Pick two different crops: the turret's body and what it shoots." .. (Kit.night() and "" or " It waits in your inventory until you place it at " .. C.clock(C.DuskHour) .. "."), function()
+	show("mix", "Cauldron", "Pick two different crops: the body gives a bonus, the gun decides the attack." .. (Kit.night() and "" or " It waits in your inventory until you place it at " .. C.clock(C.DuskHour) .. "."), function()
 		if extra and Kit.count("rare_" .. extra) < 1 then extra = nil end
 		n += 1
 		local top = make("Frame", { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 196), BackgroundColor3 = Color3.fromRGB(44, 40, 62), Round = 10, Line = col.plum, Parent = list })
@@ -291,8 +291,8 @@ function Menus.mix()
 		local both = body and shot
 		local pic = both and C.turret(C.crossId(body, shot, extra))
 		for i, p in {
-			{ body and Look.key(body), "1. Body", body and C.Bodies[body].text or "How it works", body and C.Crops[body].color },
-			{ shot and "C_" .. shot:upper(), "2. Shot", shot and C.Crops[shot].name .. " shots" or "What it shoots", shot and C.Crops[shot].color },
+			{ body and Look.key(body), "1. Body", body and C.Crops[body].name .. " body" or "Gives a bonus", body and C.Crops[body].color },
+			{ shot and "C_" .. shot:upper(), "2. Gun", shot and C.Crops[shot].name .. " gun" or "How it attacks", shot and C.Crops[shot].color },
 			{ extra and "E_" .. extra:upper(), "3. Essence", extra and C.RareSeeds[extra].power or "Optional bonus", extra and C.RareSeeds[extra].color },
 		} do
 			local x = 12 + (i - 1) * 116
@@ -317,11 +317,11 @@ function Menus.mix()
 			able = C.calm() and Kit.count(body) >= a and Kit.count(shot) >= b and Kit.profile.coins >= coins
 			text(8, 28, 23, pic.name, pic.tier.color:Lerp(Color3.new(1, 1, 1), 0.4), true)
 			text(36, 58, 15, C.bonuses(pic, true))
-						text(96, 18, 15, string.format("Damage %d   Range %d   %.1f shots a second", pic.damage, pic.range, 1 / pic.rate), col.paper)
+						text(96, 18, 15, string.format("Damage %d   Range %d   %.1f attacks a second", pic.damage, pic.range, 1 / pic.rate), col.paper)
 			if extra then text(116, 26, 12, C.wildLabel(), col.dim) end
 		else
 			text(8, 28, 22, "Mix two crops", col.gold, true)
-			text(38, 104, 16, body and "Now pick the crop it shoots." or shot and "Now pick the crop for its body." or "A cabbage body with carrot shots fires fast carrots that explode a little. Turn it around and you get a carrot body that lobs cabbages. An Essence adds one more ability.")
+			text(38, 104, 16, body and "Now pick the crop for its gun." or shot and "Now pick the crop for its body." or "A corn body with a carrot gun fires piercing darts 25% faster. Turn it around and you get a stream of kernels that reaches 30% farther. An Essence adds one more ability.")
 		end
 		-- the price, and what is still missing in red
 		local cost = make("TextLabel", { Position = UDim2.fromOffset(14, 146), Size = UDim2.new(1, -190, 0, 44), RichText = true, TextSize = 17, TextScaled = true, TextWrapped = true, TextColor3 = col.text, TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = top }, { make("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11 }) })
@@ -392,9 +392,9 @@ function Menus.mix()
 			if have > 0 or body == id or shot == id then
 				any = true
 				local need = math.ceil(C.Turrets[id].need * C.Mix.crops)
-				tint(row("C_" .. id:upper(), C.Crops[id].name .. "  x" .. have, "Body: " .. C.toned(C.Bodies[id].text) .. "\nShot: " .. C.toned(C.Shots[id]) .. "\nTakes " .. need, {
+				tint(row("C_" .. id:upper(), C.Crops[id].name .. "  x" .. have, "Body: " .. C.toned(C.Bodies[id].text) .. "\nGun: " .. C.toned(C.Shots[id]) .. "\nTakes " .. need, {
 					{ text = body == id and "Body \u{2713}" or "Body", w = 104, color = body == id and col.honey or nil, off = shot == id or have < 1, fn = function() body = body ~= id and id or nil Menus.redraw() end },
-					{ text = shot == id and "Shot \u{2713}" or "Shot", w = 104, color = shot == id and col.honey or col.sky, off = body == id or have < 1, fn = function() shot = shot ~= id and id or nil Menus.redraw() end },
+					{ text = shot == id and "Gun \u{2713}" or "Gun", w = 104, color = shot == id and col.honey or col.sky, off = body == id or have < 1, fn = function() shot = shot ~= id and id or nil Menus.redraw() end },
 				}), C.Crops[id].color)
 			end
 		end

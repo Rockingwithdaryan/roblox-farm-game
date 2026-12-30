@@ -534,8 +534,8 @@ local function firstNight()
 	end
 	local before = count("place_turret", start)
 	if not over() and able() and not mixed() then
-		say({ "Now a stronger one! The cauldron mixes two different crops. The first is the body, which gives a bonus. The second is the shot, which decides how it attacks.", "Press Mix crops, then pick a cabbage body and a carrot shot. If you add an Essence, it gets one more ability." })
-		untilDone(function() return { "Mix a turret", { (TOUCH() and "Tap" or "Press") .. " Mix crops in the build panel", Menus.open() == "mix" or count("mix", start) > 0 }, { "Pick a body and a shot, then mix", count("mix", start) > 0 } } end, function() return count("mix", start) > 0 or not able() end)
+		say({ "Now a stronger one! The cauldron mixes two different crops. The first is the body, which gives a bonus. The second is the gun, which decides how it attacks.", "Press Mix crops, then pick a cabbage body and a carrot gun. If you add an Essence, it gets one more ability." })
+		untilDone(function() return { "Mix a turret", { (TOUCH() and "Tap" or "Press") .. " Mix crops in the build panel", Menus.open() == "mix" or count("mix", start) > 0 }, { "Pick a body and a gun, then mix", count("mix", start) > 0 } } end, function() return count("mix", start) > 0 or not able() end)
 		while Menus.open() and not over() do task.wait(0.2) end -- let them read what they made
 	end
 	if not over() and mixed() then

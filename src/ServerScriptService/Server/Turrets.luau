@@ -50,7 +50,7 @@ function T.add(id: string, pos: Vector3, yaw: number, level: number, owner: numb
 	m.Name = id
 	m:SetAttribute("Id", id)
 	Look.gear(m, id, level)
-	local t = { id = id, def = def, pos = Vector3.new(pos.X, C.Ground, pos.Z), yaw = yaw, level = level, model = m, next = 0, height = size.Y, owner = owner }
+	local t = { id = id, def = def, pos = Vector3.new(pos.X, C.Ground, pos.Z), yaw = yaw, level = level, model = m, next = 0, cool = {}, height = size.Y, owner = owner }
 	local base = m:FindFirstChild("base") and m.base:FindFirstChildWhichIsA("BasePart", true) or m:FindFirstChildWhichIsA("BasePart", true)
 	local acts = {}
 	t.acts = acts
@@ -166,57 +166,232 @@ function T.report()
 	return sum, best
 end
 local function slowed(t, z) z.slowBy, z.slowMark = t, z.slowUntil end
-local function mend(t, n)
-	if State:GetAttribute("TreeHP") < Z.treeMax() then t.work.healed += n end
-	Z.healTree(n)
+
+-- WHAT TURRETS DO ----------------------------------------------------------
+-- The gun decides the attack (def.mode, in guns below). The body gives a bonus (C.Pass), at half strength on a plain turret.
+-- An Essence adds one effect (C.Powers). Every gun damages through strike, so bodies and Essences work with all of them.
+local function flat(v: Vector3): Vector3 return Vector3.new(v.X, 0, v.Z) end
+local function pass(t, body: string): number? return t.def.base == body and t.def.pass or nil end
+local function has(t, essence: string): boolean return t.def.powers ~= nil and t.def.powers[essence] ~= nil end
+local function big(z): boolean return z.def.boss or z.def.treeOnly or z.hard or false end
+-- true once every so many seconds, for one turret and one effect
+local function ready(t, key: string): boolean
+	local now = os.clock()
+	if now < (t.cool[key] or 0) then return false end
+	t.cool[key] = now + C.Powers[key].every
+	return true
 end
-
--- how strong one ability is on this turret, or nil. Mixes hold a number, the old tiers one strength for all
-local function has(t, power): number?
-	local v = t.def.powers and t.def.powers[power]
-	return v == true and t.def.tier.power or v or nil
+-- slows never add up: the strongest one counts, and a weaker one can't end it early
+local function slow(t, z, share: number, time: number)
+	local now = os.clock()
+	if z.slowUntil > now and z.slow < share then return end
+	z.slow, z.slowUntil = share, math.max(z.slowUntil, now + time)
+	slowed(t, z)
 end
+local function power(t): number return C.TurretLevelScale[t.level] * (1 + C.shed("plating")) end
+-- what an Essence works with: about what the gun deals in a second, so slow and fast guns get the same out of it
+local function worth(t): number return math.max(t.def.damage / t.def.rate, 16 * t.def.stat) * power(t) end
+local function around(at: Vector3, reach: number, but)
+	local list = {}
+	for _, z in Z.alive do
+		local d = flat(z.pos - at).Magnitude
+		if z ~= but and not z.dead and d < reach then table.insert(list, { z, d }) end
+	end
+	table.sort(list, function(a, b) return a[2] < b[2] end)
+	return list
+end
+-- the toughest zombie in range, for the cannon and two of the Essences
+local function strongest(t)
+	local best, found = -1, nil
+	for _, z in Z.alive do
+		local n = z.max + z.hp * 0.01
+		if n > best and flat(z.pos - t.pos).Magnitude < t.def.range then best, found = n, z end
+	end
+	return found
+end
+local function glimpse(...) Net.Fx:FireAllClients("Essence", ...) end
 
-
--- Damages one zombie, then adds whatever powers a mixed turret has.
-local function strike(t, z, dmg, near)
+-- Damages one zombie and adds what the body and the Essence do. side: a second hit of the same attack, which sets nothing off
+local function strike(t, z, dmg: number, side: boolean?)
 	if z.dead then return end
-	local def, P = t.def, C.Powers
-	if not def.mix then return Z.damage(z, dmg, nil, t.by) end
-	local n = has(t, "lettuce")
-	if n and not (z.slowUntil > os.clock() and z.slow < P.slow) then z.slow, z.slowUntil = P.slow, os.clock() + P.slowTime * n slowed(t, z) end
-	n = has(t, "tomato")
-	if n then
-		-- a fast gun must not cancel a stronger poison that is still working
-		local burn = dmg * P.venom * n / 4 / math.max(def.rate, 0.25)
-		if z.burnUntil < os.clock() or burn >= z.burn then z.burn, z.burnUntil, z.burnBy = burn, os.clock() + 4, t end
-	end
-	-- slow guns grip more often, so every body gets the same use out of it
-	n = has(t, "pumpkin")
-	if n and not z.def.boss and not z.def.treeOnly and math.random() < P.grip * n * math.clamp(def.rate, 0.2, 2) then z.rootUntil = os.clock() + P.gripTime end
+	local n = pass(t, "cabbage")
+	if big(z) then dmg *= (t.def.big or 1) * (1 + C.Pass.big * (n or 0)) end
+	n = pass(t, "lettuce")
+	if n then slow(t, z, 1 - C.Pass.slow * n, C.Pass.slowTime) end
 	Z.damage(z, dmg, nil, t.by)
-	n = has(t, "cabbage")
-	if n and not near then
-		for _, o in table.clone(Z.alive) do
-			if o ~= z and (o.pos - z.pos).Magnitude < P.blastRadius then Z.damage(o, dmg * P.blast * n, nil, t.by) end
+	if z.dead then
+		if has(t, "chili") and ready(t, "chili") then
+			local P = C.Powers.chili
+			glimpse("chili", z.pos, P.reach)
+			for _, q in around(z.pos, P.reach, z) do
+				local o = q[1]
+				Z.damage(o, z.max * P.share, nil, t.by)
+				if not o.dead and (o.burnUntil < os.clock() or o.burn < worth(t) * 0.2) then o.burn, o.burnUntil, o.burnBy = worth(t) * 0.2, os.clock() + P.time, t end
+			end
+		end
+	elseif has(t, "tomato") and (z.venomNext or 0) < os.clock() then
+		-- a slow gun gives a bigger dose
+		local P = C.Powers.tomato
+		z.venomNext = os.clock() + P.every
+		z.venomN = math.min(P.most, ((z.venomUntil or 0) > os.clock() and z.venomN or 0) + math.clamp(t.def.rate * 1.6, 1, 6))
+		z.venom, z.venomUntil, z.venomBy = worth(t) * P.share * z.venomN, os.clock() + P.time, t
+	end
+	if side then return end
+	if has(t, "carrot") and ready(t, "carrot") then
+		local P = C.Powers.carrot
+		local q = around(z.pos, P.reach, z)[1]
+		if q then
+			glimpse("carrot", z.pos + Vector3.yAxis * z.def.height * 0.5, q[1].pos + Vector3.yAxis * q[1].def.height * 0.5)
+			strike(t, q[1], worth(t) * math.max(1, t.def.rate) * P.share, true)
 		end
 	end
-	n = has(t, "chili")
-	if z.dead and n then
-		Net.Fx:FireAllClients("Boom", z.pos + Vector3.new(0, 3, 0), P.wildfireRadius, C.RareSeeds.chili.color)
-		Z.splash(z.pos, P.wildfireRadius, z.max * P.wildfire * n, nil, t.by)
+	if has(t, "cabbage") and ready(t, "cabbage") then
+		local P = C.Powers.cabbage
+		glimpse("cabbage", z.pos, P.reach)
+		for _, q in around(z.pos, P.reach) do strike(t, q[1], worth(t) * math.max(P.every, t.def.rate) * P.share, true) end
+	end
+	if has(t, "lettuce") and ready(t, "lettuce") then
+		local P = C.Powers.lettuce
+		glimpse("lettuce", z.pos, P.reach)
+		for _, q in around(z.pos, P.reach) do
+			local o = q[1]
+			if not big(o) then o.rootUntil, o.iceUntil = os.clock() + P.time, os.clock() + P.time else slow(t, o, 0.7, P.time) end
+		end
 	end
 end
-local function burst(t, at, radius, dmg, each)
-	if has(t, "cabbage") then radius *= 1 + C.Powers.blast * math.min(1.2, has(t, "cabbage")) end -- Blast widens attacks that already hit an area
+local function burst(t, at: Vector3, radius: number, dmg: number)
+	for i, q in around(at, radius) do strike(t, q[1], dmg * (1 - 0.4 * q[2] / radius), i > 1) end
+end
+-- every zombie in a line from the turret, nearest first
+local function line(t, dir: Vector3, reach: number, width: number)
+	local list = {}
+	for _, z in Z.alive do
+		local to = flat(z.pos - t.pos)
+		local along = to:Dot(dir)
+		if along > 0 and along < reach and (to - dir * along).Magnitude < width then table.insert(list, { z, along }) end
+	end
+	table.sort(list, function(a, b) return a[2] < b[2] end)
+	return list
+end
+local function toward(t, at: Vector3): Vector3
+	local v = flat(at - t.pos)
+	return v.Magnitude > 0.1 and v.Unit or Vector3.zAxis
+end
+
+local mines = Instance.new("Folder")
+mines.Name = "Mines"
+mines.Parent = workspace
+local laid = {}
+local function mine(t, target, dmg: number)
+	-- a little ahead of where the zombie walks
+	local at = flat(target.pos) + flat(target.face) * target.speed * 1.3
+	if flat(at - t.pos).Magnitude > t.def.range then at = flat(target.pos) end
+	local a = math.random() * math.pi * 2
+	at += Vector3.new(math.cos(a), 0, math.sin(a)) * math.random() * 4
+	if at.Magnitude < C.PlanterRadius + 3 then at = at.Unit * (C.PlanterRadius + 3) end
+	at = Vector3.new(at.X, C.Ground, at.Z)
+	local m = { by = t, at = at, dmg = dmg, from = os.clock() + 1.1, till = os.clock() + 40 }
+	table.insert(laid, m)
+	Net.Fx:FireAllClients("Turret", t.model, t.id, at)
+	task.delay(0.85, function()
+		if m.gone then return end
+		m.model = Look.mine()
+		m.model:PivotTo(CFrame.new(at + Vector3.yAxis * 1.1) * CFrame.Angles(0, a, 0))
+		m.model.Parent = mines
+	end)
+end
+local function watchMines(now: number)
+	for i = #laid, 1, -1 do
+		local m = laid[i]
+		local hit = false
+		if now > m.from then for _, z in Z.alive do if flat(z.pos - m.at).Magnitude < (z.def.boss and 7 or z.def.treeOnly and 6 or 4.5) then hit = true break end end end
+		if hit or now > m.till or m.by.gone then
+			table.remove(laid, i)
+			m.gone = true
+			if m.model then m.model:Destroy() end
+			if hit then
+				Net.Fx:FireAllClients("Boom", m.at + Vector3.yAxis * 2, m.by.def.splash, C.Crops.pumpkin.color)
+				burst(m.by, m.at, m.by.def.splash, m.dmg)
+			end
+		end
+	end
+end
+
+-- THE EIGHT GUNS. dmg has the level, the workshop and the body in it already
+local guns = {}
+function guns.pierce(t, target, dmg, dist)
+	local dir = toward(t, target.pos)
+	for i, q in line(t, dir, t.def.range + 4, t.def.width) do
+		if i > t.def.pierce then break end
+		task.delay(q[2] / 170, strike, t, q[1], dmg, i > 1)
+	end
+end
+function guns.gust(t, target, dmg)
+	local dir = toward(t, target.pos)
+	local now = os.clock()
+	local first = true
 	for _, z in table.clone(Z.alive) do
-		local d = ((z.pos - at) * Vector3.new(1, 0, 1)).Magnitude
-		if d < radius then
-			strike(t, z, dmg * (1 - 0.5 * d / radius), true)
-			if each and not z.dead then each(z) end
+		local to = flat(z.pos - t.pos)
+		if to.Magnitude < t.def.range + 2 and to:Dot(dir) > to.Magnitude * 0.8 then
+			strike(t, z, dmg, not first)
+			first = false
+			-- one push every few seconds for each zombie, whoever blows, or a few of these would hold a crowd forever
+			if not z.dead and now > (z.gustAt or 0) then
+				z.gustAt = now + 2.6
+				t.work.held += 0.8
+				local by = (to.Magnitude > 0.1 and to.Unit or dir) * t.def.push * (z.def.boss and 0.8 or 1) / 5
+				if z.def.treeOnly then slow(t, z, 0.8, 0.6) end -- giants only stumble
+				for i = 0, 4 do task.delay(i * 0.06, function() Z.shove(z, by) end) end
+			end
 		end
 	end
 end
+function guns.cannon(t, target, dmg, dist) task.delay(dist / 150, strike, t, target, dmg) end
+function guns.acid(t, target, dmg)
+	local at = Vector3.new(target.pos.X, target.pos.Y, target.pos.Z)
+	task.delay(0.65, function()
+		if t.gone then return end
+		local def = t.def
+		Net.Fx:FireAllClients("Acid", at, def.splash, def.linger)
+		for i = 0, def.linger * 2 - 1 do
+			for j, q in around(at, def.splash) do
+				local z = q[1]
+				-- pools on the same spot don't add up
+				if (z.acidNext or 0) < os.clock() then
+					z.acidNext, z.acidUntil = os.clock() + 0.45, os.clock() + 0.7
+					slow(t, z, z.def.boss and 0.85 or def.slow, 0.7)
+					strike(t, z, dmg, j > 1)
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+function guns.stream(t, target, dmg, dist) task.delay(dist / 200, strike, t, target, dmg) end
+function guns.flame(t, target, dmg)
+	local dir = toward(t, target.pos)
+	local hot = t.def.dot * power(t)
+	local first = true
+	for _, z in table.clone(Z.alive) do
+		local to = flat(z.pos - t.pos)
+		if to.Magnitude < t.def.range + 2 and to:Dot(dir) > to.Magnitude * 0.86 then
+			strike(t, z, dmg, not first)
+			first = false
+			if not z.dead and (z.burnUntil < os.clock() or z.burn <= hot) then z.burn, z.burnUntil, z.burnBy = hot, os.clock() + 3, t end
+		end
+	end
+end
+function guns.ray(t, target, dmg)
+	Net.Fx:FireAllClients("Charge", t.model, t.id, target.pos + Vector3.yAxis * target.def.height * 0.5, t.def.charge)
+	task.delay(t.def.charge, function()
+		if t.gone then return end
+		-- it follows its target until it lets go
+		local at = target.pos
+		Net.Fx:FireAllClients("Turret", t.model, t.id, at + Vector3.new(0, target.def.height * 0.5, 0))
+		for i, q in line(t, toward(t, at), t.def.range + 6, t.def.width) do strike(t, q[1], dmg, i > 1) end
+	end)
+end
+function guns.mine(t, target, dmg) mine(t, target, dmg) end
 
 local function wildAttack(t,target,dmg)
 	local name,now=t.def.wild,os.clock()
@@ -292,76 +467,83 @@ local function wildAttack(t,target,dmg)
 	Net.Fx:FireAllClients("Wild",t.model,t.id,aim,points,roots,t.right)
 end
 
-local function fire(t, target, dist, share)
-	local def = t.def
-	local dmg = def.damage * C.TurretLevelScale[t.level] * (1 + C.shed("plating")) * (share or 1)
-	if def.wild then return wildAttack(t,target,dmg) end
-	local at = target.pos
-	Net.Fx:FireAllClients("Turret", t.model, t.id, at + Vector3.new(0, target.def.height * 0.55, 0))
-	if def.mode == "dart" then
-		task.delay(dist / 160, function() strike(t, target, dmg) end)
-	elseif def.mode == "slow" then
-		task.delay(dist / 70, function()
-			burst(t, at, def.splash, dmg, function(z) z.slow, z.slowUntil = def.slow, os.clock() + 2.5 slowed(t, z) end)
-		end)
-	elseif def.mode == "lob" then
-		task.delay(0.9, function() burst(t, at, def.splash, dmg) end)
-	elseif def.mode == "burn" then
-		task.delay(0.6, function()
-			burst(t, at, def.splash, dmg, function(z)
-				z.burn, z.burnUntil, z.burnBy = def.dot * C.TurretLevelScale[t.level], os.clock() + 4, t -- burning still counts as the turret's work
-			end)
-		end)
-	elseif def.mode == "slam" then
-		burst(t, t.pos, def.splash * (def.mix and def.tier.range or 1), dmg, function(z) z.slow, z.slowUntil = 0.3, os.clock() + 1 slowed(t, z) end)
-	else -- beam and cone hit everything in front
-		local dir = (at - t.pos) * Vector3.new(1, 0, 1)
-		dir = dir.Magnitude > 0.1 and dir.Unit or Vector3.zAxis
-		for _, z in table.clone(Z.alive) do
-			local to = (z.pos - t.pos) * Vector3.new(1, 0, 1)
-			local along = to:Dot(dir)
-			local off = (to - dir * along).Magnitude
-			if along > 0 and along < def.range + 4 and off < (def.mode == "beam" and 3 or 2 + along * 0.45) then
-				strike(t, z, dmg, true)
-			end
-		end
-		if def.heal then mend(t, def.heal * t.level) end
+local function fire(t, target, dist)
+	local def, P, now = t.def, C.Pass, os.clock()
+	local dmg = def.damage * power(t)
+	if def.wild then return wildAttack(t, target, dmg) end
+	local n = pass(t, "tomato")
+	if n and math.random() < P.double * n then dmg *= 2 end
+	n = pass(t, "chili")
+	if n then
+		-- hotter with every second of firing, and cold again after a rest
+		local gap = now - (t.fired or 0)
+		if gap < def.rate + 0.8 then t.heat = math.min(P.heat, (t.heat or 0) + P.heatEach * gap) else t.heat = math.max(0, (t.heat or 0) - gap * 0.08) end
+		dmg *= 1 + t.heat * n
 	end
+	n = pass(t, "pumpkin")
+	if n then dmg *= 1 + math.min(P.crowd, #around(t.pos, def.range) * P.crowdEach) * n end
+	t.fired = now
+	if def.mode ~= "ray" and def.mode ~= "mine" then Net.Fx:FireAllClients("Turret", t.model, t.id, target.pos + Vector3.new(0, target.def.height * 0.55, 0)) end
+	guns[def.mode](t, target, dmg, dist)
+end
+-- how much faster a turret fires: a sunflower body close by (the best one counts) and Quicksilk's bursts
+local function haste(t, now: number): number
+	local best = 0
+	for _, o in T.list do
+		local n = o ~= t and pass(o, "sunflower")
+		if n and n > best and (o.pos - t.pos).Magnitude < C.Pass.auraReach then best = n end
+	end
+	return (1 + C.Pass.aura * best) * (now < (t.frenzy or 0) and C.Powers.corn.faster or 1)
 end
 
 function T.start()
 	task.spawn(function()
 		while true do
 			task.wait(0.1)
+			if #laid > 0 then local ok, err = pcall(watchMines, os.clock()) if not ok then table.clear(laid) mines:ClearAllChildren() warn("mine error", err) end end
 			if Z.count > 0 or os.clock() < (Z.drill or 0) then -- drill: the Studio panel's test zombies, by day
 				local now = os.clock()
 				for _, t in table.clone(T.list) do
 					local ok, err = pcall(function()
-					if now >= t.next then
+						if has(t, "sunflower") and now >= (t.cool.sunflower or 0) or has(t, "pumpkin") and now >= (t.cool.pumpkin or 0) then
+							local z = strongest(t)
+							if z and has(t, "sunflower") and ready(t, "sunflower") then
+								local P = C.Powers.sunflower
+								glimpse("sunflower", z.pos)
+								task.delay(0.35, strike, t, z, worth(t) * P.every * P.share, true)
+							end
+							if z and has(t, "pumpkin") and ready(t, "pumpkin") then
+								local P = C.Powers.pumpkin
+								local time = z.def.boss and P.boss or P.time
+								z.vineUntil = now + time
+								t.work.held += time
+								glimpse("pumpkin", z.pos, time)
+							end
+						end
+						if now < t.next then return end
 						local best, found = t.def.range, nil
-						for _, z in Z.alive do
-							local d = ((z.pos - t.pos) * Vector3.new(1, 0, 1)).Magnitude
-							if d < best then best, found = d, z end
-						end
-						if found then
-							t.next = now - t.next < 0.2 and t.next + t.def.rate or now + t.def.rate -- counted from when it was due, so none is lost to the clock
-							fire(t, found, best)
-							local twin, sun = has(t, "carrot"), has(t, "sunflower")
-							if twin then
-								-- the twin shot looks for a different zombie
-								local reach, other = t.def.range, nil
-								for _, z in Z.alive do
-									local d = ((z.pos - t.pos) * Vector3.new(1, 0, 1)).Magnitude
-									if z ~= found and d < reach then reach, other = d, z end
-								end
-								if other then fire(t, other, reach, math.min(1, C.Powers.twin * twin)) end
-							end
-							if sun then
-								local n = sun * t.def.rate
-								mend(t, C.Powers.treeHeal * n)
+						if t.def.mode == "cannon" then
+							found = strongest(t)
+							best = found and flat(found.pos - t.pos).Magnitude
+						else
+							for _, z in Z.alive do
+								local d = flat(z.pos - t.pos).Magnitude
+								if d < best then best, found = d, z end
 							end
 						end
-					end
+						if not found then return end
+						if t.def.mode == "mine" then
+							local out = 0
+							for _, m in laid do if m.by == t then out += 1 end end
+							if out >= t.def.most then t.next = now + 0.4 return end
+						end
+						if has(t, "corn") and ready(t, "corn") then
+							t.frenzy = now + C.Powers.corn.time
+							glimpse("corn", t.pos, C.Powers.corn.time)
+						end
+						local rate = t.def.rate / haste(t, now)
+						t.next = now - t.next < 0.2 and t.next + rate or now + rate -- counted from when it was due, so none is lost to the clock
+						fire(t, found, best)
 					end)
 					if not ok then t.next = now + 2 warn("turret error", err) end
 				end
