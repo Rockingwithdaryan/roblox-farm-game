@@ -327,14 +327,21 @@ for id, d in {
 	cindermaw = { name = "Cindermaw", kind = "Dragon breath", act = "breath", damage = 24, rate = 0.1, mag = 80, reserve = 480, reload = 2.2, range = 36, spread = 0, recoil = 0.12, color = rgb(255, 110, 40), how = "Hold to breathe fire. The ground keeps burning", desc = "Breathes a stream of dragon fire and sets the ground alight." },
 	eventide = { name = "Eventide", kind = "Gravity cannon", act = "orb", damage = 480, rate = 0.9, mag = 4, reserve = 32, reload = 2.4, range = 170, spread = 0, splash = 18, recoil = 4, color = rgb(170, 90, 255), how = "Fire a dark star. Fire again to burst it", desc = "A slow dark star drags zombies along with it. You choose the moment it bursts." },
 	sunfall = { name = "Sunfall", kind = "Phoenix bow", act = "rain", charge = 1, damage = 120, rate = 1, mag = 6, reserve = 60, reload = 1.6, range = 190, spread = 0, recoil = 1.4, color = rgb(255, 180, 60), how = "Hold to widen the circle, let go to rain fire arrows on it", desc = "Mark a circle on the ground and burning arrows rain down on it. Hold longer for more arrows." },
-	bloodmoon = { name = "Bloodmoon", kind = "Crescent scythe", act = "scythe", cool = 3, damage = 165, rate = 0.62, range = 14, melee = true, cleave = 8, color = rgb(255, 60, 70), power = { arc = 0.6, feed = 3 }, how = "Swing to heal yourself. Aim button throws the scythe out and back", desc = "Wide cuts that heal you. The aim button throws it out and back through the horde." },
+	bloodmoon = { name = "Bloodmoon", kind = "Crescent scythe", act = "scythe", cool = 3, damage = 165, rate = 0.62, range = 14, melee = true, cleave = 8, color = rgb(255, 60, 70), power = { arc = 0.6, feed = 3 }, how = "Swing to heal yourself. Right click throws the scythe out and back", desc = "Wide cuts that heal you. The aim button throws it out and back through the horde." },
 	encore = { name = "Encore", kind = "Sonic blaster", act = "beat", beat = 0.6, damage = 75, rate = 0.45, mag = 16, reserve = 128, reload = 1.8, range = 62, spread = 0, recoil = 2, color = rgb(80, 240, 255), how = "Fire when the ring closes. Four on the beat makes it huge", desc = "Fire on the beat. Every shot in time makes the next one wider, louder and stronger." },
 	hivequeen = { name = "Hivequeen", kind = "Hive launcher", act = "hive", damage = 62, rate = 0.7, mag = 3, reserve = 36, reload = 2.4, range = 140, spread = 0, recoil = 2, color = rgb(255, 200, 50), how = "Hives stick where they land and the bees do the hunting. Three at once", desc = "Plants up to three hives. Their bees hunt every zombie nearby on their own." },
-	stormbell = { name = "Stormbell", kind = "Thunder hammer", act = "hammer", cool = 4, damage = 210, rate = 0.85, range = 12, melee = true, cleave = 5, color = rgb(120, 200, 255), power = { storm = 130 }, how = "Swing for lightning. Aim button leaps and slams the ground", desc = "Every swing forks lightning. The aim button leaps into the air and crashes down on the horde." },
+	stormbell = { name = "Stormbell", kind = "Thunder hammer", act = "hammer", cool = 4, damage = 210, rate = 0.85, range = 12, melee = true, cleave = 5, color = rgb(120, 200, 255), power = { storm = 130 }, how = "Swing for lightning. Right click leaps and slams the ground", desc = "Every swing forks lightning. The aim button leaps into the air and crashes down on the horde." },
 } do
 	d.relic, d.rarity, d.price = true, Loot.relic[id].rarity, 0
 	C.Weapons[id] = d
 end
+-- Right click does an ability on these instead of aiming (Whiteout, the sniper, keeps its scope). It uses no ammo. cool: seconds until the next one.
+-- The damage is in Server.Powers, the pictures are in Client.PowersFx. Bloodmoon's and Stormbell's are older and live in Arcana.
+for id, q in {
+	basilisk = { "Stone Gaze", 12 }, ripsaw = { "Saw Ring", 14 }, leviathan = { "Tidal Wave", 12 }, requiem = { "Grand Chord", 14 }, cindermaw = { "Fireball", 10 },
+	eventide = { "Dark Step", 12 }, sunfall = { "Phoenix", 14 }, encore = { "Bass Drop", 12 }, hivequeen = { "Swarm", 14 },
+	bloodmoon = { "Crescent Throw", C.Weapons.bloodmoon.cool }, stormbell = { "Thunder Leap", C.Weapons.stormbell.cool },
+} do C.Weapons[id].alt = { name = q[1], cool = q[2] } end
 -- Weapons that only come from the mystery box. Their odds are in Loot.Box, and Bram can upgrade them like any other.
 C.BoxOrder = { "latch", "deputy", "cutdown", "rattle", "longspur", "switchback", "marshal", "gatekeeper", "copperline", "ranger", "kestrel", "undertow", "lookout", "breach", "ox" }
 for id, d in {

@@ -7,6 +7,7 @@ local Kit = require(script.Parent.Kit)
 
 local Tracks = require(RS.Shared.BossTracks)
 local Glow = require(script.Parent.Glow)
+local Impact = require(script.Parent.Impact)
 local Moves = require(script.Parent.BossMoves)
 local UIS = game:GetService("UserInputService")
 local P = { live = {} }
@@ -268,6 +269,7 @@ local function addZombie(root)
 		bar.Enabled = false
 		for _, p in rig.parts do p.CanQuery = false end
 		if not z.swallowed then
+			if not z.def.prop then Impact.killed(z) end
 			Glow.blood(z.cf.Position + Vector3.new(0, rig.size.Y * 0.6, 0), Vector3.new(math.random() - 0.5, 0.8, math.random() - 0.5).Unit, z.def.boss and 6 or 3)
 			task.delay(0.35, function() Glow.pool(z.cf.Position, math.clamp(rig.size.X * 1.3, 3.5, 9)) end)
 		end

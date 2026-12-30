@@ -208,7 +208,7 @@ function W.start()
 	Net.Aim.OnServerEvent:Connect(function(plr, n)
 		if type(n) == "number" and n == n then plr:SetAttribute("Aim", math.clamp(math.round(n), -80, 80)) end
 	end)
-	Net.Shot.OnServerEvent:Connect(function(plr, origin, tip, hits, x)
+	Net.Shot.OnServerEvent:Connect(function(plr, origin, tip, hits, x, alt)
 		local p, a = Data.get(plr), W.ammo[plr]
 		local char = plr.Character
 		if not p or not a or not char or not W.armed(plr) then return end
@@ -218,6 +218,16 @@ function W.start()
 		local d = C.Weapons[a.held]
 		x = type(x) == "number" and x == x and math.clamp(x, -1, 1) or nil
 		local mult = C.WeaponUpgradeScale[p.weapons[a.held] or 0] * (plr:GetAttribute("Rested") or 1)
+		if alt == true then -- the right click ability of a crate weapon. Each weapon cools down by itself, also while another is in hand
+			local power = d.alt and Arcana.alt[d.act]
+			local way = tip - origin
+			if not power or way.Magnitude < 1 then return end
+			a.alts = a.alts or {}
+			if os.clock() < (a.alts[a.held] or 0) then return end
+			a.alts[a.held] = os.clock() + d.alt.cool - 0.4
+			if way.Magnitude > 110 then tip = origin + way.Unit * 110 end
+			return power(plr, d, origin, tip, d.damage * mult)
+		end
 		if d.act and x and (d.melee or x < 0) then
 			-- a second pull of the trigger, or the special attack of a scythe or hammer
 			if not d.melee then return Arcana.again(plr, d, d.damage * mult) end

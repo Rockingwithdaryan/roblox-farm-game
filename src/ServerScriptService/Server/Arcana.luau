@@ -337,7 +337,7 @@ function act.hive(plr, d, origin, tip, _, _, dmg)
 	fx("Glob", plr, origin, tip, time, d.color)
 	tip = floor(tip)
 	task.delay(time, function()
-		local hive = { till = os.clock() + 10, key = plr.UserId .. ":" .. os.clock() }
+		local hive = { at = tip, till = os.clock() + 10, key = plr.UserId .. ":" .. os.clock() }
 		table.insert(mine.hives, hive)
 		if #mine.hives > 3 then table.remove(mine.hives, 1).till = 0 end
 		fx("Hive", hive.key, tip, 10)
@@ -381,4 +381,6 @@ function A.again(plr, d, dmg)
 	elseif d.act == "hook" then reel(plr, d, dmg) end
 end
 A.act = act
+-- the right click abilities
+A.alt = require(script.Parent.Powers)({ near = near, burn = burn, slow = slow, pool = pool, floor = floor, own = own, where = where })
 return A

@@ -276,7 +276,7 @@ make("UIScale", { Scale = 1.3, Parent = touch })
 local function pad(art, x, y, size, context, action)
 	local b = make("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(size, size), BackgroundColor3 = col.bg, BackgroundTransparency = 0.45, Round = size / 2, Parent = touch })
 	Kit.picture("touch_button", { Size = UDim2.fromScale(1, 1), Parent = b })
-	Kit.picture(art, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.6), Parent = b })
+	Kit.picture(art, { Name = "Sight", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.6), Parent = b })
 	Kit.Inputs[context][action].Touch.UIButton = b
 	return b
 end
@@ -287,7 +287,11 @@ Kit.Inputs.Common.Sprint.Touch.UIButton = nil
 -- Aim is a switch on a phone: one tap aims, the next lets go
 Kit.Inputs.Night.Aim.Touch.UIButton = nil
 local aimGlow = make("UIStroke", { Color = col.gold, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false, Parent = nightPads[4] })
-nightPads[4].Activated:Connect(function() Night.aimTap = not Night.aimTap end)
+-- on the crate weapons with an ability the same button uses it
+nightPads[4].Activated:Connect(function()
+	if C.Weapons[Night.held].alt then Night.altTap, Night.aimTap = true, false else Night.aimTap = not Night.aimTap end
+end)
+require(script.Parent.AltBadge).start(nightPads[4], nightPads[4]:FindFirstChild("Sight"), function() return Night.held end)
 local runGlow = make("UIStroke", { Color = col.gold, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false, Parent = runPad })
 runPad.Activated:Connect(function() Kit.running = not Kit.running end)
 game:GetService("RunService").Heartbeat:Connect(function() if runGlow.Enabled ~= Kit.running then runGlow.Enabled = Kit.running end if aimGlow.Enabled ~= (Night.aimTap == true) then aimGlow.Enabled = Night.aimTap == true end end)

@@ -11,6 +11,7 @@ local Puppets = require(script.Parent.Puppets)
 local GunParts = require(RS.Shared.GunParts)
 local Arcana = require(script.Parent.Arcana)
 local Glow = require(script.Parent.Glow)
+local Impact = require(script.Parent.Impact)
 
 local Night = { held = "popper" }
 local rad = math.rad
@@ -545,6 +546,7 @@ local function shoot()
 					if to.Magnitude < d.range + z.rig.size.X * 0.4 and to.Unit:Dot(from.LookVector) > (d.cleave and 0.2 or 0.45) and #struck < (d.cleave or 3) then
 						table.insert(struck, { tonumber(z.root.Name), false })
 						z.bled = os.clock()
+						Impact.push(z, from.LookVector, d.relic and 30 or 20)
 						Glow.blood(z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.6, 0), from.RightVector * (combo % 2 == 0 and 0.8 or -0.8) + from.LookVector * 0.4, 2)
 					end
 				end
@@ -568,8 +570,10 @@ local function shoot()
 		Kit.shot(d)
 		local from = muzzle()
 		if style[Night.held] == "pistol" or style[Night.held] == "rifle" then Glow.case(cam) end
-		Glow.shot(from, cam.LookVector, d.color, math.min(1, 0.2 + d.recoil * 0.16))
-		for _ = 1, d.pellets or 1 do
+		Glow.shot(from, cam.LookVector, d.color, math.min(1.1, 0.25 + d.recoil * 0.19))
+		Impact.muzzle(from, cam.LookVector, d.color, d.recoil)
+		local weight = math.clamp(d.recoil * 0.26, 0.2, 1) * (d.pellets and 0.5 or 1)
+		for pellet = 1, d.pellets or 1 do
 			local s = d.spread * (1 - aim * (d.pellets and 0.45 or 0.92))
 			local dir = (cam * CFrame.Angles(rad((math.random() - 0.5) * s), rad((math.random() - 0.5) * s), 0)).LookVector
 			local params = RaycastParams.new()
@@ -583,7 +587,7 @@ local function shoot()
 				local id = zombieOf(r.Instance)
 				if not id then
 					stop = r.Position
-					if not d.splash then Glow.hit(stop, d.color, 0.1) Fx.burst(stop, r.Instance:IsA("Terrain") and Color3.fromRGB(110, 90, 60) or r.Instance.Color, 2, 10, 0.25) end
+					if not d.splash then Impact.surface(r, d.color, weight) end
 					break
 				end
 				local head = r.Instance:GetAttribute("Limb") == "head"
@@ -593,9 +597,11 @@ local function shoot()
 				local puppet = Puppets.live[workspace.Zombies:FindFirstChild(tostring(id))]
 				if puppet then
 					puppet.hitSide = math.clamp(puppet.cf.RightVector:Dot(dir) * 14, -12, 12)
-					puppet.flinch, puppet.bled = 1, os.clock()
+					puppet.flinch, puppet.bled = 1 + weight * 0.8, os.clock()
+					Impact.push(puppet, dir, 8 + d.recoil * 6)
+					Impact.blink(puppet.rig.model, head and Color3.fromRGB(255, 214, 90) or Color3.new(1, 1, 1), head and 1 or weight)
 				end
-				Glow.hit(r.Position, head and Color3.fromRGB(255, 220, 110) or d.color, head and 0.9 or 0.25)
+				Glow.hit(r.Position, head and Color3.fromRGB(255, 220, 110) or d.color, head and 1.1 or 0.25 + weight * 0.4)
 				left -= 1
 				if left == 0 or d.splash then stop = r.Position break end
 				local model = r.Instance
@@ -605,7 +611,7 @@ local function shoot()
 				at = r.Position
 			end
 			tip = stop
-			Fx.beam(from, stop, d.color, d.splash and 0.4 or 0.1 + d.recoil * 0.03, 0.12)
+			if d.splash then Fx.beam(from, stop, d.color, 0.4, 0.12) elseif pellet <= 6 then Impact.tracer(from, stop, d.color, 0.14 + d.recoil * 0.05) end
 		end
 	end
 	if #hits > 0 then Hud.hit(headshot) end
@@ -658,6 +664,11 @@ function act.trace(range: number, most: number)
 	end
 	if #hits > 0 then Hud.hit(head) end
 	return stop, hits
+end
+-- the right click ability: told to the server, and felt in the hands
+function act.alt(tip: Vector3)
+	Kit.Net.Shot:FireServer(workspace.CurrentCamera.CFrame.Position, tip, {}, nil, true)
+	kick, climb, lastShot = math.min(3, kick + 1.8), climb + 1.6, os.clock()
 end
 function act.send(tip: Vector3, hits, x: number?) Kit.Net.Shot:FireServer(workspace.CurrentCamera.CFrame.Position, tip, hits, x) end
 
@@ -717,6 +728,7 @@ function Night.start()
 		if view and "W_" .. view.id:upper() == name and os.clock() > reloadEnd then buildView(view.id) end
 	end)
 	actions.Fire.Pressed:Connect(function() queued = true end)
+	actions.Aim.Pressed:Connect(function() if Kit.armed() then Night.altTap = true end end) -- a quick click can be over before the next frame
 	actions.Reload.Pressed:Connect(function() if Kit.armed() then Night.reload() end end)
 	actions.Inspect.Pressed:Connect(function() if view and os.clock() > reloadEnd then inspectAt = os.clock() end end)
 	-- the glow of the painted skins breathes, and flares up when a gun is drawn or takes a head
@@ -775,7 +787,7 @@ function Night.start()
 		local speed = root and (root.AssemblyLinearVelocity * V(1, 0, 1)).Magnitude or 0
 		settle()
 		local reloading = now < reloadEnd and reload
-		local aiming = (actions.Aim:GetState() or Night.aimTap) and not Night.free and not d.melee and not reloading and not Night.blocked
+		local aiming = (actions.Aim:GetState() or Night.aimTap) and not Night.free and not d.melee and not d.alt and not reloading and not Night.blocked
 		-- running lowers the gun, and it can't fire until it is back up
 		local running = Kit.sprinting() and speed > 20 and not aiming
 		run += ((running and 1 or 0) - run) * math.min(1, dt * (running and 9 or 13))
@@ -796,7 +808,8 @@ function Night.start()
 		if held or queued or aiming then Kit.running = false end
 		local ready = d.melee or (not running and run < 0.3)
 		local free = ready and not Night.blocked
-		if d.act then Arcana.step(d, act, dt, free and held, free and queued, free and actions.Aim:GetState(), free) end
+		if d.act then Arcana.step(d, act, dt, free and held, free and queued, free and (actions.Aim:GetState() or Night.altTap == true), free) end
+		Night.altTap = false
 		if free and not (d.act and not d.melee) and now > Arcana.gone and (queued or (held and (d.auto or d.melee))) then shoot() end
 		queued = false
 		if not view then return end

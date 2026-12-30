@@ -7,11 +7,13 @@ local Fx = require(script.Parent.Fx)
 local Puppets = require(script.Parent.Puppets)
 local Glow = require(script.Parent.Glow)
 require(script.Parent.ArcanaFx)
+local PowersFx = require(script.Parent.PowersFx)
 local make, col = Kit.make, Kit.color
 local V = Vector3.new
 
 local A = { pull = 0, drawn = 0, gone = 0 } -- pull: how far a shot is drawn back. gone: until when the scythe is out of the hands
-local hold, streak, again, cool, wasAim = 0, 0, 0, 0, false
+local hold, streak, again, wasAim = 0, 0, 0, false
+local cools, want = {}, 0 -- cools: weapon -> when its ability is ready. want: until when a press of the ability still counts
 local marks, lockAt = {}, 0
 local current -- the weapon's id
 
@@ -47,7 +49,7 @@ function A.reset(id: string?)
 	local beat = d and d.act == "beat" or false
 	ring.Visible, goal.Visible, pips.Visible = beat, beat, false
 	if id ~= current and d and d.how then
-		hint.Text, hint.TextColor3, hint.TextTransparency, hint.UIStroke.Transparency = d.how, d.color:Lerp(Color3.new(1, 1, 1), 0.45), 0, 0.25
+		hint.Text, hint.TextColor3, hint.TextTransparency, hint.UIStroke.Transparency = Kit.say(d.how), d.color:Lerp(Color3.new(1, 1, 1), 0.45), 0, 0.25
 		task.delay(6, function()
 			if current ~= id then return end
 			Kit.tween(hint, 0.6, { TextTransparency = 1 })
@@ -217,11 +219,57 @@ function on.beat(d, act, _, _, pressed)
 	if act.spend(1) then act.send(tip, {}, streak / 4) end
 	pips.Visible, pips.Text, pips.TextColor3 = true, streak == 0 and "Off beat" or streak == 4 and "ENCORE!" or "On beat x" .. streak, streak == 0 and col.dim or streak == 4 and Color3.fromRGB(255, 110, 200) or d.color
 end
+-- seconds until the weapon's ability can be used again
+function A.cooling(id: string?): number return math.max(0, (cools[id or ""] or 0) - os.clock()) end
+-- DARK STEP: where a blink of up to 30 studs ends. It stops at walls, needs a floor, and stays inside the arena at night and out of the tree
+local function landing(root): Vector3?
+	local params = RaycastParams.new()
+	local skip = { root.Parent, workspace.CurrentCamera }
+	for _, name in { "Fx", "Glow", "Puppets", "Zombies" } do local q = workspace:FindFirstChild(name) if q then table.insert(skip, q) end end
+	params.FilterDescendantsInstances, params.RespectCanCollide = skip, true
+	local look = workspace.CurrentCamera.CFrame.LookVector * V(1, 0, 1)
+	if look.Magnitude < 0.05 then return nil end
+	look = look.Unit
+	local from = root.Position
+	local under = workspace:Raycast(from, V(0, -12, 0), params)
+	local high = under and from.Y - under.Position.Y or 3
+	local wall = workspace:Spherecast(from, 1.4, look * 30, params)
+	local far = wall and wall.Distance - 1 or 30
+	while far > 6 do
+		local at = from + look * far
+		local out = (at * V(1, 0, 1)).Magnitude
+		local floor = workspace:Raycast(at + V(0, 3, 0), V(0, -high - 9, 0), params)
+		if floor and out > C.TreeRadius + 3 and not (Kit.night() and C.inArena(from) and out > C.WallRadius - 6) then return V(at.X, floor.Position.Y + high + 0.2, at.Z) end
+		far -= 3
+	end
+	return nil
+end
+local function power(d, act)
+	local cam = workspace.CurrentCamera.CFrame
+	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local to
+	if d.act == "orb" then
+		to = landing(root)
+		if not to then return Kit.sound("click", nil, 0.6) end -- nowhere to go: nothing is used up
+	end
+	cools[current] = os.clock() + d.alt.cool
+	act.alt(d.act == "breath" and (act.trace(110, 1)) or cam.Position + cam.LookVector * 40)
+	if to then
+		local from = root.Position
+		PowersFx.step(from, to)
+		-- the server hears of it first, so that the black hole opens where the player stood
+		task.delay(0.05, function()
+			if not root.Parent then return end
+			root.Parent:PivotTo(CFrame.new(to) * root.CFrame.Rotation)
+			root.AssemblyLinearVelocity = Vector3.zero
+		end)
+	end
+end
 local function special(d, act, aim, go)
-	local left = cool - os.clock()
-	show(left > 0 and 1 - left / d.cool or 0, d.color)
+	local left = A.cooling(current)
 	if aim and not wasAim and left <= 0 and act.ready() then
-		cool = os.clock() + d.cool
+		cools[current] = os.clock() + d.cool
 		go()
 	end
 	wasAim = aim
@@ -255,6 +303,14 @@ end
 
 function A.step(d, act, dt: number, held: boolean, pressed: boolean, aim: boolean, free: boolean)
 	if not free and hold > 0 then hold = 0 clearMarks() hideCircle() show(0) A.pull, A.drawn = 0, 0 return end
+	if d.alt and not d.melee then
+		if aim and not wasAim then want = os.clock() + 0.35 end
+		wasAim = aim
+		if want > os.clock() and free and A.cooling(current) <= 0 and act.ready() then
+			want = 0
+			power(d, act)
+		end
+	end
 	on[d.act](d, act, dt, held, pressed, aim)
 end
 
