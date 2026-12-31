@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-30 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 256 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 262 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -83,6 +83,14 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - `N_OAK`, `N_ROCK` and the willows are gone for good. Don't bring them back. The old pines (`N_PINE`), dead trees (`N_DEADTREE`) and dry bushes (`N_BUSH`) stay.
 - `NA_DEAD_1` to `5`, `NA_PINE_1` to `5`, `NA_ROCK_1` to `7`, `NA_LOG`, `NA_STUMP`, `NA_RUBBLE_1` and `2` are in `Assets`: one part `Look`, pivot on the ground, all sharing one texture. Trees also have an unseen `Trunk`, the only part that blocks players.
 - `ServerStorage.Tools.Woods` plants them. `Woods.free` keeps them off roads, water, fields, the arena, the town and the ruined places. `BuildMap` runs `Woods.scatter` last. `Woods.more(workspace.Map.Nature, seed)` adds more to the finished map: use a new seed.
+
+## Ruined buildings, wrecks and army models (2026-12-31)
+
+- `CT_` (buildings), `VW_` (vehicle wrecks), `MO_` and `MV_` (army) in `Assets` are only the look and block nothing. `ServerStorage.Tools.Relics` puts them into `Map.Relics` with unseen boxes that block players, zombies and bullets (`L.Boxes`). Always place them with `L.put` or `L.place`.
+- Run `Relics.build()` again after `Sites`, `Outskirts`, `Ruins` or `BuildMap`. It takes away the older towers its own stand in for.
+- The world has no electricity (the owner's rule): parts named `lamps_off` stay dark.
+- Nothing solid goes within 418 studs of the tree or on the main roads. Zombies come in there.
+- **Studio publishes whatever is open.** After telling the owner a version is ready to publish, don't edit the place until they have published.
 
 ## Turret kit (2026-12-30, the owner's picks)
 
