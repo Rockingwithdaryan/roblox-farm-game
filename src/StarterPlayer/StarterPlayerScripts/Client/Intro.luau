@@ -206,7 +206,7 @@ end)
 local DAY = {
 	{ name = "Farm", art = "pic_plant", color = col.leaf, text = "Plant seeds and water them. They grow overnight. Keep some of the harvest for turrets and sell the rest." },
 	{ name = "Explore", art = "pic_explore", color = col.honey, text = "Ruined places all around hold a stash of loot, a letter and scrap. Visit the town too." },
-	{ name = "Get ready", art = "pic_home", color = col.sky, text = "Turrets are built from the crops you keep. At 9 PM everyone meets in the arena to place them." },
+	{ name = "Get ready", art = "pic_home", color = col.sky, text = "Build turrets in the arena from the crops you keep. At 9 PM everyone is taken there." },
 	{ name = "Survive", art = "pic_turret", color = col.berry, text = "Keep the Heart Tree standing until dawn. Then you wake up back on the farm." },
 }
 local WAYS = {
@@ -254,58 +254,49 @@ local function cards(headline: string, sub: string, list, rest: string, restColo
 end
 
 -- THE LESSON ----------------------------------------------------------------------------
-local FIELD, BIN, MARKET, MIXER = Vector3.new(398, 2, -104), Vector3.new(403, 5, -144), N.List.pell.home, Vector3.new(345, 5, -165)
+-- FIELD is the middle of the four squares in the bottom right corner of the first field (seen on the map)
+local CORNER = C.tilePos(1, C.Fields[1].cols, C.Fields[1].rows)
+local FIELD, BIN, MARKET, MIXER = CORNER - Vector3.new(C.TileSize / 2, 0, C.TileSize / 2), Vector3.new(403, 5, -144), N.List.pell.home, Vector3.new(345, 5, -165)
 local GATE, BOX, SHED = Vector3.new(105, 3, 8), Vector3.new(-80, 5, -80), Vector3.new(350, 6, -319)
 local ARENA, WRECK, FUEL, STASH, RADIO = Vector3.new(215, 3, 24), Vector3.new(406, 5, 19), Vector3.new(660, 6, 340), Vector3.new(679, 8, 354), Vector3.new(-445, 8, 690)
 local running, saves, finished = false, true, false
--- WHAT TO PRESS: aim says what the arrow points at in this step. Juniper's unread pages come first.
-local aim, waiting = nil, false
-Pointer.to(function()
-	if not running then return nil end
-	if Hud.busy then return "card_rest" end
-	if card.Visible and (#pages > 0 or waiting) then return { "box_equip", nextB, beside = nextB } end -- the mystery box's card closes by itself, so it goes first
-	return aim and aim()
-end)
--- a plot of a kind to point at: close by, on the screen, and not under Juniper's card. It stays the same one until it is done
-local lastPlot
-local function plot(test, up: number?): any
-	local me, best, least = root(), nil, 1e9
-	if not me then return nil end
-	local cam = workspace.CurrentCamera
-	local middle = cam.ViewportSize * V2(0.5, 0.42)
-	for _, p in workspace.Farm.Plots:GetChildren() do
-		local away = (p.Position - me.Position).Magnitude
-		if away < 60 and test(p) then
-			local v, on = cam:WorldToViewportPoint(p.Position)
-			local at = V2(v.X, v.Y)
-			if on and at.Y > cam.ViewportSize.Y * 0.2 and not Kit.overUi(at) then
-				-- the ones within reach first
-				local d = p == lastPlot and away < 24 and -1 or (at - middle).Magnitude + (math.abs(at.X - middle.X) < cam.ViewportSize.X * 0.05 and 1e3 or 0) + (away > 22 and 1e5 + away * 100 or 0)
-				if d < least then best, least = p, d end
-			end
-		end
-	end
-	lastPlot = best
-	return best and { best.Position + Vector3.new(0, up or 1.2, 0), word = least > 1e4 and "Walk here" or nil } or nil
+-- WHAT TO PRESS: aim says which button the arrow points at in this step, ground what is marked in the world.
+-- Juniper's own Next button has no arrow (the owner's wish).
+local aim, ground = nil, nil
+Pointer.to(function() return running and not Hud.busy and aim and aim() or nil end)
+Pointer.ground(function() return running and not Hud.busy and ground and ground() or nil end)
+-- The four squares of the lesson: the bottom right corner of the first field, where the trail ends. Plots are always taken in the same order,
+-- counted from that corner, so an arrow never moves to another square while its own still needs something.
+local function rows(test, most: number): { BasePart }
+	local all = {}
+	for _, p in workspace.Farm.Plots:GetChildren() do if test(p) then table.insert(all, p) end end
+	table.sort(all, function(a, b)
+		local x, y = flat(a.Position, CORNER), flat(b.Position, CORNER)
+		return if math.abs(x - y) > 0.01 then x < y else a.Name < b.Name
+	end)
+	return table.move(all, 1, math.min(#all, most), 1, {})
+end
+local function over4(plots: { BasePart }, up: number): { Vector3 }
+	local at = {}
+	for _, p in plots do table.insert(at, p.Position + Vector3.new(0, up, 0)) end
+	return at
 end
 local function practice(): boolean return Kit.State:GetAttribute("Practice") == true end
 local function count(what: string, base): number return (Hud.steps[what] or 0) - (base[what] or 0) end
 local function over(): boolean
-	if dusk then return skipped or not C.canBuild() end
+	if dusk then return skipped or not Kit.night() or Kit.fighting() end
 	return skipped or Kit.night()
 end
 local function press()
 	local hit = false
 	local c = pressed.Event:Connect(function() if not turn() then hit = true end end)
-	waiting = true
 	while not hit and not over() do task.wait(0.05) end
-	waiting = false
 	c:Disconnect()
 end
 local function TOUCH(): boolean return UIS.PreferredInput == Enum.PreferredInput.Touch end
 -- waits for test() while keeping the checklist fresh. A press on the card hides it, and skipping ends the lesson.
-local function untilDone(list, test, where): boolean
-	aim = where
+local function untilDone(list, test, where, marks): boolean
+	aim, ground = where, marks
 	local click = pressed.Event:Connect(function() if not turn() then hush() end end)
 	while not over() do
 		Hud.checklist(list())
@@ -313,7 +304,7 @@ local function untilDone(list, test, where): boolean
 		task.wait(0.15)
 	end
 	click:Disconnect()
-	aim = nil
+	aim, ground = nil, nil
 	if over() then return false end
 	Hud.checklist(list())
 	Kit.sound("coin", nil, 1.1)
@@ -348,6 +339,7 @@ local function trip(id: string, name: string, place: Vector3, stash: Vector3): b
 end
 
 local function lesson(at: number)
+	local begun = table.clone(Hud.steps) -- the first crops can ripen while others are still being watered, and those harvests count too
 	-- 1: the shape of a day, hello, and the walk to the field
 	if at < 1 then
 		part(1)
@@ -356,7 +348,7 @@ local function lesson(at: number)
 		if over() then return end
 		say({ "You made it! I'm Juniper, and this is our farm.", "See the pink tree over the hedge? That is the Heart Tree, the last one alive. By night the dead come for it, and we protect it.", "First, let's plant something. Follow the glowing trail to the field. " .. (UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap the running figure to sprint, and tap it again to walk." or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "Sprint to get there faster." or "Hold Left Shift to run.") })
 		lead(FIELD, "Field")
-		if not untilDone(function() return { "Getting started", { "Meet Juniper", true }, { TOUCH() and "Tap the running figure to sprint" or "Hold Left Shift to run", Kit.sprinting() or near(FIELD, 40) }, { "Walk to the field", near(FIELD, 24) } } end, function() return near(FIELD, 24) or count("till", {}) > 0 end) then return end
+		if not untilDone(function() return { "Getting started", { "Meet Juniper", true }, { TOUCH() and "Tap the running figure to sprint" or "Hold Left Shift to run", Kit.sprinting() or near(FIELD, 40) }, { "Walk to the field", near(FIELD, 16) } } end, function() return near(FIELD, 16) or count("till", {}) > 0 end) then return end
 		reach(1)
 	end
 	-- 2: dig and plant, then water
@@ -364,35 +356,39 @@ local function lesson(at: number)
 		part(2)
 		local base = table.clone(Hud.steps)
 		Hud.pick("carrot")
-		say(TOUCH() and "Tap the soil to dig it, then tap again to plant a carrot. Try four spots!" or "Click the soil to dig it, then click it again to plant a carrot. Hold the button to do a whole row. Try four!")
+		say(TOUCH() and "Tap a square under an arrow to dig it, then tap it again to plant a carrot. Do all four!" or "Click a square under an arrow to dig it, then click it again to plant a carrot. Do all four!")
+		local four = rows(function(p) return not p:GetAttribute("Crop") end, 4)
 		if not untilDone(function()
 			lead(not near(FIELD, 50) and FIELD or nil, "Field")
 			local a, b = count("till", base), count("plant", base)
 			return { "Plant your first crops", { "Dig 4 patches of soil  " .. math.min(a, 4) .. "/4", a >= 4 }, { "Plant 4 seeds  " .. math.min(b, 4) .. "/4", b >= 4 } }
-		end, function() return count("plant", base) >= 4 or barren() end, function()
-			local dug = plot(function(p) return p:GetAttribute("State") == "tilled" and not p:GetAttribute("Crop") end)
-			if dug and count("till", base) >= 4 then return dug end
-			return plot(function(p) return p:GetAttribute("State") == "wild" end) or dug
+		end, function() return count("plant", base) >= 4 or barren() end, nil, function()
+			-- each square keeps its arrow until it is planted
+			local left = {}
+			for _, p in four do if not p:GetAttribute("Crop") then table.insert(left, p) end end
+			return over4(left, 1.2)
 		end) then return end
 		say(TOUCH() and "A blue drop means a crop is thirsty. Tap the drop and it is watered for the whole day. You can also drag your finger from crop to crop." or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "A blue drop means a crop is thirsty. Aim at it and press once, and it is watered for the whole day." or "A blue drop means a crop is thirsty. Click the drop and it is watered for the whole day. Hold the button to do a whole row.")
 		if not untilDone(function()
 			lead(not near(FIELD, 50) and FIELD or nil, "Field")
 			local dry = thirsty()
 			return { "Water your crops", { dry > 0 and (TOUCH() and "Tap the blue drops  " or "Click the blue drops  ") .. dry .. " left" or "Water the thirsty crops", dry == 0 } }
-		end, function() return thirsty() == 0 end, function() return plot(function(p) return p:GetAttribute("Crop") and not p:GetAttribute("Wet") and not p:GetAttribute("Ripe") end, 5.2) end) then return end
+		end, function() return thirsty() == 0 end, nil, function() return over4(rows(function(p) return p:GetAttribute("Crop") and not p:GetAttribute("Wet") and not p:GetAttribute("Ripe") end, 4), 5.2) end) then return end
 		reach(2)
 	end
 	-- 3: harvest, and why not to sell everything
 	if at < 5 then
 		part(3)
-		local base, since = table.clone(Hud.steps), os.clock()
+		local base, since = begun, os.clock()
 		say(not saves and "Your crops need a night or more. A green tick over a crop means it is ripe. " .. (TOUCH() and "Tap" or "Click") .. " it to harvest." or "Look at them go! These first ones are in a hurry. A green tick over a crop means it is ripe. " .. (TOUCH() and "Tap" or "Click") .. " it to harvest.")
 		if not untilDone(function()
 			lead(not near(FIELD, 50) and FIELD or nil, "Field")
 			local b, dry = count("harvest", base), thirsty()
 			return { "Your first harvest", { dry > 0 and b < 4 and "Water the dry crops  " .. dry .. " left" or "Crops are watered", dry == 0 or b >= 4 }, { "Harvest 4 crops  " .. math.min(b, 4) .. "/4", b >= 4 } }
-		end, function() return count("harvest", base) >= 4 or barren() or not saves and os.clock() - since > 9 end, function()
-			return plot(function(p) return p:GetAttribute("Ripe") end, 7.4) or plot(function(p) return p:GetAttribute("Crop") and not p:GetAttribute("Wet") end, 5.2)
+		end, function() return count("harvest", base) >= 4 or barren() or not saves and os.clock() - since > 9 end, nil, function()
+			local ripe = rows(function(p) return p:GetAttribute("Ripe") end, 4)
+			if #ripe > 0 then return over4(ripe, 6.4) end
+			return over4(rows(function(p) return p:GetAttribute("Crop") and not p:GetAttribute("Wet") end, 4), 5.2)
 		end) then return end
 		reach(5)
 	end
@@ -400,7 +396,7 @@ local function lesson(at: number)
 		lead(nil)
 		Hud.checklist({ "Before nightfall", { "Listen to Juniper", false } })
 		if not saves then
-			say({ "Don't sell every crop! Turrets are built from crops, and the dead come at 9 PM.", "Regular turrets need one crop and are built right in the arena. The cauldron mixes two crops into a stronger one.", "At 9 PM everyone meets in the arena. Place turrets near a gate and press Ready. After each wave you can build again. Good luck out there!" }, "Got it")
+			say({ "Don't sell every crop! Turrets are built from crops, and the dead come at 9 PM.", "Regular turrets need one crop and are built right in the arena. The cauldron mixes two crops into a stronger one.", "Build in the arena at any time, except during a wave. At 9 PM everyone is taken there. Press Ready to start the first wave. Good luck out there!" }, "Got it")
 			press()
 			finished = true
 			return
@@ -543,7 +539,7 @@ local function firstNight()
 	if not p or not C.learning(p) or p.tutorial >= C.Tutorial.Built then return end
 	while running do task.wait(0.1) end
 	task.wait(4.5) -- the screen fades and the banner is up
-	if not C.canBuild() then return end
+	if not Kit.night() or Kit.fighting() then return end
 	running, skipped, saves, dusk = true, false, true, true
 	skipB.Visible = RunService:IsStudio()
 	part(4)
@@ -564,32 +560,31 @@ local function firstNight()
 		end
 		return false
 	end
-	-- first a regular turret, straight from the list
-	-- a turret in hand: first a spot on the ground near the gate, then the button
-	local function putDown()
-		if Day.ready() then return "place_it" end
-		local cam = workspace.CurrentCamera
-		for _, z in { 20, -20, 38, -38, 56, -56 } do
-			local at, free = Vector3.new(120, C.Ground + 0.5, z), true
-			local v, on = cam:WorldToViewportPoint(at)
-			free = on and not Kit.overUi(V2(v.X, v.Y))
+	-- a turret in hand: the button that puts it down, once a spot is chosen
+	local function putDown() return Day.ready() and "place_it" or nil end
+	-- a circle on the ground shows a good spot near the gate. It stays there until something stands on it
+	local function circle()
+		for _, z in { 32, -32, 46, -46, 60, -60 } do -- clear of the lamps along the road
+			local at = Vector3.new(126, C.Ground + 0.6, z)
+			local free = C.canPlace(at)
 			for _, m in workspace.Turrets:GetChildren() do free = free and flat(m:GetPivot().Position, at) > C.TurretSpacing + 1 end
-			if free then return at end
+			if free then return { circle = at } end
 		end
 		return nil
 	end
+	-- first a regular turret, straight from the list
 	local plain = Kit.count("carrot") >= C.Turrets.carrot.need and Kit.profile.coins >= C.Turrets.carrot.coins
 	if plain and count("place_turret", start) == 0 then
-		say({ "It's time to build! Tonight they come through the east gate, so follow the trail there. The card at the side always says which gates to guard.", "Regular turrets are built from one crop. " .. (TOUCH() and "Pick the Carrot Turret in the list on the right, drag it closer to the gate and press Place it." or "Pick the Carrot Turret in the list on the left, click a spot closer to the gate, then press E.") .. " Scroll down for more kinds." })
+		say({ "It's time to build! Tonight they come through the east gate, so follow the trail there. The card at the side always says which gates to guard.", "Regular turrets are built from one crop. " .. (TOUCH() and "Pick the Carrot Turret in the list on the right, drag it into the glowing circle and press Place it." or "Pick the Carrot Turret in the list on the left, click inside the glowing circle, then press E.") .. " Scroll down for more kinds." })
 		untilDone(function()
 			local done = count("place_turret", start) > 0
 			local there = near(GATE, 45) or done
 			lead(not there and GATE or nil, "East gate")
-			return { "Build your first turret", { "Walk to the east gate", there }, { "Pick a turret under Regular", Day.placing() or done }, { "Place it near the gate", done } }
+			return { "Build your first turret", { "Walk to the east gate", there }, { "Pick a turret under Regular", Day.placing() or done }, { "Place it in the glowing circle", done } }
 		end, function() return count("place_turret", start) > 0 end, function()
 			if Day.placing() then return putDown() end
 			return near(GATE, 45) and (Menus.open() and "menu_close" or { "turret_carrot", "tab_plain", "side_build" }) or nil
-		end)
+		end, circle)
 		lead(nil)
 		if count("place_turret", start) > 0 then reach(C.Tutorial.Built) end
 	end
@@ -606,19 +601,19 @@ local function firstNight()
 		aim = nil -- let them read what they made
 	end
 	if not over() and mixed() then
-		say("Mixed turrets wait under the Mixed tab of the build panel. Place this one near the gate too.")
+		say("Mixed turrets wait under the Mixed tab of the build panel. Place this one in the glowing circle too.")
 		untilDone(function()
 			local done = count("place_turret", start) > before
-			return { "Place your mixed turret", { "Open the Mixed tab and pick it", Day.placing() or done }, { "Place it near the gate", done } }
+			return { "Place your mixed turret", { "Open the Mixed tab and pick it", Day.placing() or done }, { "Place it in the glowing circle", done } }
 		end, function() return count("place_turret", start) > before or not mixed() end, function()
 			if Day.placing() then return putDown() end
 			return Menus.open() and "menu_close" or { "turret_mixed", "tab_mixed", "side_build" }
-		end)
+		end, circle)
 	end
 	if count("place_turret", start) > 0 then reach(C.Tutorial.Built) end
 	if not over() then
 		Hud.checklist({ "Get ready", { "Your turrets are on guard", count("place_turret", start) > 0 }, { "Build more, or press Ready", false } })
-		say({ "Zombies never attack turrets. They want you and the tree.", "In a wave you fight in first person. " .. (TOUCH() and "Your gun fires by itself when you point at a zombie, so aim for the head. Hold the button at a broken gate to repair it." or "Aim for the head, and hold the right mouse button to shoot straighter. Hold E at a broken gate to repair it."), "Kills fill the Heart Tree with light. When it is full, hold E at the tree to release a Sunburst that burns every zombie.", "After each wave you get time to build again. Press Ready when you want to start!" })
+		say({ "Zombies never attack turrets. They want you and the tree.", "In a wave you fight in first person. " .. (TOUCH() and "Your gun fires by itself when you point at a zombie, so aim for the head. Hold the button at a broken gate to repair it." or "Aim for the head, and hold the right mouse button to shoot straighter. Hold E at a broken gate to repair it."), "Kills fill the Heart Tree with light. When it is full, hold E at the tree to release a Sunburst that burns every zombie.", "After each wave you get time to build again, and you can build by day too. Press Ready when you want to start!" })
 		press()
 		hush()
 		aim = function() return not Day.placing() and not Menus.open() and not player:GetAttribute("Ready") and "ready" or nil end

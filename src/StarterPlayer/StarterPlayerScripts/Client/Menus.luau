@@ -275,19 +275,25 @@ local function made(id: string, bonus: string?)
 	show("mixed", "You made a turret!", "It is in your inventory, under Turrets.", function()
 		tint(row(Look.key(id), d.name, C.bonuses(d, true), {}), d.tier.color)
 		if bonus then tint(row(Look.key(bonus), "Lucky! " .. C.turret(bonus).name, "The Essence gave you a bonus plant. " .. C.turret(bonus).desc .. ".", {}), C.turret(bonus).tier.color) end
-		if C.canBuild() then row("icon_turret", "Place it now", "Pick a spot in the arena", { { text = "Place it", w = 130, guide = "place_now", fn = function() Menus.close() Menus.build(id) end } })
-		else row("icon_turret", "Ready for tonight", "At " .. C.clock(C.DuskHour) .. " it is under Mixed in the build panel. Pick a spot for it then.", {}) end
+		local r = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+		if C.canBuild() and r and C.inArena(r.Position) then row("icon_turret", "Place it now", "Pick a spot in the arena", { { text = "Place it", w = 130, guide = "place_now", fn = function() Menus.close() Menus.build(id) end } })
+		else row("icon_turret", "Ready to place", Kit.say("Walk to the arena and press B to build. It is under Mixed."), {}) end
 		row("icon_mix", "Mix another", "Try a different pair, or turn this one around", { { text = "Mix", w = 130, color = col.plum, fn = function() Menus.mix() end } })
 	end)
 end
 local essences = false -- which tab of the cauldron is open
+-- in the arena crops are mixed from the build panel, away from the cauldron
+local function field(): boolean
+	local r = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+	return Kit.night() or r ~= nil and C.inArena(r.Position)
+end
 function Menus.mix(a: string?, b: string?)
 	if a and b then body, shot = a, b end -- a recipe from the page of special turrets
 	if Kit.fighting() then return Hud.toast("The cauldron is locked while a wave is on", "bad") end
 	extra, essences = nil, false
 	if a and b then for _, id in C.CropOrder do if not extra and Kit.count("rare_" .. id) > 0 then extra = id end end end
-	roaming.mix, roaming.mixed = Kit.night() or nil, true -- at night it is opened from the build panel, anywhere in the arena
-	show("mix", "Cauldron", "Pick two different crops: the body gives a bonus, the gun decides the attack." .. (Kit.night() and "" or " It waits in your inventory until you place it at " .. C.clock(C.DuskHour) .. "."), function()
+	roaming.mix, roaming.mixed = field() or nil, true
+	show("mix", "Cauldron", "Pick two different crops: the body gives a bonus, the gun decides the attack." .. (field() and "" or " It waits in your inventory until you place it in the arena."), function()
 		if extra and Kit.count("rare_" .. extra) < 1 then extra = nil end
 		n += 1
 		-- a finished pair needs more room, for up to six lines about what it does
@@ -435,7 +441,7 @@ function Menus.special()
 			local function part(id, need) return C.tone(need .. " " .. C.Crops[id].name, Kit.count(id) >= need and col.good or col.bad) end
 			tint(row(C.Blooms[k][1], C.Blooms[k][2], "Mix " .. part(a, x) .. " and " .. part(b, y) .. " with " .. C.tone("any Essence", jar > 0 and col.good or col.bad) .. " and " .. C.tone(coins .. " coins", Kit.profile.coins >= coins and col.good or col.bad) .. ". Either crop can be the body. It always works.", {
 				{ text = ok and "Mix it" or "Missing", w = 104, color = col.plum, off = not ok, fn = function()
-					if Kit.night() or Menus.nearMixer() then Menus.mix(a, b) else Hud.toast("Go to the cauldron on the farm to mix it", "gold") end
+					if field() or Menus.nearMixer() then Menus.mix(a, b) else Hud.toast("Go to the cauldron on the farm to mix it", "gold") end
 				end },
 			}), C.Crops[a].color)
 		end

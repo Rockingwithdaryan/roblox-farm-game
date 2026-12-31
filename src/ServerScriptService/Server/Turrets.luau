@@ -16,7 +16,7 @@ folder.Parent = workspace
 
 function T.cap() return C.Tree.turretCap + (State:GetAttribute("TreeLevel") - 1) * C.Tree.capPerLevel end
 
-local LOCKED = "Turrets are built from 9 PM and between waves"
+local LOCKED = "Turrets are locked while a wave is on"
 local function show(t)
 	t.model:SetAttribute("Level", t.level)
 	local open = C.canBuild() -- locked while a wave is on

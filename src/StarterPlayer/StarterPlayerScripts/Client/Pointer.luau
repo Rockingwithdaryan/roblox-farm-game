@@ -1,3 +1,5 @@
+-- What shows new players where to go: an arrow at the button to press (P.to), arrows that stand over squares of the field and
+-- a circle on the ground for a turret (P.ground).
 -- The arrow that shows new players what to press. Buttons are found by a tag, "Guide_<name>" (Kit.guide), so any page can
 -- have one. Pointer.to takes a function that says what to point at now: a name, a button, a place in the world, or a list
 -- of those, of which the first one on the screen is used.
@@ -102,13 +104,56 @@ RunService.RenderStepped:Connect(function()
 	arrow.Size, arrow.Position, arrow.Rotation = UDim2.fromOffset(big, big), UDim2.fromOffset(middle, y), below and 180 or 0
 	tag.Text = type(goal) == "table" and goal.word or UIS.PreferredInput == Enum.PreferredInput.Touch and "Tap here" or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "This one" or "Click here"
 	tag.TextSize, tag.Size = math.max(12, 17 * s), UDim2.fromOffset(math.max(72, 100 * s), math.max(20, 28 * s))
-	-- beside the button, pointing left: for Juniper's card, where the text is above it
-	if type(goal) == "table" and goal.beside == what then
-		arrow.Position, arrow.Rotation = UDim2.fromOffset(at.X + size.X + big / 2 + 8 * s + bob, at.Y + size.Y / 2), 90
-		tag.Visible = false
-		return
-	end
 	local half = tag.Size.X.Offset / 2 + 6
 	tag.Position = UDim2.fromOffset(math.clamp(middle, half, screen.X - half), y + (below and 1 or -1) * (big / 2 + 14 * s))
+end)
+
+-- MARKS IN THE WORLD: they stand still where they are, so they don't jump about when the view turns.
+-- fn gives a list of up to four points for arrows, or { circle = point } for the spot where a turret should go
+local spot: any = nil
+function P.ground(fn) spot = fn end
+local marks = {}
+for i = 1, 4 do
+	local a = Instance.new("Attachment")
+	a.Name, a.Parent = "TutorialMark" .. i, workspace.Terrain
+	local b = make("BillboardGui", { Name = "Mark" .. i, Size = UDim2.fromScale(3.4, 3.4), SizeOffset = V2(0, 0.5), LightInfluence = 0, MaxDistance = 160, Enabled = false, ResetOnSpawn = false, Adornee = a, Parent = Kit.player.PlayerGui })
+	Kit.picture("arrow_marker", { Size = UDim2.fromScale(1, 1), Parent = b })
+	marks[i] = { a, b }
+end
+local pad = Instance.new("Part")
+pad.Name, pad.Anchored, pad.CanCollide, pad.CanQuery, pad.CanTouch, pad.Transparency, pad.Size = "TurretCircle", true, false, false, false, 1, Vector3.new(1, 0.2, 1)
+local GREEN = Color3.fromRGB(120, 255, 120) -- the circle of a turret's reach is gold, so this one isn't
+local function disc(outer: number, inner: number, clear: number)
+	local h = Instance.new("CylinderHandleAdornment")
+	h.Radius, h.InnerRadius, h.Height, h.Color3, h.Transparency, h.CFrame = outer, inner, 0.12, GREEN, clear, CFrame.Angles(math.rad(90), 0, 0)
+	h.Adornee, h.Parent = pad, pad
+	return h
+end
+local edge, fill = disc(5, 4.1, 0), disc(4.1, 0, 0.6)
+local sign = make("BillboardGui", { Name = "CircleSign", Size = UDim2.fromOffset(170, 30), StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0), SizeOffset = V2(0, 0.5), LightInfluence = 0, MaxDistance = 220, AlwaysOnTop = true, Enabled = false, ResetOnSpawn = false, Adornee = pad, Parent = Kit.player.PlayerGui })
+make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Kit.head, TextSize = 20, TextColor3 = GREEN, Outline = 2, Text = "Turret goes here", Parent = sign })
+local list, look = nil, 0
+RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	if now > look then
+		look = now + 0.1
+		local ok, q = pcall(function() return spot and spot() end)
+		list = ok and q or nil
+		for i, m in marks do
+			local at = list and list[i]
+			m[2].Enabled = at ~= nil
+			if at then m[1].WorldPosition = at end
+		end
+		local at = list and list.circle
+		pad.Parent, sign.Enabled = at and workspace or nil, at ~= nil
+		if at then pad.Position = at end
+	end
+	if not list then return end
+	local beat = math.sin(now * 3.5)
+	if list.circle then
+		edge.Radius, edge.InnerRadius, fill.Transparency = 5 + beat * 0.25, 4.1 + beat * 0.25, 0.62 + beat * 0.1
+	else
+		for _, m in marks do m[2].StudsOffsetWorldSpace = Vector3.new(0, 0.35 + beat * 0.3, 0) end
+	end
 end)
 return P

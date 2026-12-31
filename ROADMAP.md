@@ -5,7 +5,7 @@ Written 2026-12-29, 13:16 UTC. Start here after a usage limit or in a new sessio
 
 ## The game now
 A co-op roguelike for 1 to 4 players. One shared farm, one run, no farm saves (User).
-Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 5 chapters of 5, then endless mode. The formula is 99 Nights in the Forest (User).
+Explore and farm by day, build turrets at any time but during a wave (User, 2026-12-31), survive the night. 25 nights in 5 chapters of 5, then endless mode. The formula is 99 Nights in the Forest (User).
 
 ## Rules
 - One Claude edits the Studio place at a time. ChatGPT (Codex) makes models and stays out of the game file.
@@ -15,11 +15,15 @@ Explore and farm by day, build turrets at 9 PM, survive the night. 25 nights in 
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-**2026-12-31, new buildings and wrecks: version 262 is saved on Roblox and is the one to publish. `src/` matches it.**
+**2026-12-31, tutorial notes: version 268 is saved on Roblox and `src/` matches it.** Don't use 263 to 267, they were saved by Studio in the middle of tests.
+- **New since 262 (User):** steady arrows on four squares, no arrow on Juniper's button, a green circle for the turret, tutorial crops in about 10 seconds, building and inspecting turrets by day, no "Press 1, 2, 3 or Q" line.
+- **Tested in Studio:** the field lesson with clicks, placing and looking at a turret by day, the first turret of night 0, building refused in a wave and allowed again the next morning. On a simulated iPhone 14: the build panel at night and the buttons by day.
+- **Next:** the army models (`drafts/Relics-with-army.luau`), then a long list the user calls the plan toward release (R6 characters, scarcer ammo, more guns, prices). None of that list is to be started before the user says so.
+
+Before that. **2026-12-31, new buildings and wrecks: version 262 was saved on Roblox and is the one to publish. `src/` matches it.**
 - **New since 256 (User):** 7 ruined buildings (`CT_`) in Ashfall City and on the skyline, and 19 of the 8 kinds of vehicle wreck (`VW_`) beside the roads. `ServerStorage.Tools.Relics` places them into `Map.Relics`. The army models (`MO_`, `MV_`) are in `Assets` but not placed yet.
 - **Tested in Studio for 260:** a night 8 wave through all four gates to the tree, walking paths through the city, game speed on the PC. For 262: the game starts to the title screen. **Not tested:** real phones, getting stuck on the wrecks, the start of the tutorial.
 - 262 is 260 with some trees, bushes and rocks missing around Camp Halden, Checkpoint Nine and the roads. They were cleared for the army models, which were then taken out so the user could publish.
-- **Next: leave the open place alone until the user says they have published** (Studio publishes whatever is open). Then put `drafts/Relics-with-army.luau` into `Tools.Relics`, run `build("army")`, test and save.
 
 Before that. **2026-12-30, second playtest: version 256 is saved on Roblox and `src/` matches it (apart from what a newer commit says).** New since 239 (User, 2026-12-30): tutorial arrows, practice night 0, turret stats on hover and tap, the special turrets page, compass changes, bigger weapon display, no headshot text, nothing that gives away the first mystery box. See "Second playtest" in AGENTS.md. Played through as a new player on PC and a simulated iPhone 14, as a returning player, and the depot.
 - **New in 255 (User, 2026-12-30):** the old round-leaf trees, the pond willows and the pale mossy boulders are gone everywhere (map, `Assets`, storage and the tool scripts). `NA_` models from `assets and models/Nature-Overhaul` stand in their place, with 300 more dead trees and pines. See "Trees and rocks" in AGENTS.md. Version 253 is the last one with the old trees. The map picture (M) was taken again (256).

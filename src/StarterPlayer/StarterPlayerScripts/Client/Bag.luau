@@ -64,8 +64,7 @@ table.insert(groups.turrets, { "Legendary", "Legendary" })
 local function power(id) local d = C.Weapons[id] return d.damage * (d.pellets or 1) * C.WeaponUpgradeScale[Kit.profile.weapons[id] or 0] / d.rate end
 local function place(what, id) return { "Place it", col.leaf, false, function() Menus.close() Day.place(what, id) end } end
 local function build(id)
-	local day = not Kit.night() and not Kit.hub()
-	return { day and "Place at 9 PM" or "Build it", col.leaf, day, function() Menus.build(id) end }
+	return { "Build it", col.leaf, not C.calm() or Kit.hub(), function() Menus.build(id) end }
 end
 local function look(p): { [string]: boolean }
 	local t = {}
@@ -533,7 +532,7 @@ end
 function Menus.bag(page: string?, pick: string?)
 	if Kit.hub() then return Menus.nextRun() end -- there is nothing to carry in the depot, only what to bring
 	if Menus.open() == "bag" and type(page) ~= "string" then return Menus.close() end
-	if Kit.fighting() then return Hud.toast("Your inventory opens between waves. Press 1, 2, 3 or Q to switch weapons", "bad") end
+	if Kit.fighting() then return Hud.toast("Your inventory opens between waves", "bad") end
 	Menus.hush()
 	if Menus.talking() then return end
 	if type(page) == "string" then

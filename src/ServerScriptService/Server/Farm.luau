@@ -133,7 +133,7 @@ function Farm.interact(plr, name: string, seed: string?)
 		Data.note(plr, "water", p.crop)
 		return true, "water"
 	end
-	if p.quick then return false, "Watered. These first ones ripen in half a minute" end
+	if p.quick then return false, "Watered. These first ones ripen in a few seconds" end
 	local left = C.Crops[p.crop].days - p.grow
 	return false, left <= 1 and "Watered for today. It is ripe tomorrow morning" or "Watered for today. Water it again tomorrow"
 end

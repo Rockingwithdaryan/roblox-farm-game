@@ -218,7 +218,7 @@ function calls.sell(plr, item, amount)
 end
 
 -- Mixing two different crops, with an Essence or without. The same picks always give the same turret.
--- At any time but during a wave. What comes out waits in the inventory, because turrets are only placed at night.
+-- At any time but during a wave. What comes out waits in the inventory until it is placed in the arena.
 function calls.mix(plr, body, shot, essence)
 	if not C.calm() then return false, "The cauldron is locked while a wave is on" end
 	local p = Data.get(plr)

@@ -172,7 +172,6 @@ local seedName = make("TextLabel", { AnchorPoint = V2(0.5, 1), Position = U(0.5,
 local arms = group({ AnchorPoint = V2(0, 1), Position = U(0, 14, 1, -52), Size = px(400, 60), Visible = false })
 local gunName = make("TextLabel", { Position = px(2, -20), Size = px(300, 18), Font = Kit.head, TextSize = 15, TextXAlignment = LEFT, Outline = 2, Parent = arms })
 local armSlots, armCount = {}, ""
-local armHint = make("TextLabel", { Position = px(2, -42), Size = px(460, 20), Font = Kit.head, TextSize = 15, TextColor3 = col.gold, Text = "Press 1, 2, 3 or Q to switch. Hold Ctrl to free the mouse", TextXAlignment = LEFT, Outline = 2, Visible = false, Parent = arms })
 function Hud.equip(_id: string) end -- set by Start
 local function place()
 	local owned = C.arsenal(Kit.profile)
@@ -199,7 +198,6 @@ local function drawArms()
 		s.count.Text = C.Weapons[id].melee and "" or a and tostring(a.mag + a.reserve) or ""
 		mark(s, id == Hud.held)
 	end
-	armHint.Visible = (State:GetAttribute("Day") or 1) <= 3 and not touch()
 end
 
 -- How to get back to farming. The mouse is locked in first person, so the key matters most.

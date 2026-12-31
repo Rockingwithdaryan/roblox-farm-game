@@ -89,7 +89,7 @@ function push.Coins(n)
 end
 push.Travel = Lobby.travel
 function push.Warn()
-	Hud.banner("It is getting late", "Night falls at " .. C.clock(C.DuskHour) .. ". Then you place your turrets, before the first wave", Color3.fromRGB(255, 160, 90), 4)
+	Hud.banner("It is getting late", "Night falls at " .. C.clock(C.DuskHour) .. ". Get your turrets ready in the arena", Color3.fromRGB(255, 160, 90), 4)
 	Kit.sound("bell")
 	local have, cap = State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0
 	if have < cap then task.delay(4.4, Hud.toast, "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more", have == 0 and "bad" or nil) end

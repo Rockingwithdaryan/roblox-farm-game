@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-30 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 262 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 268 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -73,10 +73,16 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 ## Second playtest (2026-12-30, on the owner's wish)
 
 - **Practice night 0:** while someone on day 1 has not finished the first lessons, `State.Practice` is true. The day shows as 0, night 0 is one small wave, the tree can't fall below 30%, nothing is lost and the night doesn't count. Then day 1 starts from the morning. `practicing()` in `Server.Main` decides, and `w.zero` in the save says it is over. Veterans never see it.
-- **Tutorial arrows:** `Client.Pointer` points at a button, or at a place in the world. A button gets a name with `Kit.guide(button, "name")` (tag `Guide_name`), menu rows with `guide = "name"`. Each step in `Client.Intro` says what to point at: the third argument of `untilDone`. New tutorial steps need one.
+- **Tutorial arrows:** `Client.Pointer` points at a button, or at a place in the world. (Places are marked by `Pointer.ground` now, see the third playtest.) A button gets a name with `Kit.guide(button, "name")` (tag `Guide_name`), menu rows with `guide = "name"`. Each step in `Client.Intro` says what to point at: the third argument of `untilDone`. New tutorial steps need one.
 - **Turret stats:** `Client.TurretCard` shows them when the mouse is on a turret, in the build list or in the arena, and on touch while placing or after a tap. The numbers come from `C.turretStats`.
 - **Special turrets:** `Menus.special()` is the page that says how to get each one. It opens from the build panel and the cauldron, and its odds come from the tables that are rolled.
 - **Compass:** an event's mark goes when it is finished (`E.Keys`, `finished`). A gate that zombies come through pulses.
+
+## Third playtest (2026-12-31, on the owner's wish)
+
+- `Pointer.ground` marks places in the world, `Pointer.to` only buttons. The lesson's four squares are always the bottom right corner of the first field (`CORNER` in `Client.Intro`), each with an arrow that stands still until the square is done. A green circle shows where a turret goes. The fourth argument of `untilDone` says what to mark.
+- Juniper's own Next and "Got it" buttons have no arrow. The line "Press 1, 2, 3 or Q to switch" over the weapons is gone. Don't bring either back.
+- A learner's first crops ripen in about 10 seconds (`C.FirstDay.quick`).
 
 ## Trees and rocks (2026-12-30, on the owner's wish)
 
@@ -111,7 +117,7 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - Old tiered ids (`mix_corn_chili_4`) are not made at the cauldron any more. They still come from crates, the trader and the lab, so keep them working. There is no wheel.
 - A mix with an Essence also has a small shown chance of a Wildbloom plant (`C.wildBonus`, `C.wildLabel`). Show the same odds as are rolled.
 - A mixed turret looks like its body and carries two of the crop it shoots (`TurretLook`).
-- **Building time:** `State.Building` is true for `C.buildTime(day)` before the first wave and `C.BreakTime` (20 s) between waves. `Z.rest` in `Server.Main` runs it: all `Ready` (button or H) starts the wave, more than half leaves `C.ReadyTime` (15 s). `C.canBuild()` is the one check for placing, moving, upgrading and packing up, and it is **never true by day**. `C.calm()` (day or building) is for mixing, the loadout and the tree. A mixed turret waits in the inventory (`p.items`) until it is placed at night (the owner's wish, 2026-12-30). It survives a pause or a rejoin and is gone when the run ends.
+- **Building time:** `State.Building` is true for `C.buildTime(day)` before the first wave and `C.BreakTime` (20 s) between waves. `Z.rest` in `Server.Main` runs it: all `Ready` (button or H) starts the wave, more than half leaves `C.ReadyTime` (15 s). Turrets can be placed, upgraded and removed **at any time but during a wave, by day too** (the owner's wish, 2026-12-31): `C.canBuild` is the same function as `C.calm` (day or building). To ask for the building time at night, use `Kit.night() and not Kit.fighting()`. The build panel opens anywhere, but turrets only stand in the arena. A mixed turret waits in the inventory (`p.items`) until it is placed. It survives a pause or a rejoin and is gone when the run ends.
 - On the client `Kit.night()` is the whole night, `Kit.fighting()` only a wave. First person and weapons follow `Kit.armed()`.
 - Holding Ctrl in first person frees the mouse and stops firing (`Night.free`).
 

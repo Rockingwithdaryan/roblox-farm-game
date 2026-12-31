@@ -61,6 +61,8 @@ for i, q in { { "plain", "Regular", col.leaf }, { "mixed", "Mixed", col.plum } }
 	b.Activated:Connect(function() Kit.sound("click") tab = q[1] list.CanvasPosition = Vector2.zero B.draw() end)
 end
 local function root(): BasePart? return Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart") end
+local FAR = "Turrets stand in the arena, around the Heart Tree. Walk there to build"
+local function here(): boolean local r = root() return r ~= nil and C.inArena(r.Position) end
 local function room(): boolean return (Kit.State:GetAttribute("Turrets") or 0) < (Kit.State:GetAttribute("TurretCap") or 0) end
 -- can one more of these go down right now?
 function B.can(id: string): boolean
@@ -105,6 +107,7 @@ local function drawFoot()
 	end
 	local touch = UIS.PreferredInput == Enum.PreferredInput.Touch
 	local tip = not room() and "Turret limit reached. Elder Sorrel in Mossbrook can raise it."
+		or not here() and FAR .. "."
 		or Day.placing() and (touch and "Drag it into place, then press Place it." or "Click a spot, then press E or Place it.")
 		or tab == "plain" and "Regular turrets are built from one crop. Pick one, choose a spot and place it." or "Pick a turret, choose a spot and place it. " .. (touch and "Tap" or "Click") .. " one that stands to upgrade it."
 
@@ -119,6 +122,7 @@ function B.pick(i: number)
 	if not id then return end
 	picked = nil
 	if Day.held() == id then Day.stop() return B.draw() end
+	if not here() then Kit.sound("click", nil, 0.7) return Hud.toast(FAR, "bad") end
 	if not B.can(id) then
 		local d = C.turret(id)
 		Kit.sound("click", nil, 0.7)
@@ -214,7 +218,7 @@ end)
 
 function B.show(on: boolean)
 	if on and (Kit.hub() or Menus.talking() or Hud.busy) then return end
-	if on and not C.canBuild() then return Hud.toast(Kit.night() and "Turrets are locked while a wave is on. You can build again when it is cleared" or "Turrets are placed at night. At " .. C.clock(C.DuskHour) .. " you get time to build before the zombies come", "bad") end
+	if on and not C.canBuild() then return Hud.toast("Turrets are locked while a wave is on. You can build again when it is cleared", "bad") end
 	if on == B.on then return end
 	B.on = on
 	Kit.gui:SetAttribute("Building", on)
