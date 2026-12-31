@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-30 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 279 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 282 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 

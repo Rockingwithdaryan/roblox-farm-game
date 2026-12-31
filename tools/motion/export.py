@@ -82,9 +82,12 @@ for g in ALL:
             cy.hits=[(.46,(0,0,.3),(10,0,-18)),(.57,(0,-.8,0),(28,0,-12)),(.70,(0,1.1,0),(-52,4,14)),(.78,(0,0,-.4),(-16,0,24))]
             cy.props=[('case',[(.56,1.2,'drop',(V((.12,-.05,.34)),V((3.2,-.6,2.6))))])]
         full+=',cycle='+prog(cy)
-    if g.kind=='bow': full+=',next='+prog(crate.bownext(g))
+    if g.kind=='bow':
+        # draw: follows the trigger. next: after a shot. last: after a shot with no arrow left to nock
+        full+=',draw='+prog(crate.bowdraw(g))+',next='+prog(crate.bownext(g))
+        full+=',last='+prog(g.extra([1.0])[1][1])
     rp,rr=(g.run if hasattr(g,'run') else ((-.62,-.12,-.10),(-9,46,17)) if g.long else ((-.26,-.42,-.02),(34,24,-4)) if g.left.y<.5 else ((-.34,-.20,-.16),(12,32,8)))
-    out.append('M.%s={kind="%s",zero=%s,grip=%s,left=%s,hip=%s,hipr=%s,run=%s,runr=%s,re=%s,kick=%s,long=%s,auto=%s,%s}'%(g.name,g.kind,vec(O['W_'+g.name.upper()]),vec(g.grip),vec(g.left),vec(g.hip),vec(g.hipr),vec(rp),vec(rr),vec(getattr(g,'RE',RE)),f(g.kick),str(bool(g.long)).lower(),str(bool(g.auto and g.kick<1.6)).lower(),full))
+    out.append('M.%s={kind="%s",slow=%s,zero=%s,grip=%s,left=%s,hip=%s,hipr=%s,run=%s,runr=%s,re=%s,kick=%s,long=%s,auto=%s,%s}'%(g.name,g.kind,f(getattr(g,'slow',1) or 1),vec(O['W_'+g.name.upper()]),vec(g.grip),vec(g.left),vec(g.hip),vec(g.hipr),vec(rp),vec(rr),vec(getattr(g,'RE',RE)),f(g.kick),str(bool(g.long)).lower(),str(bool(g.auto and g.kick<1.6)).lower(),full))
 head='''-- GENERATED from the animation files (anim.py, guns.py, crate.py) by export.py. Don't edit by hand: change those and run it again.
 -- First person motion as numbers, played by Client.Hands. x right, y forward, z up, in studs and seconds.
 -- zero: from the model's pivot to the space the motion is written in (in the model's own axes).

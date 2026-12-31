@@ -66,7 +66,8 @@ local function track(keys, t: number)
 end
 
 -- the pieces of a gun that move on their own. Each is a part of the W_ model with that name
-local moves = { mag = "mag", slide = "slide", pump = "pump", drum = "drum", round = "round", bolt = "bolt", lever = "lever", barrel = "barrel", arrow = "arrow", string = "string", blade = "blade", hot_glow = "blade", harpoon = "harpoon" }
+local moves = { mag = "mag", slide = "slide", pump = "pump", drum = "drum", round = "round", bolt = "bolt", lever = "lever", barrel = "barrel", arrow = "arrow", string = "string", blade = "blade", harpoon = "harpoon",
+	claw_top = "claw_top", claw_bottom = "claw_bottom", claw_glow_top = "claw_top", claw_glow_bottom = "claw_bottom", bee = "bee", bee_eye_glow = "bee", mag_glow = "mag", barrel_glow = "barrel", barrel_front = "barrel" }
 local rackedAt = -9 -- when the slide was last let go
 -- the drum turned out on its hinge. n: 0 shut, 1 open
 local function swung(hinge: Vector3, n: number) return CF(hinge) * turn(0, 0, 78 * n) * CF(-hinge) end
@@ -238,8 +239,18 @@ local CARRIED = {
 	round = { { 0.055, -0.17, 0.1, 0, 0, BRASS, true }, { 0.035, 0.1, 0.2, 0, 0, DARK, true } },
 	case = { { 0.055, -0.13, 0.13, 0, 0, BRASS, true } },
 	loader = { { 0.19, -0.1, 0, 0, 0, DARK } },
+	orb = { { 0.3, -0.3, 0.3, 0, 0, Color3.fromRGB(140, 60, 255), Enum.Material.Neon, true } }, -- the last one: a ball
+	note = { { 0.17, -0.32, -0.22, 0, 0, BRASS, true }, { 0.13, -0.22, 0.22, 0, 0, Color3.fromRGB(215, 120, 255), Enum.Material.Neon }, { 0.17, 0.22, 0.32, 0, 0, BRASS, true } },
+	comb = {}, bundle = {},
 }
 for i = 1, 6 do table.insert(CARRIED.loader, { 0.05, 0, 0.3, 0.115 * math.cos(i * math.pi / 3), 0.115 * math.sin(i * math.pi / 3), BRASS, true }) end
+for _, q in { { 0, 0 }, { 0.27, 0 }, { -0.27, 0 }, { 0.135, 0.235 }, { -0.135, 0.235 }, { 0.135, -0.235 }, { -0.135, -0.235 } } do table.insert(CARRIED.comb, { 0.15, -0.1, 0.1, q[1], q[2], Color3.fromRGB(255, 176, 40), Enum.Material.Neon }) end
+for _, q in { { 0, 0 }, { 0.135, 0.235 }, { -0.135, -0.235 } } do table.insert(CARRIED.comb, { 0.1, -0.13, 0.13, q[1], q[2], Color3.fromRGB(150, 100, 50) }) end
+for _, q in { { 0, 0 }, { 0.08, 0.05 }, { -0.08, 0.05 }, { 0.05, -0.08 }, { -0.05, -0.08 } } do
+	table.insert(CARRIED.bundle, { 0.022, -0.7, 1.4, q[1], q[2], Color3.fromRGB(160, 114, 70) })
+	table.insert(CARRIED.bundle, { 0.05, 1.4, 1.62, q[1], q[2], Color3.fromRGB(230, 190, 90), true })
+	table.insert(CARRIED.bundle, { 0.06, -0.7, -0.35, q[1], q[2], Color3.fromRGB(255, 160, 60), Enum.Material.Neon })
+end
 -- list: from Hands.step, { name, place seen from the camera } by number. Things not in it are put out of sight
 local function showProps(props, list, model: Model, eye: CFrame)
 	for i, p in list or {} do
@@ -247,7 +258,7 @@ local function showProps(props, list, model: Model, eye: CFrame)
 			local made = {}
 			for _, q in CARRIED[p[1]] or {} do
 				local c = Instance.new("Part")
-				c.Shape, c.Size, c.Color, c.Material = Enum.PartType.Cylinder, V(q[3] - q[2], q[1] * 2, q[1] * 2), q[6], q[7] and Enum.Material.Metal or Enum.Material.SmoothPlastic
+				c.Shape, c.Size, c.Color, c.Material = q[8] and Enum.PartType.Ball or Enum.PartType.Cylinder, V(q[3] - q[2], q[1] * 2, q[1] * 2), q[6], q[7] == true and Enum.Material.Metal or q[7] or Enum.Material.SmoothPlastic
 				c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow = true, false, false, false, false
 				c.Parent = model
 				table.insert(made, { c, CF(q[4], q[5], -(q[2] + q[3]) / 2) * turn(0, 90, 0) })
@@ -617,7 +628,7 @@ local function shoot()
 		kick = math.min(kick + d.recoil * 0.4 * (1 - aim * 0.4), 3)
 		climb += math.min(2.4, d.recoil * 0.4)
 		lastShot = now
-		Hands.shot(d.rate, aim)
+		Hands.shot(d.rate, aim, a and a.mag)
 		Hud.spread = math.min(26, Hud.spread + 5 + d.recoil * 3)
 		Kit.shot(d)
 		local from = muzzle()
@@ -686,7 +697,7 @@ function act.spend(n: number, quiet: boolean?): boolean
 	nextShot, lastShot = os.clock() + d.rate, os.clock()
 	kick = math.min(kick + d.recoil * 0.4, 3)
 	climb += math.min(2.4, d.recoil * 0.4)
-	Hands.shot(d.rate, aim)
+	Hands.shot(d.rate, aim, a and a.mag)
 	if not quiet then Glow.shot(muzzle(), workspace.CurrentCamera.CFrame.LookVector, d.color, math.min(1.6, 0.4 + d.recoil * 0.28)) end
 	if not quiet then Kit.sound("shot", nil, d.recoil > 3 and 0.55 or 0.8) end
 	Hud.gun(Night.held, false)
@@ -899,7 +910,7 @@ function Night.start()
 		if new then
 			if aiming or running or reloading or now - lastShot < 0.1 then Hands.stop("look") end
 			local a = Kit.ammo[Night.held]
-			local glb, pieces, la, ra, head, props = Hands.step(dt, { run = running, walk = math.min(1, speed / 16), aim = aim, eye = new.eye, far = new.far, sway = sway, draw = draw, dry = style[Night.held] == "pistol" and a and a.mag <= 0 }, knock)
+			local glb, pieces, la, ra, head, props = Hands.step(dt, { run = running, walk = math.min(1, speed / 16), aim = aim, eye = new.eye, far = new.far, sway = sway, draw = draw, dry = style[Night.held] == "pistol" and a and a.mag <= 0, pull = view.bow and Arcana.drawn or Arcana.pull, left = a and a.mag }, knock)
 			-- pitch and yaw stay in the camera, so only the change is added. It forgets a roll and a step aside by itself
 			local pitch, yaw = head[2].X, head[2].Y
 			cam.CFrame *= CF(head[1]) * CFrame.Angles(rad(pitch - nodX), rad(yaw - nodY), rad(-head[2].Z))
@@ -909,8 +920,18 @@ function Night.start()
 			if through then cf *= CF(0, -40, 0) end
 			view.cf = cf
 			local frames = table.create(#view.parts)
+			local bow = view.bow
+			local nock = bow and bow.nock + (pieces.string and new.origin:VectorToWorldSpace(pieces.string.Position) or Vector3.zero)
 			for i, o in view.offsets do
 				local g = view.groups[i]
+				local tip = bow and (g == "string1" and bow.tip1 or g == "string2" and bow.tip2)
+				if tip then
+					-- each half of the string runs from a tip of the bow to the arrow
+					local p = view.parts[i]
+					p.Size = V(p.Size.X, p.Size.Y, (tip - nock).Magnitude)
+					frames[i] = cf * CFrame.lookAt((tip + nock) / 2, tip)
+					continue
+				end
 				local own = pieces[g]
 				if own == nil and g:find("^round") then own = pieces.drum end
 				if g == "shell" then own = false end

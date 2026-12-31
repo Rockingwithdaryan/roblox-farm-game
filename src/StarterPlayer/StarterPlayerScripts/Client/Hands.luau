@@ -89,11 +89,13 @@ local LOOK = { len = 2.6, pos = { { 0, ZERO }, { 0.47, V(-0.4, -0.1, 0.3) }, { 1
 
 -- the weapons that use this so far. The others move the old way
 local ON = {}
-for _, id in { "husker", "ranger", "sunlance", "rattle", "kestrel", "undertow", "breach", "ox", "popper", "latch", "switchback", "deputy", "marshal", "harrow", "gatekeeper", "copperline", "cutdown", "longspur", "longstalk", "lookout", "gourd" } do ON[id] = true end
+local EXTRA = {} -- weapon -> what moves on its own, below
+for _, id in { "husker", "ranger", "sunlance", "rattle", "kestrel", "undertow", "breach", "ox", "popper", "latch", "switchback", "deputy", "marshal", "harrow", "gatekeeper", "copperline", "cutdown", "longspur", "longstalk", "lookout", "gourd",
+	"basilisk", "cindermaw", "whiteout", "encore", "ripsaw", "leviathan", "requiem", "eventide", "hivequeen", "sunfall" } do ON[id] = true end
 local g, st -- the gun in hand and everything that moves
 function Hands.set(id: string?)
 	g = id and ON[id] and Motions[id] or nil
-	st = g and { jolt = spring(5.2, 0.34), run = spring(2.3, 0.8), shake = spring(4.2, 0.42), follow = spring(4.6, 0.62), sway = spring(5, 0.75), phase = 0, t = 0, shots = 0, shotAt = -9, turn = 0 } or nil
+	st = g and { jolt = spring(5.2, 0.34), run = spring(2.3, 0.8), shake = spring(4.2, 0.42), follow = spring(4.6, 0.62), sway = spring(5, 0.75), phase = 0, pull = 0, id = id, t = 0, shots = 0, shotAt = -9, turn = 0 } or nil
 	return g ~= nil
 end
 function Hands.has(id: string): boolean return Motions[id] ~= nil end
@@ -111,7 +113,8 @@ function Hands.reload(seconds: number, loaded: boolean, n: number)
 end
 function Hands.look() if g then Hands.play(LOOK, nil, "look") end end
 
-function Hands.shot(rate: number, aim: number)
+-- left: rounds still in the gun after this shot
+function Hands.shot(rate: number, aim: number, left: number?)
 	if not g then return end
 	st.shots += 1
 	st.shotAt = st.t
@@ -122,13 +125,73 @@ function Hands.shot(rate: number, aim: number)
 	st.jolt.vp += V(0, -6.4 * a, 0.7 * n * calm)
 	st.jolt.va += V((g.long and 62 or 105) * n, 16 * s * tw * a, 46 * c * tw * a) * calm
 	st.shake.va += V(11 * a, 5 * s * tw * a, 9 * c * tw * a) * calm
+	if g.next then
+		st.pull = 0
+		if left == 0 then Hands.play(g.last, nil, "cycle") else Hands.play(g.next, math.min(g.next.len, rate), "cycle") end
+	end
 	if g.cycle and not (st.act and st.act.kind == "reload") then Hands.play(g.cycle, math.min(g.cycle.len, rate), "cycle") end
 end
 -- a push from outside, such as a landing
 function Hands.push(p: Vector3, a: Vector3) if st then st.jolt.vp += p st.jolt.va += a end end
 
+-- the pieces of the crate weapons. pc: the pieces so far. t: a running clock. u: seconds since the last shot. r: how far into a reload, or false.
+-- left: rounds in the gun. A piece set to false is out of sight
+local function sm(u: number) u = math.clamp(u, 0, 1) return u * u * (3 - 2 * u) end
+function EXTRA.ripsaw(pc, t, u, r, left, _, dt)
+	local mid, slow = V(0, 1.7, 0.06), Motions.ripsaw.slow
+	-- the saw turns slowly in the hand and screams while it cuts
+	if not (r and r > 0.26 * slow) then st.saw = (st.saw or 0) - dt * (u < 0.5 and 1500 or 240)
+	elseif r > 1.42 * slow then st.saw -= dt * 1500 * (r - 1.42 * slow) end
+	local spin = around(mid, X((st.saw or 0) % 360))
+	if r then if r < 0.26 * slow then pc.blade = left > 0 and spin or false else pc.blade = (pc.blade or STILL) * spin end return end
+	-- it is thrown, and the next one slides on
+	if u < 0.08 then pc.blade = T(0, 95 * u, 0) * spin
+	elseif left == 0 or u < 0.24 then pc.blade = false
+	elseif u < 0.36 then pc.blade = T(0, 40 * (0.36 - u), 0) * spin
+	else pc.blade = spin end
+end
+function EXTRA.leviathan(pc, _, u, r, left)
+	local mid, slow = V(0, -0.42, 0.12), Motions.leviathan.slow
+	if r then
+		if r < 0.88 * slow then pc.harpoon = left > 0 and r < 0.3 and (pc.harpoon or STILL) or false end
+		pc.drum = around(mid, X(-300 * sm((r - 1.45 * slow) / 0.5)))
+	elseif u < 0.1 then pc.harpoon, pc.drum = T(0, 120 * u, 0), around(mid, X(-2400 * u))
+	elseif left == 0 or u < 0.45 then pc.harpoon = false
+	elseif u < 0.7 then
+		local v = 1 - (u - 0.45) / 0.25
+		pc.harpoon, pc.drum = T(0, 1.2 * v * v, 0), around(mid, X(90 * v))
+	end
+end
+function EXTRA.eventide(pc, _, u, r)
+	if r or u > 1.5 then return end
+	local a = 17 * math.exp(-6 * u) * cos(9 * u) * math.min(1, u / 0.04)
+	pc.claw_top, pc.claw_bottom = around(V(0, 1.35, 0.52), X(a)), around(V(0, 1.35, -0.28), X(-a))
+end
+function EXTRA.hivequeen(pc, t, u, r)
+	local mid = V(0, 0.45, 0.65)
+	if r then
+		-- the queen flies up while her combs are changed
+		local up = sm((r - 0.12) / 0.35) * (1 - sm((r - 1.76) / 0.34))
+		pc.bee = T(V(0.1 * sin(r * 4.3), 0.1 * sin(r * 3.1), 0.5 + 0.07 * sin(r * 9)) * up) * around(mid, Z(14 * sin(r * 3.4) * up) * X((-8 + 5 * sin(r * 11)) * up))
+	else
+		local a = 1.6 * sin(t * 2.1) * math.max(0, sin(t * 0.9))
+		if u < 0.5 then a += 10 * math.exp(-7 * u) * sin(50 * u) end
+		pc.bee = around(mid, X(a))
+	end
+end
+function EXTRA.sunfall(pc, _, _, r, left, act)
+	-- the arrow lies on the string wherever the string is
+	local on = pc.string or STILL
+	if act and act.kind == "cycle" then
+		if act.t < 0.1 then pc.arrow = T(0, -1.04 + 130 * act.t, 0)
+		elseif act.t < 0.46 or act.prog == g.last then pc.arrow = false end
+	elseif r then if r < 1.7 then pc.arrow = false end
+	else pc.arrow = left > 0 and on or false end
+end
+
 -- One frame. q: run (true while sprinting), walk (0 to 1), aim (0 to 1), eye (the sight, and how far behind it the eye is), sway (how fast the view turns),
--- draw (1 while the weapon is still down, to 0), dry (an empty pistol). Returns the gun, its pieces (false hides one), both arms and the camera's own movement.
+-- draw (1 while the weapon is still down, to 0), dry (an empty pistol),
+-- pull (how far a shot is held back, 0 to 1), left (rounds in the gun). Returns the gun, its pieces (false hides one), both arms and the camera's own movement.
 function Hands.step(dt: number, q, heard: ((number) -> ())?)
 	st.t += dt
 	local t, act = st.t, st.act
@@ -137,6 +200,10 @@ function Hands.step(dt: number, q, heard: ((number) -> ())?)
 		if act.t >= act.prog.len then st.act = nil act = nil end
 	end
 	local reloading = act and act.kind == "reload"
+	-- how far a shot is held back. It is let down slowly when nothing was fired
+	local pull = q.pull or 0
+	st.pull = math.max(pull, st.pull - dt * 6)
+	if g.draw and not act and st.pull > 0 then act = { prog = g.draw, t = st.pull * g.draw.len, kind = "draw", last = 99 } end
 	local still = 1 - q.aim * 0.86
 	step(st.run, V(q.run and (reloading and 0.25 or 1) or 0, 0, 0), ZERO, dt)
 	local s = st.run.p.X
@@ -164,7 +231,15 @@ function Hands.step(dt: number, q, heard: ((number) -> ())?)
 	local go = sc + w * 0.3 * still
 	local swP = V(0.006 * sin(b * t * 0.5 + 0.6), 0.004 * sin(b * t + 0.3), 0.016 * sin(b * t)) * calm + V(0.165 * S, 0.05 * cos(2 * phase) - 0.02, -0.092 * st2) * go
 	local swA = V(0.55 * sin(b * t - 0.7), 0.35 * sin(b * t * 0.5), 0.6 * sin(b * t * 0.5 - 0.5)) * calm + V(4.6 * cos(2 * phase - 1.1), 7.5 * sin(phase - 0.45), 8.5 * sin(phase - 0.7)) * (sc + w * 0.12 * still)
-	step(st.follow, act and key(act.prog.pos, r) or ZERO, act and key(act.prog.rot, r) or ZERO, dt)
+	local toP, toA = act and key(act.prog.pos, r) or ZERO, act and key(act.prog.rot, r) or ZERO
+	if not g.draw and st.pull > 0 then
+		-- a charged shot: the gun is drawn in and trembles more and more
+		local u = st.pull
+		toP += V(-0.02, -0.14, 0.05) * u
+		toA += V(3, g.kind == "organ" and 6 * sin(2 * pi * u) or 0, -3) * u
+		st.jolt.va += V(140 * sin(t * 117), 0, 160 * sin(t * 97 + 1)) * (u * u * dt)
+	end
+	step(st.follow, toP, toA, dt)
 	step(st.jolt, ZERO, ZERO, dt)
 	step(st.shake, ZERO, ZERO, dt)
 	-- the gun trails behind a quick turn of the view
@@ -205,6 +280,9 @@ function Hands.step(dt: number, q, heard: ((number) -> ())?)
 		local n = st.shots - st.turn
 		if n > 0 then pc.drum = (pc.drum or STILL) * around(V(0, 0.12, 0.1), Y(60 * (n - 1 + math.min(1, since / 0.1)))) end
 	end
+
+	local extra = EXTRA[st.id]
+	if extra then extra(pc, t, since, reloading and r, q.left or 1, act, dt) end
 
 	local function at(on: string, p: Vector3): Vector3
 		if on == "c" then return p end
@@ -271,7 +349,7 @@ function Hands.step(dt: number, q, heard: ((number) -> ())?)
 			rounds["round" .. i] = m and gun:Inverse() * m
 		end
 	end
-	for n, m in pc do pc[n] = INTO * m * BACK end
+	for n, m in pc do pc[n] = m and INTO * m * BACK end
 	for n, m in rounds or {} do pc[n] = m and INTO * m * BACK end
 	local side = gun.XVector
 	local shk = st.shake.a
