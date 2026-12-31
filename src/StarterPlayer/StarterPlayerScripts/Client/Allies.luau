@@ -6,6 +6,7 @@ local C = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Kit = require(script.Parent.Kit)
 local Fx = require(script.Parent.Fx)
 local Body = require(script.Parent.Body)
+local Motions = require(script.Parent.Motions)
 local rad = math.rad
 local V, CF = Vector3.new, CFrame.new
 local function turn(x, y, z) return CFrame.Angles(rad(x), rad(y), rad(z)) end
@@ -21,7 +22,7 @@ local function pick(plr, held)
 	if not d or not grip then return nil end
 	local pivot = held:GetPivot()
 	local box, size = held:GetBoundingBox()
-	local r = { held = held, d = d, welds = {}, kick = 0, swung = -9, side = 1, tuck = 0, pitch = 0, size = size }
+	local r = { held = held, d = d, welds = {}, kick = 0, swung = -9, side = 1, tuck = 0, tall = Motions[held:GetAttribute("Weapon")] and Motions[held:GetAttribute("Weapon")].upright, pitch = 0, size = size }
 	r.ahead = -pivot:PointToObjectSpace(box.Position).Z + size.Z / 2 -- from the grip to the muzzle
 	r.reach = held:GetAttribute("Left")
 	-- every piece is welded to the arm. Measured from the grip, so that the weapon can be moved about in the hand
@@ -95,8 +96,9 @@ local function pose(plr, b, chest: CFrame, dt: number)
 			local through = CF(-0.6 * s, -0.85, -1.45) * turn(-96, 58 * s, 20 * s)
 			if t < 0.25 then at = rest:Lerp(back, ease(t / 0.25)) elseif t < 0.55 then at = back:Lerp(through, ease((t - 0.25) / 0.3)) else at = through:Lerp(rest, ease((t - 0.55) / 0.45)) end
 		else at = at:Lerp(CF(0.95, -0.8, -0.7) * turn(24, 0, -10), r.tuck) end
-		gun = aim * at * UP
-		grab = V(0, 0, 0.8) -- lower down the handle
+		-- the scythe and the hammer are modeled standing up, the axe lying down
+		gun = aim * at * (r.tall and CFrame.identity or UP)
+		grab = r.tall and V(0, -0.8, 0) or V(0, 0, 0.8) -- lower down the handle
 	else
 		local long = r.size.Z > 2.3
 		local at = long and CF(0.72, -0.42, -0.95) or CF(0.2, -0.05, -1.75)
@@ -117,8 +119,9 @@ local function pose(plr, b, chest: CFrame, dt: number)
 		end
 		gun = aim * at
 	end
-	local right = arm(gun.Position, chest * V(1.25, 0.55, 0), gun.UpVector)
-	local left = arm(gun * grab, chest * V(-1.25, 0.55, 0), gun.UpVector)
+	local up = r.tall and -gun.LookVector or gun.UpVector
+	local right = arm(gun.Position, chest * V(1.25, 0.55, 0), up)
+	local left = arm(gun * grab, chest * V(-1.25, 0.55, 0), up)
 	-- the arm may point anywhere, the weapon stays as it was meant
 	local hold = right:ToObjectSpace(gun)
 	for _, w in r.welds do w[1].C0 = hold * w[2] end
