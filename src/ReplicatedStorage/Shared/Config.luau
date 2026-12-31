@@ -64,9 +64,10 @@ C.TurretMaxLevel = 5
 C.TurretRank = { "", " Mk II", " Mk III", " Mk IV", " Mk V" }
 C.TurretLevelScale = { 1, 1.6, 2.5, 3.7, 5.2 }
 C.TurretReach = 400 -- how far from the player a turret can be put down, so the whole arena can be built from one place
--- what the next level costs: crops, then coins
+-- what the next level costs: crops, then coins. UpgradeBase keeps the cheapest turrets from being nearly free to upgrade
+C.UpgradeBase = 60
 function C.turretUpgrade(def, level: number): (number, number)
-	return def.need * (level >= 3 and 2 or 1), def.coins * level * (level >= 3 and 2 or 1)
+	return def.need * (level >= 3 and 2 or 1), (def.coins + C.UpgradeBase) * level * (level >= 3 and 2 or 1)
 end
 -- What removing a turret gives back: half of everything it cost, upgrades too. The turret itself is gone
 function C.turretRefund(id: string, level: number): ({ [string]: number }, number)
@@ -345,12 +346,12 @@ end
 C.WeaponOrder = { "pitchfork", "popper", "harrow", "husker", "longstalk", "gourd", "sunlance" }
 C.Weapons = {
 	pitchfork = { name = "Field Axe", slot = "melee", price = 0, damage = 45, rate = 0.6, range = 9, melee = true, desc = "Never runs dry." },
-	popper = { name = "Service Pistol", price = 0, damage = 22, head = 2, rate = 0.17, mag = 12, reserve = 96, reload = 1.6, range = 220, spread = 0.8, recoil = 1, color = rgb(150, 230, 90), desc = "A trusty sidearm." },
-	harrow = { name = "Pump Shotgun", price = 450, damage = 17, head = 1.5, rate = 0.8, mag = 6, reserve = 42, reload = 3.2, single = true, range = 80, spread = 4.5, pellets = 8, recoil = 3.5, color = rgb(255, 190, 90), hearts = 0, desc = "Clears a gate in one blast." },
-	husker = { name = "AK-47", price = 900, damage = 12, head = 1.7, rate = 0.1, mag = 30, reserve = 240, reload = 2.3, range = 160, spread = 2, auto = true, recoil = 0.7, color = rgb(250, 220, 90), hearts = 2, desc = "Steady automatic fire." },
-	longstalk = { name = "M24 Rifle", price = 1400, damage = 130, head = 3, rate = 0.9, mag = 6, reserve = 48, reload = 2.45, range = 400, spread = 0.1, pierce = 3, recoil = 4, color = rgb(160, 255, 190), hearts = 3, desc = "One shot pierces three zombies." },
-	gourd = { name = "Grenade Launcher", price = 2600, damage = 190, rate = 1.1, mag = 6, reserve = 18, reload = 4.2, range = 200, spread = 0.4, splash = 15, recoil = 5, color = rgb(255, 140, 40), hearts = 5, desc = "Explosive rounds." },
-	sunlance = { name = "M4 Carbine", price = 6000, damage = 34, head = 1.5, rate = 0.06, mag = 90, reserve = 360, reload = 2.8, range = 250, spread = 0.3, auto = true, pierce = 4, recoil = 0.3, color = rgb(255, 235, 130), hearts = 8, desc = "High-capacity automatic rifle. The mystery box can give it early." },
+	popper = { name = "Service Pistol", price = 0, damage = 22, head = 2, rate = 0.17, mag = 12, reserve = 48, reload = 1.6, range = 220, spread = 0.8, recoil = 1, color = rgb(150, 230, 90), desc = "A trusty sidearm." },
+	harrow = { name = "Pump Shotgun", price = 450, damage = 17, head = 1.5, rate = 0.8, mag = 6, reserve = 24, reload = 3.2, single = true, range = 80, spread = 4.5, pellets = 8, recoil = 3.5, color = rgb(255, 190, 90), hearts = 0, desc = "Clears a gate in one blast." },
+	husker = { name = "AK-47", price = 900, damage = 12, head = 1.7, rate = 0.1, mag = 30, reserve = 120, reload = 2.3, range = 160, spread = 2, auto = true, recoil = 0.7, color = rgb(250, 220, 90), hearts = 2, desc = "Steady automatic fire." },
+	longstalk = { name = "M24 Rifle", price = 1400, damage = 130, head = 3, rate = 0.9, mag = 6, reserve = 24, reload = 2.45, range = 400, spread = 0.1, pierce = 3, recoil = 4, color = rgb(160, 255, 190), hearts = 3, desc = "One shot pierces three zombies." },
+	gourd = { name = "Grenade Launcher", price = 2600, damage = 190, rate = 1.1, mag = 6, reserve = 12, reload = 4.2, range = 200, spread = 0.4, splash = 15, recoil = 5, color = rgb(255, 140, 40), hearts = 5, desc = "Explosive rounds." },
+	sunlance = { name = "M4 Carbine", price = 6000, damage = 34, head = 1.5, rate = 0.06, mag = 90, reserve = 180, reload = 2.8, range = 250, spread = 0.3, auto = true, pierce = 4, recoil = 0.3, color = rgb(255, 235, 130), hearts = 8, desc = "High-capacity automatic rifle. The mystery box can give it early." },
 }
 -- Crate weapons (which crate rarity each has is in Loot.Relics). They can't be bought.
 -- act: how the weapon attacks (Client.Arcana aims it, Server.Arcana does the damage). how: the one-line hint shown when it is drawn.
@@ -358,17 +359,17 @@ C.Weapons = {
 C.RelicOrder = {}
 for _, k in Loot.Relics do table.insert(C.RelicOrder, k.id) end
 for id, d in {
-	whiteout = { name = "Whiteout", kind = "Frost lance", act = "charge", charge = 1.1, damage = 460, head = 2.5, rate = 0.3, mag = 5, reserve = 45, reload = 2.3, range = 420, spread = 0, recoil = 4, zoom = 38, color = rgb(150, 225, 255), how = "Hold to charge, let go to fire. Hit frozen zombies to shatter them", desc = "Charge a lance of ice that goes through everyone and freezes them solid. Hit a frozen zombie to shatter it." },
-	basilisk = { name = "Basilisk", kind = "Venom lobber", act = "glob", damage = 60, rate = 0.5, mag = 8, reserve = 72, reload = 2.1, range = 150, spread = 0, recoil = 2, color = rgb(90, 235, 120), how = "Lobs venom that leaves a burning pool. Aim at their feet", desc = "Lobs venom that bursts into a pool. Zombies that walk through it slow down and melt." },
-	ripsaw = { name = "Ripsaw", kind = "Blade thrower", act = "blade", damage = 125, rate = 0.42, mag = 6, reserve = 60, reload = 2.2, range = 130, spread = 0, recoil = 1.6, color = rgb(255, 150, 60), how = "The blade jumps between zombies, then flies back into the gun", desc = "Fires a saw blade that jumps between seven zombies, then flies back into the gun." },
-	leviathan = { name = "Leviathan", kind = "Abyssal harpoon", act = "hook", damage = 260, head = 1.8, rate = 0.8, mag = 4, reserve = 40, reload = 2.2, range = 240, spread = 0, recoil = 4, color = rgb(70, 240, 210), how = "Fire to skewer a line of zombies. Fire again to reel them in", desc = "Skewers up to five zombies on one chain. Fire again to reel them all in." },
-	requiem = { name = "Requiem", kind = "Pipe organ cannon", act = "lock", damage = 190, rate = 0.5, mag = 12, reserve = 84, reload = 2.6, range = 220, spread = 0, splash = 9, recoil = 3, color = rgb(230, 130, 255), how = "Hold and sweep over zombies to mark them. Let go to play the notes", desc = "Hold to mark up to six zombies, then let go. One exploding note hunts down each of them." },
-	cindermaw = { name = "Cindermaw", kind = "Dragon breath", act = "breath", damage = 24, rate = 0.1, mag = 80, reserve = 480, reload = 2.2, range = 36, spread = 0, recoil = 0.12, color = rgb(255, 110, 40), how = "Hold to breathe fire. The ground keeps burning", desc = "Breathes a stream of dragon fire and sets the ground alight." },
-	eventide = { name = "Eventide", kind = "Gravity cannon", act = "orb", damage = 480, rate = 0.9, mag = 4, reserve = 32, reload = 2.4, range = 170, spread = 0, splash = 18, recoil = 4, color = rgb(170, 90, 255), how = "Fire a dark star. Fire again to burst it", desc = "A slow dark star drags zombies along with it. You choose the moment it bursts." },
-	sunfall = { name = "Sunfall", kind = "Phoenix bow", act = "rain", charge = 1, damage = 120, rate = 1, mag = 6, reserve = 60, reload = 2.2, range = 190, spread = 0, recoil = 1.4, color = rgb(255, 180, 60), how = "Hold to widen the circle, let go to rain fire arrows on it", desc = "Mark a circle on the ground and burning arrows rain down on it. Hold longer for more arrows." },
+	whiteout = { name = "Whiteout", kind = "Frost lance", act = "charge", charge = 1.1, damage = 460, head = 2.5, rate = 0.3, mag = 5, reserve = 25, reload = 2.3, range = 420, spread = 0, recoil = 4, zoom = 38, color = rgb(150, 225, 255), how = "Hold to charge, let go to fire. Hit frozen zombies to shatter them", desc = "Charge a lance of ice that goes through everyone and freezes them solid. Hit a frozen zombie to shatter it." },
+	basilisk = { name = "Basilisk", kind = "Venom lobber", act = "glob", damage = 60, rate = 0.5, mag = 8, reserve = 40, reload = 2.1, range = 150, spread = 0, recoil = 2, color = rgb(90, 235, 120), how = "Lobs venom that leaves a burning pool. Aim at their feet", desc = "Lobs venom that bursts into a pool. Zombies that walk through it slow down and melt." },
+	ripsaw = { name = "Ripsaw", kind = "Blade thrower", act = "blade", damage = 125, rate = 0.42, mag = 6, reserve = 30, reload = 2.2, range = 130, spread = 0, recoil = 1.6, color = rgb(255, 150, 60), how = "The blade jumps between zombies, then flies back into the gun", desc = "Fires a saw blade that jumps between seven zombies, then flies back into the gun." },
+	leviathan = { name = "Leviathan", kind = "Abyssal harpoon", act = "hook", damage = 260, head = 1.8, rate = 0.8, mag = 4, reserve = 20, reload = 2.2, range = 240, spread = 0, recoil = 4, color = rgb(70, 240, 210), how = "Fire to skewer a line of zombies. Fire again to reel them in", desc = "Skewers up to five zombies on one chain. Fire again to reel them all in." },
+	requiem = { name = "Requiem", kind = "Pipe organ cannon", act = "lock", damage = 190, rate = 0.5, mag = 12, reserve = 48, reload = 2.6, range = 220, spread = 0, splash = 9, recoil = 3, color = rgb(230, 130, 255), how = "Hold and sweep over zombies to mark them. Let go to play the notes", desc = "Hold to mark up to six zombies, then let go. One exploding note hunts down each of them." },
+	cindermaw = { name = "Cindermaw", kind = "Dragon breath", act = "breath", damage = 24, rate = 0.1, mag = 80, reserve = 240, reload = 2.2, range = 36, spread = 0, recoil = 0.12, color = rgb(255, 110, 40), how = "Hold to breathe fire. The ground keeps burning", desc = "Breathes a stream of dragon fire and sets the ground alight." },
+	eventide = { name = "Eventide", kind = "Gravity cannon", act = "orb", damage = 480, rate = 0.9, mag = 4, reserve = 16, reload = 2.4, range = 170, spread = 0, splash = 18, recoil = 4, color = rgb(170, 90, 255), how = "Fire a dark star. Fire again to burst it", desc = "A slow dark star drags zombies along with it. You choose the moment it bursts." },
+	sunfall = { name = "Sunfall", kind = "Phoenix bow", act = "rain", charge = 1, damage = 120, rate = 1, mag = 6, reserve = 30, reload = 2.2, range = 190, spread = 0, recoil = 1.4, color = rgb(255, 180, 60), how = "Hold to widen the circle, let go to rain fire arrows on it", desc = "Mark a circle on the ground and burning arrows rain down on it. Hold longer for more arrows." },
 	bloodmoon = { name = "Bloodmoon", kind = "Crescent scythe", act = "scythe", cool = 3, damage = 165, rate = 0.62, range = 14, melee = true, cleave = 8, color = rgb(255, 60, 70), power = { arc = 0.6, feed = 3 }, how = "Swing to heal yourself. Right click throws the scythe out and back", desc = "Wide cuts that heal you. The aim button throws it out and back through the horde." },
-	encore = { name = "Encore", kind = "Sonic blaster", act = "beat", beat = 0.6, damage = 75, rate = 0.45, mag = 16, reserve = 128, reload = 2, range = 62, spread = 0, recoil = 2, color = rgb(80, 240, 255), how = "Fire when the ring closes. Four on the beat makes it huge", desc = "Fire on the beat. Every shot in time makes the next one wider, louder and stronger." },
-	hivequeen = { name = "Hivequeen", kind = "Hive launcher", act = "hive", damage = 62, rate = 0.7, mag = 3, reserve = 36, reload = 2.4, range = 140, spread = 0, recoil = 2, color = rgb(255, 200, 50), how = "Hives stick where they land and the bees do the hunting. Three at once", desc = "Plants up to three hives. Their bees hunt every zombie nearby on their own." },
+	encore = { name = "Encore", kind = "Sonic blaster", act = "beat", beat = 0.6, damage = 75, rate = 0.45, mag = 16, reserve = 64, reload = 2, range = 62, spread = 0, recoil = 2, color = rgb(80, 240, 255), how = "Fire when the ring closes. Four on the beat makes it huge", desc = "Fire on the beat. Every shot in time makes the next one wider, louder and stronger." },
+	hivequeen = { name = "Hivequeen", kind = "Hive launcher", act = "hive", damage = 62, rate = 0.7, mag = 3, reserve = 18, reload = 2.4, range = 140, spread = 0, recoil = 2, color = rgb(255, 200, 50), how = "Hives stick where they land and the bees do the hunting. Three at once", desc = "Plants up to three hives. Their bees hunt every zombie nearby on their own." },
 	stormbell = { name = "Stormbell", kind = "Thunder hammer", act = "hammer", cool = 4, damage = 210, rate = 0.85, range = 12, melee = true, cleave = 5, color = rgb(120, 200, 255), power = { storm = 130 }, how = "Swing for lightning. Right click leaps and slams the ground", desc = "Every swing forks lightning. The aim button leaps into the air and crashes down on the horde." },
 } do
 	d.relic, d.rarity, d.price = true, Loot.relic[id].rarity, 0
@@ -384,21 +385,21 @@ for id, q in {
 -- Weapons that only come from the mystery box. Their odds are in Loot.Box, and Bram can upgrade them like any other.
 C.BoxOrder = { "latch", "deputy", "cutdown", "rattle", "longspur", "switchback", "marshal", "gatekeeper", "copperline", "ranger", "kestrel", "undertow", "lookout", "breach", "ox" }
 for id, d in {
-	latch = { name = "Latch", class = "pistol", damage = 19, head = 2, rate = 0.13, mag = 15, reserve = 135, reload = 1.5, range = 200, spread = 1, recoil = 0.9, desc = "A compact pistol that fires as fast as you can tap." },
-	deputy = { name = "Deputy", class = "pistol", damage = 56, head = 2.4, rate = 0.36, mag = 6, reserve = 66, reload = 2.1, range = 180, spread = 0.8, recoil = 2.2, desc = "Snub revolver. Six hard hits." },
-	cutdown = { name = "Cutdown", class = "shotgun", damage = 21, head = 1.4, rate = 0.32, mag = 2, reserve = 48, reload = 1.7, range = 48, spread = 7, pellets = 10, recoil = 5, desc = "Sawed-off double barrel. Two shots, both of them huge." },
-	rattle = { name = "Rattle", class = "smg", damage = 9.5, head = 1.6, rate = 0.075, mag = 32, reserve = 288, reload = 2, range = 120, spread = 3, auto = true, recoil = 0.55, desc = "Scrap submachine gun. Loud, shaky and quick." },
-	longspur = { name = "Longspur", class = "sniper", damage = 110, head = 3, rate = 1.05, mag = 5, reserve = 45, reload = 2.5, range = 400, spread = 0.1, pierce = 2, recoil = 3.6, zoom = 32, desc = "An old hunting rifle that goes through two at once." },
-	switchback = { name = "Switchback", class = "smg", damage = 12, head = 1.7, rate = 0.07, mag = 24, reserve = 288, reload = 1.6, range = 130, spread = 2.4, auto = true, recoil = 0.6, desc = "A machine pistol with a long magazine and a short temper." },
-	marshal = { name = "Marshal", class = "pistol", damage = 98, head = 2.6, rate = 0.44, mag = 6, reserve = 66, reload = 2.2, range = 260, spread = 0.4, pierce = 2, recoil = 3.4, zoom = 24, desc = "Heavy revolver. One round goes through two zombies." },
-	gatekeeper = { name = "Gatekeeper", class = "shotgun", damage = 21, head = 1.5, rate = 0.76, mag = 7, reserve = 56, reload = 3.2, single = true, range = 85, spread = 4, pellets = 8, recoil = 3.6, desc = "A heavy pump shotgun that keeps a gate shut." },
-	copperline = { name = "Copperline", class = "rifle", damage = 82, head = 2.6, rate = 0.42, mag = 10, reserve = 90, reload = 3.2, single = true, range = 320, spread = 0.3, pierce = 2, recoil = 2.4, zoom = 26, desc = "Lever rifle. Work the lever as fast as you dare." },
-	ranger = { name = "Ranger", class = "rifle", damage = 17, head = 1.7, rate = 0.095, mag = 30, reserve = 270, reload = 2.2, range = 220, spread = 1.1, auto = true, recoil = 0.6, desc = "Patrol carbine. Steady and easy to aim." },
-	kestrel = { name = "Kestrel", class = "rifle", damage = 21, head = 1.7, rate = 0.08, mag = 36, reserve = 324, reload = 2.1, range = 230, spread = 0.9, auto = true, pierce = 2, recoil = 0.55, desc = "Compact bullpup rifle. Rounds pass through the first zombie." },
-	undertow = { name = "Undertow", class = "smg", damage = 15, head = 1.6, rate = 0.055, mag = 60, reserve = 420, reload = 2.2, range = 130, spread = 2.2, auto = true, recoil = 0.45, desc = "Drum-fed submachine gun. Sixty rounds before you blink." },
-	lookout = { name = "Lookout", class = "sniper", damage = 200, head = 3.2, rate = 0.85, mag = 8, reserve = 64, reload = 2.45, range = 460, spread = 0.05, pierce = 4, recoil = 4.2, zoom = 46, desc = "Scoped rifle. One shot, up to four zombies." },
-	breach = { name = "Breach", class = "shotgun", damage = 15, head = 1.4, rate = 0.28, mag = 12, reserve = 108, reload = 2.4, range = 75, spread = 5, pellets = 8, auto = true, recoil = 2.6, desc = "Automatic shotgun. Hold the trigger and lean in." },
-	ox = { name = "Ox", class = "heavy", damage = 26, head = 1.6, rate = 0.09, mag = 100, reserve = 400, reload = 3.4, range = 240, spread = 2, auto = true, pierce = 2, recoil = 0.8, desc = "Light machine gun. A hundred rounds on the belt." },
+	latch = { name = "Latch", class = "pistol", damage = 19, head = 2, rate = 0.13, mag = 15, reserve = 75, reload = 1.5, range = 200, spread = 1, recoil = 0.9, desc = "A compact pistol that fires as fast as you can tap." },
+	deputy = { name = "Deputy", class = "pistol", damage = 56, head = 2.4, rate = 0.36, mag = 6, reserve = 36, reload = 2.1, range = 180, spread = 0.8, recoil = 2.2, desc = "Snub revolver. Six hard hits." },
+	cutdown = { name = "Cutdown", class = "shotgun", damage = 21, head = 1.4, rate = 0.32, mag = 2, reserve = 24, reload = 1.7, range = 48, spread = 7, pellets = 10, recoil = 5, desc = "Sawed-off double barrel. Two shots, both of them huge." },
+	rattle = { name = "Rattle", class = "smg", damage = 9.5, head = 1.6, rate = 0.075, mag = 32, reserve = 160, reload = 2, range = 120, spread = 3, auto = true, recoil = 0.55, desc = "Scrap submachine gun. Loud, shaky and quick." },
+	longspur = { name = "Longspur", class = "sniper", damage = 110, head = 3, rate = 1.05, mag = 5, reserve = 25, reload = 2.5, range = 400, spread = 0.1, pierce = 2, recoil = 3.6, zoom = 32, desc = "An old hunting rifle that goes through two at once." },
+	switchback = { name = "Switchback", class = "smg", damage = 12, head = 1.7, rate = 0.07, mag = 24, reserve = 144, reload = 1.6, range = 130, spread = 2.4, auto = true, recoil = 0.6, desc = "A machine pistol with a long magazine and a short temper." },
+	marshal = { name = "Marshal", class = "pistol", damage = 98, head = 2.6, rate = 0.44, mag = 6, reserve = 36, reload = 2.2, range = 260, spread = 0.4, pierce = 2, recoil = 3.4, zoom = 24, desc = "Heavy revolver. One round goes through two zombies." },
+	gatekeeper = { name = "Gatekeeper", class = "shotgun", damage = 21, head = 1.5, rate = 0.76, mag = 7, reserve = 28, reload = 3.2, single = true, range = 85, spread = 4, pellets = 8, recoil = 3.6, desc = "A heavy pump shotgun that keeps a gate shut." },
+	copperline = { name = "Copperline", class = "rifle", damage = 82, head = 2.6, rate = 0.42, mag = 10, reserve = 50, reload = 3.2, single = true, range = 320, spread = 0.3, pierce = 2, recoil = 2.4, zoom = 26, desc = "Lever rifle. Work the lever as fast as you dare." },
+	ranger = { name = "Ranger", class = "rifle", damage = 17, head = 1.7, rate = 0.095, mag = 30, reserve = 150, reload = 2.2, range = 220, spread = 1.1, auto = true, recoil = 0.6, desc = "Patrol carbine. Steady and easy to aim." },
+	kestrel = { name = "Kestrel", class = "rifle", damage = 21, head = 1.7, rate = 0.08, mag = 36, reserve = 180, reload = 2.1, range = 230, spread = 0.9, auto = true, pierce = 2, recoil = 0.55, desc = "Compact bullpup rifle. Rounds pass through the first zombie." },
+	undertow = { name = "Undertow", class = "smg", damage = 15, head = 1.6, rate = 0.055, mag = 60, reserve = 240, reload = 2.2, range = 130, spread = 2.2, auto = true, recoil = 0.45, desc = "Drum-fed submachine gun. Sixty rounds before you blink." },
+	lookout = { name = "Lookout", class = "sniper", damage = 200, head = 3.2, rate = 0.85, mag = 8, reserve = 32, reload = 2.45, range = 460, spread = 0.05, pierce = 4, recoil = 4.2, zoom = 46, desc = "Scoped rifle. One shot, up to four zombies." },
+	breach = { name = "Breach", class = "shotgun", damage = 15, head = 1.4, rate = 0.28, mag = 12, reserve = 60, reload = 2.4, range = 75, spread = 5, pellets = 8, auto = true, recoil = 2.6, desc = "Automatic shotgun. Hold the trigger and lean in." },
+	ox = { name = "Ox", class = "heavy", damage = 26, head = 1.6, rate = 0.09, mag = 100, reserve = 200, reload = 3.4, range = 240, spread = 2, auto = true, pierce = 2, recoil = 0.8, desc = "Light machine gun. A hundred rounds on the belt." },
 } do
 	d.price, d.box, d.color = 0, true, rgb(255, 214, 140)
 	C.Weapons[id] = d
@@ -466,7 +467,11 @@ end
 function C.keptItem(id: string): boolean return id:match("^crate_") ~= nil or id:match("^decor_") ~= nil end
 C.WeaponUpgradeCost = { 400, 1200, 3000, 6500, 12000, 20000 }
 C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2, 4.4, 5.8, 7.5 }
-C.AmmoCost = 120
+-- Ammo is scarce: guns are filled at nightfall, and after that zombies drop it. There is no box that sells it (the owner's wish).
+-- drop: chance for each zombie that falls in a wave, whoever stops it. sure: after this many without a drop the next one has it.
+-- share: how much of a gun's spare rounds one pickup gives. last: seconds it stays. boss: how many a boss leaves
+C.Ammo = { drop = 0.12, sure = 14, share = 0.25, last = 60, boss = 3 }
+function C.ammoPickup(id: string): number return math.ceil(C.Weapons[id].reserve * C.Ammo.share) end
 
 -- TONICS (perks for the rest of the run) ---------------------------------------------
 C.PerkOrder = { "ironroot", "heartwood", "goldroot", "quickpick", "swiftsap", "greenthumb" }
@@ -610,7 +615,7 @@ C.Ruins = {
 C.FirstNights = { 0.6, 0.8, 0.65, 0.75, 0.8, 0.85, 0.95, 0.75, 0.85, 0.85, 0.95, 0.85, 0.95 } -- share of the full wave size on each of the first nights
 C.FirstWaves = { 2, 2, 3, 3, 3, 3, 3 } -- and how many waves they have. After that there are 4
 C.WaveBoost = { 1, 1, 1, 1, 1, 1.15, 1.15, 1.05, 1.05, 1.25, 1.25 } -- fewer waves than there once were, so each one is bigger. After that 1.45
-C.TopUp = 3 -- until this night, Juniper refills everyone's ammo between waves
+C.TopUp = 2 -- until this night, Juniper refills everyone's ammo between waves
 C.Party = { 1, 1.6, 2.15, 2.65 } -- how much bigger a wave is for 1 to 4 players
 C.FirstNightsTree = { 0.4, 0.7, 0.85 } -- and how hard they hit the tree
 C.FirstDay = { hour = 12, quick = 0.3, waitHour = 16.5, waitMost = 900, buildMost = 180 } -- buildMost: how long the first night waits for a new player's first turret
@@ -652,10 +657,10 @@ function C.hpScale(day: number): number
 end
 -- how hard they hit: 1.4 times on night 10, 1.9 on night 20, never more than 3.5
 function C.hurtScale(day: number): number return math.min(3.5, 1 + math.max(0, day - 2) * 0.05) end
--- and what a kill pays, so upgrades stay in reach
-function C.payScale(day: number): number return 1 + math.min(40, day - 1) * 0.05 end
--- HARDENED zombies, from night 6: twice the health, a third more damage, double pay. They glow red.
-C.Hardened = { from = 6, step = 0.03, most = 0.35, hp = 2, damage = 1.35, pay = 2 }
+-- and what a kill pays, so upgrades stay in reach. Kept low, because the waves grow too and farming should stay worth it
+function C.payScale(day: number): number return 1 + math.min(40, day - 1) * 0.03 end
+-- HARDENED zombies, from night 6: twice the health, a third more damage, more pay. They glow red.
+C.Hardened = { from = 6, step = 0.03, most = 0.35, hp = 2, damage = 1.35, pay = 1.6 }
 function C.hardChance(day: number): number return day < C.Hardened.from and 0 or math.min(C.Hardened.most, (day - C.Hardened.from + 1) * C.Hardened.step) end
 -- a line for the start of the night. Players are never told how much stronger the zombies are (the owner's wish)
 function C.threat(day: number): string
@@ -683,6 +688,7 @@ function C.seedPrice(crop: string, hearts: number): number return C.price(C.Crop
 -- ITEMS -------------------------------------------------------------------------
 function C.itemName(id: string): string
 	if id == "coins" then return "Coins" end
+	if id == "ammo" then return "Ammo" end
 	if Loot.look[id] then return Loot.look[id].name end
 	local crate = id:match("^crate_(.+)")
 	if crate then return Loot.Crates[crate].name end
@@ -754,7 +760,7 @@ end
 -- Circles in the arena that zombies steer around and turrets can't stand on: x, z, radius
 C.Obstacles = {
 	{ 0, 0, C.PlanterRadius - 1 }, -- the tree in its planter
-	{ -80, -80, 8 }, { -80, 80, 5 }, -- mystery box, ammo
+	{ -80, -80, 8 }, -- mystery box
 	{ 172, 172, 10 }, { -172, 172, 10 }, { 172, -172, 10 }, { -172, -172, 10 }, -- wrecks between the four roads
 }
 -- Circles on the farm that decorations can't stand on

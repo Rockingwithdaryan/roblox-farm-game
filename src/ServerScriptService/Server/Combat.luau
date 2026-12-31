@@ -32,21 +32,25 @@ function W.refill(plr)
 end
 Z.refill = function() for _, plr in Players:GetPlayers() do W.refill(plr) end end
 
--- Zombies in the ruins sometimes carry spare rounds, because ammo only refills by itself at night.
-function W.scavenge(plr)
-	local a = W.ammo[plr]
-	if not a then return end
-	-- with the axe out, the rounds are for the first gun that has room
-	local p, id = Data.get(plr), a.held
-	if not a.guns[id] and p then
-		id = p.kit.one
-		if not a.guns[id] or a.guns[id].reserve >= C.reserve(id) then id = p.kit.two or id end
+-- Spare rounds from a zombie or a box, for the gun in hand or else the other one. False if there is no room for them.
+function W.scavenge(plr, pos: Vector3?): boolean
+	local a, p = W.ammo[plr], Data.get(plr)
+	if not a or not p then return false end
+	local id = nil
+	local list = { a.held }
+	for _, q in C.arsenal(p) do table.insert(list, q) end
+	for _, q in list do
+		if a.guns[q] and a.guns[q].reserve < C.reserve(q) then id = q break end
 	end
-	local g = id and a.guns[id]
-	if not g then return end
-	g.reserve = math.min(C.reserve(id), g.reserve + C.Weapons[id].mag)
+	if not id then return false end
+	local g = a.guns[id]
+	local before = g.reserve
+	g.reserve = math.min(C.reserve(id), before + C.ammoPickup(id))
+	if pos then Net.Push:FireClient(plr, "Gain", "ammo", g.reserve - before, pos) end
 	W.push(plr)
+	return true
 end
+Z.spare = W.scavenge
 
 function W.grant(plr, id)
 	local p = Data.get(plr)

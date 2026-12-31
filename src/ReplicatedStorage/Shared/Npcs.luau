@@ -119,7 +119,7 @@ N.Tips = {
 	"Something big walks in Crystal Hollow, among the mushrooms. Bring a full magazine.",
 	"The graveyard has a keeper now. When the ground lights up, move out of the light.",
 	"Mini bosses drop a crate every time you beat one. They come back the next morning.",
-	"Zombies in the ruins sometimes carry spare rounds. Your ammo fills up every nightfall.",
+	"Your guns are filled at nightfall, and after that you have to find ammo. Zombies drop it, so go and pick it up.",
 	"Nail the planks back on between waves. A shut gate buys you time to reload.",
 	"A day of sun fills the tree with light. During a wave, hold E at the tree to release the Sunburst. It burns every zombie in the arena.",
 	"Weapon skins never change damage. They only make you look good doing it.",

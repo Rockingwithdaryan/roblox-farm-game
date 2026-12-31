@@ -35,7 +35,6 @@ function Spots.start()
 	spot("Shed", "icon_scrap", "Workshop", "Spend scrap on upgrades for the farm", 90, 12, "Day")
 	for i, f in C.Fields do if f.cost > 0 then spot("Field" .. i, "icon_seeds", "More farmland", "Clear this field for " .. f.cost .. " coins", 60, 14, "Day", Color3.fromRGB(150, 225, 120)) end end
 	spot("Crate", "icon_weapon", "Mystery box", "Hold E by the box: " .. Loot.Box.cost .. " coins", 110, 20, nil, Color3.fromRGB(190, 160, 255))
-	spot("Ammo", "icon_ammo", "Ammo", "Refill your guns", 70, 9, "Night")
 	spot("Tree", "icon_tree", "Sunburst ready", "Hold E here to burn every zombie", 160, 8, "Night", Color3.fromRGB(255, 170, 205))
 
 	-- missing planks
@@ -46,6 +45,10 @@ function Spots.start()
 	end
 	-- what a glowing orb does, before it is picked up
 	local function orb(part)
+		if part.Name == "AmmoDrop" then
+			local gui = label(part, "icon_ammo", "Ammo", "Walk over it", Color3.fromRGB(255, 205, 120), 170, 4)
+			part.Destroying:Once(function() gui:Destroy() end)
+		end
 		if part.Name ~= "PowerUp" then return end
 		task.wait()
 		local text = part:GetAttribute("Text") or ""

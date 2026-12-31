@@ -239,7 +239,6 @@ return function()
 	-- the farm: these stand in the yard, everything after them in the arena
 	put(farm, "P_BIN", 403, -144, facing(403, -144, 425, -186), 1.5, true, 0, 2) spot("Bin", 403, -144, 15)
 	spot("Crate", -80, -80, 12) -- Server.Box builds the mystery box here
-	put(farm, "P_AMMO", -80, 80, 0, 1.3, true, 0, 2) spot("Ammo", -80, 80, 12)
 	-- inside the shed: the workshop bench
 	local bench = P.inside("barn", 0, 27)
 	spot("Shed", bench.X, bench.Z, 15, bench.Y + 3)

@@ -510,6 +510,7 @@ function Hud.pick(id: string)
 	Hud.refresh()
 end
 
+local out = nil -- the gun that ran dry
 function Hud.gun(id: string, reloading: boolean)
 	Hud.held = id
 	drawArms()
@@ -520,6 +521,10 @@ function Hud.gun(id: string, reloading: boolean)
 	if d.melee then magText.Text = "\u{221E}"
 	elseif reloading then magText.Text = '<font size="16">Reloading</font>'
 	elseif a then magText.Text = a.mag .. '<font size="15" color="rgb(196,190,180)"> / ' .. a.reserve .. "</font>" end
+	local dry = a ~= nil and not d.melee and a.mag + a.reserve <= 0
+	magText.TextColor3 = dry and Color3.fromRGB(255, 110, 90) or col.text
+	if dry and out ~= id then Hud.toast("Out of ammo. Zombies drop more. Until then, use your melee weapon", "bad") end
+	if a or d.melee then out = dry and id or out ~= id and out or nil end
 end
 
 local shown = 0

@@ -167,6 +167,49 @@ local function dropPower(pos)
 		orb:Destroy()
 	end)
 end
+-- AMMO: some of the fallen leave a box of it. The first player with room for it takes it.
+local dry = 0 -- how many fell since the last one
+local boxes = {}
+local function dropAmmo(at: Vector3)
+	-- the ones that fall outside the hedge leave it inside, where players can go
+	at = flat(at)
+	local far, least = at.Magnitude, C.PlanterRadius + 5
+	if far > C.WallRadius - 16 then at = at.Unit * (C.WallRadius - 16) elseif far < least then at = (far > 0.1 and at.Unit or Vector3.xAxis) * least end
+	local pad = Instance.new("Part")
+	pad.Name, pad.Shape, pad.Size = "AmmoDrop", Enum.PartType.Cylinder, Vector3.new(0.15, 4, 4)
+	pad.Material, pad.Color, pad.Transparency = Enum.Material.Neon, Color3.fromRGB(255, 190, 80), 0.35
+	pad.Anchored, pad.CanCollide, pad.CanQuery, pad.CanTouch = true, false, false, false
+	pad.CFrame = CFrame.new(at.X, C.Ground + 0.1, at.Z) * CFrame.Angles(0, 0, math.rad(90))
+	local look = RS.Assets:FindFirstChild("P_AMMO")
+	if look then
+		look = look:Clone()
+		look:ScaleTo(look:GetScale() * 0.45)
+		local cf, size = look:GetBoundingBox()
+		look:PivotTo(CFrame.new(at.X, C.Ground + size.Y / 2 + 0.1, at.Z) * CFrame.Angles(0, math.random() * 6, 0) * cf:ToObjectSpace(look:GetPivot()))
+		for _, d in look:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false end end
+		look.Parent = pad
+	end
+	pad.Parent = workspace
+	table.insert(boxes, { pad = pad, pos = at, ends = os.clock() + C.Ammo.last })
+end
+task.spawn(function()
+	while true do
+		task.wait(0.15)
+		if #boxes == 0 then continue end
+		local people, night = Z.people(), State:GetAttribute("Phase") == "Night"
+		for i = #boxes, 1, -1 do
+			local b = boxes[i]
+			local gone = not night or os.clock() > b.ends
+			if not gone then
+				for _, q in people do
+					if flat(q.pos - b.pos).Magnitude < 6 and Z.spare(q.plr, b.pos + Vector3.new(0, 6, 0)) then gone = true break end
+				end
+			end
+			if gone then b.pad:Destroy() table.remove(boxes, i) end
+		end
+	end
+end)
+function Z.spare(_plr, _pos): boolean return false end -- set by Combat: gives a player spare rounds
 function Z.titan(_z, _now, _people): boolean return false end -- set by Titans
 function Z.refill() end -- set by Combat
 function Z.rest(_seconds: number) end -- building time, set by Main
@@ -295,6 +338,12 @@ function Z.damage(z, amount: number, plr, opt)
 	if z.def.blast then task.delay(0.15, blast, z, plr) end
 	if z.kind == "gilded" and pays("gilded") then Z.drop(z.pos, "rusty") end
 	if z.roam then return z.roam(z, plr) end
+	if z.def.boss then
+		for i = 1, C.Ammo.boss do dropAmmo(z.pos + CFrame.Angles(0, i * 2.1, 0).LookVector * 7) end
+	elseif not z.def.prop then
+		dry += 1
+		if math.random() < C.Ammo.drop or dry >= C.Ammo.sure then dry = 0 dropAmmo(z.pos) end
+	end
 	if (z.def.mini or z.def.boss) and not pays(z.kind) then
 		Data.toast(nil, z.def.name .. " falls again! You already have the reward for this night", "good")
 	elseif z.def.mini then

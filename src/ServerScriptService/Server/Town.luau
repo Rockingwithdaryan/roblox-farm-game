@@ -356,10 +356,6 @@ function Town.setupSpots()
 		end
 	end
 	prompt(spots.Shed, "Use the workshop", "Salvage Workshop", 0, function(plr) Net.Push:FireClient(plr, "Open", "shed") end)
-	prompt(spots.Ammo, "Refill ammo (" .. C.AmmoCost .. "c)", "Ammo Barrel", 0.3, function(plr)
-		if Data.spend(plr, C.AmmoCost, "ammo") then W.refill(plr) Data.toast(plr, "Ammo refilled", "good")
-		else Data.toast(plr, "Not enough coins", "bad") end
-	end)
 	Box.setup(prompt)
 	for i, f in C.Fields do
 		if f.cost > 0 then

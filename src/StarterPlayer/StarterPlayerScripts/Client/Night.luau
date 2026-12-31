@@ -529,8 +529,13 @@ function Night.counted(guns)
 	local mine = filled and os.clock() - filled.at < 1.5 and Kit.ammo[filled.id]
 	local new = mine and guns[filled.id]
 	if new and new.mag > mine.mag then new.mag = mine.mag end
+	local was, now = Kit.ammo[Night.held], guns[Night.held]
 	Kit.ammo = guns
-	if Kit.armed() then Hud.gun(Night.held, os.clock() < reloadEnd) end
+	if Kit.armed() then
+		Hud.gun(Night.held, os.clock() < reloadEnd)
+		-- the gun had run dry and rounds were found: it loads by itself
+		if was and now and was.mag + was.reserve <= 0 and now.mag <= 0 and now.reserve > 0 then task.defer(Night.reload) end
+	end
 end
 local function empty(id: string) local a = Kit.ammo[id] if Night.held == id and a and a.mag <= 0 then Night.reload() end end
 

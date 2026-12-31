@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-30 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 288 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182, 185, 283 or 285 to 287 (test scripts in them).** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 291 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182, 185, 283 or 285 to 287, 289 or 290 (test scripts in them).** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -136,6 +136,11 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - First person: `Client.Hands` plays `Client.Motions` for the weapons listed in its `ON`, which is all of them now. `Client.Motions` is generated: change `tools/motion/*.py` (the animation files), run `python tools/motion/export.py tools/motion/zero.txt out.luau` and put the result in the module. `zero.txt` holds where each model's pivot is. Things carried in a reload (shells, cases) are drawn by `showProps` in `Client.Night` from `CARRIED`.
 - The look with the face and beanie stays as the temporary one (the owner's wish). Classes with their own looks are only an idea.
 - Zombies and bosses keep their own rigs and `Client.Puppets`.
+
+## Ammo (2026-12-31, on the owner's wish)
+
+- Ammo is scarce and there is no refill box. Don't bring it back. Guns are filled at nightfall (and between waves on nights 1 and 2, `C.TopUp`). After that zombies drop it.
+- `C.Ammo` has the numbers, `dropAmmo` in `Server.Zombies` leaves the box (`AmmoDrop`), and `W.scavenge` in `Server.Combat` gives a quarter of the gun's spare rounds to the gun in hand, or else the other one. Turret kills drop ammo too. What falls outside the hedge lands inside it.
 
 ## Weapons in hand
 
