@@ -11,6 +11,7 @@ local Puppets = require(script.Parent.Puppets)
 local Arcana = require(script.Parent.Arcana)
 local Glow = require(script.Parent.Glow)
 local Impact = require(script.Parent.Impact)
+local Hands = require(script.Parent.Hands)
 
 local Night = { held = "popper" }
 local rad = math.rad
@@ -230,6 +231,10 @@ end
 local CHOP = 0.58 -- seconds
 local BITE = 0.4 -- share of the swing when the blade lands
 
+-- the clicks and knocks of a reload, by how hard each one is
+local function knock(n: number)
+	if n > 55 then Kit.sound("thud", nil, 2.1) Kit.sound("click", nil, 1.1) else Kit.sound("click", nil, 0.6 + n * 0.012) end
+end
 local function clearView()
 	if view then view.model:Destroy() view = nil end
 	reload = nil
@@ -241,7 +246,8 @@ local function soft(c: Color3): Color3
 	local top = math.max(c.R, c.G, c.B)
 	return top > 0.62 and Color3.new(c.R * 0.62 / top, c.G * 0.62 / top, c.B * 0.62 / top) or c
 end
-local function ownArms(view: Model)
+-- long: the arms Client.Hands moves, which are one piece each
+local function ownArms(view: Model, long: boolean?)
 	local character = Kit.player.Character
 	local arms = { right = {}, left = {} }
 	local m = Instance.new("Model")
@@ -289,10 +295,10 @@ local function ownArms(view: Model)
 			end
 			local mesh = c:FindFirstChildOfClass("SpecialMesh")
 			if mesh and mesh.MeshType == Enum.MeshType.FileMesh then mesh.Scale *= n end
-			c.Size *= n
+			c.Size = long and Hands.ArmSize or c.Size * n
 			c.Transparency = 0
 			c.Parent = m
-			table.insert(arms[group], { c, turn(90, 0, 0) * CF(at.Position * n) })
+			table.insert(arms[group], { c, long and CF() or turn(90, 0, 0) * CF(at.Position * n) })
 		end
 	end
 	m.Parent = view
@@ -360,7 +366,8 @@ local function buildView(id)
 	end
 	-- the player's own arms, with their own skin and sleeves. Each hand moves on its own.
 	-- In a hand's space the hand is 0, the arm runs back along +Z and the thumb side is +Y.
-	local arms = ownArms(model)
+	local mine = Hands.set(id) -- the new motion, for the guns that have it
+	local arms = ownArms(model, mine)
 	local function arm(group, x, z, y)
 		for _, q in arms[group] do add(q[1], q[2], group) end
 		return CF(x, y or -0.42, z)
@@ -431,7 +438,13 @@ local function buildView(id)
 	end
 	if C.Weapons[id].relic and parts[1] then Glow.wear(parts[1], C.Weapons[id].color, 9, 0.16) end
 	model.Parent = workspace.CurrentCamera
-	view = { model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box, ready = big and big.ready, held = g, eye = eye and V(-eye.X, -eye.Y, -eye.Z - (model:GetAttribute("Eye") or 2.1)), nose = nose, spin = 0, bow = bow, far = big and big.far or Vector3.zero, tilt = style[id] == "bow" and turn(0, 0, -58) or STILL }
+	local hands
+	if mine then
+		-- origin: from the middle of the model to where the motion is measured from
+		local origin = center:Inverse() * model:GetPivot() * CF(Hands.motions[id].zero)
+		hands = { origin = origin, back = origin:Inverse(), eye = eye and Hands.file(origin:PointToObjectSpace(eye)), far = model:GetAttribute("Eye") or 2.1 }
+	end
+	view = { hands = hands, model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box, ready = big and big.ready, held = g, eye = eye and V(-eye.X, -eye.Y, -eye.Z - (model:GetAttribute("Eye") or 2.1)), nose = nose, spin = 0, bow = bow, far = big and big.far or Vector3.zero, tilt = style[id] == "bow" and turn(0, 0, -58) or STILL }
 	axeFrom, axeNow = view.ready or UPRIGHT, view.ready or UPRIGHT
 	draw = 1
 end
@@ -486,7 +499,10 @@ function Night.reload()
 	-- topping up a gun that still has a round in it is quicker, because it needs no racking
 	reloadEnd = reloadStart + d.reload * (Kit.profile.perks.quickpick and 0.6 or 1) * (a.mag > 0 and C.QuickReload or 1)
 	refill = { id = Night.held, mag = a.mag, at = reloadEnd }
-	if view then
+	if view and view.hands then
+		reload = { last = 0 }
+		Hands.reload(reloadEnd - reloadStart, a.mag > 0, math.min(d.mag - a.mag, a.reserve))
+	elseif view then
 		reload = makeReload(Night.held, a.mag <= 0, math.clamp(math.min(d.mag - a.mag, a.reserve), 1, 6))
 		reload.last = 0
 	end
@@ -570,6 +586,7 @@ local function shoot()
 		kick = math.min(kick + d.recoil * 0.4 * (1 - aim * 0.4), 3)
 		climb += math.min(2.4, d.recoil * 0.4)
 		lastShot = now
+		Hands.shot(d.rate, aim)
 		Hud.spread = math.min(26, Hud.spread + 5 + d.recoil * 3)
 		Kit.shot(d)
 		local from = muzzle()
@@ -638,6 +655,7 @@ function act.spend(n: number, quiet: boolean?): boolean
 	nextShot, lastShot = os.clock() + d.rate, os.clock()
 	kick = math.min(kick + d.recoil * 0.4, 3)
 	climb += math.min(2.4, d.recoil * 0.4)
+	Hands.shot(d.rate, aim)
 	if not quiet then Glow.shot(muzzle(), workspace.CurrentCamera.CFrame.LookVector, d.color, math.min(1.6, 0.4 + d.recoil * 0.28)) end
 	if not quiet then Kit.sound("shot", nil, d.recoil > 3 and 0.55 or 0.8) end
 	Hud.gun(Night.held, false)
@@ -729,7 +747,7 @@ function Night.start()
 	actions.Fire.Pressed:Connect(function() queued = true end)
 	actions.Aim.Pressed:Connect(function() if Kit.armed() then Night.altTap = true end end) -- a quick click can be over before the next frame
 	actions.Reload.Pressed:Connect(function() if Kit.armed() then Night.reload() end end)
-	actions.Inspect.Pressed:Connect(function() if view and os.clock() > reloadEnd then inspectAt = os.clock() end end)
+	actions.Inspect.Pressed:Connect(function() if view and os.clock() > reloadEnd then inspectAt = os.clock() if view.hands and not Hands.doing() then Hands.look() end end end)
 	-- the glow of the painted skins breathes, and flares up when a gun is drawn or takes a head
 	local glows = {}
 	for _, k in require(RS.Shared.Loot).Looks do
@@ -761,6 +779,7 @@ function Night.start()
 	-- Hold Ctrl to free the mouse in first person. A Modal button does that; letting go locks the view again
 	local freeing = Kit.make("TextButton", { Name = "FreeMouse", Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, Text = "", Modal = true, Visible = false, Parent = Kit.gui })
 	local lastLook = workspace.CurrentCamera.CFrame.LookVector
+	local nodX, nodY = 0, 0 -- how far a shot or a step has turned the camera
 	local aimed = 0 -- how much climb has been applied to the camera
 	RunService:BindToRenderStep("NightView", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		Hud.spread = math.max(0, Hud.spread - dt * 50)
@@ -844,6 +863,33 @@ function Night.start()
 			else tuck = CF(-0.32 + stride * 0.13, -0.2 - step * 0.13, 0.42 + stride * 0.05) * turn(-10 + step * 7, 50 + stride * 6, 14 + stride * 7) end
 			cf *= STILL:Lerp(tuck, reloading and run * 0.25 or run)
 		end
+
+		local new = view.hands
+		if new then
+			if aiming or running or reloading or now - lastShot < 0.1 then Hands.stop("look") end
+			local a = Kit.ammo[Night.held]
+			local glb, pieces, la, ra, head = Hands.step(dt, { run = running, walk = math.min(1, speed / 16), aim = aim, eye = new.eye, far = new.far, sway = sway, draw = draw, dry = style[Night.held] == "pistol" and a and a.mag <= 0 }, knock)
+			-- pitch and yaw stay in the camera, so only the change is added. It forgets a roll and a step aside by itself
+			local pitch, yaw = head[2].X, head[2].Y
+			cam.CFrame *= CF(head[1]) * CFrame.Angles(rad(pitch - nodX), rad(yaw - nodY), rad(-head[2].Z))
+			nodX, nodY = pitch, yaw
+			local eye = cam.CFrame
+			cf = eye * glb * new.back
+			if through then cf *= CF(0, -40, 0) end
+			view.cf = cf
+			local frames = table.create(#view.parts)
+			for i, o in view.offsets do
+				local g = view.groups[i]
+				local own = pieces[g]
+				if own == nil and g:find("^round") then own = pieces.drum end
+				if g == "shell" then own = false end
+				frames[i] = (g == "left" and eye * la or g == "right" and eye * ra or cf * (own and new.origin * own * new.back or STILL)) * o
+				view.parts[i].LocalTransparencyModifier = (own == false or through and g ~= "gun" or g == "gun" and now < Arcana.gone) and 1 or 0
+			end
+			workspace:BulkMoveTo(view.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+			return
+		end
+		nodX, nodY = 0, 0
 
 		local left, right = view.left, view.right
 		-- where each moving piece is, in gun space. false hides it

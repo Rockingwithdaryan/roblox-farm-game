@@ -1,0 +1,280 @@
+-- The hands and the gun in first person: springs, the run, shots, reloads and the pieces of each gun.
+-- The motion itself is numbers in Client.Motions, made from the animation files. This only plays them, so a changed animation needs no change here.
+-- Everything below is in the space of those files: x right, y forward, z up, seen from the camera. Hands.world turns it into Roblox's axes.
+local Motions = require(script.Parent.Motions)
+local Hands = { motions = Motions }
+local V, T = Vector3.new, CFrame.new
+local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
+local ZERO, STILL = Vector3.zero, CFrame.identity
+local WIDE, LONG, OVER = 0.62, 3, 0.3 -- an arm: how thick, how long, and how far the hand reaches past what it holds
+Hands.ArmSize = V(WIDE, LONG, WIDE)
+local INTO = CFrame.Angles(-pi / 2, 0, 0)
+local BACK = INTO:Inverse()
+function Hands.world(m: CFrame): CFrame return INTO * m * BACK end
+function Hands.file(p: Vector3): Vector3 return V(p.X, -p.Z, p.Y) end -- a point in a model's own axes, in the files' axes
+
+local function X(d) return CFrame.Angles(rad(d), 0, 0) end
+local function Y(d) return CFrame.Angles(0, rad(d), 0) end
+local function Z(d) return CFrame.Angles(0, 0, rad(d)) end
+-- pitch up, turn left, top to the right
+local function rot(p, y, r) return Z(y) * X(p) * Y(r) end
+local function around(p: Vector3, m: CFrame) return T(p) * m * T(-p) end
+
+-- Flows through the keys without stopping at each one. It stops only where the direction turns.
+local function slope(a: number, b: number, h0: number, h1: number): number
+	if a * b <= 0 then return 0 end
+	local w1, w2 = 2 * h1 + h0, h1 + 2 * h0
+	return (w1 + w2) / (w1 / a + w2 / b)
+end
+local function flow(times, points, t: number): Vector3
+	local n = #times
+	if t <= times[1] then return points[1] end
+	if t >= times[n] then return points[n] end
+	local i = 1
+	while t >= times[i + 1] do i += 1 end
+	local h = times[i + 1] - times[i]
+	local d = (points[i + 1] - points[i]) / h
+	local m0, m1 = ZERO, ZERO
+	if i > 1 then
+		local h0 = times[i] - times[i - 1]
+		local c = (points[i] - points[i - 1]) / h0
+		m0 = V(slope(c.X, d.X, h0, h), slope(c.Y, d.Y, h0, h), slope(c.Z, d.Z, h0, h))
+	end
+	if i + 1 < n then
+		local h1 = times[i + 2] - times[i + 1]
+		local c = (points[i + 2] - points[i + 1]) / h1
+		m1 = V(slope(d.X, c.X, h, h1), slope(d.Y, c.Y, h, h1), slope(d.Z, c.Z, h, h1))
+	end
+	local u = (t - times[i]) / h
+	local u2, u3 = u * u, u * u * u
+	return points[i] * (2 * u3 - 3 * u2 + 1) + m0 * ((u3 - 2 * u2 + u) * h) + points[i + 1] * (3 * u2 - 2 * u3) + m1 * ((u3 - u2) * h)
+end
+-- a list of keys { time, point } is split into times and points once, the first time it is used
+local split = setmetatable({}, { __mode = "k" })
+local function parts(keys, at: number)
+	local s = split[keys]
+	if not s then
+		s = { {}, {} }
+		for i, k in keys do s[1][i], s[2][i] = k[1], k[at] end
+		split[keys] = s
+	end
+	return s
+end
+local function key(keys, t: number): Vector3 local s = parts(keys, 2) return flow(s[1], s[2], t) end
+
+-- a spring for a place and a turn: { x, v } as two Vector3 each
+local function spring(f: number, damp: number) return { p = ZERO, a = ZERO, vp = ZERO, va = ZERO, w = 2 * pi * f, z = damp } end
+local function step(s, p: Vector3, a: Vector3, dt: number)
+	local n = math.max(1, math.ceil(dt * 240))
+	local h = dt / n
+	for _ = 1, n do
+		s.vp += ((p - s.p) * (s.w * s.w) - s.vp * (2 * s.z * s.w)) * h
+		s.va += ((a - s.a) * (s.w * s.w) - s.va * (2 * s.z * s.w)) * h
+		s.p += s.vp * h
+		s.a += s.va * h
+	end
+end
+
+-- which way an arm lies: its hand at h, its elbow toward e
+local function arm(h: Vector3, e: Vector3, side: Vector3): CFrame
+	local z = (e - h).Unit
+	local x = side * 0.6 + V(0.6, 0, 0)
+	x = (x - z * x:Dot(z)).Unit
+	-- the part's own top is the shoulder
+	return INTO * CFrame.fromMatrix(h + z * (LONG / 2 - OVER), x, z)
+end
+
+-- looking the weapon over
+local LOOK = { len = 2.6, pos = { { 0, ZERO }, { 0.47, V(-0.4, -0.1, 0.3) }, { 1.1, V(-0.42, -0.12, 0.32) }, { 1.56, V(-0.45, -0.15, 0.32) }, { 2.1, V(-0.45, -0.15, 0.34) }, { 2.6, ZERO } }, rot = { { 0, ZERO }, { 0.47, V(10, 46, 26) }, { 1.1, V(12, 56, 34) }, { 1.56, V(6, -36, -32) }, { 2.1, V(4, -44, -40) }, { 2.6, ZERO } }, hits = {}, p = {} }
+
+local ON = { husker = true } -- the guns that use this so far. The others move the old way
+local g, st -- the gun in hand and everything that moves
+function Hands.set(id: string?)
+	g = id and ON[id] and Motions[id] or nil
+	st = g and { jolt = spring(5.2, 0.34), run = spring(2.3, 0.8), shake = spring(4.2, 0.42), follow = spring(4.6, 0.62), sway = spring(5, 0.75), phase = 0, t = 0, shots = 0, shotAt = -9, turn = 0 } or nil
+	return g ~= nil
+end
+function Hands.has(id: string): boolean return Motions[id] ~= nil end
+
+-- Starts a movement so that it takes this many seconds. back: a movement that a shot, a run or another one may end early
+function Hands.play(prog, seconds: number?, kind: string)
+	if st then st.act = { prog = prog, t = 0, rate = seconds and prog.len / seconds or 1, kind = kind, last = -1 } return st.act end
+	return nil
+end
+function Hands.stop(kind: string?) if st and st.act and (not kind or st.act.kind == kind) then st.act = nil end end
+function Hands.doing(): string? return st and st.act and st.act.kind end
+-- the reload that fits. loaded: a round is still in. n: how many shells go in
+function Hands.reload(seconds: number, loaded: boolean, n: number)
+	if g then Hands.play(g.shells and g.shells[math.clamp(n, 1, #g.shells)] or loaded and g.quick or g.full, seconds, "reload") end
+end
+function Hands.look() if g then Hands.play(LOOK, nil, "look") end end
+
+function Hands.shot(rate: number, aim: number)
+	if not g then return end
+	st.shots += 1
+	st.shotAt = st.t
+	local i, n = st.shots, g.kick
+	local s, c = sin(i * 91.7), cos(i * 57.3)
+	local a, tw = n ^ 0.75, g.auto and 1 or 0.45
+	local calm = 1 - aim * 0.55 -- held against the shoulder, a gun jumps less
+	st.jolt.vp += V(0, -6.4 * a, 0.7 * n * calm)
+	st.jolt.va += V((g.long and 62 or 105) * n, 16 * s * tw * a, 46 * c * tw * a) * calm
+	st.shake.va += V(11 * a, 5 * s * tw * a, 9 * c * tw * a) * calm
+	if g.cycle and not (st.act and st.act.kind == "reload") then Hands.play(g.cycle, math.min(g.cycle.len, rate), "cycle") end
+end
+-- a push from outside, such as a landing
+function Hands.push(p: Vector3, a: Vector3) if st then st.jolt.vp += p st.jolt.va += a end end
+
+-- One frame. q: run (true while sprinting), walk (0 to 1), aim (0 to 1), eye (the sight, and how far behind it the eye is), sway (how fast the view turns),
+-- draw (1 while the weapon is still down, to 0), dry (an empty pistol). Returns the gun, its pieces (false hides one), both arms and the camera's own movement.
+function Hands.step(dt: number, q, heard: ((number) -> ())?)
+	st.t += dt
+	local t, act = st.t, st.act
+	if act then
+		act.t += dt * act.rate
+		if act.t >= act.prog.len then st.act = nil act = nil end
+	end
+	local reloading = act and act.kind == "reload"
+	local still = 1 - q.aim * 0.86
+	step(st.run, V(q.run and (reloading and 0.25 or 1) or 0, 0, 0), ZERO, dt)
+	local s = st.run.p.X
+	local sc = math.clamp(s, 0, 1)
+	local w = q.walk * (1 - sc)
+	st.phase += dt * 2 * pi / 0.66 * (0.25 + 0.75 * math.max(sc, w * 0.66))
+	local phase = st.phase
+	local r = act and act.t
+	if act then
+		for _, h in act.prog.hits do
+			if act.last < h[1] and r >= h[1] then
+				st.jolt.vp += h[2]
+				st.jolt.va += h[3]
+				st.shake.va += V(h[3].X * 0.07, 0, h[3].Z * 0.1)
+				if heard then heard(h[3].Magnitude) end
+			end
+		end
+		act.last = r
+	end
+	-- a slow breath, and the figure of eight of a run. A walk is a small run
+	local b = 2 * pi / 4
+	local S = sin(phase)
+	local st2 = cos(2 * phase - 0.35) + 0.22 * cos(4 * phase - 0.9)
+	local calm = (1 - 0.7 * sc) * still
+	local go = sc + w * 0.3 * still
+	local swP = V(0.006 * sin(b * t * 0.5 + 0.6), 0.004 * sin(b * t + 0.3), 0.016 * sin(b * t)) * calm + V(0.165 * S, 0.05 * cos(2 * phase) - 0.02, -0.092 * st2) * go
+	local swA = V(0.55 * sin(b * t - 0.7), 0.35 * sin(b * t * 0.5), 0.6 * sin(b * t * 0.5 - 0.5)) * calm + V(4.6 * cos(2 * phase - 1.1), 7.5 * sin(phase - 0.45), 8.5 * sin(phase - 0.7)) * (sc + w * 0.12 * still)
+	step(st.follow, act and key(act.prog.pos, r) or ZERO, act and key(act.prog.rot, r) or ZERO, dt)
+	step(st.jolt, ZERO, ZERO, dt)
+	step(st.shake, ZERO, ZERO, dt)
+	-- the gun trails behind a quick turn of the view
+	step(st.sway, V(q.sway.X * 1.5, 0, q.sway.Y * 1.5) * still, V(q.sway.Y * 40, q.sway.X * -45, q.sway.X * 55) * still, dt)
+
+	local arc = 4 * sc * (1 - sc)
+	local down = q.draw * q.draw
+	local hip, turn = g.hip, g.hipr
+	if q.aim > 0.001 and q.eye then
+		hip = hip:Lerp(V(-q.eye.X, q.far - q.eye.Y, -q.eye.Z), q.aim)
+		turn = turn:Lerp(q.tilt or ZERO, q.aim)
+	end
+	local pos = hip + g.run * s + V(0, 0, -0.1 * arc - 1.4 * down) + st.follow.p + swP + st.jolt.p + st.sway.p
+	local a = turn + g.runr * s + st.follow.a + swA + st.jolt.a + st.sway.a + V(-50 * down, 0, 9 * arc)
+	local piv = g.grip + V(0, g.long and -0.35 or -0.1, 0.2)
+	local gun = T(pos + piv) * rot(a.X, a.Y, a.Z) * T(-piv)
+
+	-- the pieces that move on their own
+	local pc = {}
+	if act then
+		for n, k in act.prog.p do
+			if k.pos then
+				local m = T(key(k.pos, r))
+				if k.rot then
+					local e = key(k.rot, r)
+					m *= around(k.piv, Y(e.Y) * X(e.X))
+				end
+				pc[n] = m
+			end
+		end
+	end
+	local since = t - st.shotAt
+	if since < 0.075 and (g.kind == "ak" or g.kind == "rifle" or g.kind == "pistol") then pc.slide = T(0, -0.33 * sin(pi * since / 0.075), 0)
+	elseif q.dry and not reloading then pc.slide = T(0, -0.28, 0) end
+	if g.kind == "revolver" then
+		-- the drum turns by one round with each shot
+		if reloading and r > 0.6 then st.turn = st.shots end
+		local n = st.shots - st.turn
+		if n > 0 then pc.drum = (pc.drum or STILL) * around(V(0, 0.12, 0.1), Y(60 * (n - 1 + math.min(1, since / 0.1)))) end
+	end
+
+	local function at(on: string, p: Vector3): Vector3
+		if on == "c" then return p end
+		return gun * ((pc[on] or STILL) * p)
+	end
+	local function hand(keys, rest: string, home: Vector3): Vector3
+		if not keys then return at(rest, home) end
+		if #keys == 1 then return at(keys[1][2], keys[1][3]) end
+		local times, points = {}, {}
+		for i, k in keys do times[i], points[i] = k[1], at(k[2], k[3]) end
+		return flow(times, points, r)
+	end
+	local prog = act and act.prog
+	local lh = hand(prog and prog.L, g.kind == "pump" and "pump" or "g", g.left)
+	local rh = hand(prog and prog.R, "g", g.grip)
+	local le = prog and prog.le and key(prog.le, r) or V(-1.15, -0.9, -2)
+	local re = prog and prog.re and key(prog.re, r) or g.re
+	local sw = V(swP.X * 0.5, 0, swP.Z * 0.6)
+	le += sw + V(0.25, -0.1, 0.15) * sc
+	re += sw + V(0.05, 0, -0.05) * sc
+	-- the elbows follow the hands inward while aiming
+	le += V(0.35, 0, -0.1) * q.aim
+	re += V(-0.35, 0, -0.1) * q.aim
+
+	-- shells, cases and the like
+	local props
+	if prog and prog.props then
+		props = {}
+		for i, p in prog.props do
+			for k = 2, #p do
+				local iv = p[k]
+				if r >= iv[1] and r < iv[2] then
+					local m
+					if iv[3] == "hand" or iv[3] == "rhand" then m = T(iv[3] == "hand" and lh or rh) * gun.Rotation * T(iv[4])
+					elseif iv[3] == "gun" then m = gun * T(key(iv[4], r))
+					else
+						-- let go: it falls from where the gun was
+						local d = act.falls and act.falls[p]
+						if not d or d.k ~= k then
+							act.falls = act.falls or {}
+							d = { k = k, gun = gun }
+							act.falls[p] = d
+						end
+						local u = r - iv[1]
+						m = T(d.gun * iv[4] + d.gun:VectorToWorldSpace(iv[5]) * u + V(0, 0, -12 * u * u)) * d.gun.Rotation * X(-420 * u)
+					end
+					props[i] = { p[1], INTO * m * BACK }
+				end
+			end
+		end
+	end
+	-- the rounds of a launcher sit in its drum, drop out and are pushed in one by one
+	local rounds
+	if prog and prog.p.round1 then
+		rounds = {}
+		local drum = pc.drum or STILL
+		for i = 1, 6 do
+			local k = prog.p["round" .. i]
+			local m = gun * drum
+			if r >= k.out[1] and r < k.out[2] then
+				local u = r - k.out[1]
+				m = u < 0.42 and T(0, 0, -14 * u * u) * gun * drum * T(0, -3.2 * u, 0) or false
+			elseif r >= k.hand[1] and r < k.hand[2] then m = gun * T(gun:PointToObjectSpace(lh) + k.seat - drum * k.rest) * drum end
+			rounds["round" .. i] = m and gun:Inverse() * m
+		end
+	end
+	for n, m in pc do pc[n] = INTO * m * BACK end
+	for n, m in rounds or {} do pc[n] = m and INTO * m * BACK end
+	local side = gun.XVector
+	local shk = st.shake.a
+	-- how the camera itself moves: aside and up, then pitch, yaw and roll in degrees
+	local head = { V(0.05 * S * sc, -0.05 * cos(2 * phase) * sc, 0), V(shk.X + 0.45 * sc * cos(2 * phase - 0.6), shk.Y + 0.35 * sc * S, shk.Z + 0.8 * sc * sin(phase - 0.3)) }
+	return INTO * gun * BACK, pc, arm(lh, le, side), arm(rh, re, side), head, props
+end
+return Hands
