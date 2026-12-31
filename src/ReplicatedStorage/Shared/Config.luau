@@ -336,13 +336,19 @@ end
 
 -- WEAPONS --------------------------------------------------------------
 C.QuickReload = 0.8 -- share of the reload time when a round is still loaded
+-- How long a reload takes. Topping up a gun that still has a round in it is quicker, because it needs no racking.
+-- A gun that is fed one by one (single) takes as long as the shells that go in. g: { mag, reserve }
+function C.reloadTime(d, g): number
+	if d.single then return d.reload * (0.4 + 0.1 * math.clamp(math.min(d.mag - g.mag, g.reserve), 1, 6)) end
+	return d.reload * (g.mag > 0 and C.QuickReload or 1)
+end
 C.WeaponOrder = { "pitchfork", "popper", "harrow", "husker", "longstalk", "gourd", "sunlance" }
 C.Weapons = {
 	pitchfork = { name = "Field Axe", slot = "melee", price = 0, damage = 45, rate = 0.6, range = 9, melee = true, desc = "Never runs dry." },
-	popper = { name = "Service Pistol", price = 0, damage = 22, head = 2, rate = 0.17, mag = 12, reserve = 96, reload = 1.3, range = 220, spread = 0.8, recoil = 1, color = rgb(150, 230, 90), desc = "A trusty sidearm." },
-	harrow = { name = "Pump Shotgun", price = 450, damage = 17, head = 1.5, rate = 0.8, mag = 6, reserve = 42, reload = 2, range = 80, spread = 4.5, pellets = 8, recoil = 3.5, color = rgb(255, 190, 90), hearts = 0, desc = "Clears a gate in one blast." },
+	popper = { name = "Service Pistol", price = 0, damage = 22, head = 2, rate = 0.17, mag = 12, reserve = 96, reload = 1.6, range = 220, spread = 0.8, recoil = 1, color = rgb(150, 230, 90), desc = "A trusty sidearm." },
+	harrow = { name = "Pump Shotgun", price = 450, damage = 17, head = 1.5, rate = 0.8, mag = 6, reserve = 42, reload = 3.2, single = true, range = 80, spread = 4.5, pellets = 8, recoil = 3.5, color = rgb(255, 190, 90), hearts = 0, desc = "Clears a gate in one blast." },
 	husker = { name = "AK-47", price = 900, damage = 12, head = 1.7, rate = 0.1, mag = 30, reserve = 240, reload = 2.3, range = 160, spread = 2, auto = true, recoil = 0.7, color = rgb(250, 220, 90), hearts = 2, desc = "Steady automatic fire." },
-	longstalk = { name = "M24 Rifle", price = 1400, damage = 130, head = 3, rate = 0.9, mag = 6, reserve = 48, reload = 2.2, range = 400, spread = 0.1, pierce = 3, recoil = 4, color = rgb(160, 255, 190), hearts = 3, desc = "One shot pierces three zombies." },
+	longstalk = { name = "M24 Rifle", price = 1400, damage = 130, head = 3, rate = 0.9, mag = 6, reserve = 48, reload = 2.45, range = 400, spread = 0.1, pierce = 3, recoil = 4, color = rgb(160, 255, 190), hearts = 3, desc = "One shot pierces three zombies." },
 	gourd = { name = "Grenade Launcher", price = 2600, damage = 190, rate = 1.1, mag = 6, reserve = 18, reload = 4.2, range = 200, spread = 0.4, splash = 15, recoil = 5, color = rgb(255, 140, 40), hearts = 5, desc = "Explosive rounds." },
 	sunlance = { name = "M4 Carbine", price = 6000, damage = 34, head = 1.5, rate = 0.06, mag = 90, reserve = 360, reload = 2.8, range = 250, spread = 0.3, auto = true, pierce = 4, recoil = 0.3, color = rgb(255, 235, 130), hearts = 8, desc = "High-capacity automatic rifle. The mystery box can give it early." },
 }
@@ -378,19 +384,19 @@ for id, q in {
 -- Weapons that only come from the mystery box. Their odds are in Loot.Box, and Bram can upgrade them like any other.
 C.BoxOrder = { "latch", "deputy", "cutdown", "rattle", "longspur", "switchback", "marshal", "gatekeeper", "copperline", "ranger", "kestrel", "undertow", "lookout", "breach", "ox" }
 for id, d in {
-	latch = { name = "Latch", class = "pistol", damage = 19, head = 2, rate = 0.13, mag = 15, reserve = 135, reload = 1.15, range = 200, spread = 1, recoil = 0.9, desc = "A compact pistol that fires as fast as you can tap." },
+	latch = { name = "Latch", class = "pistol", damage = 19, head = 2, rate = 0.13, mag = 15, reserve = 135, reload = 1.5, range = 200, spread = 1, recoil = 0.9, desc = "A compact pistol that fires as fast as you can tap." },
 	deputy = { name = "Deputy", class = "pistol", damage = 56, head = 2.4, rate = 0.36, mag = 6, reserve = 66, reload = 2.1, range = 180, spread = 0.8, recoil = 2.2, desc = "Snub revolver. Six hard hits." },
-	cutdown = { name = "Cutdown", class = "shotgun", damage = 21, head = 1.4, rate = 0.32, mag = 2, reserve = 48, reload = 1.35, range = 48, spread = 7, pellets = 10, recoil = 5, desc = "Sawed-off double barrel. Two shots, both of them huge." },
-	rattle = { name = "Rattle", class = "smg", damage = 9.5, head = 1.6, rate = 0.075, mag = 32, reserve = 288, reload = 1.5, range = 120, spread = 3, auto = true, recoil = 0.55, desc = "Scrap submachine gun. Loud, shaky and quick." },
-	longspur = { name = "Longspur", class = "sniper", damage = 110, head = 3, rate = 1.05, mag = 5, reserve = 45, reload = 2.3, range = 400, spread = 0.1, pierce = 2, recoil = 3.6, zoom = 32, desc = "An old hunting rifle that goes through two at once." },
-	switchback = { name = "Switchback", class = "smg", damage = 12, head = 1.7, rate = 0.07, mag = 24, reserve = 288, reload = 1.25, range = 130, spread = 2.4, auto = true, recoil = 0.6, desc = "A machine pistol with a long magazine and a short temper." },
+	cutdown = { name = "Cutdown", class = "shotgun", damage = 21, head = 1.4, rate = 0.32, mag = 2, reserve = 48, reload = 1.7, range = 48, spread = 7, pellets = 10, recoil = 5, desc = "Sawed-off double barrel. Two shots, both of them huge." },
+	rattle = { name = "Rattle", class = "smg", damage = 9.5, head = 1.6, rate = 0.075, mag = 32, reserve = 288, reload = 2, range = 120, spread = 3, auto = true, recoil = 0.55, desc = "Scrap submachine gun. Loud, shaky and quick." },
+	longspur = { name = "Longspur", class = "sniper", damage = 110, head = 3, rate = 1.05, mag = 5, reserve = 45, reload = 2.5, range = 400, spread = 0.1, pierce = 2, recoil = 3.6, zoom = 32, desc = "An old hunting rifle that goes through two at once." },
+	switchback = { name = "Switchback", class = "smg", damage = 12, head = 1.7, rate = 0.07, mag = 24, reserve = 288, reload = 1.6, range = 130, spread = 2.4, auto = true, recoil = 0.6, desc = "A machine pistol with a long magazine and a short temper." },
 	marshal = { name = "Marshal", class = "pistol", damage = 98, head = 2.6, rate = 0.44, mag = 6, reserve = 66, reload = 2.2, range = 260, spread = 0.4, pierce = 2, recoil = 3.4, zoom = 24, desc = "Heavy revolver. One round goes through two zombies." },
-	gatekeeper = { name = "Gatekeeper", class = "shotgun", damage = 21, head = 1.5, rate = 0.76, mag = 7, reserve = 56, reload = 2.1, range = 85, spread = 4, pellets = 8, recoil = 3.6, desc = "A heavy pump shotgun that keeps a gate shut." },
-	copperline = { name = "Copperline", class = "rifle", damage = 82, head = 2.6, rate = 0.42, mag = 10, reserve = 90, reload = 2.2, range = 320, spread = 0.3, pierce = 2, recoil = 2.4, zoom = 26, desc = "Lever rifle. Work the lever as fast as you dare." },
-	ranger = { name = "Ranger", class = "rifle", damage = 17, head = 1.7, rate = 0.095, mag = 30, reserve = 270, reload = 1.7, range = 220, spread = 1.1, auto = true, recoil = 0.6, desc = "Patrol carbine. Steady and easy to aim." },
-	kestrel = { name = "Kestrel", class = "rifle", damage = 21, head = 1.7, rate = 0.08, mag = 36, reserve = 324, reload = 1.9, range = 230, spread = 0.9, auto = true, pierce = 2, recoil = 0.55, desc = "Compact bullpup rifle. Rounds pass through the first zombie." },
+	gatekeeper = { name = "Gatekeeper", class = "shotgun", damage = 21, head = 1.5, rate = 0.76, mag = 7, reserve = 56, reload = 3.2, single = true, range = 85, spread = 4, pellets = 8, recoil = 3.6, desc = "A heavy pump shotgun that keeps a gate shut." },
+	copperline = { name = "Copperline", class = "rifle", damage = 82, head = 2.6, rate = 0.42, mag = 10, reserve = 90, reload = 3.2, single = true, range = 320, spread = 0.3, pierce = 2, recoil = 2.4, zoom = 26, desc = "Lever rifle. Work the lever as fast as you dare." },
+	ranger = { name = "Ranger", class = "rifle", damage = 17, head = 1.7, rate = 0.095, mag = 30, reserve = 270, reload = 2.2, range = 220, spread = 1.1, auto = true, recoil = 0.6, desc = "Patrol carbine. Steady and easy to aim." },
+	kestrel = { name = "Kestrel", class = "rifle", damage = 21, head = 1.7, rate = 0.08, mag = 36, reserve = 324, reload = 2.1, range = 230, spread = 0.9, auto = true, pierce = 2, recoil = 0.55, desc = "Compact bullpup rifle. Rounds pass through the first zombie." },
 	undertow = { name = "Undertow", class = "smg", damage = 15, head = 1.6, rate = 0.055, mag = 60, reserve = 420, reload = 2.2, range = 130, spread = 2.2, auto = true, recoil = 0.45, desc = "Drum-fed submachine gun. Sixty rounds before you blink." },
-	lookout = { name = "Lookout", class = "sniper", damage = 200, head = 3.2, rate = 0.85, mag = 8, reserve = 64, reload = 2.3, range = 460, spread = 0.05, pierce = 4, recoil = 4.2, zoom = 46, desc = "Scoped rifle. One shot, up to four zombies." },
+	lookout = { name = "Lookout", class = "sniper", damage = 200, head = 3.2, rate = 0.85, mag = 8, reserve = 64, reload = 2.45, range = 460, spread = 0.05, pierce = 4, recoil = 4.2, zoom = 46, desc = "Scoped rifle. One shot, up to four zombies." },
 	breach = { name = "Breach", class = "shotgun", damage = 15, head = 1.4, rate = 0.28, mag = 12, reserve = 108, reload = 2.4, range = 75, spread = 5, pellets = 8, auto = true, recoil = 2.6, desc = "Automatic shotgun. Hold the trigger and lean in." },
 	ox = { name = "Ox", class = "heavy", damage = 26, head = 1.6, rate = 0.09, mag = 100, reserve = 400, reload = 3.4, range = 240, spread = 2, auto = true, pierce = 2, recoil = 0.8, desc = "Light machine gun. A hundred rounds on the belt." },
 } do

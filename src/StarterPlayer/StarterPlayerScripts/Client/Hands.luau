@@ -87,7 +87,9 @@ end
 -- looking the weapon over
 local LOOK = { len = 2.6, pos = { { 0, ZERO }, { 0.47, V(-0.4, -0.1, 0.3) }, { 1.1, V(-0.42, -0.12, 0.32) }, { 1.56, V(-0.45, -0.15, 0.32) }, { 2.1, V(-0.45, -0.15, 0.34) }, { 2.6, ZERO } }, rot = { { 0, ZERO }, { 0.47, V(10, 46, 26) }, { 1.1, V(12, 56, 34) }, { 1.56, V(6, -36, -32) }, { 2.1, V(4, -44, -40) }, { 2.6, ZERO } }, hits = {}, p = {} }
 
-local ON = { husker = true } -- the guns that use this so far. The others move the old way
+-- the weapons that use this so far. The others move the old way
+local ON = {}
+for _, id in { "husker", "ranger", "sunlance", "rattle", "kestrel", "undertow", "breach", "ox", "popper", "latch", "switchback", "deputy", "marshal", "harrow", "gatekeeper", "copperline", "cutdown", "longspur", "longstalk", "lookout", "gourd" } do ON[id] = true end
 local g, st -- the gun in hand and everything that moves
 function Hands.set(id: string?)
 	g = id and ON[id] and Motions[id] or nil

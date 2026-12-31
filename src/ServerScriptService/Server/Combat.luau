@@ -154,7 +154,7 @@ function W.reload(plr)
 	if not g or g.mag >= d.mag or g.reserve <= 0 or a.reloading then return false end
 	local token = {}
 	a.reloading = token
-	local long = d.reload * (p.perks.quickpick and 0.6 or 1) * (g.mag > 0 and C.QuickReload or 1)
+	local long = C.reloadTime(d, g) * (p.perks.quickpick and 0.6 or 1)
 	-- so that others can see it
 	plr:SetAttribute("ReloadFor", long)
 	plr:SetAttribute("ReloadAt", workspace:GetServerTimeNow())

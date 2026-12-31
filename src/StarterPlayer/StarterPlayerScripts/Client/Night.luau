@@ -231,6 +231,38 @@ end
 local CHOP = 0.58 -- seconds
 local BITE = 0.4 -- share of the swing when the blade lands
 
+-- What the hands carry in a reload: shells, rounds, cases. Each is a few cylinders { radius, back end, front end, aside, up, color, metal }
+local RED, BRASS, DARK = Color3.fromRGB(176, 40, 34), Color3.fromRGB(202, 162, 78), Color3.fromRGB(50, 50, 55)
+local CARRIED = {
+	shell = { { 0.085, -0.08, 0.2, 0, 0, RED }, { 0.09, -0.17, -0.08, 0, 0, BRASS, true } },
+	round = { { 0.055, -0.17, 0.1, 0, 0, BRASS, true }, { 0.035, 0.1, 0.2, 0, 0, DARK, true } },
+	case = { { 0.055, -0.13, 0.13, 0, 0, BRASS, true } },
+	loader = { { 0.19, -0.1, 0, 0, 0, DARK } },
+}
+for i = 1, 6 do table.insert(CARRIED.loader, { 0.05, 0, 0.3, 0.115 * math.cos(i * math.pi / 3), 0.115 * math.sin(i * math.pi / 3), BRASS, true }) end
+-- list: from Hands.step, { name, place seen from the camera } by number. Things not in it are put out of sight
+local function showProps(props, list, model: Model, eye: CFrame)
+	for i, p in list or {} do
+		if not props[i] then
+			local made = {}
+			for _, q in CARRIED[p[1]] or {} do
+				local c = Instance.new("Part")
+				c.Shape, c.Size, c.Color, c.Material = Enum.PartType.Cylinder, V(q[3] - q[2], q[1] * 2, q[1] * 2), q[6], q[7] and Enum.Material.Metal or Enum.Material.SmoothPlastic
+				c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow = true, false, false, false, false
+				c.Parent = model
+				table.insert(made, { c, CF(q[4], q[5], -(q[2] + q[3]) / 2) * turn(0, 90, 0) })
+			end
+			props[i] = made
+		end
+	end
+	for i, made in props do
+		local p = list and list[i]
+		for _, q in made do
+			q[1].LocalTransparencyModifier = p and 0 or 1
+			if p then q[1].CFrame = eye * p[2] * q[2] end
+		end
+	end
+end
 -- the clicks and knocks of a reload, by how hard each one is
 local function knock(n: number)
 	if n > 55 then Kit.sound("thud", nil, 2.1) Kit.sound("click", nil, 1.1) else Kit.sound("click", nil, 0.6 + n * 0.012) end
@@ -442,7 +474,7 @@ local function buildView(id)
 	if mine then
 		-- origin: from the middle of the model to where the motion is measured from
 		local origin = center:Inverse() * model:GetPivot() * CF(Hands.motions[id].zero)
-		hands = { origin = origin, back = origin:Inverse(), eye = eye and Hands.file(origin:PointToObjectSpace(eye)), far = model:GetAttribute("Eye") or 2.1 }
+		hands = { origin = origin, back = origin:Inverse(), eye = eye and Hands.file(origin:PointToObjectSpace(eye)), far = model:GetAttribute("Eye") or 2.1, props = {} }
 	end
 	view = { hands = hands, model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box, ready = big and big.ready, held = g, eye = eye and V(-eye.X, -eye.Y, -eye.Z - (model:GetAttribute("Eye") or 2.1)), nose = nose, spin = 0, bow = bow, far = big and big.far or Vector3.zero, tilt = style[id] == "bow" and turn(0, 0, -58) or STILL }
 	axeFrom, axeNow = view.ready or UPRIGHT, view.ready or UPRIGHT
@@ -496,8 +528,7 @@ function Night.reload()
 	local d, a = C.Weapons[Night.held], Kit.ammo[Night.held]
 	if d.melee or not a or a.mag >= d.mag or a.reserve <= 0 or os.clock() < reloadEnd then return end
 	reloadStart = os.clock()
-	-- topping up a gun that still has a round in it is quicker, because it needs no racking
-	reloadEnd = reloadStart + d.reload * (Kit.profile.perks.quickpick and 0.6 or 1) * (a.mag > 0 and C.QuickReload or 1)
+	reloadEnd = reloadStart + C.reloadTime(d, a) * (Kit.profile.perks.quickpick and 0.6 or 1)
 	refill = { id = Night.held, mag = a.mag, at = reloadEnd }
 	if view and view.hands then
 		reload = { last = 0 }
@@ -868,7 +899,7 @@ function Night.start()
 		if new then
 			if aiming or running or reloading or now - lastShot < 0.1 then Hands.stop("look") end
 			local a = Kit.ammo[Night.held]
-			local glb, pieces, la, ra, head = Hands.step(dt, { run = running, walk = math.min(1, speed / 16), aim = aim, eye = new.eye, far = new.far, sway = sway, draw = draw, dry = style[Night.held] == "pistol" and a and a.mag <= 0 }, knock)
+			local glb, pieces, la, ra, head, props = Hands.step(dt, { run = running, walk = math.min(1, speed / 16), aim = aim, eye = new.eye, far = new.far, sway = sway, draw = draw, dry = style[Night.held] == "pistol" and a and a.mag <= 0 }, knock)
 			-- pitch and yaw stay in the camera, so only the change is added. It forgets a roll and a step aside by itself
 			local pitch, yaw = head[2].X, head[2].Y
 			cam.CFrame *= CF(head[1]) * CFrame.Angles(rad(pitch - nodX), rad(yaw - nodY), rad(-head[2].Z))
@@ -887,6 +918,7 @@ function Night.start()
 				view.parts[i].LocalTransparencyModifier = (own == false or through and g ~= "gun" or g == "gun" and now < Arcana.gone) and 1 or 0
 			end
 			workspace:BulkMoveTo(view.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+			showProps(new.props, not through and props, view.model, eye)
 			return
 		end
 		nodX, nodY = 0, 0
