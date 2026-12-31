@@ -484,7 +484,7 @@ local function buildView(id)
 	local hands
 	if mine then
 		-- origin: from the middle of the model to where the motion is measured from
-		local origin = center:Inverse() * model:GetPivot() * CF(Hands.motions[id].zero)
+		local origin = center:Inverse() * model:GetPivot() * CF(Hands.motions[id].zero) * Hands.base(id):Inverse()
 		hands = { origin = origin, back = origin:Inverse(), eye = eye and Hands.file(origin:PointToObjectSpace(eye)), far = model:GetAttribute("Eye") or 2.1, props = {} }
 	end
 	view = { hands = hands, model = model, out = kept and (melee and 0.3 or 0.75) or 0, low = kept and not melee and 0.14 or 0, parts = parts, offsets = offsets, groups = groups, size = size, id = id, left = left, right = right, grip = g, at = where, box = box, ready = big and big.ready, held = g, eye = eye and V(-eye.X, -eye.Y, -eye.Z - (model:GetAttribute("Eye") or 2.1)), nose = nose, spin = 0, bow = bow, far = big and big.far or Vector3.zero, tilt = style[id] == "bow" and turn(0, 0, -58) or STILL }
@@ -596,9 +596,10 @@ local function shoot()
 	local headshot = false
 	if d.melee then
 		local used = Night.held
-		swing, combo, axeFrom = now, heavy[used] and heavy[used].smash and 3 or now - swing < 1.3 and combo % (d.relic and 2 or #chops) + 1 or 1, axeNow
+		swing, combo, axeFrom = now, now - swing < 1.3 and combo % (d.relic and 2 or #chops) + 1 or 1, axeNow
+		local lands = Hands.swing(combo) or CHOP * BITE
 		Kit.sound("swing", nil, d.relic and 0.6 or 0.8)
-		task.delay(CHOP * BITE, function()
+		task.delay(lands, function()
 			if not Kit.armed() or not alive() or Night.held ~= used then return end
 			local from = workspace.CurrentCamera.CFrame
 			local struck = {}
@@ -870,7 +871,7 @@ function Night.start()
 		local free = ready and not Night.blocked
 		if d.act then Arcana.step(d, act, dt, free and held, free and queued, free and (actions.Aim:GetState() or Night.altTap == true), free) end
 		Night.altTap = false
-		if free and not (d.act and not d.melee) and now > Arcana.gone and (queued or (held and (d.auto or d.melee))) then shoot() end
+		if free and not (d.act and not d.melee) and now > Arcana.gone and Hands.doing() ~= "special" and (queued or (held and (d.auto or d.melee))) then shoot() end
 		queued = false
 		if not view then return end
 

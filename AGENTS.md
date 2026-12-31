@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-30 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 282 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 284 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182, 185 or 283 (test scripts in it).** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -133,7 +133,7 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - `Client.Body` moves every player's joints on each screen (`Body.pose` works for any R6 rig, so townsfolk can use it later). The feet follow the real speed. There are no animation assets.
 - `Client.Allies` lays the arms on a weapon and moves it for aiming, shots, reloads, swings and running, seen from outside. `W.hold` in `Server.Combat` welds the weapon to `Right Arm`.
 - Speeds: walking 16, sprint 34, sprint with a weapon 26, aiming 10 (in `Client.Start`).
-- First person: `Client.Hands` plays `Client.Motions` for the guns listed in its `ON`. `Client.Motions` is generated: change `tools/motion/*.py` (the animation files), run `python tools/motion/export.py tools/motion/zero.txt out.luau` and put the result in the module. `zero.txt` holds where each model's pivot is. Things carried in a reload (shells, cases) are drawn by `showProps` in `Client.Night` from `CARRIED`.
+- First person: `Client.Hands` plays `Client.Motions` for the weapons listed in its `ON`, which is all of them now. `Client.Motions` is generated: change `tools/motion/*.py` (the animation files), run `python tools/motion/export.py tools/motion/zero.txt out.luau` and put the result in the module. `zero.txt` holds where each model's pivot is. Things carried in a reload (shells, cases) are drawn by `showProps` in `Client.Night` from `CARRIED`.
 - The look with the face and beanie stays as the temporary one (the owner's wish). Classes with their own looks are only an idea.
 - Zombies and bosses keep their own rigs and `Client.Puppets`.
 

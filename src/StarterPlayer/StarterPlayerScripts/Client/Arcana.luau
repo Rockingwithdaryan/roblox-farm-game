@@ -7,6 +7,7 @@ local Fx = require(script.Parent.Fx)
 local Puppets = require(script.Parent.Puppets)
 local Glow = require(script.Parent.Glow)
 require(script.Parent.ArcanaFx)
+local Hands = require(script.Parent.Hands)
 local PowersFx = require(script.Parent.PowersFx)
 local make, col = Kit.make, Kit.color
 local V = Vector3.new
@@ -276,10 +277,15 @@ local function special(d, act, aim, go)
 end
 function on.scythe(d, act, _, _, _, aim)
 	special(d, act, aim, function()
-		A.gone = os.clock() + 0.95
 		Kit.sound("swing", nil, 0.5)
-		local cam = workspace.CurrentCamera.CFrame
-		act.send(cam.Position + cam.LookVector * 40, {}, 1)
+		local id = current
+		-- it leaves the hand when the throw gets there
+		task.delay(Hands.swing("special") or 0, function()
+			if current ~= id then return end
+			A.gone = os.clock() + 0.95
+			local cam = workspace.CurrentCamera.CFrame
+			act.send(cam.Position + cam.LookVector * 40, {}, 1)
+		end)
 	end)
 end
 function on.hammer(d, act, _, _, _, aim)
@@ -292,10 +298,24 @@ function on.hammer(d, act, _, _, _, aim)
 		hum.Jump = true
 		Kit.sound("swing", nil, 0.5)
 		local id = current
+		Hands.swing("raise")
 		task.spawn(function()
 			task.wait(0.3)
-			local began = os.clock()
-			while hum.FloorMaterial == Enum.Material.Air and os.clock() - began < 2.5 do task.wait() end
+			local began, lands = os.clock(), nil
+			local params = RaycastParams.new()
+			params.FilterDescendantsInstances = { char, workspace.CurrentCamera }
+			while hum.FloorMaterial == Enum.Material.Air and os.clock() - began < 2.5 do
+				-- the hammer starts down just before the feet touch the ground
+				local fall = -root.AssemblyLinearVelocity.Y
+				if not lands and fall > 5 and current == id then
+					local floor = workspace:Raycast(root.Position, V(0, -40, 0), params)
+					if floor and (floor.Distance - 3) / fall < 0.17 then lands = os.clock() + (Hands.swing("special") or 0) end
+				end
+				task.wait()
+			end
+			if current ~= id then return end
+			lands = lands or os.clock() + (Hands.swing("special") or 0)
+			while os.clock() < lands do task.wait() end
 			if current == id then act.send(workspace.CurrentCamera.CFrame.Position + V(0, -4, 0), {}, 1) end
 		end)
 	end)

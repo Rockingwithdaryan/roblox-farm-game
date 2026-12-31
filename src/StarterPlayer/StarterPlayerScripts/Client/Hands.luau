@@ -91,12 +91,20 @@ local LOOK = { len = 2.6, pos = { { 0, ZERO }, { 0.47, V(-0.4, -0.1, 0.3) }, { 1
 local ON = {}
 local EXTRA = {} -- weapon -> what moves on its own, below
 for _, id in { "husker", "ranger", "sunlance", "rattle", "kestrel", "undertow", "breach", "ox", "popper", "latch", "switchback", "deputy", "marshal", "harrow", "gatekeeper", "copperline", "cutdown", "longspur", "longstalk", "lookout", "gourd",
-	"basilisk", "cindermaw", "whiteout", "encore", "ripsaw", "leviathan", "requiem", "eventide", "hivequeen", "sunfall" } do ON[id] = true end
+	"basilisk", "cindermaw", "whiteout", "encore", "ripsaw", "leviathan", "requiem", "eventide", "hivequeen", "sunfall",
+	"pitchfork", "bloodmoon", "stormbell" } do ON[id] = true end
 local g, st -- the gun in hand and everything that moves
 function Hands.set(id: string?)
 	g = id and ON[id] and Motions[id] or nil
-	st = g and { jolt = spring(5.2, 0.34), run = spring(2.3, 0.8), shake = spring(4.2, 0.42), follow = spring(4.6, 0.62), sway = spring(5, 0.75), phase = 0, pull = 0, id = id, t = 0, shots = 0, shotAt = -9, turn = 0 } or nil
+	local quick = g and g.kind == "melee" and g.quick or 6
+	st = g and { jolt = spring(5.2, 0.34), run = spring(2.3, 0.8), shake = spring(4.2, 0.42), follow = spring(4.6, 0.62), sway = spring(5, 0.75), blade = spring(quick, 0.62), turned = spring(quick, 0.62), phase = 0, pull = 0, id = id, t = 0, shots = 0, shotAt = -9, turn = 0 } or nil
+	if g and g.kind == "melee" then st.blade.p, st.turned.p, st.turned.a = g.rest[1], g.rest[2], g.rest[3] end
 	return g ~= nil
+end
+-- from the space of a weapon's own model to the space its motion is measured in. A blade's is its right hand, with the head pointing forward
+function Hands.base(id: string): CFrame
+	local m = Motions[id]
+	return m.kind == "melee" and Hands.world(T(-m.grip) * (m.upright and X(-90) or STILL)) or STILL
 end
 function Hands.has(id: string): boolean return Motions[id] ~= nil end
 
@@ -131,8 +139,67 @@ function Hands.shot(rate: number, aim: number, left: number?)
 	end
 	if g.cycle and not (st.act and st.act.kind == "reload") then Hands.play(g.cycle, math.min(g.cycle.len, rate), "cycle") end
 end
+-- A blow. which: its number in the combo, or "special" or "raise". Returns how many seconds until it lands
+function Hands.swing(which: number | string): number?
+	if not g or g.kind ~= "melee" then return nil end
+	local p = g.combo[which] or g[which]
+	if not p then return nil end
+	Hands.play(p, nil, type(which) == "string" and "special" or "swing")
+	return p.hit
+end
 -- a push from outside, such as a landing
 function Hands.push(p: Vector3, a: Vector3) if st then st.jolt.vp += p st.jolt.va += a end end
+
+-- a weapon that points along d and cuts toward e
+local function facing(d: Vector3, e: Vector3): CFrame
+	local y = d.Unit
+	local z = -(e - y * e:Dot(y)).Unit
+	return CFrame.fromMatrix(ZERO, y:Cross(z), y, z)
+end
+local function swung(dt: number, q)
+	local t, act = st.t, st.act
+	if act then
+		act.t += dt
+		if act.t >= act.prog.len then st.act = nil act = nil end
+	end
+	local rest, blow = g.rest, act and act.kind ~= "look" and act.prog
+	step(st.run, V(q.run and not blow and 1 or 0, 0, 0), ZERO, dt)
+	if blow then st.run.p *= math.exp(-14 * dt) end
+	local sc = math.clamp(st.run.p.X, 0, 1)
+	local w = q.walk * (1 - sc)
+	st.phase += dt * 2 * pi / 0.66 * (0.25 + 0.75 * math.max(sc, w * 0.66))
+	local phase, b = st.phase, 2 * pi / 4
+	if blow and act.last < blow.hit and act.t >= blow.hit then st.shake.va += blow.kick end
+	if act then act.last = act.t end
+	step(st.blade, blow and key(blow.pos, act.t) or rest[1], ZERO, dt)
+	step(st.turned, blow and key(blow.d, act.t) or rest[2], blow and key(blow.e, act.t) or rest[3], dt)
+	step(st.shake, ZERO, ZERO, dt)
+	step(st.sway, V(q.sway.X * 1.5, 0, q.sway.Y * 1.5), V(q.sway.Y * 40, q.sway.X * -45, q.sway.X * 55), dt)
+	local S, st2 = sin(phase), cos(2 * phase - 0.35) + 0.22 * cos(4 * phase - 0.9)
+	local go = sc + w * (blow and 0.1 or 0.3)
+	local down = q.draw * q.draw
+	local p = st.blade.p:Lerp(g.run[1], sc) + V(0.006 * sin(b * t * 0.5 + 0.6), 0.004 * sin(b * t + 0.3), 0.018 * sin(b * t)) * (1 - 0.7 * sc)
+		+ V(0.15 * S, 0.05 * cos(2 * phase), -0.09 * st2) * go + st.sway.p + V(0, 0, -2.6 * down)
+	local m = facing(st.turned.p, st.turned.a):Lerp(facing(g.run[2], g.run[3]), sc)
+	local a = st.sway.a
+	local sway = X(0.7 * sin(b * t - 0.7) * (1 - sc) + go * 5 * cos(2 * phase - 1.1)) * Z(go * 6 * sin(phase - 0.45)) * rot(a.X - 40 * down, a.Y, a.Z)
+	if act and act.kind == "look" then
+		local u = act.t
+		p += key(LOOK.pos, u) * 0.5
+		m *= Y(key(LOOK.rot, u).Z * 2.6)
+	end
+	local gun = T(p) * sway * m
+	local rh, lh = gun * ZERO, gun * g.left
+	-- the elbows follow the hands
+	local function elbow(h, home, e)
+		e += (h - home) * 0.45
+		return V(e.X, math.min(e.Y, h.Y - 0.9), e.Z)
+	end
+	local side = gun.XVector * 0.25
+	local shk = st.shake.a
+	local head = { V(-0.05 * cos(2 * phase) * sc, 0.05 * S * sc, 0), V(shk.X + 0.45 * sc * cos(2 * phase - 0.6), shk.Y + 0.35 * sc * S, shk.Z + 0.8 * sc * sin(phase - 0.3)) }
+	return INTO * gun * BACK, {}, arm(lh, elbow(lh, V(0.55, 1.7, -1.4), V(-1.2, -0.9, -2.2)), side), arm(rh, elbow(rh, V(0.75, 2, -1.05), V(1.35, -1, -2)), side), head, nil
+end
 
 -- the pieces of the crate weapons. pc: the pieces so far. t: a running clock. u: seconds since the last shot. r: how far into a reload, or false.
 -- left: rounds in the gun. A piece set to false is out of sight
@@ -194,6 +261,7 @@ end
 -- pull (how far a shot is held back, 0 to 1), left (rounds in the gun). Returns the gun, its pieces (false hides one), both arms and the camera's own movement.
 function Hands.step(dt: number, q, heard: ((number) -> ())?)
 	st.t += dt
+	if g.kind == "melee" then return swung(dt, q) end
 	local t, act = st.t, st.act
 	if act then
 		act.t += dt * act.rate

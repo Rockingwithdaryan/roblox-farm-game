@@ -88,7 +88,34 @@ for g in ALL:
         full+=',last='+prog(g.extra([1.0])[1][1])
     rp,rr=(g.run if hasattr(g,'run') else ((-.62,-.12,-.10),(-9,46,17)) if g.long else ((-.26,-.42,-.02),(34,24,-4)) if g.left.y<.5 else ((-.34,-.20,-.16),(12,32,8)))
     out.append('M.%s={kind="%s",slow=%s,zero=%s,grip=%s,left=%s,hip=%s,hipr=%s,run=%s,runr=%s,re=%s,kick=%s,long=%s,auto=%s,%s}'%(g.name,g.kind,f(getattr(g,'slow',1) or 1),vec(O['W_'+g.name.upper()]),vec(g.grip),vec(g.left),vec(g.hip),vec(g.hipr),vec(rp),vec(rr),vec(getattr(g,'RE',RE)),f(g.kick),str(bool(g.long)).lower(),str(bool(g.auto and g.kick<1.6)).lower(),full))
-head='''-- GENERATED from the animation files (anim.py, guns.py, crate.py) by export.py. Don't edit by hand: change those and run it again.
+# ---- blows: an arc of melee.py from START on, so that it lands soon after the click. The hands' spring joins it to whatever came before
+import melee
+def dirs(q): m=q.to_matrix();return V(m@V((0,1,0))),V(m@V((0,0,-1)))
+def blow(g,name,rate,force=1,start=.16,big=1,tail=None,hold=.42):
+    k=melee.Track(g.rest);k.k=[];hit=k.arc(-start*rate,rate,name,big);end=(.92-start)*rate
+    if tail: k.k=[q for q in k.k if q[0]<=hit+1e-6];k.k+=[q for t in tail for q in [put(g,t[0]+hit,*t[1:])]];end=k.k[-1][0]
+    K=[q for q in k.k if q[0]>=0]
+    if hold is not None: K.append(put(g,end+hold,*g.rest))
+    return swing(K,hit,melee.kick(name,force))
+def put(g,t,p,d,e): k=melee.Track(g.rest);k.k=[];k.put(t,p,d,e);return k.k[0]
+def swing(K,hit,kick):
+    s='{len=%s,hit=%s,kick=%s'%(f(K[-1][0]),f(hit),vec(kick))
+    for n,h in(('pos',lambda q:q[1]),('d',lambda q:dirs(q[2])[0]),('e',lambda q:dirs(q[2])[1])): s+=','+n+'='+keys([(q[0],h(q)) for q in K])
+    return s+'}'
+for g in melee.MELEE[:3]:
+    names,rate,force={'pitchfork':(['down_left','right','over'],.62,.8),'bloodmoon':(['left','right'],.72,1.0),'stormbell':(['down_left','right'],.90,1.4)}[g.name]
+    x=',combo={'+','.join(blow(g,n,rate,force) for n in names)+'}'
+    if g.name=='bloodmoon': # let go, the empty hand reaches after it, and takes it out of the air .95 s later
+        D=.95;x+=',special='+blow(g,'left',.60,1.2,.2,tail=[(.18,(-.25,2.4,-.95),(-.5,.8,.3),(-.8,-.5,-.1)),(D-.35,(.55,2.3,-.70),(.1,.75,.65),(-.5,.6,-.6)),(D-.05,(.65,2.45,-.60),(.15,.75,.65),(-.5,.6,-.6)),(D+.12,(.95,1.7,-.80),(.55,.35,.75),(-.3,.8,-.3))],hold=.5)
+    if g.name=='stormbell': # raised while in the air, brought down on landing
+        up=put(g,.22,(.70,1.8,-1.35),(-.2,.6,.75),(0,.8,-.6));t=melee.Track(g.rest);t.k=[];t.arc(-.40*.95,.95,'over',1.06);w=min(t.k,key=lambda q:abs(q[0]))
+        x+=',raise='+swing([up,(.45,w[1],w[2]),(3,w[1],w[2])],9,(8,0,0))
+        t=melee.Track(g.rest);t.k=[];t.arc(0,.95,'over',1.06);L=t.k[-1]
+        x+=',special='+blow(g,'over',.95,2.0,.42,1.06,tail=[(.08*.95,*[t.k[4][1]],*dirs(t.k[4][2])),(.20*.95,L[1],*dirs(L[2])),(.75,L[1]+V((0,0,-.03)),*dirs(L[2]))],hold=.5)
+    m=dict(grip={'pitchfork':(0,-.75,.33),'bloodmoon':(0,.10,0),'stormbell':(0,-.45,0)}[g.name],gap=-g.hands['Left Arm'][1])
+    def pose(q): a=put(g,0,*q);return '{%s,%s,%s}'%(vec(a[1]),*map(vec,dirs(a[2])))
+    out.append('M.%s={kind="melee",zero=%s,grip=%s,left=V(0,%s,0),upright=%s,quick=%s,rest=%s,run=%s%s}'%(g.name,vec(O['W_'+g.name.upper()]),vec(m['grip']),f(-m['gap']),str(g.name!='pitchfork').lower(),f(g.quick),pose(g.rest),pose(g.run),x))
+head='''-- GENERATED from the animation files (anim.py, guns.py, crate.py, melee.py) by export.py. Don't edit by hand: change those and run it again.
 -- First person motion as numbers, played by Client.Hands. x right, y forward, z up, in studs and seconds.
 -- zero: from the model's pivot to the space the motion is written in (in the model's own axes).
 local V=Vector3.new
