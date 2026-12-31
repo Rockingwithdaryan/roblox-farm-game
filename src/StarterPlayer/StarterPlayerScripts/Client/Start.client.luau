@@ -266,8 +266,9 @@ end
 game:GetService("RunService").Heartbeat:Connect(function()
 	local hum = Kit.player.Character and Kit.player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
-		local speed = Kit.sprinting() and (Kit.armed() and 27 or 38) or 18
-		if Night.aiming then speed = 11 end
+		-- the feet follow any speed (Client.Body), but the walk, the run and the sprint were made for about 9, 16 and 26
+		local speed = Kit.sprinting() and (Kit.armed() and 26 or 34) or 16
+		if Night.aiming then speed = 10 end
 		if Kit.profile and Kit.profile.perks.swiftsap then speed *= 1.2 end
 		if (Kit.player:GetAttribute("SlowUntil") or 0) > workspace:GetServerTimeNow() then speed *= 0.55 end -- in Belladonna's spores
 		if hum.WalkSpeed ~= speed then hum.WalkSpeed = speed end

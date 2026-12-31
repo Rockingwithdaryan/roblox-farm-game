@@ -1,6 +1,6 @@
 ## Checkpoint, 2026-12-30 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 270 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 273 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182 or 185.** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -127,6 +127,14 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - Five seed pairs bloom into a special turret with any Essence, in either order. They are listed in `Config.Blooms`: Dragonfruit (chili + tomato), Frost Lotus (cabbage + lettuce), Thunder Orchid (corn + chili), Solar Bloom (corn + sunflower) and Void Rose (pumpkin + sunflower).
 - Upgraded turrets get armor, side guns and lights bolted on by `TurretLook.gear` (Mk II and Mk III). It measures `head` and `base`, so new models get it too.
 
+## R6 characters (2026-12-31, on the owner's wish)
+
+- Everybody plays the same plain R6 body, `StarterPlayer.StarterCharacter`, never their own avatar. A character designer comes later. Its empty `Animate` script keeps Roblox's own animations out.
+- `Client.Body` moves every player's joints on each screen (`Body.pose` works for any R6 rig, so townsfolk can use it later). The feet follow the real speed. There are no animation assets.
+- `Client.Allies` lays the arms on a weapon and moves it for aiming, shots, reloads, swings and running, seen from outside. `W.hold` in `Server.Combat` welds the weapon to `Right Arm`.
+- Speeds: walking 16, sprint 34, sprint with a weapon 26, aiming 10 (in `Client.Start`).
+- Zombies and bosses keep their own rigs and `Client.Puppets`.
+
 ## Weapons in hand
 
 `Client.Night` moves the gun and both hands with short key tracks. `style` holds each weapon's poses, `makeReload` builds its reload, and `chops` is the axe's three blows. Nobody can fire while running. Right mouse, left trigger or the Aim pad aims.
@@ -252,7 +260,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 
 ## Multiplayer, crates and the ruins (from a PC and iPad playtest, 2026-12-29)
 
-- Other players' weapons: `W.hold` in `Server.Combat` welds the gun to the hand (a `Weld`, not a `WeldConstraint`, which drifts apart on other screens), and `Client.Allies` poses both arms with IKControls: aim, recoil, reload, melee swing, running. The look angle travels over `Net.Aim` as the attribute `Aim`; reloads are `ReloadFor` and `ReloadAt`.
+- Other players' weapons: `W.hold` in `Server.Combat` welds the gun to the hand (a `Weld`, not a `WeldConstraint`, which drifts apart on other screens), and `Client.Allies` poses both arms: aim, recoil, reload, melee swing, running (see "R6 characters"). The look angle travels over `Net.Aim` as the attribute `Aim`; reloads are `ReloadFor` and `ReloadAt`.
 - To test two players in Studio: `StudioTestService:ExecuteMultiplayerTestAsync(2, "x")` from the command bar, `EndTest("done")` on the server.
 - A dropped crate goes to every player when one touches it, and after 20 seconds (`WAITS` in `Server.Rewards`) if nobody does. Survivor stashes are still opened by each player.
 - `calls.openAll` opens crates with the same roll as one crate.

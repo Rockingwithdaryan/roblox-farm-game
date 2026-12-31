@@ -15,10 +15,14 @@ Explore and farm by day, build turrets at any time but during a wave (User, 2026
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-**2026-12-31, army models: version 270 is saved on Roblox and `src/` matches it. It is the one to publish.**
+**2026-12-31, R6 characters: work in progress. Version 270 (commit `2e3d53f`) is the last one from before R6 and the way back. The user isn't publishing yet.**
+- **273, first step (User):** everybody has the same plain R6 body and outfit (`StarterPlayer.StarterCharacter`), moves by `Client.Body` (idle, walk, run, sprint, jump, fall, landing) and holds weapons by `Client.Allies`. See "R6 characters" in AGENTS.md. Speeds (Pick): walking 16, sprint 34, sprint with a weapon 26, aiming 10.
+- **Tested for 273:** all movements, a pistol, the AK and the axe seen from outside, firing and reloading, the depot. **Not tested:** two players, climbing, sitting.
+- **Next:** first person arms: the AK-47 first (the approved one), then the other weapons, from the animation files in the project. Leave out katana, broadsword, battle axe, Hedgefang and Backfire. After that: scarcer ammo, no ammo box, prices. The rest of the plan toward release waits for the user.
+
+Before that. **2026-12-31, army models: version 270.**
 - **New since 268 (User):** the army models (`MO_`, `MV_`) at Camp Halden, Checkpoint Nine, a roadblock west of the farm and along the roads. `Relics.army` in `ServerStorage.Tools` places them.
 - **Tested in Studio:** walking paths at the camp, the checkpoint and the west, north and south roads, one night 8 wave that reached the tree, the start to the title screen. **Not tested:** real phones, getting stuck on the models by walking around them, mixing a turret by day from the build panel in the arena, upgrading and removing by day with clicks.
-- **Next:** wait for the user. A long list they call the plan toward release (R6 characters, scarcer ammo, more guns, prices) is not to be started before they say so. If they are about to publish, leave the open place alone until they say they have.
 
 Before that. **2026-12-31, tutorial notes: version 268.** Don't use 263 to 267 or 269, they were not finished steps.
 - **New since 262 (User):** steady arrows on four squares, no arrow on Juniper's button, a green circle for the turret, tutorial crops in about 10 seconds, building and inspecting turrets by day, no "Press 1, 2, 3 or Q" line.

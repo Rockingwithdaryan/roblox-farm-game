@@ -61,7 +61,7 @@ function F.aura(char, id: string?)
 	local m = Instance.new("Model")
 	m.Name = "Aura"
 	local hum = char:FindFirstChildOfClass("Humanoid")
-	local foot = -(root.Size.Y / 2 + (hum and hum.HipHeight or 2)) + 0.15
+	local foot = -(root.Size.Y / 2 + (char:FindFirstChild("Torso") and 2 or hum and hum.HipHeight or 2)) + 0.15
 	local function add(size, at, color, clear, shape)
 		local p = Instance.new("Part")
 		p.Size, p.Color, p.Material, p.Transparency = size, color, Enum.Material.Neon, clear

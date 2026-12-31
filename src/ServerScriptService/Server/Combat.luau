@@ -94,7 +94,7 @@ function W.hold(plr, id)
 	local old = char:FindFirstChild("HeldWeapon")
 	if old then old:Destroy() end
 	if not id then return end
-	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	local hand = char:FindFirstChild("Right Arm")
 	if not hand then return end
 	local m = RS.Assets["W_" .. id:upper()]:Clone()
 	m.Name = "HeldWeapon"
@@ -106,7 +106,7 @@ function W.hold(plr, id)
 	local grip = m:GetAttribute("KeepPivot")
 	if not grip then m.WorldPivot = m:GetBoundingBox() end
 	-- a gun points along the forearm (down the hand), a blade or an axe stands straight up out of the fist
-	m:PivotTo(hand.CFrame * CFrame.new(0, -0.12, 0) * (C.Weapons[id].melee and CFrame.identity or CFrame.Angles(math.rad(-90), 0, 0)))
+	m:PivotTo(hand.CFrame * CFrame.new(0, -0.85, 0) * (C.Weapons[id].melee and CFrame.identity or CFrame.Angles(math.rad(-90), 0, 0)))
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored, d.CanCollide, d.CanQuery, d.Massless = false, false, false, true
