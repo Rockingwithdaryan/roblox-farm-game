@@ -148,13 +148,60 @@ function L.wrecks(f)
 		L.place(f, q[1], q[2], q[3], q[4], q[5])
 	end
 end
+-- THE ARMY: Camp Halden, Checkpoint Nine, a roadblock west of the farm and a crashed jet
+local function swap(sites, name, wreck) -- takes away an older wreck and says where it stood
+	for _, m in sites:GetChildren() do
+		if m:IsA("Model") and m.Name == name and (not wreck or m:GetAttribute("Wreck") == wreck) then
+			local at = m:GetPivot()
+			m:Destroy()
+			return at
+		end
+	end
+end
+function L.army(f)
+	local sites = workspace.Map.Sites
+	-- the plain barriers there become the army's
+	for _, n in { "camp", "convoy" } do
+		for _, m in sites[n]:GetChildren() do
+			if m.Name == "PR_Barrier" then L.put(f, "MO_BARRIER", m:GetPivot(), 1.34) m:Destroy() end
+		end
+	end
+	-- Camp Halden: tents, supplies, a jeep to strip and the big helicopter
+	local x, z = 1470, -1290
+	local function on(dx, dz, yaw) return CF(x + dx, (W.ground(x + dx, z + dz)), z + dz) * A(0, rad(yaw or 0), 0) end
+	for _, p in sites.camp:GetChildren() do
+		if p:IsA("BasePart") and (p.Position - V(x, p.Position.Y, z)).Magnitude < 70 then
+			local olive = p.Material == Enum.Material.Fabric and p.Size.Z > 20
+			local bed = p.Material == Enum.Material.Fabric and math.abs(p.Size.X - 3.4) < 0.01 or p.Material == Enum.Material.Metal and p.Size == V(3.2, 1.4, 0.4)
+			local pole = p.Size == V(0.5, 11, 0.5)
+			local box = p.Material == Enum.Material.WoodPlanks and p.Size.X <= 4 and p.Size.X == p.Size.Z
+			if olive or bed or pole or box then p:Destroy() end
+		end
+	end
+	for _, q in { { -36, -28, 180 }, { -36, 2, 180 }, { -36, 32, 180 }, { 8, -40, 90 } } do local cf = on(q[1], q[2], q[3]) clear("MO_TENT", cf) L.put(f, "MO_TENT", cf) end
+	for _, q in { { 42, 34, 10 }, { -12, -22, 60 }, { 30, -8, 200 } } do L.put(f, "MO_CRATES", on(q[1], q[2], q[3])) end
+	for _, q in { { "VW_HELICOPTER", "Helicopter", "Downed Helicopter" }, { "MV_HUMVEE", "Car", "Army Jeep" } } do
+		if swap(sites.camp, q[2], q[3]) then L.put(f, q[1], q[1] == "MV_HUMVEE" and on(-10, 40, 70) or on(16, 14, 24), 1, q[3]) end
+	end
+	-- Checkpoint Nine: the dead tank and the trucks
+	x, z = 900, 550
+	if swap(sites.convoy, "Tank") then L.put(f, "MV_TANKWRECK", on(2, -14, 12), 1, "Silent Tank") end
+	for _, q in { { -6, 24, 4 }, { 5, 54, -9 }, { -34, 34, 70 } } do if swap(sites.convoy, "ArmyTruck") then L.put(f, "MV_TROOPTRUCK", on(q[1], q[2], q[3]), 1, "Army Truck") end end
+	-- around both, and out in the open
+	for _, q in { { "MV_MISSILE", 1380, -1200, 140 }, { "MO_WATCHTOWER", 1395, -1235, 180 }, { "MO_RADAR", 1420, -1195, 220 }, { "MV_CHINOOK", 1330, -1290, 60 }, { "MO_HOWITZER", 1560, -1190, 190 }, { "MO_BUNKER", 1350, -1150, 200 }, { "MO_GUNNEST", 1450, -1195, 180 }, { "MO_GUNNEST", 1505, -1195, 180 },
+		{ "MV_APC", 860, 460, 20 }, { "MO_BUNKER", 960, 440, 0 }, { "MO_WIRE", 850, 490, 0 }, { "MO_WIRE", 955, 490, 0 }, { "MO_HOWITZER", 990, 480, 340 }, { "MO_SANDBAGS", 930, 460, 0 }, { "MO_TANKTRAP", 870, 440, 0 }, { "MO_TANKTRAP", 925, 435, 40 },
+		{ "MO_CHECKPOINT", -500, -34, 90, 26 }, { "MO_TANKTRAP", -505, 32, 20, 24 }, { "MO_WIRE", -520, 42, 80, 28 }, { "MO_SANDBAGS", -480, -40, 95, 28 }, { "MV_HUMVEE", -545, -44, 70, 30 }, { "MO_CRATES", -530, -44, 30, 28 },
+		{ "MV_JET", 60, -540, 200, 44 }, { "MO_GUNNEST", 34, 520, 180, 26 }, { "MV_APC", 40, 700, 170, 30 }, { "MO_WATCHTOWER", -48, 560, 0, 34 }, { "MV_HUMVEE", 600, -44, 290, 28 }, { "MV_TROOPTRUCK", -44, -760, 190, 30 }, { "MV_TANKWRECK", -300, 480, 60 }, { "MO_RADAR", -500, 620, 40 }, { "MV_CHINOOK", -520, -640, 120 }, { "MO_TENT", -560, -600, 200 } } do
+		L.place(f, q[1], q[2], q[3], q[4], q[5])
+	end
+end
 function L.build(only)
 	missed = {}
 	local map = workspace.Map
 	local out = map:FindFirstChild("Relics")
 	if not only and out then out:Destroy() out = nil end
 	if not out then out = Instance.new("Folder") out.Name = "Relics" out.Parent = map end
-	for _, n in only and { only } or { "towers", "wrecks" } do
+	for _, n in only and { only } or { "towers", "wrecks", "army" } do
 		if out:FindFirstChild(n) then out[n]:Destroy() end
 		local f = Instance.new("Folder")
 		f.Name, f.Parent = n, out

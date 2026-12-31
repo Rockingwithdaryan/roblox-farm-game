@@ -15,13 +15,17 @@ Explore and farm by day, build turrets at any time but during a wave (User, 2026
 - Old farm data is ignored, not deleted (Pick).
 
 ## WHERE THE WORK STOPPED (update this line after every step)
-**2026-12-31, tutorial notes: version 268 is saved on Roblox and `src/` matches it.** Don't use 263 to 267, they were saved by Studio in the middle of tests.
+**2026-12-31, army models: version 270 is saved on Roblox and `src/` matches it. It is the one to publish.**
+- **New since 268 (User):** the army models (`MO_`, `MV_`) at Camp Halden, Checkpoint Nine, a roadblock west of the farm and along the roads. `Relics.army` in `ServerStorage.Tools` places them.
+- **Tested in Studio:** walking paths at the camp, the checkpoint and the west, north and south roads, one night 8 wave that reached the tree, the start to the title screen. **Not tested:** real phones, getting stuck on the models by walking around them, mixing a turret by day from the build panel in the arena, upgrading and removing by day with clicks.
+- **Next:** wait for the user. A long list they call the plan toward release (R6 characters, scarcer ammo, more guns, prices) is not to be started before they say so. If they are about to publish, leave the open place alone until they say they have.
+
+Before that. **2026-12-31, tutorial notes: version 268.** Don't use 263 to 267 or 269, they were not finished steps.
 - **New since 262 (User):** steady arrows on four squares, no arrow on Juniper's button, a green circle for the turret, tutorial crops in about 10 seconds, building and inspecting turrets by day, no "Press 1, 2, 3 or Q" line.
 - **Tested in Studio:** the field lesson with clicks, placing and looking at a turret by day, the first turret of night 0, building refused in a wave and allowed again the next morning. On a simulated iPhone 14: the build panel at night and the buttons by day.
-- **Next:** the army models (`drafts/Relics-with-army.luau`), then a long list the user calls the plan toward release (R6 characters, scarcer ammo, more guns, prices). None of that list is to be started before the user says so.
 
 Before that. **2026-12-31, new buildings and wrecks: version 262 was saved on Roblox and is the one to publish. `src/` matches it.**
-- **New since 256 (User):** 7 ruined buildings (`CT_`) in Ashfall City and on the skyline, and 19 of the 8 kinds of vehicle wreck (`VW_`) beside the roads. `ServerStorage.Tools.Relics` places them into `Map.Relics`. The army models (`MO_`, `MV_`) are in `Assets` but not placed yet.
+- **New since 256 (User):** 7 ruined buildings (`CT_`) in Ashfall City and on the skyline, and 19 of the 8 kinds of vehicle wreck (`VW_`) beside the roads. `ServerStorage.Tools.Relics` places them into `Map.Relics`.
 - **Tested in Studio for 260:** a night 8 wave through all four gates to the tree, walking paths through the city, game speed on the PC. For 262: the game starts to the title screen. **Not tested:** real phones, getting stuck on the wrecks, the start of the tutorial.
 - 262 is 260 with some trees, bushes and rocks missing around Camp Halden, Checkpoint Nine and the roads. They were cleared for the army models, which were then taken out so the user could publish.
 
