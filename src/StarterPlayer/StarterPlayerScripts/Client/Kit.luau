@@ -207,10 +207,29 @@ end
 function Kit.thumb(): number
 	return UIS.PreferredInput == Enum.PreferredInput.Touch and math.clamp(0.92 / scale.Scale, 1.15, 1.7) or 1
 end
+-- The pieces of the screen on a touch screen are drawn in the sizes of a phone 390 high, and bigger on a tablet. This is what one of its pixels is here
+function Kit.zoom(): number
+	return UIS.PreferredInput == Enum.PreferredInput.Touch and math.max(1 / scale.Scale, 1.35) or 1
+end
+-- A plain dark plate with a thin edge: what the day, the waves and the counters stand on
+function Kit.pill(props, round: number?)
+	props.BackgroundColor3, props.BackgroundTransparency = props.BackgroundColor3 or rgb(21, 24, 30), props.BackgroundTransparency or 0.12
+	props.Round, props.Line = round or 12, props.Line or rgb(75, 81, 92)
+	return Kit.make("Frame", props)
+end
+-- A thin bar with round ends. Returns the filling (set its Size) and the track
+function Kit.line(props, color: Color3)
+	props.ClipsDescendants = false
+	local track = Kit.pill(props, 40)
+	track.BackgroundColor3, track.BackgroundTransparency = rgb(12, 14, 18), 0.1
+	local fill = Kit.make("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, Round = 40, Parent = track })
+	Kit.shade(fill, 0.26)
+	return fill, track
+end
 -- Words that name a key, reworded for a touch screen
 local TAPS = {
-	{ "By day press I, then double click it", "By day tap Inventory, then tap it twice" }, { "[Pp]ress K for your crates", "tap Crates" }, { "Press K to open it", "Tap Crates to open it" }, { " %(press J%)", " (tap Quests)" },
-	{ "Press I for", "Tap Inventory for" }, { "Press M for", "Tap Map for" }, { "Press B to build", "Tap Build" }, 
+	{ "By day press I, then double click it", "By day tap Bag, then tap it twice" }, { "[Pp]ress K for your crates", "tap Menu, then Crates" }, { "Press K to open it", "Tap Menu, then Crates to open it" }, { " %(press J%)", " (tap Menu, then Quests)" },
+	{ "Press I for", "Tap Bag for" }, { "Press M for", "Tap Map for" }, { "Press B to build", "Tap Build" }, 
 	{ "press B to build", "tap Build" }, { "[Pp]ress E to place it", "tap Place it" }, { "hold E at", "hold the button at" }, { "Hold E here", "Hold the button here" }, { "Hold E by", "Hold the button by" }, { "Hold E at", "Hold the button at" }, { "Hold E to", "Hold the button to" }, { " %(%u%)", "" }, { "Right click", "The ability button" }, { "Click", "Tap" }, { "click", "tap" },
 }
 function Kit.say(text: string): string
@@ -290,6 +309,24 @@ function Kit.icon(key: string, props)
 	return v
 end
 
+-- The turret itself as a picture: a mix shows its own body and gun
+function Kit.turret(id: string, props)
+	if not id:match("^mix_") then return Kit.icon(require(RS.Shared.TurretLook).key(id), props) end
+	local v = Kit.make("ViewportFrame", props)
+	v.BackgroundTransparency = 1
+	v.Ambient, v.LightColor, v.LightDirection = rgb(190, 180, 175), rgb(255, 246, 228), Vector3.new(-0.8, -1, 1)
+	local m = require(RS.Shared.TurretLook).make(id)
+	local box, size = m:GetBoundingBox()
+	m.WorldPivot = box
+	m:PivotTo(CFrame.Angles(0, math.rad(25), 0))
+	m.Parent = v
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.42, -1).Unit * size.Magnitude / 2 / math.tan(math.rad(15)) * 0.9, Vector3.zero)
+	cam.Parent = v
+	v.CurrentCamera = cam
+	return v
+end
 -- The corner of a mixed turret's picture: the crop it shoots, or the tier of an old find
 function Kit.badge(id: string, props)
 	local crop = id:match("^mix_%a+_(%a+)_x")

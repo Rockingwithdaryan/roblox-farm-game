@@ -180,14 +180,16 @@ end
 -- The see-through copy follows the pointer until a spot is chosen (placing.spot). Nothing is built before "Place it" is pressed.
 -- On a phone it can be dragged with a finger, or sent somewhere with a tap.
 local function touch(): boolean return UIS.PreferredInput == Enum.PreferredInput.Touch end
-local bar = Kit.make("Frame", { Name = "PlaceBar", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(436, 98), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 14, Parent = Kit.gui })
+local bar = Kit.make("Frame", { Name = "PlaceBar", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(202, 46), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 14, Parent = Kit.gui })
 bar:SetAttribute("Solid", true)
-Kit.picture("card", { Size = UDim2.fromScale(1, 1), Parent = bar }, 0.5)
 local barScale = Kit.make("UIScale", { Parent = bar })
-local barText = Kit.make("TextLabel", { Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -28, 0, 36), TextSize = 16, TextWrapped = true, ZIndex = 4, Parent = bar })
-local placeB = Kit.button({ Position = UDim2.fromOffset(12, 43), Size = UDim2.fromOffset(180, 46), ZIndex = 5, Parent = bar }, Kit.color.leaf, "Place it", 20)
+local barText = Kit.make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -2), Size = UDim2.fromOffset(520, 24), Font = Kit.head, TextSize = 17, Outline = 2, ZIndex = 4, Parent = bar })
+local placeB = Kit.button({ Size = UDim2.fromOffset(150, 46), ZIndex = 5, Parent = bar }, Kit.color.leaf, "Place it", 19)
+local placeKey = Kit.key({ Position = UDim2.fromOffset(-8, -8), ZIndex = 7, Parent = placeB }, "E", "R2")
+Kit.make("UIScale", { Scale = 0.8, Parent = placeKey })
 Kit.guide(placeB, "place_it")
-local cancelB = Kit.button({ Position = UDim2.fromOffset(200, 43), Size = UDim2.fromOffset(224, 46), ZIndex = 5, Parent = bar }, Kit.color.berry, "Cancel", 18)
+local cancelB = Kit.button({ Position = UDim2.fromOffset(156, 0), Size = UDim2.fromOffset(46, 46), ZIndex = 5, Parent = bar }, Kit.color.berry, "", 18)
+Kit.picture("close", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -1), Size = UDim2.fromOffset(19, 19), ZIndex = 6, Parent = cancelB })
 function Day.stop()
 	if ghost then ghost.model:Destroy() ghost = nil end
 	placing = nil
@@ -390,15 +392,19 @@ function Day.start()
 			local set = placing.spot ~= nil or touch()
 			placing.ready = set and ok
 			barText.Text = pos and not ok and (why or "It doesn't fit there")
-				or touch() and "Drag it, or tap the ground to move it. Then press Place it."
-				or placing.spot and "Good spot? Press E to place it, or click somewhere else."
-				or "Click the ground to choose a spot. X puts it away."
+				or touch() and "Drag it, or tap the ground to move it"
+				or not placing.spot and "Click the ground to choose a spot" or ""
 			barText.TextColor3 = pos and not ok and Kit.color.bad or Kit.color.text
 			placeB.Label.Text = "Place it"
 			placeB.Label.TextColor3 = set and ok and Kit.color.text or Kit.color.dim
 			placeB.Face.ImageTransparency = set and ok and 0 or 0.55
-			bar.Position = UDim2.new(0.5, touch() and Kit.gui:GetAttribute("Building") and -152 or 0, 1, (touch() or Kit.gui:GetAttribute("Building")) and -14 or -118)
-			barScale.Scale = math.min(1.45, Kit.thumb())
+			-- over the tray: in the middle on a computer, left of Done on a touch screen
+			local t, z = touch(), Kit.zoom()
+			bar.AnchorPoint, bar.Position = Vector2.new(t and 1 or 0.5, 1), t and UDim2.new(1, -108 * z, 1, -118 * z) or UDim2.new(0.5, 26, 1, -152)
+			bar.Size, placeB.Size, cancelB.Visible = UDim2.fromOffset(t and 124 or 202, t and 44 or 46), UDim2.fromOffset(t and 124 or 150, t and 44 or 46), not t
+			barText.AnchorPoint, barText.Position = Vector2.new(t and 1 or 0.5, 1), t and UDim2.new(1, 92, 0, -2) or UDim2.new(0.5, -26, 0, -6)
+			barText.TextXAlignment, barText.TextSize = t and Enum.TextXAlignment.Right or Enum.TextXAlignment.Center, t and 14 or 17
+			barScale.Scale = t and z or 1
 			bar.Visible = true
 			if pos then
 				ghost.model:PivotTo(CFrame.new(pos + Vector3.new(0, ghost.size.Y / 2, 0)) * CFrame.Angles(0, turn, 0))

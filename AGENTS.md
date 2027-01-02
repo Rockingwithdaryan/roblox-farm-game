@@ -1,6 +1,6 @@
 ## Checkpoint, 2027-01-02 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 300 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182, 185, 283 285 to 287, 289, 290, 292, 293, 295 to 297 or 299 (test scripts in them).** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 304 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182, 185, 283 285 to 287, 289, 290, 292, 293, 295 to 297, 299 or 301 to 303 (test scripts in them).** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -92,6 +92,16 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - Players far away are streamed out. The attribute `At` (x, heading, z) on each player says where they are.
 - Every `ScrollingFrame` made with `Kit.make` gets its golden bar from `Kit.scroll`.
 - A screen shown during a teleport must not use a `UIScale` (`B.travel` in `Client.Lobby`).
+
+## The new screens (2027-01-02, on the owner's wish)
+
+**Where another section speaks of the side buttons, the build panel with tabs, the buttons' places or the quest box, this one is right.**
+
+- Pieces in `Client.Kit`: `Kit.pill` (dark plate), `Kit.line` (thin bar, returns its fill), `Kit.turret` (a mixed turret's real model as a picture), `Kit.zoom()` (how much bigger things are on touch; places on a phone are given in pixels of a 390 high phone times this).
+- `fit()` in `Client.Hud` places everything on the screen. `Hud.mid` is the room for the compass, `Hud.low` the height above the seeds.
+- `Menus.start` makes the buttons Bag, Map, Radio, Build, Weapon, Shop (depot) and Menu, and `lay()` places them. The small Menu (`Menus.small`, key U, `Inputs.Common.Menu`) holds the rest. `Menus.waiting(name, n)` puts the red count on a tile and on the Menu button.
+- `Client.Build` is a tray at the bottom: mixed turrets first, then the eight regular ones. Tapping a standing turret shows Upgrade and Remove.
+- Roblox's thumbstick is drawn under the game's screen (`pads` in `Client.Start`), so the tray covers it.
 
 ## No decorating, no pausing (2027-01-02, on the owner's wish)
 

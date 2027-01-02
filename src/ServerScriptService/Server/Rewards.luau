@@ -35,6 +35,7 @@ function calls.calm(plr, on, setting)
 	elseif setting == "particles" then profile.lowParticles = on
 	elseif setting == "blood" then profile.bloodOff = on
 	elseif setting == "autofire" then profile.noAutofire = on
+	elseif setting == "hints" then profile.noHints = on
 	else return false end
 	Data.touch(plr)
 	return true

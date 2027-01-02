@@ -40,7 +40,7 @@ local function draw(id: string, level: number?)
 	local d = C.turret(id)
 	local tone = d.mix and d.tier.color:Lerp(Color3.new(1, 1, 1), 0.35) or col.gold
 	face:ClearAllChildren()
-	Kit.icon(Look.key(id), { Size = UDim2.fromScale(1, 1), Parent = face })
+	Kit.turret(id, { Size = UDim2.fromScale(1, 1), Parent = face })
 	name.Text, name.TextColor3 = d.name .. C.TurretRank[level or 1], tone
 	card.UIStroke.Color = d.mix and d.tier.color or col.gold
 	local up = level and level < C.TurretMaxLevel
@@ -86,7 +86,7 @@ RunService.PreRender:Connect(function()
 	-- while a turret is being dragged on a touch screen, only its numbers show, under the health bar and clear of the buttons
 	local small = touch and q == fixed and Day.placing()
 	about.Visible = not small
-	grow.Scale = small and 1 or touch and math.min(1.25, (screen.Y - 90) / math.max(1, card.AbsoluteSize.Y / s / grow.Scale)) or 1
+	grow.Scale = small and 0.55 * Kit.zoom() or touch and math.min(0.68 * Kit.zoom(), (screen.Y - 40) / math.max(1, card.AbsoluteSize.Y / s / grow.Scale)) or 1
 	local size = card.AbsoluteSize / s
 	local x, y
 	if q == fixed then
@@ -95,7 +95,9 @@ RunService.PreRender:Connect(function()
 		if small then
 			local h = Hud.health
 			x, y = (h.AbsolutePosition.X - Kit.gui.AbsolutePosition.X) / s, (h.AbsolutePosition.Y - Kit.gui.AbsolutePosition.Y + h.AbsoluteSize.Y) / s + 8
-		elseif touch then x, y = at.X - size.X - 8, screen.Y - size.Y - 14 else x, y = at.X + p.AbsoluteSize.X / s + 10, at.Y end
+		else -- beside the plate over the tray, with their lower edges in line
+			x, y = touch and at.X - size.X - 8 or at.X + p.AbsoluteSize.X / s + 10, at.Y + p.AbsoluteSize.Y / s - size.Y
+		end
 	elseif touch then
 		x, y = screen.X / 2 - size.X / 2, screen.Y - size.Y - 14
 	else
@@ -103,7 +105,7 @@ RunService.PreRender:Connect(function()
 		x, y = m.X + 22, m.Y + 6
 		-- it moves with the mouse, but never over the list it belongs to
 		local list = q == over and Kit.gui:FindFirstChild("Build")
-		if list then x = math.max(x, (list.AbsolutePosition.X - Kit.gui.AbsolutePosition.X + list.AbsoluteSize.X) / s + 10) end
+		if list and list.Visible and q == over and over[1]:IsDescendantOf(list) then x, y = m.X - size.X / 2, (list.AbsolutePosition.Y - Kit.gui.AbsolutePosition.Y) / s - size.Y - 10 end
 		if x + size.X > screen.X - 8 then x = m.X - size.X - 16 end
 	end
 	card.Position = px(math.clamp(x, 6, math.max(6, screen.X - size.X - 6)), math.clamp(y, 6, math.max(6, screen.Y - size.Y - 8)))

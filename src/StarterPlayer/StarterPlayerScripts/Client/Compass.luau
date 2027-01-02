@@ -10,15 +10,15 @@ local Atlas = require(script.Parent.Atlas)
 local make, col, rgb = Kit.make, Kit.color, Color3.fromRGB
 local V2, U, px = Vector2.new, UDim2.new, UDim2.fromOffset
 
-local W, SPAN = 440, 80 -- W shrinks on narrow screens -- how wide it is, and how many degrees fit on each side of the middle
+local W, SPAN = 380, 80 -- W shrinks on narrow screens -- how wide it is, and how many degrees fit on each side of the middle
 local STEP = (W / 2 - 16) / SPAN
 local B = {}
 local hot = {} -- when each side last had zombies at the tree
 
-local box = make("Frame", { Name = "Compass", AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 74), Size = px(W, 30), BackgroundTransparency = 1, Parent = Kit.gui })
+local box = make("Frame", { Name = "Compass", AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 48), Size = px(W, 24), BackgroundTransparency = 1, Parent = Kit.gui })
 local size = make("UIScale", { Parent = box })
-Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), ImageTransparency = 0.12, Parent = box }, 0.36)
-make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, -9), Size = px(20, 14), Text = "\u{25BC}", TextSize = 14, TextColor3 = col.gold, Outline = 1.5, ZIndex = 5, Parent = box })
+Kit.pill({ Size = UDim2.fromScale(1, 1), Parent = box })
+make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, -9), Size = px(20, 14), Text = "\u{25BC}", TextSize = 12, TextColor3 = col.gold, Outline = 1.5, ZIndex = 5, Parent = box })
 
 -- letters and ticks that slide along the strip
 local dial = {}
@@ -27,9 +27,9 @@ for a = 0, 345, 15 do
 	local main = a % 90 == 0
 	local o
 	if name then
-		o = make("TextLabel", { AnchorPoint = V2(0.5, 0.5), Size = px(40, 28), Font = Kit.head, Text = name, TextSize = main and 24 or 14, TextColor3 = a == 0 and rgb(255, 120, 96) or main and col.text or col.dim, Outline = 1.5, ZIndex = 3, Parent = box })
+		o = make("TextLabel", { AnchorPoint = V2(0.5, 0.5), Size = px(40, 28), Font = Kit.head, Text = name, TextSize = main and 18 or 12, TextColor3 = a == 0 and rgb(255, 120, 96) or main and col.text or col.dim, Outline = 1.5, ZIndex = 3, Parent = box })
 	else
-		o = make("Frame", { AnchorPoint = V2(0.5, 0.5), Size = px(2, 9), BackgroundColor3 = col.dim, ZIndex = 2, Parent = box })
+		o = make("Frame", { AnchorPoint = V2(0.5, 0.5), Size = px(2, 7), BackgroundColor3 = col.dim, ZIndex = 2, Parent = box })
 	end
 	dial[a] = o
 end
@@ -70,7 +70,7 @@ local function spread(list)
 	local edge = W / 2 + 6
 	for i, m in on do m.x = math.max(m.x, i == 1 and m.half - edge or on[i - 1].x + on[i - 1].half + m.half + 4) end
 	for i = #on, 1, -1 do local m = on[i] m.x = math.min(m.x, i == #on and edge - m.half or on[i + 1].x - on[i + 1].half - m.half - 4) end
-	for _, m in on do m.f.Position = U(0.5, m.x, 0, 25) end
+	for _, m in on do m.f.Position = U(0.5, m.x, 0, 20) end
 end
 local pin, story = mark("map_marker", 150), mark("quest_marker", 60)
 -- today's event, while the player looks its way
@@ -113,12 +113,11 @@ end
 
 local function fit()
 	local t = UIS.PreferredInput == Enum.PreferredInput.Touch
-	box.Position = U(0.5, 0, 0, t and 86 * Kit.tall() or 74)
-	size.Scale = t and 1.2 or 1
-	-- it ends before the plates in the two upper corners
-	local ui = Kit.gui:FindFirstChildOfClass("UIScale")
-	local half = workspace.CurrentCamera.ViewportSize.X / (ui and ui.Scale or 1) / 2 - (t and 12 + 306 * Kit.tall() or 250) - 14
-	W = math.clamp(half * 2 / size.Scale, 220, 440)
+	local z = Kit.zoom()
+	box.Position = U(0.5, 0, 0, t and 37 * z or 48)
+	size.Scale = t and 0.84 * z or 1
+	-- it ends before the plates in the two upper corners (Hud.fit measures the room)
+	W = math.clamp((Hud.mid or 190) * 2 / size.Scale, 180, 400)
 	STEP = (W / 2 - 16) / SPAN
 	box.Size = px(W, 30)
 end
@@ -126,8 +125,9 @@ workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(functio
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
 fit()
 
-local goalAt, asked = nil, 0
+local goalAt, asked, room = nil, 0, nil
 RunService.PreRender:Connect(function()
+	if room ~= Hud.mid then room = Hud.mid fit() end
 	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 	local night = Kit.night()
 	box.Visible = root ~= nil and not Kit.hub() and not Hud.busy

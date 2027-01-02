@@ -33,6 +33,18 @@ local function area(o: GuiObject): (Vector2?, Vector2?)
 		if up ~= o and up:IsA("ScrollingFrame") then
 			local top, tall = up.AbsolutePosition.Y, up.AbsoluteSize.Y
 			local off = at.Y < top and at.Y - top - 8 or at.Y + size.Y > top + tall and at.Y + size.Y - top - tall + 8 or 0
+			local left, wide = up.AbsolutePosition.X, up.AbsoluteSize.X
+			if up.ScrollingDirection == Enum.ScrollingDirection.X then
+				-- a strip that runs sideways
+				local far = at.X < left and at.X - left - 8 or at.X + size.X > left + wide and at.X + size.X - left - wide + 8 or 0
+				if far ~= 0 then
+					if os.clock() - (rolled[o.Name] or 0) < 4 and rolled.last == o then return nil end
+					rolled[o.Name], rolled.last = os.clock(), o
+					up.CanvasPosition += V2(far, 0)
+					return nil
+				end
+				off = 0
+			end
 			if off ~= 0 then
 				local most = math.max(0, up.AbsoluteCanvasSize.Y - tall)
 				local to = math.clamp(up.CanvasPosition.Y + off, 0, most)

@@ -698,42 +698,103 @@ end
 
 function Menus.start()
 	Kit.State.AttributeChanged:Connect(function(name) if current == "shed" and name:match("^Shed_") or name:match("^Deal_") or current == "radio" and (name == "News" or name == "Marks") then Menus.refresh() end end)
-	-- a labelled button with its key beside the name
-	-- the buttons down the right side: a picture, its key, and its name beside it
-	local side = make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -14), Size = UDim2.fromOffset(50, 300), BackgroundTransparency = 1, Parent = Kit.gui })
-	local sideScale = make("UIScale", { Parent = side })
-	local function fit()
-		local t = UIS.PreferredInput == Enum.PreferredInput.Touch
-		sideScale.Scale = t and 1.3 * Kit.tall() or 1
-		side.Position = UDim2.new(1, -14, t and 0.64 or 1, t and 0 or -14) -- above the jump button
-	end
-	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
-	fit()
-	local function corner(text, key, pad, art, fn)
-		local b = make("TextButton", { Name = text, AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(50, 50), BackgroundTransparency = 1, AutoButtonColor = false, Parent = side })
-		local plate = Kit.picture("slot", { Size = UDim2.fromScale(1, 1), Parent = b }, 0.42)
-		local on = Kit.picture("slot_selected", { Size = UDim2.fromScale(1, 1), Visible = false, Parent = b }, 0.42)
-		if Kit.Art.ITEMS[art] then Kit.picture(art, { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(34, 34), ZIndex = 2, Parent = b })
-		else make("TextLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(32, 32), Text = "📻", TextScaled = true, ZIndex = 2, Parent = b }) end
-		local cap = Kit.key({ Position = UDim2.fromOffset(-12, 27), ZIndex = 3, Parent = b }, key, pad)
-		make("UIScale", { Scale = 0.72, Parent = cap })
+	-- THE BUTTONS: Menu, Weapon and Build on the right, Map beside the compass, Radio beside the day, and the Bag at the end of the seeds.
+	-- Everything else is on the small Menu page (U)
+	local side = make("Frame", { Name = "Buttons", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = Kit.gui })
+	local px, U, V2, rgb = UDim2.fromOffset, UDim2.new, Vector2.new, Color3.fromRGB
+	local all = {}
+	local function keycap(b, key, pad)
+		local cap = Kit.key({ Position = px(-7, -8), ZIndex = 5, Parent = b }, key, pad)
+		make("UIScale", { Scale = 0.68, Parent = cap })
 		if pad == "" then
 			-- no gamepad button opens this one
 			local function hide() if UIS.PreferredInput == Enum.PreferredInput.Gamepad then cap.Visible = false end end
 			UIS:GetPropertyChangedSignal("PreferredInput"):Connect(function() task.defer(hide) end)
 			hide()
 		end
-		make("TextLabel", { Name = "Label", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -18, 0.5, 0), Size = UDim2.fromOffset(110, 20), Font = Kit.head, TextSize = 15, Text = text, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, Parent = b })
-		b.MouseEnter:Connect(function() plate.Visible, on.Visible = false, true end)
-		b.MouseLeave:Connect(function() plate.Visible, on.Visible = true, false end)
-		b.Activated:Connect(fn)
+		return cap
+	end
+	local function badge(b)
+		local dot = make("Frame", { AnchorPoint = V2(0.5, 0.5), Position = U(1, -3, 0, 3), Size = px(21, 21), BackgroundColor3 = rgb(226, 56, 45), Round = 20, Line = rgb(255, 255, 255), Visible = false, ZIndex = 6, Parent = b })
+		local label = make("TextLabel", { Size = U(1, 0, 1, -1), Font = Kit.head, TextSize = 13, ZIndex = 7, Parent = dot })
+		return function(n: number)
+			dot.Visible, label.Text = n > 0, n > 99 and "99+" or tostring(n)
+			dot.Size = px(n > 99 and 34 or n > 9 and 27 or 21, 21)
+		end
+	end
+	local function corner(text, key, pad, art, fn)
+		local b = make("TextButton", { Name = text, Size = px(58, 58), BackgroundColor3 = rgb(255, 255, 255), BackgroundTransparency = 0.06, AutoButtonColor = false, Round = 14, Line = rgb(89, 96, 108), Parent = side })
+		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(50, 56, 66), rgb(21, 24, 30)), Parent = b })
+		local grow = make("UIScale", { Parent = b })
+		if art == "grid" then
+			for i = 0, 3 do make("Frame", { Position = px(17 + i % 2 * 13, 9 + i // 2 * 13), Size = px(11, 11), BackgroundColor3 = rgb(255, 196, 84), Round = 3, Line = rgb(94, 58, 18), ZIndex = 2, Parent = b }).UIStroke.Thickness = 1.5 end
+		elseif Kit.Art.ITEMS[art] then Kit.picture(art, { Position = px(10, 3), Size = px(38, 38), ZIndex = 2, Parent = b })
+		else make("TextLabel", { Position = px(13, 5), Size = px(32, 32), Text = "📻", TextScaled = true, ZIndex = 2, Parent = b }) end
+		make("TextLabel", { Name = "Label", AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 39), Size = px(80, 16), Font = Kit.head, TextSize = 13, Text = text, Outline = 1.5, ZIndex = 3, Parent = b })
+		keycap(b, key, pad)
+		b.MouseEnter:Connect(function() b.UIStroke.Color = col.gold end)
+		b.MouseLeave:Connect(function() b.UIStroke.Color = rgb(89, 96, 108) end)
+		b.Activated:Connect(function() Kit.sound("click") fn() end)
+		all[text] = { b = b, grow = grow, badge = badge(b) }
 		return b
 	end
+	corner("Bag", "I", "Up", "icon_bag", function() Menus.bag() end)
+	Kit.guide(corner("Build", "B", "Left", "icon_turret", function() Menus.toggleBuild() end), "side_build")
+	corner("Map", "M", "", "icon_map", function() Menus.map() end)
+	corner("Radio", "Y", "", "icon_radio", function() Menus.radio() end)
+	corner("Shop", "L", "", "icon_shop", function() Menus.robux() end)
+	corner("Weapon", "G", "Down", "icon_weapon", function() Kit.draw(true) end)
+	corner("Menu", "U", "Right", "grid", function() Menus.small() end)
+
+	-- THE SMALL MENU: what is not needed in the middle of the work
+	local counts = {} -- how many things wait behind a tile: Menus.waiting("Quests", 2)
+	local mini = make("TextButton", { Name = "SmallMenu", Size = px(330, 250), BackgroundTransparency = 1, AutoButtonColor = false, Visible = false, Active = true, ZIndex = 18, Parent = Kit.gui })
+	mini:SetAttribute("Solid", true)
+	local miniGrow = make("UIScale", { Parent = mini })
+	Kit.picture("panel", { Size = UDim2.fromScale(1, 1), ZIndex = 18, Parent = mini }, 0.42)
+	local miniHead = Kit.picture("title_bar", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0, 3), Size = px(180, 44), ZIndex = 19, Parent = mini }, 0.5)
+	make("TextLabel", { Size = U(1, 0, 1, -3), Font = Kit.head, TextSize = 21, Text = "Menu", Outline = 2, ZIndex = 20, Parent = miniHead })
+	local miniClose = Kit.button({ AnchorPoint = V2(0.5, 0.5), Position = U(1, -16, 0, 6), Size = px(40, 38), ZIndex = 20, Parent = mini }, col.berry, "", 20)
+	Kit.picture("close", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, 0, 0.5, -1), Size = px(18, 18), ZIndex = 21, Parent = miniClose })
+	local tiles = make("Frame", { Position = px(26, 38), Size = px(278, 190), BackgroundTransparency = 1, ZIndex = 19, Parent = mini })
+	local function miniShut() mini.Visible = false end
+	miniClose.Activated:Connect(function() Kit.sound("click") miniShut() end)
+	local function miniDraw()
+		tiles:ClearAllChildren()
+		local hub = Kit.hub()
+		local list = hub and {
+			{ "Quests", "icon_quests", "J", function() Menus.quests() end }, { "Crates", "icon_crate_rare", "K", function() Menus.crates() end }, { "Settings", "icon_gear", nil, function() Menus.settings() end },
+		} or {
+			{ "Quests", "icon_quests", "J", function() Menus.quests() end }, { "Crates", "icon_crate_rare", "K", function() Menus.crates() end }, { "Turrets", "icon_turret", nil, function() Menus.special() end },
+			{ "Tutorial", "icon_info", nil, function() if Menus.guide then Menus.guide() end end }, { "Settings", "icon_gear", nil, function() Menus.settings() end }, { "Depot", "icon_bus", nil, function() Menus.depot() end },
+		}
+		mini.Size = px(330, hub and 152 or 250)
+		for i, q in list do
+			local b = make("TextButton", { Name = q[1], Position = px((i - 1) % 3 * 95, (i - 1) // 3 * 97), Size = px(88, 90), BackgroundColor3 = rgb(27, 31, 38), AutoButtonColor = true, Round = 10, Line = rgb(59, 65, 75), ZIndex = 19, Parent = tiles })
+			Kit.picture(q[2], { Position = px(19, 8), Size = px(50, 50), ZIndex = 20, Parent = b })
+			make("TextLabel", { Position = px(0, 62), Size = px(88, 20), Font = Kit.head, TextSize = 15, Text = q[1], Outline = 1.5, ZIndex = 20, Parent = b })
+			if q[3] then keycap(b, q[3], "").Position = px(4, 4) end
+			badge(b)(counts[q[1]] or 0)
+			b.Activated:Connect(function() Kit.sound("click") miniShut() q[4]() end)
+		end
+	end
+	function Menus.small()
+		if mini.Visible then return miniShut() end
+		if Menus.talking() or Hud.busy or Kit.armed() then return end
+		Menus.close()
+		miniDraw()
+		mini.Visible = true
+	end
+	function Menus.waiting(name: string, n: number)
+		if counts[name] == n then return end
+		counts[name] = n
+		local sum = 0
+		for _, v in counts do sum += v end
+		all.Menu.badge(sum)
+		if mini.Visible then miniDraw() end
+	end
+	Kit.Inputs.Common:WaitForChild("Menu").Pressed:Connect(function() if not UIS:GetFocusedTextBox() then Menus.small() end end)
 	local bagKey
-	local bag = corner("Inventory", "I", "Up", "icon_bag", function() Menus.bag() end)
-	local build = corner("Build", "B", "Left", "icon_turret", function() Menus.toggleBuild() end)
-	Kit.guide(build, "side_build")
-	local map = corner("Map", "M", "", "icon_map", function() Menus.map() end)
 	-- One press of I can arrive here two or three times (the action below, the input action, the plain key), and which ones do differs between computers.
 	-- So every way in is listened to and only the first one counts. Without this the inventory opened and closed again at once.
 	local bagAt = 0
@@ -752,38 +813,64 @@ function Menus.start()
 		if state == Enum.UserInputState.Begin then bagKey() end
 		return Enum.ContextActionResult.Sink
 	end, false, 3000, Enum.KeyCode.I)
-	local weapon = corner("Weapon", "G", "Down", "icon_weapon", function() Kit.draw(true) end)
-	local extra = {}
-	for i, q in Menus.extra or {} do extra[i] = corner(q[1], q[2], "", q[5], q[4]) end
-	Menus.side = side
 	Kit.Inputs.Common.Bag.Pressed:Connect(function() bagKey() end)
+	-- where each button stands, and which ones there are now. Places on a touch screen are in the pixels of a phone 390 high (Kit.zoom)
+	local function lay()
+		local t, z, tall = UIS.PreferredInput == Enum.PreferredInput.Touch, Kit.zoom(), Kit.tall() > 1
+		local hub, night, free = Kit.hub(), Kit.night(), not Kit.armed() and not Hud.busy
+		local making = Kit.gui:GetAttribute("Building") == true or Kit.gui:GetAttribute("Placing") == true
+		local page = current ~= nil or Menus.talking()
+		local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+		local out = free and not (t and page) -- a page needs the whole of a phone
+		if mini.Visible and (not free or page or making) then miniShut() end
+		local open = t and mini.Visible
+		local function set(name, on, size, anchor, at)
+			local q = all[name]
+			q.b.Visible = on
+			if on then q.b.AnchorPoint, q.b.Position, q.grow.Scale = anchor, at, size / 58 * (t and z or 1) end
+		end
+		local low = V2(1, 1)
+		local near = root ~= nil and C.inArena(root.Position)
+		if t then
+			-- above Roblox's jump button, which has two sizes
+			local ui = Kit.gui:FindFirstChildOfClass("UIScale").Scale
+			local view = workspace.CurrentCamera.ViewportSize
+			local big = math.min(view.X, view.Y) > 500
+			local x, y = (big and -110 or -60) / ui, -(big and 218 or 98) / ui
+			local wide = big and 58 or 48
+			set("Weapon", out and not hub and not making and not open, wide, V2(0.5, 1), U(1, x, 1, y))
+			set("Build", out and not hub and near and C.canBuild() and not making and not open, wide, V2(0.5, 1), U(1, x, 1, y - (wide + 8) * z))
+			if night then set("Menu", out and not making, wide, V2(0.5, 1), U(1, x - (wide + 10) * z, 1, y))
+			else set("Menu", out and not making, wide, V2(1, 0), U(1, -8 * z, 0, 8 * z)) end
+			set("Bag", out and not making and not open, hub and wide or tall and 52 or 40, hub and V2(1, 0) or V2(0, 1), hub and U(1, -8 * z, 0, (wide + 16) * z) or U(0.5, -12 * z + 214 * (tall and 1.05 or 0.8) * z + 7 * z, 1, -7 * z))
+			set("Shop", out and hub and not open, wide, V2(1, 0), U(1, -8 * z, 0, (wide * 2 + 24) * z))
+			set("Map", out and not hub and not night, 42, V2(0, 0), U(0.5, (Hud.mid or 190) + 8 * z, 0, 13 * z))
+			set("Radio", out and not hub and not night, 40, V2(0, 0.5), px(8 * z + 162 * z, Hud.health.Position.Y.Offset + 13 * z))
+		else
+			set("Menu", out and not making, 58, low, U(1, -16, 1, -16))
+			set("Weapon", out and not hub and not making, 58, low, U(1, -16, 1, -90))
+			set("Build", out and not hub and near and C.canBuild() and not making, 58, low, U(1, -16, 1, -164))
+			set("Shop", out and hub, 58, low, U(1, -16, 1, -90))
+			if hub then set("Bag", out, 58, low, U(1, -16, 1, -164)) else set("Bag", out and not making and not page, 50, V2(0, 1), U(0.5, 224, 1, -14)) end
+			set("Map", out and not hub and not night, 46, V2(0, 0), U(0.5, (Hud.mid or 190) + 12, 0, 26))
+			set("Radio", out and not hub and not night, 46, V2(0, 0), px(24 + Hud.day.Size.X.Offset, Hud.day.Position.Y.Offset - 1))
+		end
+		if mini.Visible then
+			miniGrow.Scale = t and 1.1 * z or 1
+			mini.AnchorPoint, mini.Position = t and V2(0.5, 0.5) or low, t and U(0.5, 0, 0.5, 10) or U(1, -88, 1, -16)
+		end
+	end
+	task.spawn(function() while true do lay() task.wait(0.1) end end)
 	local wasNight = Kit.night()
 	local function phase()
-		-- the depot has the shop, the farm has the bag and weapons
-		local hub, free = Kit.hub(), not Kit.armed()
-		bag.Visible, weapon.Visible = free, free and not hub
-		build.Visible, map.Visible = free and not hub and C.canBuild(), free and not hub and not Kit.night()
-		for _, b in extra do b.Visible = free and not Kit.night() and b.Name ~= (hub and "Radio" or "Shop") end
-		local up, over = 0, 0
-		local most = UIS.PreferredInput == Enum.PreferredInput.Touch and 4 or 99 -- two columns on a phone
-		for _, b in { bag, build, map, weapon, table.unpack(extra) } do
-			b.Label.Visible = not (Kit.night() and UIS.PreferredInput == Enum.PreferredInput.Touch) -- the wave's card needs that room
-			if b.Visible then
-				b.Position = UDim2.new(1, over, 1, -up)
-				up += 56
-				if up >= most * 56 then up, over = 0, over - 130 end
-			end
-		end
-		if UIS.PreferredInput == Enum.PreferredInput.Touch and (Kit.gui:GetAttribute("Building") or Kit.gui:GetAttribute("Placing")) then
-			for _, b in { bag, build, map, weapon, table.unpack(extra) } do b.Visible = false end -- the build panel and its buttons need the room
-		end
-		if Kit.armed() or Kit.night() ~= wasNight then Menus.close() endTalk() end
+		if Kit.armed() or Kit.night() ~= wasNight then Menus.close() endTalk() miniShut() end
 		wasNight = Kit.night()
+		lay()
 	end
 	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(phase)
 	Kit.armedChanged.Event:Connect(phase)
-	Kit.gui:GetAttributeChangedSignal("Building"):Connect(phase)
-	Kit.gui:GetAttributeChangedSignal("Placing"):Connect(phase)
+	Kit.gui:GetAttributeChangedSignal("Building"):Connect(lay)
+	Kit.gui:GetAttributeChangedSignal("Placing"):Connect(lay)
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(phase)
 	Kit.State:GetAttributeChangedSignal("Role"):Connect(phase)
 	phase()

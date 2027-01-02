@@ -71,9 +71,10 @@ function R.notice()
 	size.Scale = t and 1.3 or 1
 	shown += 1
 	local mine = shown
-	card.Position = UDim2.new(1, 340, 0, t and 92 or 118)
+	local low = t and 64 * Kit.zoom() or 16
+	card.Position = UDim2.new(1, 340, 0, low)
 	card.Visible = true
-	Kit.tween(card, 0.5, { Position = UDim2.new(1, -12, 0, t and 80 or 118) }, Enum.EasingStyle.Back)
+	Kit.tween(card, 0.5, { Position = UDim2.new(1, -14, 0, low) }, Enum.EasingStyle.Back)
 	Kit.sound("static")
 	task.spawn(function()
 		local till = os.clock() + 18
@@ -99,7 +100,6 @@ function R.dawn()
 end
 State:GetAttributeChangedSignal("Phase"):Connect(function() if Kit.night() then R.hide() end end)
 Kit.Inputs.Common:WaitForChild("Radio").Pressed:Connect(function() Menus.radio() end)
-table.insert(Menus.extra, 1, { "Radio", "Y", col.honey, function() Menus.radio() end, "icon_radio" })
 
 -- TRADERS ------------------------------------------------------------------------------------------
 local function about(id: string): string

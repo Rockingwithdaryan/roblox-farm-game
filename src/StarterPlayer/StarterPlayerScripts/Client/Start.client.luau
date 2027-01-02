@@ -320,8 +320,12 @@ UIS.InputEnded:Connect(function(input) if input == thumb then thumb, Night.thumb
 local function pads()
 	touch.Visible = UIS.PreferredInput == Enum.PreferredInput.Touch and not Kit.hub()
 	for _, b in nightPads do b.Visible = Kit.armed() end
+	runPad.Visible = not Kit.gui:GetAttribute("Building")
 	for _, b in dayPads do b.Visible = false end -- the bar in Client.Day has these buttons now
 	-- by day it sits beside the jump button, clear of the side buttons and the talk box
+	-- Roblox's stick is drawn under the game's own buttons and the build tray
+	local pad = Kit.player.PlayerGui:FindFirstChild("TouchGui")
+	if pad then pad.DisplayOrder = -5 end
 	runPad.Position = Kit.armed() and UDim2.fromOffset(0, 100) or UDim2.fromOffset(68, 166)
 	-- Roblox's jump button is bigger and higher on a tablet
 	local v = workspace.CurrentCamera.ViewportSize

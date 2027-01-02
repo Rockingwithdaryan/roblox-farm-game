@@ -55,7 +55,7 @@ end
 
 -- pad: the phone's aim button. sight: the crosshair picture on it. held(): the weapon in hand
 function B.start(pad, sight, held)
-	local box = make("Frame", { Name = "AltBadge", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 486, 1, -14), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = col.bg, BackgroundTransparency = 0.35, Round = 40, Visible = false, Parent = Kit.gui })
+	local box = make("Frame", { Name = "AltBadge", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 458, 1, -10), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = col.bg, BackgroundTransparency = 0.35, Round = 40, Visible = false, Parent = Kit.gui })
 	local name = make("TextLabel", { Position = UDim2.new(1, 8, 0, 8), Size = UDim2.fromOffset(220, 20), Font = Kit.head, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, Outline = 2, Parent = box })
 	local key = make("TextLabel", { Position = UDim2.new(1, 8, 0, 28), Size = UDim2.fromOffset(220, 18), TextSize = 13, TextColor3 = col.dim, TextXAlignment = Enum.TextXAlignment.Left, Outline = 1.5, Text = "Right click", Parent = box })
 	local pc, phone = face(box, 0.72), face(pad, 0.62)

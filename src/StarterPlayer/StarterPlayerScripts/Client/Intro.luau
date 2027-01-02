@@ -174,6 +174,10 @@ RunService.Heartbeat:Connect(function()
 	local r = root()
 	local busy = Menus.open() ~= nil or Menus.talking() or Kit.night() and not (dusk and C.canBuild()) or Hud.busy or Day.placing()
 	card.Visible = showing and not busy
+	-- above the build tray while that is open
+	local tray = Kit.gui:GetAttribute("Building") and Kit.gui:FindFirstChild("Build")
+	local up = tray and (UIS.PreferredInput == Enum.PreferredInput.Touch and (tray.Size.Y.Offset + 6) * Kit.zoom() + 8 or tray.Size.Y.Offset + 48) or 112
+	if card.Position.Y.Offset ~= -up then card.Position = U(0.5, 0, 1, -up) end
 	if not r or not goalAt or Kit.night() and not (dusk and C.canBuild()) then beam.Enabled, arrow.Enabled = false, false return end
 	local at = goalAt
 	-- the farm has one way in and out, under the arch. The arena has four gates, and the one that makes the shortest way is used
@@ -578,23 +582,23 @@ local function firstNight()
 	-- first a regular turret, straight from the list
 	local plain = Kit.count("carrot") >= C.Turrets.carrot.need and Kit.profile.coins >= C.Turrets.carrot.coins
 	if plain and count("place_turret", start) == 0 then
-		say({ "It's time to build! Tonight they come through the east gate, so follow the trail there. The card at the side always says which gates to guard.", "Regular turrets are built from one crop. " .. (TOUCH() and "Pick the Carrot Turret in the list on the right, drag it into the glowing circle and press Place it." or "Pick the Carrot Turret in the list on the left, click inside the glowing circle, then press E.") .. " Scroll down for more kinds." })
+		say({ "It's time to build! Tonight they come through the east gate, so follow the trail there. The marks under the compass always show which gates to guard.", "Regular turrets are built from one crop. " .. (TOUCH() and "Pick the Carrot Turret at the bottom of the screen, drag it into the glowing circle and press Place it." or "Pick the Carrot Turret at the bottom of the screen, click inside the glowing circle, then press E.") })
 		untilDone(function()
 			local done = count("place_turret", start) > 0
 			local there = near(GATE, 45) or done
 			lead(not there and GATE or nil, "East gate")
-			return { "Build your first turret", { "Walk to the east gate", there }, { "Pick a turret under Regular", Day.placing() or done }, { "Place it in the glowing circle", done } }
+			return { "Build your first turret", { "Walk to the east gate", there }, { "Pick a turret at the bottom", Day.placing() or done }, { "Place it in the glowing circle", done } }
 		end, function() return count("place_turret", start) > 0 end, function()
 			if Day.placing() then return putDown() end
-			return near(GATE, 45) and (Menus.open() and "menu_close" or { "turret_carrot", "tab_plain", "side_build" }) or nil
+			return near(GATE, 45) and (Menus.open() and "menu_close" or { "turret_carrot", "side_build" }) or nil
 		end, circle)
 		lead(nil)
 		if count("place_turret", start) > 0 then reach(C.Tutorial.Built) end
 	end
 	local before = count("place_turret", start)
 	if not over() and able() and not mixed() then
-		say({ "Now a stronger one! The cauldron mixes two different crops. The first is the body, which gives a bonus. The second is the gun, which decides how it attacks.", "Press Mix crops, then pick a cabbage body and a carrot gun. If you add an Essence, it gets one more ability." })
-		untilDone(function() return { "Mix a turret", { (TOUCH() and "Tap" or "Press") .. " Mix crops in the build panel", Menus.open() == "mix" or count("mix", start) > 0 }, { "Pick a body and a gun, then mix", count("mix", start) > 0 } } end, function() return count("mix", start) > 0 or not able() end, function()
+		say({ "Now a stronger one! The cauldron mixes two different crops. The first is the body, which gives a bonus. The second is the gun, which decides how it attacks.", "Press Mix, then pick a cabbage body and a carrot gun. If you add an Essence, it gets one more ability." })
+		untilDone(function() return { "Mix a turret", { (TOUCH() and "Tap" or "Press") .. " Mix, at the end of the tray", Menus.open() == "mix" or count("mix", start) > 0 }, { "Pick a body and a gun, then mix", count("mix", start) > 0 } } end, function() return count("mix", start) > 0 or not able() end, function()
 			local page = Menus.open()
 			if page == "mix" then return { "mix_go", "mix_body", "mix_gun", "tab_crops" } end
 			return page and "menu_close" or { "mix_crops", "side_build" }
@@ -604,13 +608,13 @@ local function firstNight()
 		aim = nil -- let them read what they made
 	end
 	if not over() and mixed() then
-		say("Mixed turrets wait under the Mixed tab of the build panel. Place this one in the glowing circle too.")
+		say("Mixed turrets come first in the build tray. Place this one in the glowing circle too.")
 		untilDone(function()
 			local done = count("place_turret", start) > before
-			return { "Place your mixed turret", { "Open the Mixed tab and pick it", Day.placing() or done }, { "Place it in the glowing circle", done } }
+			return { "Place your mixed turret", { "Pick it at the bottom", Day.placing() or done }, { "Place it in the glowing circle", done } }
 		end, function() return count("place_turret", start) > before or not mixed() end, function()
 			if Day.placing() then return putDown() end
-			return Menus.open() and "menu_close" or { "turret_mixed", "tab_mixed", "side_build" }
+			return Menus.open() and "menu_close" or { "turret_mixed", "side_build" }
 		end, circle)
 	end
 	if count("place_turret", start) > 0 then reach(C.Tutorial.Built) end
@@ -698,7 +702,7 @@ function I.dawn()
 		if p and saves and not running and C.learning(p) then task.spawn(run, p.tutorial or 0) return end
 		if not p or p.nights ~= 1 or I.told then return end
 		I.told = true
-		say({ "You did it! You are back on the farm until dark. Nights earn crates: open them in your inventory.", "Quests shows your next job. Elder Sorrel in Mossbrook, down the east road, has a story for you. And if you need a tip, ask me here by the plaza." })
+		say({ "You did it! You are back on the farm until dark. Nights earn crates: open them in your inventory.", "Quests, in the Menu, shows your next job. Elder Sorrel in Mossbrook, down the east road, has a story for you. And if you need a tip, ask me here by the plaza." })
 		repeat pressed.Event:Wait() until not turn()
 		hush()
 	end)

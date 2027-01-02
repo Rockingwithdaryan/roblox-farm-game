@@ -566,6 +566,7 @@ local entries = {
 		table.insert(out, { icon = "icon_gear", name = "Calm effects", about = p.calm and "On" or "Off", text = "Turns off camera shake and bright flashes.", button = { p.calm and "Turn off" or "Turn on", true, function() Kit.call("calm", not p.calm) end } })
 		table.insert(out, { icon = "icon_gear", name = "Fewer particles", about = p.lowParticles and "On" or "Off", text = "Reduces combat particles and hides spent casings.", button = { p.lowParticles and "Turn off" or "Turn on", true, function() Kit.call("calm", not p.lowParticles, "particles") end } })
 		table.insert(out, { icon = "icon_gear", name = "Zombie blood", about = p.bloodOff and "Off" or "On", text = "Show stylized mist and short-lived impact marks.", button = { p.bloodOff and "Turn on" or "Turn off", true, function() Kit.call("calm", not p.bloodOff, "blood") end } })
+		table.insert(out, { icon = "icon_gear", name = "Hints", about = p.noHints and "Off" or "On", text = "With no quest on the screen, a short line says what would help right now.", button = { p.noHints and "Turn on" or "Turn off", true, function() Kit.call("calm", not p.noHints, "hints") end } })
 		if game:GetService("UserInputService").TouchEnabled then table.insert(out, { icon = "icon_gear", name = "Auto fire", about = p.noAutofire and "Off" or "On", text = "On a touch screen your gun fires by itself while a zombie is in the crosshair.", button = { p.noAutofire and "Turn on" or "Turn off", true, function() Kit.call("calm", not p.noAutofire, "autofire") end } }) end
 		return out
 	end,
@@ -634,6 +635,13 @@ local function questPage(page)
 		end
 	end
 	if e.button then push(page, 575, 474, 220, 54, col.leaf, e.button[1], 21, e.button[3], not e.button[2]) end
+end
+-- the last tab of the same page
+function Menus.settings()
+	if Menus.talking() or Hud.busy or opening then return end
+	if Kit.night() then return Hud.toast("Settings open by day, after the fight", "bad") end
+	tab, picked = #TABS, 1
+	Menus.show("quests", "Settings", "", questPage, V2(900, 556))
 end
 function Menus.quests()
 	if Menus.open() == "quests" then return Menus.close() end
@@ -825,18 +833,7 @@ function R.start()
 		end
 	end)
 
-	-- dots on the buttons when something is waiting
-	local function dot(name)
-		local b = Menus.side:FindFirstChild(name)
-		if not b then return nil end
-		local plate = Kit.picture("count_badge", { AnchorPoint = V2(0.5, 0.5), Position = U(1, -4, 0, 4), Size = px(24, 24), ZIndex = 4, Visible = false, Parent = b }, 0.5)
-		local label = make("TextLabel", { Size = U(1, 0, 1, -1), Font = Kit.head, TextSize = 13, Parent = plate })
-		return function(n: number)
-			plate.Visible, label.Text = n > 0, n > 99 and "99+" or tostring(n)
-			plate.Size = px(n > 99 and 36 or n > 9 and 28 or 24, 24)
-		end
-	end
-	local crateDot, questDot = dot("Crates"), dot("Quests")
+	-- what waits is counted on the Menu button and its tiles
 	function R.refresh()
 		local p = Kit.profile
 		if not p then return end
@@ -844,8 +841,8 @@ function R.start()
 		for _, id in L.CrateOrder do n += Kit.count("crate_" .. id) end
 		local q = Kit.player:GetAttribute("Gift") and 1 or 0
 		for _, j in p.jobs.list do if not j[3] and Q.Jobs[j[1]] and j[2] >= Q.Jobs[j[1]].n then q += 1 end end
-		if crateDot then crateDot(n) end
-		if questDot then questDot(q) end
+		Menus.waiting("Crates", n)
+		Menus.waiting("Quests", q)
 	end
 	Kit.player:GetAttributeChangedSignal("Gift"):Connect(R.refresh)
 	Kit.State:GetAttributeChangedSignal("Phase"):Connect(function() if Kit.night() and R.finish and opening then R.finish() end if Kit.night() then sheet.Visible = false end end)
@@ -865,9 +862,4 @@ function R.start()
 	Kit.Inputs.Common.Crates.Pressed:Connect(function() Menus.crates() end)
 	Kit.Inputs.Common.Shop.Pressed:Connect(function() Menus.robux() end)
 end
-Menus.extra = {
-	{ "Quests", "J", col.leaf, function() Menus.quests() end, "icon_quests" },
-	{ "Crates", "K", col.berry, function() Menus.crates() end, "icon_crate_common" },
-	{ "Shop", "L", col.sky, function() Menus.robux() end, "icon_shop" },
-}
 return R
