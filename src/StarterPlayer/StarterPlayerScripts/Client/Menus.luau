@@ -577,6 +577,7 @@ local function shop(id: string)
 			end
 			local stock = {}
 			for _, item in C.WeaponOrder do if p.weapons[item] then table.insert(stock, item) end end
+			for _, item in C.BladeOrder do if p.weapons[item] then table.insert(stock, item) end end
 			for _, item in C.BoxOrder do if p.weapons[item] then table.insert(stock, item) end end
 			for _, item in C.RelicOrder do if p.weapons[item] then table.insert(stock, item) end end
 			for _, item in stock do

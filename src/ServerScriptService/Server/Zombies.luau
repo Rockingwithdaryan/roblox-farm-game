@@ -649,7 +649,7 @@ local function plan(day: number, wave: number, waves: number, event)
 	local function add(kind) if not count[kind] then count[kind] = 0 end count[kind] += 1 end
 	-- the very first wave is the same for everyone: a few slow ones, from one gate
 	local script = day == 1 and wave == 1
-	if script then total = (4 + #Players:GetPlayers()) * (State:GetAttribute("Practice") and 1 or C.Horde.count) end
+	if script then total = math.floor((4 + #Players:GetPlayers()) * (State:GetAttribute("Practice") and 1 or C.Horde.count) + 0.5) end
 	local boss, mini = wave == waves and C.boss(day) or nil, C.mini(day, wave, waves)
 	if boss then add(boss) end
 	if mini then add(mini) end

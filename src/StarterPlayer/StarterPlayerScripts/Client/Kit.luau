@@ -282,6 +282,7 @@ function Kit.icon(key: string, props)
 		local dist = size.Magnitude / 2 / math.tan(math.rad(15)) * 0.92
 		local from = (key:sub(1, 2) == "W_" or key:sub(1, 5) == "wrap_") and Vector3.new(1, 0.15, -0.25) or Vector3.new(-0.5, 0.35, -1)
 		if key == "W_PITCHFORK" then from, dist = Vector3.new(0.5, 1, -0.3), dist * 0.85 end -- show the prongs
+		if m:GetAttribute("Off") then from = Vector3.new(0.75, 0.5, -0.65) end -- a pair, seen from the front corner so that one doesn't hide the other
 		cam.CFrame = CFrame.lookAt(from.Unit * dist, Vector3.zero)
 		cam.Parent = v
 		v.CurrentCamera = cam

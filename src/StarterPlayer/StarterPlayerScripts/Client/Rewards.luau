@@ -210,8 +210,8 @@ function R.open(id: string)
 	make("UITextSizeConstraint", { MaxTextSize = 27, Parent = called })
 	make("UIStroke", { Color = rgb(24, 17, 14), Thickness = 2, Parent = called })
 	local kind = L.look[prize.id]
-	local gun = L.relic[prize.id:match("^weapon_(.+)") or ""]
-	local about = prize.petals and "You already own it, so you get " .. prize.petals .. " petals" or kind and L.Kinds[kind.kind] .. ". Wear it now, or later in your inventory under " .. (kind.kind == "wrap" and "Skins" or "Looks") or gun and C.Weapons[gun.id].kind .. ". Equip it in your inventory" or "Sent to your bag"
+	local gun = C.Weapons[prize.id:match("^weapon_(.+)") or ""]
+	local about = prize.petals and "You already own it, so you get " .. prize.petals .. " petals" or kind and L.Kinds[kind.kind] .. ". Wear it now, or later in your inventory under " .. (kind.kind == "wrap" and "Skins" or "Looks") or gun and gun.kind .. ". " .. (Kit.hub() and not gun.relic and "It is packed for your next run" or "Equip it in your inventory") or "Sent to your bag"
 	words(prizeCard, about, 24, 272, 242, 40, 16, rgb(240, 236, 228), CENTER, true)
 	art(prizeCard, "distance_tag", 60, 320, 170, 36, 0.5)
 	words(prizeCard, "Chance " .. L.percent(prize.chance), 60, 320, 170, 34, 16, col.gold, CENTER)

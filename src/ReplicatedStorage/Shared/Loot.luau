@@ -85,6 +85,11 @@ L.Relics = {
 L.relic = {}
 for _, k in L.Relics do L.relic[k.id] = k end
 
+-- Blades with ordinary numbers. They are also weapons of a run: Common to Rare ones are gone when it ends, and can't be had for petals.
+L.Blades = { { id = "broadsword", rarity = 1 }, { id = "battleaxe", rarity = 2 }, { id = "hedgefang", rarity = 2 }, { id = "katana", rarity = 3 }, { id = "backfire", rarity = 3 } }
+L.blade = {}
+for _, k in L.Blades do L.blade[k.id] = k end
+
 -- WHAT CRATES HOLD ------------------------------------------------------------------
 -- Inside a rarity every entry is equally likely. Crate weapons, and looks that aren't in the shop, join their rarity's list by themselves.
 L.Pool = {
@@ -96,6 +101,7 @@ L.Pool = {
 	{ { id = "mix_pumpkin_sunflower_6", n = 1 } },
 }
 for _, k in L.Relics do table.insert(L.Pool[k.rarity], { id = "weapon_" .. k.id, n = 1, weapon = k.id }) end
+for _, k in L.Blades do table.insert(L.Pool[k.rarity], { id = "weapon_" .. k.id, n = 1, weapon = k.id }) end
 for _, k in L.Looks do if not k.shop then table.insert(L.Pool[k.rarity], { id = k.id, n = 1, look = true }) end end
 for id, c in L.Crates do
 	local sum = 0

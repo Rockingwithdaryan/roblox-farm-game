@@ -13,7 +13,7 @@ local Glow = require(script.Parent.Glow)
 local Impact = require(script.Parent.Impact)
 local Hands = require(script.Parent.Hands)
 
-local Night = { held = "popper" }
+local Night = { held = "popper", slash = require(script.Parent.SlashFx) }
 local rad = math.rad
 local view, nextShot, reloadStart, reloadEnd = nil, 0, 0, 0
 local kick, swing, draw, bob, sway = 0, -9, 0, 0, Vector2.zero
@@ -67,7 +67,8 @@ end
 
 -- the pieces of a gun that move on their own. Each is a part of the W_ model with that name
 local moves = { mag = "mag", slide = "slide", pump = "pump", drum = "drum", round = "round", bolt = "bolt", lever = "lever", barrel = "barrel", arrow = "arrow", string = "string", blade = "blade", harpoon = "harpoon",
-	claw_top = "claw_top", claw_bottom = "claw_bottom", claw_glow_top = "claw_top", claw_glow_bottom = "claw_bottom", bee = "bee", bee_eye_glow = "bee", mag_glow = "mag", barrel_glow = "barrel", barrel_front = "barrel" }
+	claw_top = "claw_top", claw_bottom = "claw_bottom", claw_glow_top = "claw_top", claw_glow_bottom = "claw_bottom", bee = "bee", bee_eye_glow = "bee", mag_glow = "mag", barrel_glow = "barrel", barrel_front = "barrel",
+	left = "off", left_glow = "off", left_piston = "off_ram", right_piston = "ram" } -- of a pair, the right one is the gun itself
 local rackedAt = -9 -- when the slide was last let go
 -- the drum turned out on its hinge. n: 0 shut, 1 open
 local function swung(hinge: Vector3, n: number) return CF(hinge) * turn(0, 0, 78 * n) * CF(-hinge) end
@@ -495,7 +496,7 @@ end
 function Night.equip(id: string)
 	if not Kit.profile or not Kit.profile.weapons[id] then return end
 	Night.aimTap = false
-	Night.held = id
+	Night.held, combo = id, 0
 	reloadEnd, reload = 0, nil
 	if Kit.armed() then buildView(id) end
 	Arcana.reset(Kit.armed() and id)
@@ -602,25 +603,32 @@ local function shoot()
 	local headshot = false
 	if d.melee then
 		local used = Night.held
-		swing, combo, axeFrom = now, now - swing < 1.3 and combo % (d.relic and 2 or #chops) + 1 or 1, axeNow
+		swing, combo, axeFrom = now, now - swing < 1.3 and combo % (Hands.blows() or d.relic and 2 or #chops) + 1 or 1, axeNow
+		local blow = combo
+		if d.beats then nextShot = now + d.rate * d.beats[blow] end -- some blows of a combo take longer
 		local lands = Hands.swing(combo) or CHOP * BITE
-		Kit.sound("swing", nil, d.relic and 0.6 or 0.8)
+		Kit.sound("swing", nil, d.relic and 0.6 or Night.slash.pitch(used))
+		if view then Night.slash.swing(view.model, used, blow, lands) end
 		task.delay(lands, function()
 			if not Kit.armed() or not alive() or Night.held ~= used then return end
 			local from = workspace.CurrentCamera.CFrame
-			local struck = {}
+			local struck, bitten = {}, {}
+			local way = not d.relic and Night.slash.way(used, blow, from) -- which way the blade goes through them
 			for _, z in Puppets.live do
 				if z.zombie and not z.died then
 					local to = z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.5, 0) - from.Position
-					if to.Magnitude < d.range + z.rig.size.X * 0.4 and to.Unit:Dot(from.LookVector) > (d.cleave and 0.2 or 0.45) and #struck < (d.cleave or 3) then
+					if to.Magnitude < d.range + z.rig.size.X * 0.4 and to.Unit:Dot(from.LookVector) > (d.arc or d.cleave and 0.2 or 0.45) and #struck < (d.cleave or 3) then
 						table.insert(struck, { tonumber(z.root.Name), false })
+						table.insert(bitten, z)
 						z.bled = os.clock()
-						Impact.push(z, from.LookVector, d.relic and 30 or 20)
-						Glow.blood(z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.6, 0), from.RightVector * (combo % 2 == 0 and 0.8 or -0.8) + from.LookVector * 0.4, 2)
+						Impact.push(z, from.LookVector, d.relic and 30 or d.shove and 34 or 20)
+						Glow.blood(z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.6, 0), way or from.RightVector * (combo % 2 == 0 and 0.8 or -0.8) + from.LookVector * 0.4, 2)
 					end
 				end
 			end
 			if d.relic then Fx.relic(used, from.Position, from.LookVector, from.Position + from.LookVector * d.range) climb -= 1.5 end
+			local last = d.finish and blow == d.finish.after
+			if not d.relic then Night.slash.hit(used, blow, from, bitten, last) end
 			if #struck > 0 then
 				Glow.shake(0.2 + math.min(0.3, #struck * 0.05))
 				if d.relic then for _, z in Puppets.live do if z.zombie then for _, h in struck do if tonumber(z.root.Name) == h[1] then Glow.hit(z.cf.Position + Vector3.new(0, z.rig.size.Y * 0.6, 0), d.color, 0.9) end end end end end
@@ -628,7 +636,7 @@ local function shoot()
 				Kit.sound("thud", nil, 1.5)
 				climb -= 1.2
 			end
-			Kit.Net.Shot:FireServer(from.Position, from.Position + from.LookVector * d.range, struck)
+			Kit.Net.Shot:FireServer(from.Position, from.Position + from.LookVector * d.range, struck, last and 1 or nil)
 		end)
 		return
 	else
@@ -639,9 +647,9 @@ local function shoot()
 		Hud.spread = math.min(26, Hud.spread + 5 + d.recoil * 3)
 		Kit.shot(d)
 		local from = muzzle()
-		if style[Night.held] == "pistol" or style[Night.held] == "rifle" then Glow.case(cam) end
-		Glow.shot(from, cam.LookVector, d.color, math.min(1.1, 0.25 + d.recoil * 0.19))
-		Impact.muzzle(from, cam.LookVector, d.color, d.recoil)
+		local used = Night.held
+		Glow.case(view, style[used], d)
+		Impact.fire(from, cam.LookVector, d, aim, function() return view and view.id == used and aim < 0.82 and muzzle() or nil end)
 		local weight = math.clamp(d.recoil * 0.26, 0.2, 1) * (d.pellets and 0.5 or 1)
 		for pellet = 1, d.pellets or 1 do
 			local s = d.spread * (1 - aim * (d.pellets and 0.45 or 0.92))
@@ -663,15 +671,14 @@ local function shoot()
 				local head = r.Instance:GetAttribute("Limb") == "head"
 				headshot = headshot or head
 				table.insert(hits, { id, head })
-				Glow.blood(r.Position, dir, head and 2 or 1)
 				local puppet = Puppets.live[workspace.Zombies:FindFirstChild(tostring(id))]
 				if puppet then
 					puppet.hitSide = math.clamp(puppet.cf.RightVector:Dot(dir) * 14, -12, 12)
 					puppet.flinch, puppet.bled = 1 + weight * 0.8, os.clock()
-					Impact.push(puppet, dir, 8 + d.recoil * 6)
+					Impact.push(puppet, dir, 8 + d.recoil * 6, head)
 					Impact.blink(puppet.rig.model, head and Color3.fromRGB(255, 214, 90) or Color3.new(1, 1, 1), head and 1 or weight)
 				end
-				Glow.hit(r.Position, head and Color3.fromRGB(255, 220, 110) or d.color, head and 1.1 or 0.25 + weight * 0.4)
+				Impact.flesh(r.Position, dir, head, d, weight)
 				left -= 1
 				if left == 0 or d.splash then stop = r.Position break end
 				local model = r.Instance
@@ -681,7 +688,7 @@ local function shoot()
 				at = r.Position
 			end
 			tip = stop
-			if d.splash then Fx.beam(from, stop, d.color, 0.4, 0.12) elseif pellet <= 6 then Impact.tracer(from, stop, d.color, 0.14 + d.recoil * 0.05) end
+			Impact.tracer(from, stop, d, pellet)
 		end
 	end
 	if #hits > 0 then Hud.hit(headshot) end

@@ -57,15 +57,13 @@ local function emitter(life: number)
 	table.insert(pool, e)
 	return e
 end
--- q: tex, color, to (last color), size { first, last }, life { least, most }, speed { least, most }, spread, drag, fall, dir, long, solid, still (no turning)
-function G.emit(pos: Vector3, n: number, q)
-	if not seen(pos) then return end
-	n = math.ceil(n * G.detail * (G.lowParticles and 0.32 or 1))
-	local life = q.life or { 0.3, 0.6 }
-	local e = emitter(life[2] + 0.1)
-	if not e then return end
-	local p = e.p
-	e.a.CFrame = q.dir and CFrame.lookAlong(pos, q.dir) or CFrame.new(pos)
+-- size grows or shrinks by scale, and wild makes some of them bigger or smaller than the rest
+local function sized(q, scale: number)
+	local s, w = q.size or { 0.6, 0 }, q.wild or 0
+	return NumberSequence.new({ NumberSequenceKeypoint.new(0, s[1] * scale, s[1] * scale * w), NumberSequenceKeypoint.new(1, s[2] * scale, s[2] * scale * w) })
+end
+-- q: tex, color, to (last color), size { first, last }, life { least, most }, speed { least, most }, spread, drag, fall, dir, long, solid, still (no turning), clear (see-through over its life), wild
+local function dress(p: ParticleEmitter, q)
 	p.EmissionDirection = q.dir and Enum.NormalId.Front or Enum.NormalId.Top
 	local tex = q.tex or "spark"
 	p.Texture = G.tex[tex]
@@ -73,8 +71,8 @@ function G.emit(pos: Vector3, n: number, q)
 	p.FlipbookMode = FILM[tex] and Enum.ParticleFlipbookMode.OneShot or Enum.ParticleFlipbookMode.Loop
 	p.FlipbookStartRandom, p.FlipbookFramerate = tex == "muzzle", NumberRange.new(0)
 	p.Color = ColorSequence.new(q.color, q.to or q.color)
-	local s = q.size or { 0.6, 0 }
-	p.Size = NumberSequence.new(s[1], s[2])
+	p.Size = sized(q, 1)
+	local life = q.life or { 0.3, 0.6 }
 	p.Lifetime = NumberRange.new(life[1], life[2])
 	local sp = q.speed or { 8, 24 }
 	p.Speed = NumberRange.new(sp[1], sp[2])
@@ -83,12 +81,64 @@ function G.emit(pos: Vector3, n: number, q)
 	p.Drag, p.Acceleration = q.drag or 3, V(0, -(q.fall or 0), 0)
 	p.LightEmission, p.LightInfluence, p.Brightness = q.solid and 0 or 1, q.solid and 1 or 0, q.solid and 1 or (tex == "fire" or tex == "collapse" or PAINTED[tex]) and 1.2 or tex == "flame" and 1.5 or 2.5
 	if PAINTED[tex] then p.LightEmission = 0.65 end
-	p.Transparency = q.tex == "smoke" and PUFF or PAINTED[tex] and SOLIDISH or (tex == "collapse" or tex == "muzzle") and NumberSequence.new(0) or FADE
+	p.Transparency = q.clear or q.tex == "smoke" and PUFF or PAINTED[tex] and SOLIDISH or (tex == "collapse" or tex == "muzzle") and NumberSequence.new(0) or FADE
 	p.Orientation = q.long and Enum.ParticleOrientation.VelocityParallel or Enum.ParticleOrientation.FacingCamera
 	p.Squash = NumberSequence.new(q.long or 0)
 	local fixed = q.long or q.still
 	p.Rotation, p.RotSpeed = fixed and NumberRange.new(0) or NumberRange.new(0, 360), fixed and NumberRange.new(0) or NumberRange.new(-120, 120)
-	p:Emit(n)
+end
+function G.emit(pos: Vector3, n: number, q)
+	if not seen(pos) then return end
+	n = math.ceil(n * G.detail * (G.lowParticles and 0.32 or 1))
+	local e = emitter((q.life and q.life[2] or 0.6) + 0.1)
+	if not e then return end
+	e.a.CFrame = q.dir and CFrame.lookAlong(pos, q.dir) or CFrame.new(pos)
+	dress(e.p, q)
+	e.p:Emit(n)
+end
+
+-- KEPT EMITTERS: for what happens with every shot, hit and kill. Each effect owns a few emitters that are set up once and used in turn,
+-- so a shot makes nothing new and never waits for a free one. There are several because one emitter can only stand in one place a frame.
+local frame = 0 -- counts up, see PreRender below
+local kept = {}
+-- q is the same as for G.emit. dir only says that the effect has a direction. one: always exactly one particle
+function G.keep(name: string, count: number, q)
+	local list = table.create(count)
+	for i = 1, count do
+		local a, p = Instance.new("Attachment"), Instance.new("ParticleEmitter")
+		p.Enabled = false
+		dress(p, q)
+		p.Parent, a.Parent = a, hub
+		list[i] = { a = a, p = p, size = 1, color = q.color, frame = -1 }
+	end
+	kept[name] = { q = q, list = list, next = 0 }
+end
+function G.puff(name: string, pos: Vector3, dir: Vector3?, n: number, size: number?, color: Color3?)
+	local k = kept[name]
+	if not seen(pos) then return end
+	-- rounded at random, so that a third of a particle shows up in every third shot
+	n = k.q.one and 1 or math.floor(n * G.detail * (G.lowParticles and 0.32 or 1) + math.random())
+	if n < 1 then return end
+	local i = k.next % #k.list + 1
+	local e = k.list[i]
+	if e.frame == frame then return end -- all of them were used this frame
+	k.next, e.frame = i, frame
+	e.a.CFrame = dir and CFrame.lookAlong(pos, dir) or CFrame.new(pos)
+	size = size or 1
+	if size ~= e.size then e.size = size e.p.Size = sized(k.q, size) end
+	if color and color ~= e.color then e.color = color e.p.Color = ColorSequence.new(color, k.q.to or color) end
+	e.p:Emit(n)
+end
+-- A limit on how often something may happen: cap at once, then rate a second
+function G.bucket(rate: number, cap: number): () -> boolean
+	local left, at = cap, os.clock()
+	return function()
+		local now = os.clock()
+		left, at = math.min(cap, left + (now - at) * rate), now
+		if left < 1 then return false end
+		left -= 1
+		return true
+	end
 end
 function G.sparks(pos, color, n, speed, size, dir, spread)
 	G.emit(pos, n, { color = WHITE, to = color, size = { size or 0.7, 0 }, life = { 0.2, 0.6 }, speed = { speed * 0.3, speed }, fall = 30, dir = dir, spread = spread })
@@ -173,6 +223,21 @@ function G.light(pos: Vector3, color: Color3, range: number, bright: number, lif
 	l.Color, l.Range, l.Brightness, l.Parent = color, range, bright, a
 	a.Parent = hub
 	Kit.tween(l, life, { Brightness = 0 }).Completed:Once(function() a:Destroy() end)
+end
+-- The same for a gun's flash, from a few lights that are kept. Not with calm effects
+local lamps = {}
+function G.glint(pos: Vector3, color: Color3, range: number, bright: number, life: number)
+	if G.calm or not seen(pos) then return end
+	local q
+	for _, l in lamps do if not l.life then q = l break end end
+	if not q then
+		if #lamps >= 6 then return end
+		q = { a = Instance.new("Attachment"), l = Instance.new("PointLight") }
+		q.l.Parent, q.a.Parent = q.a, hub
+		table.insert(lamps, q)
+	end
+	q.a.Position, q.l.Color, q.l.Range, q.l.Brightness, q.l.Enabled = pos, color, range, bright, true
+	q.born, q.life, q.bright = os.clock(), life, bright
 end
 -- A glowing ray between two points: wide soft light with a white core. kind: laser, bolt, helix or plasma
 local RAYS = { laser = Art.beam_laser, bolt = Art.beam_bolt, helix = Art.beam_helix, plasma = Art.beam_plasma }
@@ -324,15 +389,6 @@ end
 
 local debris = game:GetService("Debris")
 local tween = game:GetService("TweenService")
-local nextCase = 0
-local function chip(name, size, color, cf, lifetime)
-	local p = Instance.new("Part")
-	p.Name, p.Size, p.Color, p.CFrame = name, size, color, cf
-	p.Anchored, p.CanQuery, p.CanCollide, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Parent = workspace.CurrentCamera
-	debris:AddItem(p, lifetime)
-	return p
-end
 
 -- BLOOD ---------------------------------------------------------------------------
 -- Drops fly out, fall and leave a splat where they land. A kill also leaves a pool. "Zombie blood" in Quests, Settings turns it all off.
@@ -349,7 +405,8 @@ local function floorAt(pos: Vector3): RaycastResult?
 	return r and r.Material ~= Enum.Material.Water and r or nil
 end
 local function stain(at: Vector3, normal: Vector3, size: number, life: number, grow: number)
-	if #stains >= 70 then
+	local most = G.lowParticles and 24 or math.floor(30 + 40 * G.detail)
+	while #stains >= most do
 		local old = table.remove(stains, 1)
 		if old.Parent then old:Destroy() end
 	end
@@ -368,7 +425,7 @@ local function stain(at: Vector3, normal: Vector3, size: number, life: number, g
 	debris:AddItem(p, life + 1.6)
 end
 local function drop(pos: Vector3, vel: Vector3, size: number, ground: RaycastResult?)
-	if #drops > 110 then return end
+	if #drops > (G.lowParticles and 30 or 110 * G.detail) then return end
 	local p = table.remove(spare)
 	if not p then
 		p = Instance.new("Part")
@@ -399,15 +456,30 @@ RunService.PreRender:Connect(function(dt)
 	end
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end)
--- pos: where it was hit. dir: which way the blow went. n: 1 for a hit, 2 for a headshot, 3 for a kill
-function G.blood(pos: Vector3, dir: Vector3, n: number)
+G.keep("mist", 6, { tex = "smoke", color = RED, to = DEEP, solid = true, dir = true, speed = { 1, 8 }, spread = 50, size = { 1, 2.6 }, wild = 0.3, life = { 0.25, 0.55 } })
+G.keep("gush", 8, { tex = "spray", color = RED, to = DEEP, solid = true, dir = true, speed = { 12, 34 }, spread = 22, size = { 1.1, 0.3 }, wild = 0.35, life = { 0.18, 0.42 }, fall = 40, long = 0.6 })
+G.keep("killmist", 5, { tex = "smoke", color = RED, to = DEEP, solid = true, dir = true, speed = { 1, 8 }, spread = 65, size = { 1.9, 5 }, wild = 0.3, life = { 0.3, 0.6 } })
+G.keep("killgush", 6, { tex = "spray", color = RED, to = DEEP, solid = true, dir = true, speed = { 10, 30 }, spread = 36, size = { 1.8, 0.4 }, wild = 0.35, life = { 0.22, 0.5 }, fall = 40, long = 0.6 })
+local bloodRoom = G.bucket(30, 10) -- many turrets hitting a big wave at once don't need blood for every hit
+-- pos: where it was hit. dir: which way the blow went. n: 1 for a hit, 2 for a headshot, 3 for a kill, more for a boss. Kills and the player's own hits always show
+function G.blood(pos: Vector3, dir: Vector3, n: number, own: boolean?)
 	if G.bloodOff or (pos - eye()).Magnitude > 160 then return end
+	if not own and n < 3 and not bloodRoom() then return end
 	local few = G.lowParticles
-	-- a puff that hangs where the shot landed, and a spray out of the back
-	G.emit(pos, 2 + n * 2, { tex = "smoke", color = RED, to = DEEP, solid = true, dir = dir, speed = { 1, 7 }, spread = 60, size = { 0.9 + n * 0.35, 2 + n * 1.1 }, life = { 0.3, 0.6 } })
-	G.emit(pos, 4 + n * 4, { tex = "spray", color = RED, to = DEEP, solid = true, dir = dir, speed = { 10, 26 }, spread = 32, size = { 0.9 + n * 0.3, 0.3 }, life = { 0.2, 0.45 }, fall = 40, long = 0.6 })
+	-- a puff that hangs where the shot landed, a spray out of the back and a little toward the shooter
+	if n > 3 then
+		G.emit(pos, 2 + n * 2, { tex = "smoke", color = RED, to = DEEP, solid = true, dir = dir, speed = { 1, 7 }, spread = 60, size = { 0.9 + n * 0.35, 2 + n * 1.1 }, life = { 0.3, 0.6 } })
+		G.emit(pos, 4 + n * 4, { tex = "spray", color = RED, to = DEEP, solid = true, dir = dir, speed = { 10, 26 }, spread = 32, size = { 0.9 + n * 0.3, 0.3 }, life = { 0.2, 0.45 }, fall = 40, long = 0.6 })
+	elseif n == 3 then
+		G.puff("killmist", pos, dir, 7)
+		G.puff("killgush", pos, dir, 15)
+	else
+		G.puff("mist", pos, dir, 1 + n * 2)
+		G.puff("gush", pos, dir, 3 + n * 5)
+		G.puff("gush", pos, -dir, 1 + n)
+	end
 	local ground = floorAt(pos)
-	for _ = 1, (few and 2 or 5) * n do
+	for _ = 1, math.ceil((few and 2 or 5) * n * G.detail) do
 		local out = dir * (6 + math.random() * 14) + V(math.random() - 0.5, math.random() * 0.9, math.random() - 0.5) * (12 + n * 5)
 		drop(pos, out, 0.18 + math.random() * (0.2 + n * 0.07), ground)
 	end
@@ -424,19 +496,77 @@ function G.pool(pos: Vector3, size: number)
 	end
 end
 
-function G.case(cam)
-	local now = os.clock()
-	if G.lowParticles or now < nextCase then return end
-	nextCase = now + 0.08
-	local cf = cam*CFrame.new(0.54,-0.36,-1.42)
-	local p = chip("Brass", V(0.085,0.032,0.032), rgb(234,177,81), cf, 0.42)
-	p.Shape, p.Material = Enum.PartType.Cylinder, Enum.Material.Metal
-	local up = cf*CFrame.new(0.42,0.3,0.06)*CFrame.Angles(0.7,0.4,1.8)
-	tween:Create(p,TweenInfo.new(0.1),{CFrame=up}):Play()
-	task.delay(0.1,function()
-		if p.Parent then tween:Create(p,TweenInfo.new(0.28,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{CFrame=cf*CFrame.new(1.5,-1.7,0.3)*CFrame.Angles(2,1,4),Transparency=1}):Play() end
-	end)
+-- SPENT CASES ---------------------------------------------------------------------
+-- They fly out of the gun, bounce once, lie still and fade. The parts are kept and used again.
+local BRASS, CASE_LIFE = rgb(234, 177, 81), 1.7
+local EJECT = { pistol = 0, rifle = 0, shells = 1, bolt = 1 } -- 1: only when the pump or the bolt is pulled back
+local cases, spareCases, nextCase = {}, {}, 0
+local function eject(gun, d)
+	local cf = gun.cf
+	-- put away meanwhile, or hidden far below behind a scope
+	if not cf or gun.model and not gun.model.Parent or (cf.Position - eye()).Magnitude > 60 then return end
+	local p = table.remove(spareCases)
+	if not p then
+		p = Instance.new("Part")
+		p.Name, p.Shape = "Brass", Enum.PartType.Cylinder
+		p.Anchored, p.CanQuery, p.CanCollide, p.CanTouch, p.CastShadow = true, false, false, false, false
+	end
+	local shell = d.class == "shotgun"
+	p.Size = shell and V(0.19, 0.075, 0.075) or d.recoil > 2 and V(0.17, 0.045, 0.045) or d.class == "pistol" and V(0.085, 0.036, 0.036) or V(0.12, 0.036, 0.036)
+	p.Color, p.Material, p.Transparency = shell and rgb(168, 38, 32) or BRASS, shell and Enum.Material.SmoothPlastic or Enum.Material.Metal, 0
+	local at = cf * V(0.08, gun.nose and gun.nose.Y or 0.1, 0)
+	local vel = cf.RightVector * (4 + math.random() * 3) + cf.UpVector * (5 + math.random() * 3) - cf.LookVector * math.random() * 2.5
+	p.CFrame, p.Parent = CFrame.new(at) * cf.Rotation, bin
+	local ground = floorAt(at)
+	table.insert(cases, { part = p, pos = at, vel = vel, rot = cf.Rotation * CFrame.Angles(0, math.pi / 2, 0), spin = V(math.random() * 8, 12 + math.random() * 14, math.random() * 20 - 10), floor = ground and ground.Position.Y + p.Size.Y / 2, born = os.clock() })
 end
+-- gun: where it is now (cf) and the end of its barrel measured from there (nose). kind: how it is loaded. other: somebody else's gun
+function G.case(gun, kind: string?, d, other: boolean?)
+	local pulled = EJECT[kind or ""]
+	local now = os.clock()
+	if not gun or not pulled or G.lowParticles or #cases >= (other and 8 or 26) * G.detail then return end
+	if not other then
+		if now < nextCase then return end
+		nextCase = now + 0.05
+	end
+	if pulled == 0 then eject(gun, d) else task.delay(0.14 + 0.4 * math.min(0.5, d.rate - 0.2), eject, gun, d) end
+end
+RunService.PreRender:Connect(function(dt)
+	frame += 1
+	local now = os.clock()
+	for _, q in lamps do
+		if q.life then
+			local u = (now - q.born) / q.life
+			if u >= 1 then q.l.Enabled, q.life = false, nil else q.l.Brightness = q.bright * (1 - u) * (1 - u) end
+		end
+	end
+	if #cases == 0 then return end
+	local parts, frames = {}, {}
+	for i = #cases, 1, -1 do
+		local c = cases[i]
+		local age = now - c.born
+		if age > CASE_LIFE then
+			c.part.Parent = nil
+			table.insert(spareCases, c.part)
+			table.remove(cases, i)
+			continue
+		end
+		if age > CASE_LIFE - 0.4 then c.part.Transparency = 1 - (CASE_LIFE - age) / 0.4 end
+		if c.still then continue end
+		c.vel -= V(0, 42 * dt, 0)
+		c.pos += c.vel * dt
+		c.rot *= CFrame.Angles(c.spin.X * dt, c.spin.Y * dt, c.spin.Z * dt)
+		if c.floor and c.pos.Y <= c.floor and c.vel.Y < 0 then
+			c.pos = V(c.pos.X, c.floor, c.pos.Z)
+			if c.bounced then
+				c.still, c.rot = true, CFrame.Angles(0, math.random() * 6.28, 0) -- lying on its side
+			else c.bounced, c.vel, c.spin = true, V(c.vel.X * 0.5, -c.vel.Y * 0.32, c.vel.Z * 0.5), c.spin * 0.6 end
+		end
+		table.insert(parts, c.part)
+		table.insert(frames, CFrame.new(c.pos) * c.rot)
+	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+end)
 
 function G.shadow(model)
 	local rim=Instance.new("Highlight")

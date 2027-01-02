@@ -102,8 +102,9 @@ def swing(K,hit,kick):
     s='{len=%s,hit=%s,kick=%s'%(f(K[-1][0]),f(hit),vec(kick))
     for n,h in(('pos',lambda q:q[1]),('d',lambda q:dirs(q[2])[0]),('e',lambda q:dirs(q[2])[1])): s+=','+n+'='+keys([(q[0],h(q)) for q in K])
     return s+'}'
-for g in melee.MELEE[:3]:
-    names,rate,force={'pitchfork':(['down_left','right','over'],.62,.8),'bloodmoon':(['left','right'],.72,1.0),'stormbell':(['down_left','right'],.90,1.4)}[g.name]
+for g in melee.MELEE[:6]:
+    names,rate,force={'pitchfork':(['down_left','right','over'],.62,.8),'bloodmoon':(['left','right'],.72,1.0),'stormbell':(['down_left','right'],.90,1.4),
+        'katana':(['down_left','rise','left','over'],.50,.7),'broadsword':(['left','right','over'],.78,1.1),'battleaxe':(['down_left','right','over'],.92,1.35)}[g.name]
     x=',combo={'+','.join(blow(g,n,rate,force) for n in names)+'}'
     if g.name=='bloodmoon': # let go, the empty hand reaches after it, and takes it out of the air .95 s later
         D=.95;x+=',special='+blow(g,'left',.60,1.2,.2,tail=[(.18,(-.25,2.4,-.95),(-.5,.8,.3),(-.8,-.5,-.1)),(D-.35,(.55,2.3,-.70),(.1,.75,.65),(-.5,.6,-.6)),(D-.05,(.65,2.45,-.60),(.15,.75,.65),(-.5,.6,-.6)),(D+.12,(.95,1.7,-.80),(.55,.35,.75),(-.3,.8,-.3))],hold=.5)
@@ -112,9 +113,18 @@ for g in melee.MELEE[:3]:
         x+=',raise='+swing([up,(.45,w[1],w[2]),(3,w[1],w[2])],9,(8,0,0))
         t=melee.Track(g.rest);t.k=[];t.arc(0,.95,'over',1.06);L=t.k[-1]
         x+=',special='+blow(g,'over',.95,2.0,.42,1.06,tail=[(.08*.95,*[t.k[4][1]],*dirs(t.k[4][2])),(.20*.95,L[1],*dirs(L[2])),(.75,L[1]+V((0,0,-.03)),*dirs(L[2]))],hold=.5)
-    m=dict(grip={'pitchfork':(0,-.75,.33),'bloodmoon':(0,.10,0),'stormbell':(0,-.45,0)}[g.name],gap=-g.hands['Left Arm'][1])
+    m=dict(grip={'pitchfork':(0,-.75,.33),'bloodmoon':(0,.10,0),'stormbell':(0,-.45,0)}.get(g.name) or -g.mat0['all'].translation,gap=-g.hands['Left Arm'][1])
     def pose(q): a=put(g,0,*q);return '{%s,%s,%s}'%(vec(a[1]),*map(vec,dirs(a[2])))
-    out.append('M.%s={kind="melee",zero=%s,grip=%s,left=V(0,%s,0),upright=%s,quick=%s,rest=%s,run=%s%s}'%(g.name,vec(O['W_'+g.name.upper()]),vec(m['grip']),f(-m['gap']),str(g.name!='pitchfork').lower(),f(g.quick),pose(g.rest),pose(g.run),x))
+    out.append('M.%s={kind="melee",zero=%s,grip=%s,left=V(0,%s,0),upright=%s,quick=%s,rest=%s,run=%s%s}'%(g.name,vec(O['W_'+g.name.upper()]),vec(m['grip']),f(-m['gap']),str(g.name in('bloodmoon','stormbell')).lower(),f(g.quick),pose(g.rest),pose(g.run),x))
+# pairs: one blow for one hand or both. Written for the right hand, Client.Hands mirrors it for the left. rate: as in the plans of melee.py
+PAIRS=dict(hedgefang=(.8,[('right','dice',.46),('left','dice',.46),('right','left',.46),('left','left',.46),('both','dice',.62)]),
+ backfire=(1.2,[('right','jab',.46),('left','jab',.46),('right','upper',.60),('both','jab',.70)]))
+for g in melee.MELEE[6:]:
+    force,steps=PAIRS[g.name];z=V(O['W_'+g.name.upper()])
+    def pose(q): a=put(g,0,*q);return '{%s,%s,%s}'%(vec(a[1]),*map(vec,dirs(a[2])))
+    x=',combo={'+','.join('{who="%s",'%who+blow(g,n,rate,force)[1:] for who,n,rate in steps)+'}'
+    if g.piston: x+=',ram=.55' # how far the fists shoot out
+    out.append('M.%s={kind="melee",pair=true,zero=%s,grip=%s,left=V(0,0,0),upright=false,quick=%s,rest=%s,run=%s%s}'%(g.name,vec(z),vec(-g.mat0['right'].translation),f(g.quick),pose(g.rest),pose(g.run),x))
 head='''-- GENERATED from the animation files (anim.py, guns.py, crate.py, melee.py) by export.py. Don't edit by hand: change those and run it again.
 -- First person motion as numbers, played by Client.Hands. x right, y forward, z up, in studs and seconds.
 -- zero: from the model's pivot to the space the motion is written in (in the model's own axes).

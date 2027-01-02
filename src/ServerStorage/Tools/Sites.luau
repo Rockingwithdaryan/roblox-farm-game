@@ -595,7 +595,7 @@ function S.twin(p, c)
 		local a = i / 16 * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
 		local r = rng:NextNumber(58, 88)
 		local gx, gz = x + math.cos(a) * r, z + math.sin(a) * r
-		local key = i % 3 == 0 and "N_DEADTREE" or "P_GRAVE"
+		local key = i % 3 == 0 and "N_DEADTREE" or "GR_" .. 1 + i % 7
 		if not (key == "N_DEADTREE" and math.abs(gx - x) < 16) then
 			local g = RS.Assets[key]:Clone()
 			g:PivotTo(CF(gx, 0, gz) * A(0, rng:NextNumber() * 6, 0))

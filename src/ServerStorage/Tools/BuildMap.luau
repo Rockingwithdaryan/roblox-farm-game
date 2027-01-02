@@ -45,7 +45,7 @@ return function()
 		if scale and scale ~= 1 then c:ScaleTo(c:GetScale() * scale) end
 		local _, s = c:GetBoundingBox()
 		y = y or ground(x, z)
-		c:PivotTo(CF(x, y + s.Y / 2 - (sink or 0), z) * CFrame.Angles(0, yaw or 0, 0))
+		c:PivotTo(CF(x, y + (key:sub(1, 3) == "GR_" and 0 or s.Y / 2) - (sink or 0), z) * CFrame.Angles(0, yaw or 0, 0))
 		for _, d in c:GetDescendants() do if d:IsA("BasePart") then d.Anchored, d.CanCollide = true, collide ~= false end end
 		c.Parent = p
 		return c, s
@@ -392,10 +392,10 @@ return function()
 		for i = 1, 14 do local a, r = rng:NextNumber() * 6.28, rng:NextNumber(34, 78) part(marks, "Rubble", V(rng:NextNumber(3, 9), rng:NextNumber(2, 6), rng:NextNumber(3, 8)), CF(x0 + math.cos(a) * r, y + 1, math.sin(a) * r) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber() * 6, rng:NextNumber(-0.4, 0.4)), g, M.Limestone) end
 		put(marks, "B_RUIN", x0 - 4, 0, facing(x0, 0, 0, 0), 1.2, true, 1, y + 1.8)
 	end
-	for _ = 1, 110 do
+	for n = 1, 110 do
 		local a, r = rng:NextNumber() * 6.28, rng:NextNumber(30, 185)
 		local x, z = math.cos(a) * r, 1270 + math.sin(a) * r
-		if (math.abs(x) > 14 or z > 1370) and not (math.abs(x) < 38 and z > 1272 and z < 1366) then put(marks, "P_GRAVE", x, z, math.pi + rng:NextNumber(-0.2, 0.2), 1.1 + rng:NextNumber() * 0.7, true, 0.4) end
+		if (math.abs(x) > 14 or z > 1370) and not (math.abs(x) < 38 and z > 1272 and z < 1366) then put(marks, "GR_" .. 1 + n % 7, x, z, rng:NextNumber(-0.2, 0.2), 0.85 + rng:NextNumber() * 0.27, true, 0.4) end
 	end
 	for i = 1, 80 do
 		local a, r = rng:NextNumber() * 6.28, rng:NextNumber(34, 175)

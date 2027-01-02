@@ -9,6 +9,7 @@ local rgb = Color3.fromRGB
 
 local Fx = {}
 local Puppets = require(script.Parent.Puppets)
+local Impact = require(script.Parent.Impact)
 local Weather = require(script.Parent.Weather)
 local bin = Instance.new("Folder")
 bin.Name = "Fx"
@@ -586,9 +587,22 @@ function on.Shot(plr, id, tip)
 	Fx.fired(plr)
 	if not held or C.Weapons[id].melee then return end
 	local from = Fx.gunpoint(plr) or held:GetPivot().Position
-	Fx.beam(from, tip, C.Weapons[id].color, 0.14, 0.12)
-	G.shot(from, (tip - from).Unit, C.Weapons[id].color, 0.4)
-	Kit.shot(C.Weapons[id], from)
+	local d, far = C.Weapons[id], (tip - from).Magnitude
+	local dir = far > 0.5 and (tip - from).Unit or held:GetPivot().LookVector
+	Kit.shot(d, from)
+	Impact.fire(from, dir, d)
+	-- only one point is known of a shotgun's blast, so the other pellets are guessed around it
+	for i = 1, d.pellets and 4 or 1 do
+		local off = i > 1 and Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * far * math.rad(d.spread) or Vector3.zero
+		Impact.tracer(from, tip + off, d, i)
+	end
+	local me = workspace.CurrentCamera.CFrame.Position
+	if (from - me).Magnitude < 40 and d.rate < 0.2 then G.case({ cf = held:GetPivot() }, "rifle", d, true) end
+	-- what the bullet hit, if it was not a zombie
+	if not d.splash and not G.lowParticles and (tip - me).Magnitude < 110 then
+		local r = workspace:Raycast(tip - dir, dir * 2, Fx.ground())
+		if r then Impact.surface(r, d.color, math.clamp(d.recoil * 0.26, 0.2, 1)) end
+	end
 end
 function on.Crate(pos, got)
 	local order = { "harrow", "husker", "longstalk", "gourd", "sunlance" }

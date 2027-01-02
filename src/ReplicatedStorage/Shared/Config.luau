@@ -406,6 +406,22 @@ for id, d in {
 	d.price, d.box, d.color = 0, true, rgb(255, 214, 140)
 	C.Weapons[id] = d
 end
+-- BLADES: melee weapons from crates (Loot.Blades has their rarity). sold: Bram has it in town as well.
+-- rate is the time between two blows of Client.Motions, beats makes single blows of the combo take longer. arc: how far to the side it reaches (lower is wider).
+-- shove: studs a zombie is knocked back. finish: what the last blow adds. after: which blow that is, as many as the combo has. damage: times the usual.
+-- bleed: more damage over 1.5 seconds, blast: an explosion, both as a share of the weapon's damage.
+C.BladeOrder = { "broadsword", "battleaxe", "hedgefang", "katana", "backfire" }
+for id, d in {
+	broadsword = { name = "Broadsword", kind = "Scrap sword", sold = true, damage = 62, rate = 0.72, range = 10, cleave = 4, arc = 0.35, color = rgb(214, 226, 244), how = "Steady cuts with a little more reach than the axe", desc = "An old blade with a wrench for a guard. Steady cuts, and four zombies in one swing." },
+	battleaxe = { name = "Battle Axe", kind = "Heavy axe", sold = true, damage = 115, rate = 0.95, range = 10, cleave = 4, arc = 0.3, shove = 5, color = rgb(255, 196, 76), how = "Slow and heavy. Every hit knocks them back", desc = "Half road sign, half saw blade. Slow, but every hit knocks zombies back." },
+	hedgefang = { name = "Hedgefang", kind = "Twin blades", sold = true, damage = 28, rate = 0.28, beats = { 1, 1, 1, 1.4, 2.2 }, range = 8.5, cleave = 3, arc = 0.4, finish = { after = 5, damage = 2, bleed = 1.5 }, color = rgb(146, 232, 88), how = "Keep cutting. The fifth blow uses both blades and makes them bleed", desc = "Hedge shears, one for each hand. Very fast, and the fifth blow cuts twice as deep and makes them bleed." },
+	katana = { name = "Katana", kind = "Long blade", damage = 74, rate = 0.46, range = 12.5, cleave = 6, arc = 0.1, color = rgb(104, 232, 214), how = "Fast, wide cuts with a long reach", desc = "Fast, wide cuts that reach further than any other blade you can carry into a run." },
+	backfire = { name = "Backfire", kind = "Engine fists", damage = 60, rate = 0.38, beats = { 1, 1, 1.5, 2 }, range = 8, cleave = 2, arc = 0.5, finish = { after = 4, damage = 1, blast = 2, radius = 9, reach = 5 }, color = rgb(255, 122, 44), how = "Get close. The fourth punch uses both fists and explodes", desc = "Two engines for fists. Short reach, hard punches, and the fourth one explodes." },
+} do
+	d.slot, d.class, d.melee, d.price = "melee", "melee", true, 0
+	C.Weapons[id] = d
+end
+for _, k in Loot.Blades do C.Weapons[k.id].rarity = k.rarity end
 -- class sorts weapons in the inventory
 for id, class in { pitchfork = "melee", popper = "pistol", harrow = "shotgun", husker = "rifle", longstalk = "sniper", gourd = "heavy", sunlance = "rifle" } do C.Weapons[id].class = class end
 C.Weapons.pitchfork.rarity, C.Weapons.popper.rarity = 1, 1
@@ -472,7 +488,7 @@ C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2, 4.4, 5.8, 7.5 }
 -- Ammo is scarce: guns are filled at nightfall, and after that zombies drop it. There is no box that sells it (the owner's wish).
 -- drop: chance for each zombie that falls in a wave, whoever stops it. sure: after this many without a drop the next one has it.
 -- share: how much of a gun's spare rounds one pickup gives. last: seconds it stays. boss: how many a boss leaves
-C.Ammo = { drop = 0.06, sure = 28, share = 0.25, last = 60, boss = 3 }
+C.Ammo = { drop = 0.096, sure = 18, share = 0.25, last = 60, boss = 3 }
 function C.ammoPickup(id: string): number return math.ceil(C.Weapons[id].reserve * C.Ammo.share) end
 
 -- TONICS (perks for the rest of the run) ---------------------------------------------
@@ -583,7 +599,7 @@ C.Lairs = {
 C.LairHP = 1.6 -- they are tougher at home
 -- Below half health a boss is enraged. speed: how much faster it walks. rest: how much of the pause between attacks is left. swing: the same for its plain blows
 C.Rage = { speed = 1.5, rest = 0.4, swing = 0.55 }
-C.GildedChance = 0.006 -- of each zombie in a night. It drops a crate
+C.GildedChance = 0.0096 -- of each zombie in a night. It drops a crate
 -- Bosses take turns, one every fifth night.
 function C.boss(day: number): string? return day % C.BossEvery == 0 and (day / C.BossEvery % 2 == 1 and "king" or "warden") or nil end
 -- SPECIAL NIGHTS: announced at dawn. speed and pay multiply, count multiplies the size of each wave.
@@ -625,14 +641,14 @@ C.FirstDay = { hour = 12, quick = 0.3, waitHour = 16.5, waitMost = 900, buildMos
 C.Tutorial = { Done = 99, Ready = 6, Built = 7, Shed = 8, gifts = { [5] = { carrot = 3, cabbage = 3, rare_lettuce = 1, coins = 100 }, [8] = { scrap = 10 }, [99] = { crate_rusty = 1, coins = 100 } } }
 function C.learning(p): boolean return p ~= nil and p.nights <= 1 and (p.tutorial or 0) < C.Tutorial.Done end
 C.MarketBonus = 1.25 -- the town pays this much more than the shipping bin
-C.MaxAlive = 56
--- THE HORDE: twice as many zombies, each much weaker (the owner's wish, 2027-01-02). Only the ordinary ones of a wave: bosses and the zombies in the ruins are as they were.
--- What falls from a zombie is set for this many: C.Ammo, C.Scrap.zombie, C.GildedChance and C.PowerDrop are half of what they were.
-C.Horde = { count = 2, hp = 0.5, hurt = 0.6, pay = 0.43 }
-C.PowerDrop = 0.018 -- the chance of a power-up
+C.MaxAlive = 40 -- at once, for phones. The rest of a wave comes as soon as there is room
+-- THE HORDE: a quarter more zombies, each a fifth weaker (the owner's wish, 2027-01-02). Only the ordinary ones of a wave: bosses and the zombies in the ruins are as they were.
+-- What falls from a zombie is set for this many: C.Ammo, C.Scrap.zombie, C.GildedChance and C.PowerDrop are four fifths of what they were.
+C.Horde = { count = 1.25, hp = 0.8, hurt = 0.8, pay = 0.8 }
+C.PowerDrop = 0.029 -- the chance of a power-up
 C.PartyMore = 0.15 -- each player after the first: this much more zombies and boss health, on top of C.Party
 C.PlanksPerGate = 6
-C.PlankHP = 45
+C.PlankHP = 22 -- 45 until 2027-01-02: it took them too long to break through
 C.PlankTime = 0.55 -- seconds of holding for each plank
 C.RepairCoins = 8
 -- One line on each kind for the "who is coming" card
@@ -722,7 +738,7 @@ end
 C.Sleep = { coins = 5, perDay = 2, damage = 0.02, latest = 20 }
 function C.sleepCoins(hours: number, day: number): number return math.floor(hours * (C.Sleep.coins + C.Sleep.perDay * day)) end
 -- Scrap comes from wrecks (each can be stripped once a day) and now and then from zombies.
-C.Scrap = { least = 2, most = 4, zombie = 0.06, coins = 12 }
+C.Scrap = { least = 2, most = 4, zombie = 0.096, coins = 12 }
 -- Workshop projects are shared by the whole farm. step is the gain for each level.
 C.ShedOrder = { "gates", "plating", "pipes", "press" }
 C.Shed = {

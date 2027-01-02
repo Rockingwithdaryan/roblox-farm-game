@@ -122,7 +122,7 @@ function W.hold(plr, id)
 	end
 	-- the grip moves along with the gun, for the muzzle flash on other screens
 	local grip = m:GetPivot()
-	local body = m:FindFirstChildWhichIsA("BasePart", true)
+	local body = m:FindFirstChild("right") or m:FindFirstChildWhichIsA("BasePart", true) -- of a pair, the one in this hand
 	if body then
 		body.PivotOffset = body.CFrame:ToObjectSpace(grip)
 		m.PrimaryPart = body
@@ -207,6 +207,45 @@ local function unleash(plr, d, from, look, hit, dmg, mult)
 		Net.Fx:FireAllClients("Storm", points)
 	end
 end
+-- The last blow of a combo is stronger (finish in Config.Weapons). The player's screen says when it is due, and the blows counted here have to agree.
+local function finishing(a, d, x, now: number): boolean
+	local c = a.chain
+	if not c or c.id ~= a.held or now - c.at > 2.2 then
+		c = { id = a.held, n = 0 }
+		a.chain = c
+	end
+	c.n, c.at = c.n + 1, now
+	if x ~= 1 or c.n < d.finish.after then return false end
+	c.n = 0
+	return true
+end
+-- Knocked back, and a moment without striking. Giants and every boss stand firm.
+local function knock(z, by: Vector3)
+	if z.dead or z.def.treeOnly or z.def.boss or z.def.prop then return end
+	Z.shove(z, by)
+	z.next = math.max(z.next, os.clock() + 0.35)
+end
+-- what the town and crate blades do on top of their cut
+local function follow(plr, d, at: Vector3, way: Vector3, hit, dmg: number, last: boolean)
+	if d.shove then for z in hit do knock(z, way * d.shove) end end
+	if not last then return end
+	local q = d.finish
+	if q.bleed then
+		for i = 1, 3 do
+			task.delay(i * 0.5, function()
+				if plr.Parent then for z in hit do Z.damage(z, dmg * q.bleed / 3, plr, { dot = true }) end end
+			end)
+		end
+	end
+	if q.blast then
+		at += way * q.reach
+		for _, other in Players:GetPlayers() do if other ~= plr then Net.Fx:FireClient(other, "Backfire", at, q.radius) end end
+		Z.splash(at, q.radius, dmg * q.blast, plr, {}, function(z)
+			local out = flat(z.pos - at)
+			knock(z, (out.Magnitude > 0.1 and out.Unit or way) * 3)
+		end)
+	end
+end
 function W.start()
 	-- how far up or down each player looks, for the arms others see
 	Net.Aim.OnServerEvent:Connect(function(plr, n)
@@ -270,6 +309,7 @@ function W.start()
 			if other ~= plr then Net.Fx:FireClient(other, "Shot", plr, a.held, tip) end
 		end
 		local dmg = d.damage * mult
+		local last = d.finish ~= nil and finishing(a, d, x, now)
 		if d.splash then
 			if (tip - origin).Magnitude <= d.range + 10 then
 				Z.splash(tip, d.splash, dmg, plr, { shot = true })
@@ -300,9 +340,13 @@ function W.start()
 					end
 					local head = h[2] == true and d.head
 					struck[z] = true
-					Z.damage(z, dmg * (head or 1), plr, { head = head, shot = not d.melee })
+					Z.damage(z, dmg * (head or last and d.finish.damage or 1), plr, { head = head, shot = not d.melee })
 				end
 			end
+		end
+		if d.shove or last then
+			local way = flat(forward)
+			follow(plr, d, char:GetPivot().Position, way.Magnitude > 0.05 and way.Unit or char:GetPivot().LookVector, struck, dmg, last)
 		end
 		if d.power then
 			local look = tip - origin

@@ -7,6 +7,7 @@ local Kit = require(script.Parent.Kit)
 local Fx = require(script.Parent.Fx)
 local Body = require(script.Parent.Body)
 local Motions = require(script.Parent.Motions)
+local Slash = require(script.Parent.SlashFx)
 local rad = math.rad
 local V, CF = Vector3.new, CFrame.new
 local function turn(x, y, z) return CFrame.Angles(rad(x), rad(y), rad(z)) end
@@ -25,11 +26,15 @@ local function pick(plr, held)
 	local r = { held = held, d = d, welds = {}, kick = 0, swung = -9, side = 1, tuck = 0, tall = Motions[held:GetAttribute("Weapon")] and Motions[held:GetAttribute("Weapon")].upright, pitch = 0, size = size }
 	r.ahead = -pivot:PointToObjectSpace(box.Position).Z + size.Z / 2 -- from the grip to the muzzle
 	r.reach = held:GetAttribute("Left")
+	r.id, r.time = held:GetAttribute("Weapon"), math.min(SWING, (d.rate or SWING) * 1.3)
+	-- a pair: Off is how far the left one is modeled from the right one
+	local off = held:GetAttribute("Off")
+	if off then r.off, r.blow, r.fists = CF(-off), { [1] = -9, [-1] = -9 }, d.finish and d.finish.blast ~= nil end
 	-- every piece is welded to the arm. Measured from the grip, so that the weapon can be moved about in the hand
 	local own = grip:FindFirstChildOfClass("Weld")
 	if not own then return nil end
 	local back = (own.C0 * grip.PivotOffset):Inverse()
-	for _, p in held:GetDescendants() do if p:IsA("Weld") then table.insert(r.welds, { p, back * p.C0 }) end end
+	for _, p in held:GetDescendants() do if p:IsA("Weld") then table.insert(r.welds, { p, back * p.C0, p.Parent.Name:sub(1, 4) == "left" }) end end
 	return r
 end
 
@@ -37,7 +42,10 @@ end
 function A.fired(plr)
 	local r = rigs[plr]
 	if not r then return end
-	if r.d.melee then r.swung, r.side = os.clock() - 0.12, -r.side
+	if r.d.melee then
+		r.swung, r.side = os.clock() - math.min(0.12, r.time * 0.25), -r.side
+		if r.off then r.blow[r.side] = r.swung end
+		Slash.other(r.held, r.id, r.side)
 	else r.kick = math.min(1.6, r.kick + 0.35 + (r.d.recoil or 1) * 0.14) end
 end
 -- where the front of their gun is
@@ -72,6 +80,27 @@ local function stance(plr)
 	return (long and -26 or r.d.melee and -8 or -6) * (1 - r.tuck * 0.6), r.pitch
 end
 
+-- One weapon in each hand, raised before the chest. They strike in turn
+local function pair(r, aim: CFrame, chest: CFrame, now: number)
+	local arms = {}
+	for _, s in { 1, -1 } do
+		local at = CF(0.75 * s, r.fists and -0.35 or -0.55, -1.15) * turn(r.fists and 14 or 40, 10 * s, 0)
+		local rest, t = at, (now - r.blow[s]) / r.time
+		if t < 1 then
+			-- a fist goes straight out, a blade comes in from the side
+			local back = r.fists and CF(0.9 * s, -0.4, -0.5) * turn(8, 0, 0) or CF(1.05 * s, 0.1, -0.75) * turn(60, -50 * s, 0)
+			local through = r.fists and CF(0.25 * s, 0, -1.9) * turn(4, 4 * s, 0) or CF(-0.1 * s, -0.5, -1.65) * turn(-6, 52 * s, 0)
+			if t < 0.25 then at = rest:Lerp(back, ease(t / 0.25)) elseif t < 0.55 then at = back:Lerp(through, ease((t - 0.25) / 0.3)) else at = through:Lerp(rest, ease((t - 0.55) / 0.45)) end
+		else at = at:Lerp(CF(1 * s, -0.95, -0.55) * turn(-12, 0, 0), r.tuck) end
+		local gun = aim * at
+		arms[s] = arm(gun.Position, chest * V(1.25 * s, 0.55, 0), gun.UpVector)
+		-- the server welds both to the right arm. The left one is carried over to the left hand here
+		local hold = arms[1]:ToObjectSpace(gun) * (s < 0 and r.off or CFrame.identity)
+		for _, w in r.welds do if w[3] == (s < 0) then w[1].C0 = hold * w[2] end end
+	end
+	return arms[1], arms[-1]
+end
+
 local function pose(plr, b, chest: CFrame, dt: number)
 	local r = rigs[plr]
 	if not r then return end
@@ -83,12 +112,13 @@ local function pose(plr, b, chest: CFrame, dt: number)
 	local bob = math.sin(now * 1.7) * 0.02
 	-- the point the weapon turns round: between the shoulders. It follows the bounce of the chest, not its twist
 	local aim = CF(chest * V(0, 0.5, 0) + V(0, bob, 0)) * turn(r.pitch * 0.9, 0, 0)
+	if r.off then return pair(r, aim, chest, now) end
 	local gun, grab
 	if r.d.melee then
 		-- upright in both fists before the chest
 		local at = CF(0.45, -0.75, -1.15) * turn(-12, 0, 14)
 		local rest = at
-		local t = (now - r.swung) / SWING
+		local t = (now - r.swung) / r.time
 		if t < 1 then
 			-- drawn back over one shoulder, across the body, and home again
 			local s = r.side

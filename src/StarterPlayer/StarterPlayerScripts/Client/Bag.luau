@@ -106,7 +106,8 @@ end
 local function source(id: string): string
 	local d = C.Weapons[id]
 	local from = {}
-	if d.relic then table.insert(from, "It comes out of crates.") end
+	if d.relic or L.blade[id] then table.insert(from, "It comes out of crates.") end
+	if d.sold then table.insert(from, "Bram sells it in town.") end
 	for _, w in L.Box.weapons do if w.id == id then table.insert(from, (d.relic and "Very rarely, it" or "It") .. " is in the mystery box in the arena.") break end end
 	return table.concat(from, " ")
 end
@@ -248,7 +249,7 @@ local function picture(key, props, skin)
 	local m = v:FindFirstChildOfClass("Model")
 	if m and skin then Flair.paint(m, skin) end
 	-- guns are long and low, so they can fill more of the frame than Kit.icon leaves room for
-	if m and v.CurrentCamera and key:sub(1, 2) == "W_" and key ~= "W_PITCHFORK" then
+	if m and v.CurrentCamera and key:sub(1, 2) == "W_" and key ~= "W_PITCHFORK" and not m:GetAttribute("Off") then
 		local _, s = m:GetBoundingBox()
 		local up = math.tan(math.rad(15))
 		local far = math.max(s.Y / 2 / up, s.Z / 2 / (up * props.Size.X.Offset / props.Size.Y.Offset)) * 1.08 + s.X / 2
