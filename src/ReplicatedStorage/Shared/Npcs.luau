@@ -5,7 +5,7 @@ local T = P.Town
 local N = {}
 
 N.TownCenter = T
-N.Order = { "marla", "bram", "wren", "osric", "pell", "sorrel" }
+N.Order = { "marla", "bram", "osric", "pell", "sorrel" }
 N.List = {
 	marla = {
 		name = "Marla Fennick", role = "Sells seeds", asset = "NPC_MARLA", shop = "seeds", sells = "seeds",
@@ -34,18 +34,6 @@ N.List = {
 	juniper = {
 		name = "Juniper Vale", role = "Your guide", asset = "NPC_JUNIPER", guide = true,
 		home = Vector3.new(433, 2.2, -200), face = Vector3.new(-0.5, 0, 0.87).Unit,
-	},
-	wren = {
-		name = "Wren Vale", role = "Sells furniture", asset = "NPC_WREN", shop = "decor", sells = "furniture",
-		hello = "You must be the one with the farm! I'm Wren, the carpenter. Furniture, decorations, a bigger house: that's me.",
-		love = { "pumpkin", "glowcap" }, like = { "tomato", "sunflower", "berry" }, dislike = { "cabbage" },
-		reward = { [3] = { "decor_lantern", 2 }, [6] = { "decor_gnome", 1 }, [9] = { "decor_fountain", 1 } },
-		lines = {
-			[0] = { "Zombies are no excuse for an ugly house. I sell furniture, and friends of mine pay less to build.", "My cousin Juniper talks more than I do. You have met.", "Those gate planks? Mine. Hold the prompt at a gate to nail them back up.", "Buy a bench. Sit on it. Radical idea, I know." },
-			[3] = { "I sketched your farm yesterday. I left the zombies out.", "Measure twice, cut once, run if it groans." },
-			[6] = { "I am building something for the plaza. You will be on it. Do not argue." },
-			[9] = { "You make this place feel worth repairing." },
-		},
 	},
 	osric = {
 		name = "Doc Osric", role = "Sells tonics", asset = "NPC_OSRIC", shop = "tonics", sells = "tonics",
@@ -109,7 +97,6 @@ N.Tips = {
 	"Crops grow overnight, but only if you watered them that day. A blue drop means a crop is thirsty: click it once.",
 	"Zombies never touch your crops or turrets. They want you and the tree.",
 	"Every ruined place has a stash and a letter. The letter sparkles on a small box beside the stash.",
-	"Furniture and decorations are in your inventory, under Decor. Wren in Mossbrook sells more.",
 	"The market in Mossbrook pays a quarter more than the bin by the field.",
 	"A green tick over a crop means it is ripe. Once in a while a harvest hides a jar of Essence. Add it to a mix at the cauldron for a bonus ability. You can't plant it.",
 	"Turrets only stand in the arena. Put them between a gate and the tree.",

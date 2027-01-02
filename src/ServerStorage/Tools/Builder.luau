@@ -525,14 +525,14 @@ function B.building(parent, b, cf)
 	return m
 end
 
--- THE PLAYER'S HOUSE: a core, two wings and an upper floor. Caps close the gaps until each part is built.
+-- THE PLAYER'S HOUSE: the game uses only the core. The two wings and the upper floor are from when it could be expanded.
 function B.house(parent, C)
-	local H, cf = C.House, C.House.cf
+	local cf, stairs = C.HouseAt, { x0 = -16, z0 = 17 }
 	local root = Instance.new("Model")
 	root.Name = "House"
 	root.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local function sub(name) local m = Instance.new("Model") m.Name = name m.Parent = root return m end
-	local o = { roof = "slate", wall = "siding", modern = true, trim = rgb(226, 218, 198), trimMat = M.Wood, floor = H.floors[1].color, paper = H.walls[1].color, door = rgb(140, 58, 46) }
+	local o = { roof = "slate", wall = "siding", modern = true, trim = rgb(226, 218, 198), trimMat = M.Wood, floor = rgb(168, 118, 74), paper = rgb(238, 224, 196), door = rgb(140, 58, 46) }
 	local w, d, h = 64, 52, 22
 	local core = sub("Level1")
 	B.floor(core, cf, w, d, o)
@@ -576,8 +576,8 @@ function B.house(parent, C)
 		B.roof(g, c, ww, wd, wh + 1, { roof = "slate", pitch = 0.2, wall = "siding", trim = o.trim }, s < 0 and 3 or 0, s > 0 and 3 or 0)
 	end
 	local up, y = sub("Level4"), 24
-	B.upperFloor(up, cf, w, d, y, H.stairs.x0, 15, H.stairs.z0 + 1, o)
-	B.stairs(up, cf, H.stairs.x0, 22, 23, 6.6)
+	B.upperFloor(up, cf, w, d, y, stairs.x0, 15, stairs.z0 + 1, o)
+	B.stairs(up, cf, stairs.x0, 22, 23, 6.6)
 	B.wall(up, cf, -w / 2, -d / 2, w / 2, -d / 2, y, 18, V(0, 0, -1), windows(w, 5), o)
 	B.wall(up, cf, -w / 2, d / 2, w / 2, d / 2, y, 18, V(0, 0, 1), {}, o)
 	for _, e in { -1, 1 } do B.wall(up, cf, e * w / 2, -d / 2, e * w / 2, d / 2, y, 18, V(e, 0, 0), windows(d, 5), o) end

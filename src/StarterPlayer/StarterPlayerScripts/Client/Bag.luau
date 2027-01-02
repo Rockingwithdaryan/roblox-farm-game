@@ -1,4 +1,4 @@
--- The inventory: loadout, weapons, skins, turrets, seeds, goods and decorations, with filters, sorting and search.
+-- The inventory: loadout, weapons, skins, turrets, seeds and goods, with filters, sorting and search.
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local C = require(RS.Shared.Config)
@@ -15,11 +15,11 @@ local V2, U, px = Vector2.new, UDim2.new, UDim2.fromOffset
 local LEFT, RIGHT, CENTER = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 local WHITE = Color3.new(1, 1, 1)
 
-local TABS = { { "weapons", "Weapons", "icon_weapon" }, { "skins", "Skins", "icon_petal" }, { "looks", "Looks", "icon_star" }, { "crates", "Crates", "icon_crate_common" }, { "turrets", "Turrets", "icon_turret" }, { "seeds", "Seeds", "icon_seeds" }, { "goods", "Goods", "icon_basket" }, { "decor", "Decor", "icon_house" } }
+local TABS = { { "weapons", "Weapons", "icon_weapon" }, { "skins", "Skins", "icon_petal" }, { "looks", "Looks", "icon_star" }, { "crates", "Crates", "icon_crate_common" }, { "turrets", "Turrets", "icon_turret" }, { "seeds", "Seeds", "icon_seeds" }, { "goods", "Goods", "icon_basket" } }
 local SORTS = { weapons = { "Rarity", "Power", "Name" }, skins = { "Rarity", "Name" }, looks = { "Rarity", "Name" }, crates = { "Best", "Amount" }, any = { "Best", "Amount", "Name" } }
 local EMPTY = {
 	weapons = "No weapon matches", skins = "No skin matches", looks = "No look matches", crates = "No crates. Survive nights, beat bosses and finish quests to earn them", turrets = "No turret matches",
-	seeds = "No seeds. Marla sells them in Mossbrook", goods = "Nothing here yet. Harvest crops, gather wild plants and strip wrecks", decor = "No decorations. Wren sells them in Mossbrook",
+	seeds = "No seeds. Marla sells them in Mossbrook", goods = "Nothing here yet. Harvest crops, gather wild plants and strip wrecks",
 }
 local tab, query = "weapons", ""
 local filter, order, chosen, scroll, flip = {}, {}, {}, {}, {}
@@ -48,7 +48,6 @@ local function soft(c: Color3, n: number?) return c:Lerp(WHITE, n or 0.3) end
 local groups = {
 	weapons = C.WeaponClasses,
 	seeds = { { "seed", "Seeds" }, { "rare", "Essences" } }, goods = { { "crop", "Crops" }, { "wild", "Wild plants" }, { "scrap", "Materials" } },
-	decor = { { "indoor", "Furniture" }, { "wall", "Wall" }, { "outdoor", "Outdoor" } },
 	skins = { { "own", "Owned" } }, turrets = {}, crates = {},
 	looks = { { "own", "Owned" }, { "aura", "Auras" }, { "kill", "Finishers" }, { "trim", "Turret trims" } },
 }
@@ -80,7 +79,7 @@ end
 -- which tab a thing is in, for the dot on the tab
 local function home(id: string): string?
 	if C.Weapons[id] then return "weapons" end
-	if id:match("^mix_") then return "turrets" elseif id:match("^seed_") or id:match("^rare_") then return "seeds" elseif id:match("^decor_") then return "decor" end
+	if id:match("^mix_") then return "turrets" elseif id:match("^seed_") or id:match("^rare_") then return "seeds" end
 	if C.Crops[id] or C.Forage[id] or id == "scrap" then return "goods" end
 	if id:match("^crate_") then return "crates" end
 	for _, k in L.Looks do if k.id == id then return k.kind == "wrap" and "skins" or "looks" end end
@@ -217,15 +216,6 @@ function collect.goods(p, out)
 			text = "Sells for " .. C.sellPrice(id) .. " coins, or " .. C.sellPrice(id, true) .. " at the town market." .. use .. (#fans > 0 and " Loved by " .. table.concat(fans, ", ") .. "." or ""), acts = {} })
 	end
 	if Kit.count("scrap") > 0 then table.insert(out, { id = "scrap", icon = "F_SCRAP", name = "Scrap", n = Kit.count("scrap"), color = rgb(160, 172, 184), rank = 1, group = "scrap", best = 1e4, sub = "Material", text = "Spend it on projects at the workshop in the shed.", acts = {} }) end
-end
-function collect.decor(p, out)
-	for _, id in C.DecorOrder do
-		local d, n = C.Decor[id], Kit.count("decor_" .. id)
-		if n > 0 then
-			table.insert(out, { id = "decor_" .. id, icon = "D_" .. id:upper(), name = d.name, n = n, color = rgb(214, 170, 120), rank = 1, group = d.wall and "wall" or d.indoor and "indoor" or "outdoor", best = d.price, sub = d.wall and "Wall piece" or d.indoor and "Furniture" or "Decoration",
-				text = d.wall and "Hangs on a wall in your house." or d.indoor and "Furniture for your house." or "For your farm or your house.", acts = { place("decor", id) } })
-		end
-	end
 end
 local function listed(all)
 	local out, f, s, q = {}, filter[tab], order[tab] or (SORTS[tab] or SORTS.any)[1], query:lower()

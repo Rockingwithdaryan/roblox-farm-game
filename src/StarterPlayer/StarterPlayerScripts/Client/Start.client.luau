@@ -179,7 +179,6 @@ function push.Dawn(day)
 	Kit.sound("coin", nil, 0.6)
 	Radio.dawn()
 	local e = C.Events[State:GetAttribute("Event") or ""]
-	if C.canPause(day) and State:GetAttribute("CanPause") then task.delay(9, Hud.toast, "Your group can pause the run today and go on another day: Quests, Back to the depot", "gold") end
 	if e then task.delay(4, function() Hud.banner("Tonight: " .. e.name, e.desc, e.color, 3.6) end) end
 end
 -- who is coming, drawn under the tree's bar until the wave is well under way
@@ -288,7 +287,7 @@ local function pad(art, x, y, size, context, action)
 	return b
 end
 local nightPads = { pad("icon_target", 150, 60, 96, "Night", "Fire"), pad("icon_reload", 66, 86, 70, "Night", "Reload"), pad("icon_swap", 166, 0, 58, "Night", "Swap"), pad("crosshair", 92, 18, 58, "Night", "Aim") }
-local dayPads = { pad("icon_turn", 166, 0, 58, "Day", "Rotate"), pad("icon_close", 98, 0, 58, "Day", "Cancel") }
+local dayPads = { pad("icon_close", 98, 0, 58, "Day", "Cancel") }
 local runPad = pad("icon_run", 0, 100, 60, "Common", "Sprint")
 Kit.Inputs.Common.Sprint.Touch.UIButton = nil
 -- Aim is a switch on a phone: one tap aims, the next lets go

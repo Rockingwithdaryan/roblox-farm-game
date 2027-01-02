@@ -1,5 +1,5 @@
 -- One run: what starts fresh, what stays, and what a player brings along.
--- profile.run = { id, at, host, weapon, turret, built, paused }: the run they are in. id is the farm server's id, at the last time it was saved.
+-- profile.run = { id, at, host, weapon, turret, built, left }: the run they are in. id is the farm server's id, at the last time it was saved. left: they rode away, so it is over for them.
 -- profile.vault = { weapons, turrets }: legendary weapons and rare turrets they own for good. profile.bring = { weapon, turret }: the two picked in the depot.
 -- profile.pack = { coins, items, weapons }: things won in the depot, handed over when the next run starts.
 -- profile.old: the farm from before there were runs. Nothing reads it, and nothing deletes it.
@@ -12,19 +12,11 @@ function R.sweep(p)
 
 end
 
--- Takes away everything that belongs to a run. Crates and decorations stay, also the ones standing on this player's farm.
+-- Takes away everything that belongs to a run. Crates stay.
 function R.strip(p)
 	R.sweep(p)
 	local keep = {}
 	for id, n in p.items do if C.keptItem(id) then keep[id] = n end end
-	if p.world and p.run then
-		local free = { bed = 1, rug = 1, table = 1, chair = 2, floorlamp = 1, bookshelf = 1, houseplant = 1 } -- every farm gets these
-		for _, d in p.world.decor or {} do
-			local by = d[6]
-			if by == nil and (free[d[1]] or 0) > 0 then free[d[1]] -= 1
-			elseif by == p.uid or by == nil and p.run.host then keep["decor_" .. d[1]] = (keep["decor_" .. d[1]] or 0) + 1 end
-		end
-	end
 	p.items, p.coins, p.world, p.run = keep, 0, nil, nil
 	p.weapons, p.kit = { pitchfork = 0, popper = 0 }, { melee = "pitchfork", one = "popper" }
 	p.perks, p.chests, p.hunt, p.gifted = {}, {}, {}, {}
@@ -44,9 +36,8 @@ function R.begin(p, id: string)
 
 end
 
--- may this player go back into the run they left?
--- (a run the group paused after a chapter waits for as long as it takes)
-function R.open(p): boolean return p.run ~= nil and p.world ~= nil and (p.run.paused == true or os.time() - p.run.at <= C.Rejoin) end
+-- may this player go back into the run they were in? Only after losing the connection, and not for long
+function R.open(p): boolean return p.run ~= nil and p.world ~= nil and not p.run.left and os.time() - p.run.at <= C.Rejoin end
 
 -- a save from before there were runs: the farm is put aside, the rest becomes the vault
 function R.adopt(p, new: boolean)

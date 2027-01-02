@@ -113,7 +113,7 @@ function G.build()
 		{ { "MOSSBROOK TOWN", 0.5 }, { "Shops, market and people. Straight ahead", 0.28, gold } },
 		{ { "THE LAST FARM", 0.5 }, { "Your farm and the Heart Tree. Straight ahead", 0.28, gold } })
 	gantry(f, "Welcome", down(905, 0), V(-1, 0, 0), 30, 13,
-		{ { "WELCOME TO MOSSBROOK", 0.5 }, { "Seeds   Weapons   Furniture   Tonics", 0.28, gold } },
+		{ { "WELCOME TO MOSSBROOK", 0.5 }, { "Seeds   Weapons   Tonics   Crop market", 0.28, gold } },
 		{ { "LEAVING MOSSBROOK", 0.5 }, { "Be home before " .. C.clock(C.DuskHour), 0.28, gold } })
 	-- across the road from the farm's gate: which way is which. Seen from the gate, the town is on the left
 	board(f, "Junction", down(425, 27), V(0, 0, -1), V(20, 6.4, 0), 5, { { "\u{2190} TOWN", 0.4, gold }, { "ARENA \u{2192}", 0.4, rgb(255, 170, 205) } })
@@ -124,25 +124,7 @@ function G.build()
 
 	G.fields()
 
-	-- the rooms the house can still get
-	local house = workspace.Farm.House
-	for i, side in { [2] = -1, [3] = 1 } do
-		local cap = house:FindFirstChild("Cap" .. i)
-		if cap then
-			for _, n in { "Plaque", "Frame" } do while cap:FindFirstChild(n) do cap[n]:Destroy() end end
-			local paper = cap.Wallpaper
-			local face = paper.Position + V(side * 0.3, 0, 0)
-			local cf = CFrame.lookAlong(face, V(side, 0, 0))
-			local h, w = paper.Size.Y, paper.Size.Z
-			-- a bright frame round the blocked doorway
-			for _, q in { { V(0.4, h, 0.2), CF(-w / 2 + 0.3, 0, 0) }, { V(0.4, h, 0.2), CF(w / 2 - 0.3, 0, 0) }, { V(w, 0.4, 0.2), CF(0, h / 2 - 0.3, 0) } } do
-				part(cap, "Frame", q[1], cf * q[2], rgb(236, 176, 48), Enum.Material.SmoothPlastic).CanCollide = false
-			end
-			local b = part(cap, "Plaque", V(w - 2, 5.4, 0.3), cf * CF(0, 0.6, 0), DARK, Enum.Material.SmoothPlastic)
-			b.CanCollide = false
-			letter(b, Enum.NormalId.Front, { { "NEW ROOM", 0.3, gold }, { C.House.names[i], 0.3 }, { C.House.costs[i - 1] .. " coins", 0.24, gold } })
-		end
-	end
+
 	f.Parent = workspace.Map
 end
 

@@ -1,6 +1,6 @@
--- Editor helper: the six shop stands on Mossbrook's square, one for each shopkeeper, with a big sign and icon that say what it does.
+-- Editor helper: the five shop stands on Mossbrook's square, one for each shopkeeper, with a big sign and icon that say what it does.
 -- To rebuild only these: require(game.ServerStorage.Tools.Stands:Clone()).build()   Run it again after BuildMap or Settlement.
--- A model named ST_MARLA, ST_BRAM, ST_WREN, ST_OSRIC, ST_PELL or ST_SORREL in Assets (front to -Z, pivot on the floor in the middle,
+-- A model named ST_MARLA, ST_BRAM, ST_OSRIC, ST_PELL or ST_SORREL in Assets (front to -Z, pivot on the floor in the middle,
 -- keeper at 0, 1.1, 1.6) is used instead of the stand built here.
 local RS = game:GetService("ReplicatedStorage")
 local V, CF, rgb, M, A = Vector3.new, CFrame.new, Color3.fromRGB, Enum.Material, CFrame.Angles
@@ -41,7 +41,6 @@ end
 S.LOOK = {
 	marla = { sign = "SEEDS", color = rgb(96, 142, 74), icon = function(p, c) show(p, "C_CARROT", c * A(0, 0, rad(-20)), 5) end, goods = { "C_CARROT", "C_LETTUCE", "C_TOMATO", "C_CORN" } },
 	bram = { sign = "WEAPON UPGRADES", color = rgb(168, 72, 52), icon = function(p, c) show(p, "W_RATTLE", c * A(0, rad(90), 0) * A(rad(18), 0, 0), 6.5) end, goods = { "W_POPPER", "F_SUNSTONE", "W_LATCH", "F_SCRAP" } },
-	wren = { sign = "FURNITURE", color = rgb(186, 132, 62), icon = function(p, c) show(p, "D_ARMCHAIR", c, 4.6) end, goods = { "D_GNOME", "D_LANTERN", "D_CLOCK", "D_FLOWERPOT" } },
 	osric = { sign = "TONICS", color = rgb(72, 138, 138), icon = function(p, c) bottle(p, c, 1.05, rgb(90, 220, 170)) end, goods = { rgb(90, 220, 170), rgb(240, 110, 120), rgb(120, 160, 250), rgb(250, 200, 90) } },
 	pell = { sign = "WE BUY CROPS", color = rgb(204, 146, 48), icon = function(p, c) coin(p, c, 1.15) end, goods = { "C_PUMPKIN", "C_CORN", "C_CABBAGE", "C_TOMATO" } },
 	sorrel = { sign = "HEART TREE", color = rgb(196, 92, 138), icon = function(p, c) show(p, "HEARTTREE", c, 5.4) end, goods = { "F_MOONPETAL", "N_CRYSTAL", "F_BERRY", "F_GLOWCAP" } },

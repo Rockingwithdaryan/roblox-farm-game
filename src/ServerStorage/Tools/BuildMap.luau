@@ -306,7 +306,7 @@ return function()
 	local levels = Instance.new("Folder")
 	levels.Name, levels.Parent = "HouseLevels", SS
 	local house = B.house(farm, C)
-	T:FillBlock(C.House.cf * CF(0, -6, 0), V(142, 8, 56), M.Ground)
+	T:FillBlock(C.HouseAt * CF(0, -6, 0), V(142, 8, 56), M.Ground)
 	for i = 2, 4 do house["Level" .. i].Parent = levels end
 	task.wait()
 

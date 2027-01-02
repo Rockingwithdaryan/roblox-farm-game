@@ -1,4 +1,4 @@
--- Daytime tools: working the soil, and placing turrets and decorations.
+-- Daytime tools: working the soil, and placing turrets.
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
@@ -10,7 +10,7 @@ local Fx = require(script.Parent.Fx)
 
 local Day = {}
 local actions = Kit.Inputs:WaitForChild("Day")
-local ghost, placing, yaw = nil, nil, 0
+local ghost, placing = nil, nil
 local gesture = { t = -9, kind = "till" }
 local busy, lastPlot = false, nil
 local dragging = false -- the mouse is held while a spot is being chosen
@@ -187,8 +187,7 @@ local barScale = Kit.make("UIScale", { Parent = bar })
 local barText = Kit.make("TextLabel", { Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -28, 0, 36), TextSize = 16, TextWrapped = true, ZIndex = 4, Parent = bar })
 local placeB = Kit.button({ Position = UDim2.fromOffset(12, 43), Size = UDim2.fromOffset(180, 46), ZIndex = 5, Parent = bar }, Kit.color.leaf, "Place it", 20)
 Kit.guide(placeB, "place_it")
-local turnB = Kit.button({ Position = UDim2.fromOffset(200, 43), Size = UDim2.fromOffset(108, 46), ZIndex = 5, Parent = bar }, Kit.color.sky, "Turn", 18)
-local cancelB = Kit.button({ Position = UDim2.fromOffset(316, 43), Size = UDim2.fromOffset(108, 46), ZIndex = 5, Parent = bar }, Kit.color.berry, "Cancel", 18)
+local cancelB = Kit.button({ Position = UDim2.fromOffset(200, 43), Size = UDim2.fromOffset(224, 46), ZIndex = 5, Parent = bar }, Kit.color.berry, "Cancel", 18)
 function Day.stop()
 	if ghost then ghost.model:Destroy() ghost = nil end
 	placing = nil
@@ -205,55 +204,29 @@ function Day.place(kind: string, id: string)
 	Day.stop()
 	if Kit.fighting() then return Hud.toast("Turrets are locked while a wave is on", "bad") end
 	Kit.draw(false)
-	local model, size
-	if kind == "turret" then
-		model, size = Look.make(id)
-	else
-		model = Kit.Assets["D_" .. id:upper()]:Clone()
-		size = select(2, model:GetBoundingBox())
-	end
+	local model, size = Look.make(id)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanQuery, d.Transparency = true, false, false, math.max(d.Transparency, 0.35) end
 	end
 	local glow = Instance.new("Highlight")
 	glow.FillTransparency, glow.Parent = 0.55, model
-	local range
-	if kind == "turret" then
-		local r = C.turret(id).range
-		range = Fx.part(Vector3.new(0.15, r * 2, r * 2), CFrame.new(), Kit.color.gold, Enum.Material.ForceField, Enum.PartType.Cylinder)
-		range.Parent = model
-	end
+	local r = C.turret(id).range
+	local range = Fx.part(Vector3.new(0.15, r * 2, r * 2), CFrame.new(), Kit.color.gold, Enum.Material.ForceField, Enum.PartType.Cylinder)
+	range.Parent = model
 	model.Parent = workspace
 	ghost = { model = model, size = size, glow = glow, range = range }
 	placing = { kind = kind, id = id }
-	-- turrets shoot all the way round, so only decorations can be turned
-	turnB.Visible = kind == "decor"
-	cancelB.Position = UDim2.fromOffset(kind == "decor" and 316 or 200, 43)
-	cancelB.Size = UDim2.fromOffset(kind == "decor" and 108 or 224, 46)
 	game:GetService("ProximityPromptService").Enabled = false -- E means "Place it" for now
 	Kit.gui:SetAttribute("Placing",true)
 end
 -- Where the held item would go: position, turn, and whether it fits there.
 local function target(at: Vector2?)
-	local decor = placing.kind == "decor"
-	local r = cast(decor and { workspace.Terrain, workspace.Farm.House } or { workspace.Terrain }, at)
+	local r = cast({ workspace.Terrain }, at)
 	if not r then return nil end
-	local pos, turn = r.Position, yaw
-	if not decor then return pos, math.atan2(-pos.X, -pos.Z) end -- away from the tree
-	if C.Decor[placing.id].wall then
-		local n = r.Normal
-		if math.abs(n.Y) > 0.3 then return pos, turn, "This hangs on a wall" end
-		pos += n * ghost.size.Z / 2
-		turn = math.atan2(-n.X, -n.Z)
-	end
-	return pos, turn
+	return r.Position, math.atan2(-r.Position.X, -r.Position.Z) -- away from the tree
 end
 -- the same rules the server checks: does it fit there, and if not, why?
 local function fits(pos: Vector3): (boolean, string?)
-	if placing.kind == "decor" then
-		local ok, why = C.canDecorate(placing.id, pos, nil, Kit.State:GetAttribute("HouseLevel"))
-		return ok, why
-	end
 	local ok, why = C.canPlace(pos)
 	if not ok then return false, why end
 	for _, m in workspace.Turrets:GetChildren() do
@@ -271,8 +244,7 @@ end
 -- where the copy is now
 local function where()
 	if not placing.spot then return target(ahead()) end
-	local wall = placing.kind == "decor" and C.Decor[placing.id].wall
-	return placing.spot, (wall or placing.kind == "turret") and placing.turn or yaw, placing.why
+	return placing.spot, placing.turn, placing.why
 end
 local function confirm()
 	if busy or not placing then return end
@@ -296,7 +268,7 @@ local function confirm()
 		if not placing then return Day.stop() end
 		placing.spot = nil
 		-- on a phone the next one waits beside it
-		if touch() and placing.kind == "turret" then
+		if touch() then
 			for i = 0, 7 do
 				local next = pos + CFrame.Angles(0, math.rad(i * 45), 0) * Vector3.new(C.TurretSpacing + 1.5, 0, 0)
 				if fits(next) then placing.spot, placing.turn = next, math.atan2(-next.X, -next.Z) break end
@@ -306,13 +278,10 @@ local function confirm()
 		task.wait(0.12) -- what was spent arrives a moment later
 		busy = false
 		if not placing then return end
-		local more
-		if placing.kind == "turret" then
-			local d = C.turret(placing.id)
-			more = (Kit.State:GetAttribute("Turrets") or 0) < (Kit.State:GetAttribute("TurretCap") or 0)
-			if d.mix then more = more and Kit.count(placing.id) > 0
-			else more = more and Kit.count(placing.id) >= d.need and Kit.profile.coins >= d.coins end
-		else more = Kit.count("decor_" .. placing.id) > 0 end
+		local d = C.turret(placing.id)
+		local more = (Kit.State:GetAttribute("Turrets") or 0) < (Kit.State:GetAttribute("TurretCap") or 0)
+		if d.mix then more = more and Kit.count(placing.id) > 0
+		else more = more and Kit.count(placing.id) >= d.need and Kit.profile.coins >= d.coins end
 		if not more then Day.stop() end
 	end
 end
@@ -348,12 +317,10 @@ function Day.start()
 		elseif not Day.touched() then work(plotAt()) end
 	end)
 	placeB.Activated:Connect(function() if placing and (placing.spot or touch()) then confirm() end end)
-	turnB.Activated:Connect(function() Kit.sound("click") yaw += math.rad(45) end)
 	cancelB.Activated:Connect(function() Kit.sound("click") Day.stop() end)
 	UIS.InputBegan:Connect(function(i, used)
 		if not used and placing and placing.spot and (i.KeyCode == Enum.KeyCode.E or i.KeyCode == Enum.KeyCode.Return) then confirm() end
 	end)
-	actions.Rotate.Pressed:Connect(function() if Kit.armed() then return end yaw += math.rad(45) end)
 	-- the first press lifts it off the chosen spot, the second puts it away
 	actions.Cancel.Pressed:Connect(function() if placing and placing.spot and not touch() then placing.spot = nil else Day.stop() end end)
 	task.spawn(function() while true do thirst() task.wait(0.2) end end)
@@ -416,7 +383,7 @@ function Day.start()
 			end
 			local me = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 			-- walked far away, or taken to the arena: it comes along
-			if placing.spot and me and (me.Position - placing.spot).Magnitude > (placing.kind == "turret" and 220 or 60) then placing.spot = nil end
+			if placing.spot and me and (me.Position - placing.spot).Magnitude > 220 then placing.spot = nil end
 			local pos, turn, bad = where()
 			local ok, why = false, bad
 			if pos and not bad then ok, why = fits(pos) end
@@ -425,7 +392,7 @@ function Day.start()
 			barText.Text = pos and not ok and (why or "It doesn't fit there")
 				or touch() and "Drag it, or tap the ground to move it. Then press Place it."
 				or placing.spot and "Good spot? Press E to place it, or click somewhere else."
-				or "Click the ground to choose a spot." .. (placing.kind == "decor" and " R turns it, X puts it away." or " X puts it away.")
+				or "Click the ground to choose a spot. X puts it away."
 			barText.TextColor3 = pos and not ok and Kit.color.bad or Kit.color.text
 			placeB.Label.Text = "Place it"
 			placeB.Label.TextColor3 = set and ok and Kit.color.text or Kit.color.dim
@@ -434,8 +401,7 @@ function Day.start()
 			barScale.Scale = math.min(1.45, Kit.thumb())
 			bar.Visible = true
 			if pos then
-				local wall = placing.kind == "decor" and C.Decor[placing.id].wall
-				ghost.model:PivotTo(CFrame.new(pos + Vector3.new(0, wall and 0 or ghost.size.Y / 2, 0)) * CFrame.Angles(0, turn, 0))
+				ghost.model:PivotTo(CFrame.new(pos + Vector3.new(0, ghost.size.Y / 2, 0)) * CFrame.Angles(0, turn, 0))
 				if ghost.range then ghost.range.CFrame = CFrame.new(pos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90)) end
 				ghost.glow.FillColor = ok and Kit.color.good or Kit.color.bad
 			end

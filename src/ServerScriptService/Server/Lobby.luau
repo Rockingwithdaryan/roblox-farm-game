@@ -238,7 +238,8 @@ function L.run()
 	Net.Call.OnServerInvoke = function(plr, name, ...)
 		local fn = type(name) == "string" and calls[name]
 		if not fn or not Data.get(plr) or plr:GetAttribute("Moving") then return false end
-		return fn(plr, ...)
+		if Data.Keep[name] then Data.soon(plr) end -- it touches what they own for good
+	return fn(plr, ...)
 	end
 	task.spawn(watch)
 	Travel.stay.Event:Wait()

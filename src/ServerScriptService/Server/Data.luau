@@ -44,7 +44,7 @@ function Data.push(plr, name: string?, ...)
 	if not p then return end
 	local view = table.clone(p)
 	view.day, view.canRejoin = p.world and p.world.day or 1, Run.open(p)
-	view.world, view.lock, view.by, view.old = nil, nil, nil, nil
+	view.world, view.lock, view.by, view.old, view.oldDecor = nil, nil, nil, nil, nil
 	Net.Push:FireClient(plr, "Profile", view)
 end
 
@@ -84,6 +84,7 @@ function Data.give(plr, id: string, n: number, lent: boolean?)
 	end
 	p.items[id] = (p.items[id] or 0) + n
 	if C.keptTurret(id) and not lent then p.vault.turrets[id] = true end
+	if C.keptItem(id) or C.keptTurret(id) then Data.soon(plr) end
 end
 
 function Data.take(plr, id: string, n: number): boolean
@@ -148,25 +149,37 @@ function Data.load(plr)
 	local base = fresh()
 	local new = p == nil or p.items == nil
 	if p then
-		-- Juniper became the guide on the farm, and Wren took over the carpentry with everyone's friendship
-		if p.friends and p.friends.juniper then
-			p.friends.wren = math.max(p.friends.wren or 0, p.friends.juniper)
-			p.friends.juniper = nil
-			for _, n in { 3, 6, 9 } do
-				if p.rewards and p.rewards["juniper" .. n] then p.rewards["wren" .. n], p.rewards["juniper" .. n] = true, nil end
-			end
-			for _, k in { "talked", "gifted" } do if p[k] then p[k].wren, p[k].juniper = p[k].juniper, nil end end
-		end
 		if not p.kit and p.weapons then p.kit = C.firstKit(p) end
 		for k, v in base do if p[k] == nil then p[k] = v end end
 	else
 		p = base
 	end
+	-- decorating is gone (2027-01-02). What a player had of it is put aside, in case it ever returns
+	for _, bag in { p.items, p.pack and p.pack.items or {} } do
+		for id, n in table.clone(bag) do
+			if id:match("^decor_") then
+				p.oldDecor = p.oldDecor or {}
+				p.oldDecor[id], bag[id] = (p.oldDecor[id] or 0) + n, nil
+			end
+		end
+	end
 	p.uid = plr.UserId
 	Run.adopt(p, new)
 	-- the run they left is over by now
 	if depot() and p.run and not Run.open(p) then Run.strip(p) end
-	if not plr.Parent then return nil end
+	if not plr.Parent then
+		-- they left while it was loading: take this server's name off the save again, or the next server would wait for it
+		if store and not loadFailed then
+			pcall(function()
+				store:UpdateAsync("User_" .. plr.UserId, function(old)
+					if not old or not old.lock or old.lock.id ~= ME then return nil end
+					old.lock = nil
+					return old, { plr.UserId }
+				end)
+			end)
+		end
+		return nil
+	end
 	Data.profiles[plr] = p
 	-- never overwrite a real save with a blank profile after a failed read
 	plr:SetAttribute("NoSave", loadFailed)
@@ -201,10 +214,10 @@ local function write(plr, last: boolean): boolean
 end
 function Data.save(plr, world, last: boolean?): boolean
 	local p = Data.profiles[plr]
-	-- everyone carries the farm of the run they are in, so any of them can bring it back
+	-- everyone carries the farm of the run they are in, so any of them can come back to it after a lost connection
 	if p and p.run and not depot() then
 		if world then p.world = world end
-		p.run.at, p.run.host, p.run.paused = os.time(), plr == Data.host or nil, Data.pausing or nil
+		p.run.at, p.run.host, p.run.paused = os.time(), plr == Data.host or nil, nil
 	end
 	-- once someone is on the bus, the next server owns their save
 	if not p or not store or plr:GetAttribute("NoSave") or plr:GetAttribute("Moving") then return true end
@@ -224,9 +237,17 @@ function Data.save(plr, world, last: boolean?): boolean
 	end
 	return ok
 end
+-- Something they keep for good has changed (a crate, a legendary weapon, a look): save it within seconds, so a crash can't take it.
+local due, savedAt = {}, {}
+local GAP = 15 -- seconds between two of these for one player
+function Data.soon(plr) due[plr] = true end
+Data.Keep = { open = true, openAll = true, unlock = true, wear = true, daily = true, job = true, tryPack = true, bring = true } -- requests that change such things
+function Data.world() return nil end -- Main sets this on a farm
 -- a trip that didn't happen: they stay, and saving goes on
 function Data.stayed(plr)
-	Data.held[plr], finished[plr], Data.pausing = nil, nil, nil
+	Data.held[plr], finished[plr] = nil, nil
+	local p = Data.profiles[plr]
+	if p and p.run then p.run.left = nil end
 	if plr == Data.host then Data.frozen = false end
 end
 -- The server is closing: every save has to land first. Roblox gives it 30 seconds.
@@ -251,6 +272,18 @@ function Data.fallen(plr)
 end
 
 function Data.start()
+	task.spawn(function()
+		while true do
+			task.wait(2)
+			for plr in due do
+				if not plr.Parent or not Data.profiles[plr] then due[plr], savedAt[plr] = nil, nil
+				elseif not Data.frozen and not Data.held[plr] and os.clock() - (savedAt[plr] or 0) > GAP then
+					due[plr], savedAt[plr] = nil, os.clock()
+					task.spawn(Data.save, plr, Data.world())
+				end
+			end
+		end
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(0.15)

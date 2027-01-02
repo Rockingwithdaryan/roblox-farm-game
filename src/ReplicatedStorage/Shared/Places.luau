@@ -48,7 +48,7 @@ function P.inside(id: string, x: number, z: number): Vector3
 end
 
 -- The shop stands on Mossbrook's square, all facing its middle. Built by ServerStorage.Tools.Stands
-P.Stands = { marla = 270, bram = 327, osric = 29, wren = 90, pell = 149, sorrel = 211 } -- degrees round the square
+P.Stands = { marla = 270, bram = 327, osric = 29, pell = 149, sorrel = 211 } -- degrees round the square
 function P.stand(id: string): CFrame
 	local a, y = math.rad(P.Stands[id]), 8.5
 	local mid = Vector3.new(P.Town.X, y, P.Town.Z)

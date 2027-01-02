@@ -15,9 +15,9 @@ S.Tables = {
 	farming = { { 34, "seed_carrot", 2, 4 }, { 26, "seed_lettuce", 2, 3 }, { 18, "seed_cabbage", 1, 2 }, { 10, "seed_tomato", 1, 1 }, { 12, "nothing" } },
 	medical = { { 60, "bandage" }, { 16, "moonpetal", 1, 1 }, { 14, "coins", 5, 12 }, { 10, "nothing" } },
 	army = { { 62, "ammo" }, { 20, "scrap", 3, 5 }, { 16, "coins", 8, 18 }, { 2, "crate_rusty", 1, 1 } },
-	office = { { 42, "coins", 5, 14 }, { 34, "scrap", 1, 3 }, { 4, "decor_painting", 1, 1 }, { 20, "nothing" } },
+	office = { { 46, "coins", 5, 14 }, { 34, "scrap", 1, 3 }, { 20, "nothing" } },
 	pack = { { 26, "coins", 6, 16 }, { 18, "berry", 1, 2 }, { 18, "bandage" }, { 16, "ammo" }, { 14, "seed_carrot", 2, 4 }, { 8, "nothing" } },
-	home = { { 46, "coins", 5, 14 }, { 20, "scrap", 1, 2 }, { 8, "seed_lettuce", 2, 3 }, { 3, "decor_flowerpot", 1, 1 }, { 3, "decor_sconce", 1, 1 }, { 20, "nothing" } },
+	home = { { 52, "coins", 5, 14 }, { 20, "scrap", 1, 2 }, { 8, "seed_lettuce", 2, 3 }, { 20, "nothing" } },
 	lab = { { 78, "coins", 14, 30 }, { 8, "rare_carrot", 1, 1 }, { 6, "rare_lettuce", 1, 1 }, { 4, "rare_cabbage", 1, 1 }, { 4, "rare_tomato", 1, 1 } },
 	-- behind the puzzles
 	garage = { { 70, "scrap", 7, 11 }, { 30, "coins", 40, 70 } },

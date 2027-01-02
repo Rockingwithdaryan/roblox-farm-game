@@ -111,12 +111,10 @@ local function go(list, to: string, leader: number?, world, run: string?): boole
 	return true
 end
 function T.farm(list, leader: Player): boolean return go(list, "Farm", leader.UserId, nil, HttpService:GenerateGUID(false)) end
--- back into the run they left: the same server if it still stands, or a new one that picks up their saved farm
+-- back into the run they lost the connection to: the same server if it still stands, or a new one that picks up their saved farm
 function T.back(plr): boolean
 	local p = Data.get(plr)
 	return p ~= nil and p.run ~= nil and go({ plr }, "Farm", plr.UserId, nil, p.run.id)
 end
--- the whole group at once, for a run that is paused
-function T.pause(list, world): boolean return go(list, "Lobby", nil, world) end
 function T.lobby(plr, world): boolean return go({ plr }, "Lobby", nil, world) end
 return T

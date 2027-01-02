@@ -454,7 +454,7 @@ function Menus.nextRun()
 	Menus.show("run", "Your next run", "Every run starts fresh. Pick one legendary weapon to buy and one rare turret to build in it.", function()
 		local p = Kit.profile
 		if p.canRejoin then
-			Menus.row("icon_bus", "Go back to your run", p.run and p.run.paused and "Paused on day " .. (p.day or 1) .. ". It waits for you, and a friend who paused with you can go back too. Starting a new run ends it." or "Day " .. (p.day or 1) .. ". You can return for " .. C.Rejoin / 60 .. " minutes after leaving. Starting a new run ends it.", { { text = "Go back", w = 130, color = col.honey, fn = function()
+			Menus.row("icon_bus", "Go back to your run", "Day " .. (p.day or 1) .. ". You lost the connection. You can go back for " .. C.Rejoin / 60 .. " minutes. Starting a new run ends it.", { { text = "Go back", w = 130, color = col.honey, fn = function()
 				local ok, why = Kit.call("rejoin")
 				if not ok then Hud.toast(why or "The bus can't leave right now. Try again", "bad") end
 			end } })
@@ -488,19 +488,11 @@ end
 function Menus.depot()
 	if Menus.open() == "depot" then return Menus.close() end
 	if Kit.night() or opening or Kit.hub() then return end
-	Menus.show("depot", "Back to the depot?", "The stores, the crates on show and new groups are there.", function()
-		Menus.row("icon_bus", "Ride to the depot", "You can come back to this run for 10 minutes. After that, or if you start another, it is over.", {
-			{ text = "Stay", w = 90, color = col.wood, fn = function() Menus.close() end },
-			{ text = "Ride", w = 100, fn = function() if Kit.call("depot") == false then Hud.toast("The bus can't leave right now. Try again", "bad") end end },
+	Menus.show("depot", "Leave this run?", "This run ends for you, and you can't come back to it.", function()
+		Menus.row("icon_bus", "Ride to the depot", "You lose this run's coins, seeds, turrets and normal weapons. You keep your crates, skins, auras, legendary weapons and rare turrets.", {
+			{ text = "Stay", w = 90, color = col.leaf, fn = function() Menus.close() end },
+			{ text = "Leave", w = 100, color = col.berry, fn = function() if Kit.call("depot") == false then Hud.toast("The bus can't leave right now. Try again", "bad") end end },
 		})
-		if Kit.State:GetAttribute("CanPause") then
-			Menus.row("icon_moon", "Pause the run", "Only today. Your farm waits, and you can go on another day. Everyone in the group has to agree, and all of you ride to the depot.", {
-				{ text = "Pause", w = 100, color = col.honey, fn = function()
-					local ok, why = Kit.call("pause")
-					if ok then Menus.close() Hud.toast("You want to pause the run") elseif why then Hud.toast(why, "bad") end
-				end },
-			})
-		end
 	end)
 end
 

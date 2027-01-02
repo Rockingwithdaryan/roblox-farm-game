@@ -525,34 +525,12 @@ function Menus.nearMixer(): boolean
 	return r ~= nil and s ~= nil and ((s.Position - r.Position) * Vector3.new(1, 0, 1)).Magnitude < 16
 end
 
-function Menus.house()
-	show("house", "Your House", "Expand it and restyle it. Friendship with Wren in Mossbrook lowers these prices.", function()
-		local p, H = Kit.profile, C.House
-		local hearts, level = C.hearts(p.friends.wren), Kit.State:GetAttribute("HouseLevel")
-		local cost = H.costs[level]
-		local price = cost and C.price(cost, hearts)
-		row("D_BED", cost and "Build the " .. H.names[level + 1]:lower() or "Fully expanded", cost and ({ "A bright new wing on one side of the hall.", "A second wing on the other side.", "Stairs and a whole new floor above the hall." })[level] or "Every room is yours to decorate.", {
-			{ text = cost and "Build it" or "Done", w = 130, cost = price, off = not cost or p.coins < price, fn = function() ask("house", "expand") end },
-		})
-		local style = C.price(H.styleCost, hearts)
-		for _, set in { { "wall", H.walls, "HouseWall", "walls" }, { "floor", H.floors, "HouseFloor", "floors" } } do
-			for i, s in set[2] do
-				local on = Kit.State:GetAttribute(set[3]) == i
-				local locked = s.shop and not p.bought[s.shop]
-				local r = row(" ", s.name .. " " .. set[4], on and "In use now" or locked and "Comes with the " .. Loot.Shop[s.shop].name .. " pack" or "Changes every room", { { text = on and "In use" or locked and "Locked" or "Use", w = 110, cost = not on and not locked and style or nil, off = on or locked or p.coins < style, fn = function() if ask("house", set[1], i) then Menus.refresh() end end } })
-				local swatch = r:FindFirstChildOfClass("Frame")
-				swatch.BackgroundColor3, swatch.BackgroundTransparency, swatch.Art.Visible = s.color, 0, false
-			end
-		end
-	end)
-end
-
 -- TOWN ---------------------------------------------------------------------------
 local function shop(id: string)
 	local d = N.List[id]
 	local h = C.hearts(Kit.profile.friends[id])
 	local function text(have) return have > 0 and string.format("%d hearts with %s: %d%% off", have, d.name, have * C.DiscountPerHeart * 100) or "Give " .. d.name .. " a gift each day. Every heart makes everything here cheaper." end
-	show("shop_" .. id, d.name .. "'s " .. ({ seeds = "Seeds", weapons = "Forge", decor = "Workshop", tonics = "Tonics", orders = "Kitchen", tree = "Blessings" })[d.shop], text(h), function()
+	show("shop_" .. id, d.name .. "'s " .. ({ seeds = "Seeds", weapons = "Forge", tonics = "Tonics", orders = "Kitchen", tree = "Blessings" })[d.shop], text(h), function()
 		local p = Kit.profile
 		local hearts = C.hearts(p.friends[id])
 		if d.shop == "seeds" then
@@ -591,11 +569,6 @@ local function shop(id: string)
 				end
 			end
 			row("icon_target", "Looking for a new weapon?", "I don't sell them, I make yours better. Spin the mystery box in the arena, or open crates", {})
-		elseif d.shop == "decor" then
-			for _, item in C.DecorOrder do
-				local price = C.price(C.Decor[item].price, hearts)
-				row("D_" .. item:upper(), C.Decor[item].name, (C.Decor[item].indoor and "For your house. " or "For the farm or house. ") .. "You have " .. Kit.count("decor_" .. item), { { text = "Buy", w = 110, cost = price, off = p.coins < price, fn = function() ask("buy", id, item) end } })
-			end
 		elseif d.shop == "tonics" then
 			for _, item in C.PerkOrder do
 				local k = C.Perks[item]

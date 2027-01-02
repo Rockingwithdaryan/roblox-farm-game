@@ -179,13 +179,12 @@ L.Daily = {
 -- Every pack says exactly what is in it. Nothing here is random, and coins, crates and luck are never sold:
 -- selling them would turn the crates and the cauldron into paid random items under Roblox's rules.
 -- pass: the game pass id, once the game is published and the pass has been made. 0 shows "Coming soon".
-L.ShopOrder = { "starter", "vip", "neon", "auras", "comic", "house" }
+L.ShopOrder = { "starter", "vip", "neon", "auras", "comic" }
 L.Shop = {
-	starter = { name = "Starter Pack", pass = 0, desc = "The First Ember wrap, 2 lantern posts, a lucky gnome and 10 tomato seeds.", color = rgb(255, 130, 50), items = { { "decor_lantern", 2 }, { "decor_gnome", 1 }, { "seed_tomato", 10 } } },
+	starter = { name = "Starter Pack", pass = 0, desc = "The First Ember wrap and 10 tomato seeds.", color = rgb(255, 130, 50), items = { { "seed_tomato", 10 } } },
 	vip = { name = "Heartwood VIP", pass = 0, desc = "A gold VIP name tag, the Golden Hour aura and the Sunforged wrap.", color = rgb(255, 204, 70) },
 	neon = { name = "Neon Wraps", pass = 0, desc = "Three weapon wraps: Bubblegum, Circuit and the color-shifting Prism.", color = rgb(255, 90, 200) },
 	auras = { name = "Aura Pack", pass = 0, desc = "Two auras: Falling Blossom and Galaxy.", color = rgb(130, 100, 255) },
 	comic = { name = "Comic Book Pack", pass = 0, desc = "Zombies go POW, and your turrets wear a rainbow trim.", color = rgb(255, 225, 40) },
-	house = { name = "Starlit Home", pass = 0, desc = "Starlit walls and a glowing gold floor for your house.", color = rgb(90, 120, 220) },
 }
 return L

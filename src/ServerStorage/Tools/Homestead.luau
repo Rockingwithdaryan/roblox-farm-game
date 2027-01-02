@@ -39,7 +39,7 @@ function H.build()
 		local w, d = f.cols * C.TileSize, C.OldRows * C.TileSize
 		T:FillBlock(CF(f.x + w / 2, -4, f.z + d / 2), V(w + 2, 8, d + 2), M.Ground)
 	end
-	T:FillBlock(C.House.cf * CF(0, -6, 0), V(142, 8, 56), M.Ground)
+	T:FillBlock(C.HouseAt * CF(0, -6, 0), V(142, 8, 56), M.Ground)
 	for _, b in P.Buildings do if b.id == "barn" then T:FillBlock(P.cf(b) * CF(0, -6, 0), V(b.w + 4, 8, b.d + 4), M.Ground) end end
 
 	-- roads: in from the main road, around the plaza and to every door

@@ -22,7 +22,7 @@ local Travel = require(Server.Travel)
 local Lobby = require(Server.Lobby)
 local Run = require(Server.Run)
 
-for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "clear", Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "", HouseLevel = 1, HouseWall = 1, HouseFloor = 1 } do
+for k, v in { Phase = "Day", Hour = C.DawnHour, Day = 1, TreeLevel = 1, TreeHP = C.Tree.baseHP, TreeMax = C.Tree.baseHP, Sun = 0, Wave = 0, Waves = 0, Left = 0, Weather = "clear", Turrets = 0, TurretCap = C.Tree.turretCap, Lanes = "" } do
 	if k ~= "Phase" then State:SetAttribute(k, v) end
 end
 Data.start()
@@ -92,11 +92,11 @@ Titans.start()
 Events.start()
 T.start()
 W.start()
+Farm.furnish()
 
 local inNight = false -- a night is being fought. Whoever leaves now comes back to its first wave, with the tree as hurt as it is
 local over = false -- the tree died: there is no farm left to save
 local started = false -- until the farm has begun its day there is nothing new to save, and the old save must not be touched
-local pausedOn = nil -- the last day this run was paused on
 -- NIGHT 0: a short practice night at the end of the tutorial. One small wave, the tree can't die, and it counts for nothing.
 -- It is held once in a run, on day 1, when somebody plays who has never built a turret. The turrets placed in it stay.
 local practiced = false
@@ -108,14 +108,13 @@ local function practicing(): boolean
 	end
 	return false
 end
-local function world()
+local function world() -- what a run looks like right now, for anyone who loses their connection
 	if over or not started then return nil end
 	local w = { day = State:GetAttribute("Day"), treeLevel = State:GetAttribute("TreeLevel"), treeHP = math.max(1, State:GetAttribute("TreeHP")), treeMax = Z.treeMax(), sun = State:GetAttribute("Sun") }
 	Farm.export(w)
 	Scavenge.export(w)
 	T.export(w)
 	Events.export(w)
-	w.paused = pausedOn
 	w.zero = practiced or nil
 	w.night = inNight and not State:GetAttribute("Practice") or nil -- whoever leaves in the practice night comes back to the morning
 	w.nightPaid = w.night and Z.paid or nil -- a night that starts again doesn't pay twice for the same boss
@@ -128,32 +127,7 @@ local function world()
 	return w
 end
 
--- PAUSING: once on the day after nights 5, 10, 15 and 20, when everyone agrees. The run waits in each player's save.
-local pauseVotes = {}
-local function showPause() State:SetAttribute("CanPause", State:GetAttribute("Phase") == "Day" and C.canPause(State:GetAttribute("Day")) and pausedOn ~= State:GetAttribute("Day") or nil) end
-local function pauseRun(plr)
-	if State:GetAttribute("Phase") ~= "Day" or rushing or not State:GetAttribute("CanPause") or Data.pausing then return false, "A run can be paused on the day after nights 5, 10, 15 and 20" end
-	pauseVotes[plr] = not pauseVotes[plr] or nil
-	local n, list = 0, {}
-	for _, q in Players:GetPlayers() do
-		if Data.get(q) and not q:GetAttribute("Moving") then
-			table.insert(list, q)
-			if pauseVotes[q] then n += 1 end
-		end
-	end
-	if n < #list then
-		if pauseVotes[plr] then Data.toast(nil, plr.DisplayName .. " wants to pause the run (" .. n .. " of " .. #list .. "). Agree in Quests, Back to the depot") end
-		return true
-	end
-	table.clear(pauseVotes)
-	local was = pausedOn
-	pausedOn = State:GetAttribute("Day")
-	local w = world()
-	Data.pausing = true
-	if Travel.pause(list, w) then Data.frozen = true return true end
-	pausedOn, Data.pausing = was, nil
-	return false, "The bus can't leave right now. Try again"
-end
+Data.world = world
 
 local ready = Instance.new("BindableEvent")
 
@@ -192,7 +166,7 @@ local function onPlayer(plr)
 	plr:SetAttribute("Moving", nil)
 	-- Whoever carries this run in their save goes on with it. Everyone else starts fresh, with what they brought.
 	Data.run = Data.run or Travel.run(plr) or game.PrivateServerId ~= "" and game.PrivateServerId or "studio"
-	if not (p.run and p.run.id == Data.run and p.world and (started or p.run.paused or os.time() - p.run.at <= C.Rejoin + 90)) then Run.begin(p, Data.run) end
+	if not (p.run and p.run.id == Data.run and p.world and (started or os.time() - p.run.at <= C.Rejoin + 90)) then Run.begin(p, Data.run) end
 	if not Data.host then Data.host = plr end
 	if plr == Data.host and p.world and not started then
 		local w = p.world
@@ -204,22 +178,13 @@ local function onPlayer(plr)
 		State:SetAttribute("Sun", w.sun or 0)
 		Farm.import(w)
 		Scavenge.import(w)
-		-- the house is the only place to sleep, so an older farm that never had a bed gets one
-		local bed = Data.count(plr, "decor_bed") > 0
-		for _, d in Farm.decor do bed = bed or d.id == "bed" end
-		if not bed then
-			Data.give(plr, "decor_bed", 1)
-			task.delay(12, Data.toast, plr, "There is a bed in your inventory. Place it in your house to sleep", "good")
-		end
 		T.import(w)
 		T.refresh()
 		Events.import(w)
-		pausedOn, practiced = w.paused, w.zero == true
+		practiced = w.zero == true
 		nightFirst = w.night == true
 		if nightFirst then Z.repeated(w.nightPaid) end
 		if not nightFirst and w.today and w.hour then resume = { hour = w.hour, today = w.today } end
-	elseif plr == Data.host and not started then
-		Farm.furnish()
 	end
 	W.setup(plr)
 	Rewards.join(plr)
@@ -256,7 +221,7 @@ end)
 -- and every couple of minutes, so a crash costs little
 task.spawn(function()
 	while true do
-		task.wait(140)
+		task.wait(90)
 		if started and not over and not Data.frozen then
 			for _, plr in Players:GetPlayers() do
 				if not over and not Data.frozen and Data.profiles[plr] then task.spawn(Data.save, plr, world()) end
@@ -274,22 +239,19 @@ function calls.sleep(plr)
 	-- only from the bedside
 	local char = plr.Character
 	if not char then return false end
-	for _, d in Farm.decor do
-		if d.id == "bed" and (d.model:GetPivot().Position - char:GetPivot().Position).Magnitude < 18 then
-			Farm.onSleep(plr)
-			return true
-		end
+	if Farm.bed and (Farm.bed:GetPivot().Position - char:GetPivot().Position).Magnitude < 18 then
+		Farm.onSleep(plr)
+		return true
 	end
 	return false
 end
-function calls.pause(plr) return pauseRun(plr) end
 function calls.place(plr, kind, id, pos, yaw)
 	if typeof(pos) ~= "Vector3" or pos ~= pos or type(yaw) ~= "number" or not (math.abs(yaw) < 1e4) or type(id) ~= "string" then return false end
 	yaw %= 2 * math.pi
 	local char = plr.Character
-	if not char or (char:GetPivot().Position - pos).Magnitude > (kind == "turret" and C.TurretReach or 60) then return false, "Too far away" end
+	if not char or (char:GetPivot().Position - pos).Magnitude > C.TurretReach then return false, "Too far away" end
 	if kind == "turret" then return T.place(plr, id, pos, yaw) end
-	return Farm.placeDecor(plr, id, pos, yaw)
+	return false
 end
 function calls.equip(plr, id) return type(id) == "string" and W.equip(plr, id) end
 function calls.draw(plr, on) return W.draw(plr, on == true) end
@@ -322,6 +284,9 @@ function calls.depot(plr)
 	if State:GetAttribute("Phase") ~= "Day" then return false, "The bus only runs by day" end
 	local w = world()
 	if not handOver(plr) then Data.frozen = true end
+	-- whoever rides away leaves the run for good. Only a lost connection can be undone (C.Rejoin)
+	local p = Data.profiles[plr]
+	if p and p.run then p.run.left = true end
 	return Travel.lobby(plr, w)
 end
 function calls.hello(plr) Data.touch(plr) W.push(plr) return true end
@@ -336,6 +301,7 @@ Net.Call.OnServerInvoke = function(plr, name, ...)
 	local fn = type(name) == "string" and calls[name]
 	if not started then return false end -- nothing counts until the farm has begun its day. The screens ask again by themselves
 	if not fn or not Data.get(plr) or plr:GetAttribute("Moving") then return false end
+	if Data.Keep[name] then Data.soon(plr) end -- it touches what they own for good
 	return fn(plr, ...)
 end
 
@@ -437,8 +403,6 @@ local function runDay()
 	if back then first = math.clamp(back.hour, first, C.DuskHour) end
 	State:SetAttribute("Hour", first)
 	State:SetAttribute("Phase", "Day")
-	table.clear(pauseVotes)
-	showPause()
 	for _, plr in Players:GetPlayers() do Rewards.newDay(plr) end
 	Z.setGates(0)
 	Barrier.set(false)
@@ -568,7 +532,6 @@ local function runNight()
 	State:SetAttribute("BuildEnds", workspace:GetServerTimeNow() + C.buildTime(d))
 	State:SetAttribute("Building", true) -- before the phase, so no screen goes into first person for a moment
 	State:SetAttribute("Phase", "Night")
-	showPause()
 	Z.setGates(C.PlanksPerGate)
 	T.refresh()
 	gather(false)
@@ -632,7 +595,7 @@ local function runNight()
 		local host = Data.host
 		if host and Data.profiles[host] then
 			local p = Data.profiles[host]
-			p.world, p.run.host = world(), true -- its decorations go back in the bag
+			p.world, p.run.host = world(), true
 		end
 		over = true
 		for plr in Data.profiles do Data.fallen(plr) end

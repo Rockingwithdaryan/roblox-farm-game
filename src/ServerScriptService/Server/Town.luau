@@ -159,12 +159,6 @@ function calls.buy(plr, id, item, amount)
 			return true, d.name .. " is yours for this run. Put it in your loadout with I"
 		end
 		return false, "Bram only upgrades weapons. New ones come from crates and the mystery box"
-	elseif shop == "decor" then
-		local d = C.Decor[item]
-		if not d then return false end
-		if not Data.spend(plr, C.price(d.price, h), "decor") then return false, "Not enough coins" end
-		Data.give(plr, "decor_" .. item, 1)
-		return true, "+1 " .. d.name .. ". It is in your inventory, under Decor"
 	elseif shop == "tonics" then
 		local d = C.Perks[item]
 		if not d then return false end
@@ -260,27 +254,6 @@ function calls.rare(plr)
 	return true, d.name .. " is ready to place"
 end
 
--- Expanding and restyling the house. Wren's friendship makes it cheaper.
-function calls.house(plr, action, value)
-	if State:GetAttribute("Phase") ~= "Day" or not nearPart(plr, workspace.Farm.House.Level1.Desk) then return false end
-	local h, level = hearts(plr, "wren"), State:GetAttribute("HouseLevel")
-	if action == "expand" then
-		local cost = C.House.costs[level]
-		if not cost then return false, "Your house is as grand as it gets" end
-		if not Data.spend(plr, C.price(cost, h), "house") then return false, "Not enough coins" end
-		Farm.setHouse(level + 1, nil, nil, plr)
-		Data.toast(nil, C.House.names[level + 1] .. " built!", "good")
-		return true
-	end
-	local list = action == "wall" and C.House.walls or action == "floor" and C.House.floors
-	if not list or type(value) ~= "number" or not list[value] then return false end
-	if State:GetAttribute(action == "wall" and "HouseWall" or "HouseFloor") == value then return false end
-	if list[value].shop and not Data.get(plr).bought[list[value].shop] then return false, "That comes with the Starlit Home pack" end
-	if not Data.spend(plr, C.price(C.House.styleCost, h), "house") then return false, "Not enough coins" end
-	Farm.setHouse(level, action == "wall" and value or nil, action == "floor" and value or nil)
-	return true, list[value].name .. " it is"
-end
-
 -- The salvage workshop in the shed. Projects belong to the whole farm.
 function calls.box(plr, how) return Box.choose(plr, how == "hand") end
 function calls.shed(plr, action, id)
@@ -326,20 +299,8 @@ local function prompt(part, action, object, hold, fn)
 end
 
 function Town.setupSpots()
-	-- the blocked doorways in the house open the plans for the room behind them
-	for i = 2, 3 do
-		local cap = workspace.Farm.House:FindFirstChild("Cap" .. i)
-		local plaque = cap and cap:FindFirstChild("Plaque")
-		if plaque then
-			local q = Instance.new("ProximityPrompt")
-			q.ActionText, q.ObjectText = "Build this room", C.House.names[i]
-			q.MaxActivationDistance, q.RequiresLineOfSight, q.Parent = 11, false, plaque
-			q.Triggered:Connect(function(plr) Net.Push:FireClient(plr, "Open", "house") end)
-		end
-	end
 	prompt(spots.Bin, "Sell", "Shipping Bin", 0, function(plr) Net.Push:FireClient(plr, "Open", "sell") end)
 	-- the town market is Pell's stand: selling is in Pell's menu. Spots.Market only says who is near enough
-	prompt(workspace.Farm.House.Level1.Desk, "Plan your house", "Drafting Desk", 0, function(plr) Net.Push:FireClient(plr, "Open", "house") end)
 	prompt(spots.Mixer, "Mix crops into a turret", "Cauldron", 0, function(plr)
 		if State:GetAttribute("Phase") == "Day" then Net.Push:FireClient(plr, "Open", "mix") else Data.toast(plr, "Mix from the build panel (B)", "bad") end
 	end)

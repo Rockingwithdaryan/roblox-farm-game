@@ -308,8 +308,6 @@ function Kit.itemKey(id: string): string
 	if rare then return "E_" .. rare:upper() end
 	local seed = id:match("^seed_(.+)")
 	if seed then return "S_" .. seed:upper() end
-	local d = id:match("^decor_(.+)")
-	if d then return "D_" .. d:upper() end
 	return (Kit.Assets:FindFirstChild("C_" .. id:upper()) and "C_" or "F_") .. id:upper()
 end
 

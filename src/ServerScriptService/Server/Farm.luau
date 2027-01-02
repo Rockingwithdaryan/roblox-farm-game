@@ -1,4 +1,4 @@
--- Fields, crops, decorations, forage and treasure chests.
+-- Fields, crops, the house, forage and treasure chests.
 local RS = game:GetService("ReplicatedStorage")
 local C = require(RS.Shared.Config)
 local Data = require(script.Parent.Data)
@@ -8,14 +8,12 @@ local Assets = RS.Assets
 local State = RS.State
 local Net = RS.Net
 
-local Farm = { plots = {}, decor = {}, open = {} } -- open: which of Config.Fields can be farmed
+local Farm = { plots = {}, open = {} } -- open: which of Config.Fields can be farmed
 local folder = workspace:WaitForChild("Farm")
 local plotFolder = Instance.new("Folder")
 plotFolder.Name = "Plots"
 plotFolder.Parent = folder
-local decorFolder = Instance.new("Folder")
-decorFolder.Name = "Decor"
-decorFolder.Parent = folder
+
 
 local WILD = Color3.fromRGB(158, 124, 82)
 local DRY = Color3.fromRGB(116, 78, 50)
@@ -249,101 +247,26 @@ function Farm.resetWrecks(done)
 	for i, p in wrecks do p.Enabled = not stripped[i] end
 end
 
--- Decorations -----------------------------------------------------------
--- owner: the player who put it there. It goes back to them, or to the host when they aren't here
-local function keeper(owner: number?, plr)
+-- What a player built goes back to them, or to the host when they aren't here
+function Farm.keeper(owner: number?, plr)
 	local o = owner and game:GetService("Players"):GetPlayerByUserId(owner)
 	return o and Data.get(o) and o or Data.host and Data.get(Data.host) and Data.host or plr
 end
-Farm.keeper = keeper
-function Farm.addDecor(id: string, pos: Vector3, yaw: number, owner: number?)
-	local m = Assets["D_" .. id:upper()]:Clone()
-	Farm.anchor(m, true)
-	local _, size = m:GetBoundingBox()
-	-- wall pieces are placed by their center, everything else by its base
-	m:PivotTo(CFrame.new(pos + Vector3.new(0, C.Decor[id].wall and 0 or size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0))
-	if C.Decor[id].soft then Farm.anchor(m, false) end
-	m.Name = id
-	m.Parent = decorFolder
-	if id == "lantern" then
-		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = Color3.fromRGB(255, 200, 120), 32, 1.6
-		l.Parent = m:FindFirstChildWhichIsA("BasePart", true)
-	end
-	local rec = { id = id, pos = pos, yaw = yaw, model = m, owner = owner }
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText, prompt.ObjectText = "Pick up", C.Decor[id].name
-	prompt.HoldDuration, prompt.MaxActivationDistance = 0.8, 7
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = m:FindFirstChildWhichIsA("BasePart", true)
-	if id == "bed" then
-		prompt.KeyboardKeyCode, prompt.GamepadKeyCode, prompt.UIOffset = Enum.KeyCode.F, Enum.KeyCode.ButtonY, Vector2.new(0, -75)
-		Farm.bedPrompt(prompt.Parent, C.Decor[id].name)
-	end
-	prompt.Triggered:Connect(function(plr)
-		if rec.gone or State:GetAttribute("Phase") ~= "Day" or not Data.get(plr) then return end
-		if rec.owner and not game:GetService("Players"):GetPlayerByUserId(rec.owner) then return Data.toast(plr, "This belongs to someone who isn't here right now", "bad") end
-		rec.gone = true
-		table.remove(Farm.decor, table.find(Farm.decor, rec))
-		m:Destroy()
-		local to = keeper(rec.owner, plr)
-		Data.give(to, "decor_" .. id, 1)
-		if to ~= plr then Data.toast(plr, C.Decor[id].name .. " went back to " .. to.DisplayName) end
-	end)
-	table.insert(Farm.decor, rec)
-end
 
-function Farm.placeDecor(plr, id, pos, yaw)
-	if not C.Decor[id] then return false end
-	local level = State:GetAttribute("HouseLevel")
-	local ok, why = C.canDecorate(id, pos, nil, level)
-	if not ok then return false, why end
-	if #Farm.decor >= C.House.maxDecor then return false, "There is no room for more decorations" end
-	if not Data.take(plr, "decor_" .. id, 1) then return false, "You don't have one" end
-	if not C.Decor[id].wall then pos = Vector3.new(pos.X, C.houseRoom(pos, level) or C.Ground, pos.Z) end
-	Farm.addDecor(id, pos, yaw, plr.UserId)
-	return true, "Placed"
-end
-
--- The player's house ---------------------------------------------------------
+-- The house: a plain building with a few pieces in it. Nothing in it can be bought or moved. Its bed skips the day ------------
 local house = folder:WaitForChild("House")
-local levels = game:GetService("ServerStorage"):WaitForChild("HouseLevels")
-function Farm.setHouse(level: number, wall: number?, floor: number?, plr)
-	State:SetAttribute("HouseLevel", level)
-	if wall then State:SetAttribute("HouseWall", wall) end
-	if floor then State:SetAttribute("HouseFloor", floor) end
-	for i = 2, level do
-		local cap, built = house:FindFirstChild("Cap" .. i), levels:FindFirstChild("Level" .. i)
-		if cap then cap:Destroy() end
-		if built then
-			built.Parent = house
-			if i == 4 then
-				-- the new stairs need room, so hand back anything standing there
-				for _, d in table.clone(Farm.decor) do
-					local p, s = C.House.cf:PointToObjectSpace(d.pos), C.House.stairs
-					if plr and p.X > s.x0 - 3 and p.X < s.x1 + 3 and p.Z > s.z0 - 3 and p.Z < 27 and not C.Decor[d.id].wall then
-						d.gone = true
-						table.remove(Farm.decor, table.find(Farm.decor, d))
-						d.model:Destroy()
-						Data.give(plr, "decor_" .. d.id, 1)
-					end
-				end
-			end
-		end
-	end
-	local w, f = C.House.walls[State:GetAttribute("HouseWall")], C.House.floors[State:GetAttribute("HouseFloor")]
-	for _, root in { house, levels } do
-		for _, d in root:GetDescendants() do
-			if d.Name == "Wallpaper" then d.Color, d.Material = w.color, w.wood and Enum.Material.WoodPlanks or Enum.Material.SmoothPlastic
-			elseif d.Name == "Floorboards" then d.Color, d.Material = f.color, f.mat end
-		end
-	end
-end
--- A new farm starts with a few pieces already in the house.
 function Farm.furnish()
-	for _, d in { { "bed", 24, 19, 0 }, { "rug", 0, 0, 0 }, { "table", -14, 8, 0 }, { "chair", -14, 4.4, 180 }, { "chair", -14, 11.6, 0 }, { "floorlamp", 28, -21, 0 }, { "bookshelf", 10, 24.5, 0 }, { "houseplant", -28, 22, 0 } } do
-		local cf = C.House.cf * CFrame.new(d[2], 1, d[3])
-		Farm.addDecor(d[1], cf.Position, math.pi + math.rad(d[4]))
+	if Farm.bed then return end
+	for _, d in { { "BED", 24, 19, 0 }, { "RUG", 0, 0, 0 }, { "TABLE", -14, 8, 0 }, { "CHAIR", -14, 4.4, 180 }, { "CHAIR", -14, 11.6, 0 }, { "FLOORLAMP", 28, -21, 0 }, { "BOOKSHELF", 10, 24.5, 0 }, { "HOUSEPLANT", -28, 22, 0 } } do
+		local m = Assets["D_" .. d[1]]:Clone()
+		Farm.anchor(m, d[1] ~= "RUG")
+		local _, size = m:GetBoundingBox()
+		m:PivotTo(C.HouseAt * CFrame.new(d[2], 1 + size.Y / 2, d[3]) * CFrame.Angles(0, math.rad(d[4]), 0))
+		m.Parent = house
+		if d[1] == "BED" then
+			Farm.bed = m
+			Farm.bedPrompt(m:FindFirstChildWhichIsA("BasePart", true), "Your Bed")
+		end
 	end
 end
 
@@ -437,16 +360,14 @@ end
 
 -- Saving --------------------------------------------------------------------
 function Farm.export(w)
-	w.plots, w.decor, w.rows, w.fields = {}, {}, C.fieldRows(), {}
+	w.plots, w.rows, w.fields = {}, C.fieldRows(), {}
 	for i in C.Fields do w.fields[i] = Farm.open[i] == true end
 	w.byDay = 2 -- which set of growing times these plots were saved with
 	for name, p in Farm.plots do
 		if p.state ~= "wild" then w.plots[name] = { p.crop or "", p.stage, math.floor(p.grow * 100) / 100, p.wet or p.warm == true, p.quick or false, p.warm == true, p.twice == true } end
 	end
-	for _, d in Farm.decor do table.insert(w.decor, { d.id, math.floor(d.pos.X * 10) / 10, math.floor(d.pos.Z * 10) / 10, d.yaw, math.floor(d.pos.Y * 10) / 10, d.owner }) end
 	w.shed = {}
 	for _, id in C.ShedOrder do w.shed[id] = State:GetAttribute("Shed_" .. id) or 0 end
-	w.house = { State:GetAttribute("HouseLevel"), State:GetAttribute("HouseWall"), State:GetAttribute("HouseFloor") }
 end
 
 function Farm.import(w)
@@ -454,7 +375,6 @@ function Farm.import(w)
 	if w.rows == C.OldRows then oldRows() end
 	for i, on in w.fields do if on and C.Fields[i] then Farm.openField(i) end end
 	for id, n in w.shed or {} do if C.Shed[id] then State:SetAttribute("Shed_" .. id, n) end end
-	if w.house then Farm.setHouse(w.house[1], w.house[2], w.house[3]) end
 	for name, s in w.plots or {} do
 		local p = Farm.plots[name]
 		if p then
@@ -467,13 +387,6 @@ function Farm.import(w)
 			drawPlant(p)
 			paint(p)
 		end
-	end
-	for _, d in w.decor or {} do
-		local pos = Vector3.new(d[2], d[5] or C.Ground, d[3])
-		if not C.inArena(pos) then Farm.addDecor(d[1], pos, d[4], d[6])
-		-- saved before the farm moved out of the arena: the house took its furniture along, the rest goes back in the bag
-		elseif math.abs(d[2] - 132) < 72 and math.abs(d[3] + 140) < 28 then Farm.addDecor(d[1], pos + Vector3.new(334, 0, -150), d[4])
-		elseif Data.host and C.Decor[d[1]] then Data.give(Data.host, "decor_" .. d[1], 1) end
 	end
 end
 

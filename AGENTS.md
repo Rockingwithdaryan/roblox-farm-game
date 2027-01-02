@@ -1,6 +1,6 @@
 ## Checkpoint, 2027-01-02 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 298 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182, 185, 283 285 to 287, 289, 290, 292, 293 or 295 to 297 (test scripts in them).** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 300 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182, 185, 283 285 to 287, 289, 290, 292, 293, 295 to 297 or 299 (test scripts in them).** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -34,11 +34,11 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 
 ## Where things are
 
-- `ReplicatedStorage.Shared.Config`: every number (prices, damage, ranges, crop times, house costs). Balance changes go here.
+- `ReplicatedStorage.Shared.Config`: every number (prices, damage, ranges, crop times). Balance changes go here.
 - `ReplicatedStorage.Shared.Places`: position and size of every building. `Npcs`: townsfolk and their lines.
 - `ReplicatedStorage.Shared.TurretLook`: builds the model for a turret id, and adds the glow for rare ones.
 - `ReplicatedStorage.Assets`: every model, found by name.
-- `ServerScriptService.Server`: `Main` (day and night), `Farm` (crops, decorations, house), `Town` (shops, friendship), `Zombies`, `Turrets`, `Combat`.
+- `ServerScriptService.Server`: `Main` (day and night), `Farm` (crops, the house), `Town` (shops, friendship), `Zombies`, `Turrets`, `Combat`.
 - `StarterPlayerScripts.Client`: `Day`, `Night` (first person weapon), `Puppets` (animates zombies and townsfolk), `Hud`, `Menus`, `Fx`, `Kit` (shared helpers, and the wood and parchment interface pieces: `board`, `button`, `key`, `coin`).
 - `ServerStorage.Tools`: editor scripts that generate the world. They never run in the game.
 
@@ -63,8 +63,8 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - **Tree:** no crops are offered to it. It heals 25% for each night survived, and its upgrades cost more.
 - **Turrets:** they can't be moved or turned. "Remove turret" gives back half the cost. The build panel has the tabs Regular and Mixed.
 - **Mystery box:** the first spin is free and always Common (`Loot.firstBox`). Players aren't told, on the owner's wish, and no odds are shown for that one spin. Every other spin shows the exact odds.
-- **Town:** `ServerStorage.Tools.Stands` builds six shop stands on the square (`Map.Stands`, places in `Places.Stands`). The shopkeepers stand behind them and never move. `Server.Folk` and the five extra townsfolk are gone, and so is the escort event (`evac`). The old buildings are scenery. Pell buys crops (`Farm.Spots.Market` only says who is near enough). Run `Stands.build()` after `BuildMap` or `Settlement`. A model `ST_MARLA`, `ST_BRAM`, `ST_WREN`, `ST_OSRIC`, `ST_PELL` or `ST_SORREL` in `Assets` replaces a stand built from parts. The approved models are in the game.
-- **Inventory:** eight tabs (Weapons, Skins, Looks, Crates, Turrets, Seeds, Goods, Decor). Skins, auras, finishers and trims are worn here, and the four slots beside the loadout show them. What the player owns comes first.
+- **Town:** `ServerStorage.Tools.Stands` builds five shop stands on the square (`Map.Stands`, places in `Places.Stands`). The shopkeepers stand behind them and never move. `Server.Folk` and the five extra townsfolk are gone, and so is the escort event (`evac`). The old buildings are scenery. Pell buys crops (`Farm.Spots.Market` only says who is near enough). Run `Stands.build()` after `BuildMap` or `Settlement`. A model `ST_MARLA`, `ST_BRAM`, `ST_WREN`, `ST_OSRIC`, `ST_PELL` or `ST_SORREL` in `Assets` replaces a stand built from parts. The approved models are in the game.
+- **Inventory:** seven tabs (Weapons, Skins, Looks, Crates, Turrets, Seeds, Goods). Skins, auras, finishers and trims are worn here, and the four slots beside the loadout show them. What the player owns comes first.
 - **Cauldron:** Crops and Essences are two tabs. `counted()` in `Client.Menus` writes how many a player has in gold.
 - **Tutorial:** pages are given to `say` as a list: "Next" on every page, "Got it" on the last. New steps: the walk to the arena, the mystery box, regular turrets and the workshop (`C.Tutorial.Shed`).
 - **Screen:** the wave clock with Ready is in the top right corner (`plan` in `Client.Hud`). The compass pushes its marks apart (`spread`) and shows the coming gates in amber. Check PC, iPad and a small phone after any change here.
@@ -92,6 +92,15 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - Players far away are streamed out. The attribute `At` (x, heading, z) on each player says where they are.
 - Every `ScrollingFrame` made with `Kit.make` gets its golden bar from `Kit.scroll`.
 - A screen shown during a teleport must not use a `UIScale` (`B.travel` in `Client.Lobby`).
+
+## No decorating, no pausing (2027-01-02, on the owner's wish)
+
+**Where a section below speaks of decorations, house upgrades, Wren's shop or a paused run, this one is right.**
+
+- Decorating, the house upgrades and Wren are gone. Version 298 (commit `c605866`) is the last one with them. The house is a plain building: `Farm.furnish` puts the same few pieces in it at every start, and `Farm.bed` is the bed that skips the day. What a player owned is put aside in `profile.oldDecor`. Nothing reads it.
+- A run can't be saved for later. Riding to the depot ends it (`p.run.left`), after a warning. Someone who loses the connection has `C.Rejoin` (10 minutes) to go back.
+- Things kept for good are saved within seconds: `Data.soon(plr)`. Call it wherever such a thing changes, or add the request's name to `Data.Keep`.
+- The Starter Pack has no decorations any more and Starlit Home is out of the shop list. The owner decides what replaces them.
 
 ## Trees and rocks (2026-12-30, on the owner's wish)
 
@@ -190,8 +199,7 @@ On 2026-12-28 the owner had 68 Forge GUI models put in, then asked for the old m
 ## One run at a time (2026-12-29, on the owner's wish)
 
 - The game is a roguelike: every bus ride starts a new run and there are no farm saves. `Server.Run` decides what is kept. Older sections below that speak of saved farms, field prices (1,200, 3,000 and 6,000) or growing times are out of date where they differ from `ROADMAP.md` and `Config`.
-- Kept: looks, crates, decorations, petals, friendships, story, tutorial, best night, legendary and mythic weapons, rare turrets (`C.keptWeapon`, `C.keptTurret`, `C.keptItem`). One weapon and one rare turret are picked in the depot (`Menus.nextRun`). They are not handed over: the weapon is bought from Bram and the turret built at the cauldron during the run (`C.Unlock`, `C.unlockWeapon`, `C.unlockTurret`, `p.run.weapon`, `p.run.turret`).
-- On the day after nights 5, 10, 15 and 20 the group can pause once, if everyone agrees (`calls.pause` in `Server.Main`). `p.run.paused` lets the run wait without a time limit, `world.paused` stops a second pause on the same day. Going back is "Back to your run" in the depot.
+- Kept: looks, crates, petals, friendships, story, tutorial, best night, legendary and mythic weapons, rare turrets (`C.keptWeapon`, `C.keptTurret`, `C.keptItem`). One weapon and one rare turret are picked in the depot (`Menus.nextRun`). They are not handed over: the weapon is bought from Bram and the turret built at the cauldron during the run (`C.Unlock`, `C.unlockWeapon`, `C.unlockTurret`, `p.run.weapon`, `p.run.turret`).
 - Never delete `profile.old`, and never show players how much stronger the zombies are.
 
 ## Fields, the tree and game over (2026-12-29, on the owner's wish)
@@ -268,7 +276,6 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 - Night starts at `C.DuskHour` (9 PM), with warnings at `C.WarnHour` and `C.LastWarnHour`. Sleeping asks first, and is off during the tutorial.
 - Crops grow overnight: `days` in `C.Crops` is how many watered nights each needs. While a player is learning on day 1 they ripen in about a minute.
 - There is no watering can (removed on the owner's wish). A blue drop shows over a thirsty crop: one press on the drop or the crop waters it for the day, and holding and sweeping does a row (`thirstyPlot` and `plotAt` in `Client.Day`).
-- Decorations are the "Decor" tab of the inventory. There is no Decorate button or H key.
 - `Client.Spots` puts the floating labels over places, gates and power-ups. The map streams, so it must never wait for a part.
 - `Hud.got` is the big card for new things (crates, stashes, Essences, weapons, quests). `Hud.nextWave` lists the coming zombies, `Hud.treeAlarm` warns of attacks on the tree, `Hud.chores` is the to-do list inside a ruined place.
 - `ServerStorage.Tools.Guideposts` builds the town, selling and farmland signs. Run it again after `BuildMap`, `Homestead` or `Settlement`.
@@ -323,7 +330,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 
 - Two areas. The **arena** is the ring around the Heart Tree (`C.inArena`), with the four gates, the planter, the ammo and the mystery box. The **farm** (`C.Yard`, `C.inYard`) lies northeast of it, through the arch: fields, house, shed, cauldron and spawn plaza. `ServerStorage.Tools.Homestead` builds the farm.
 - `Server.Main` moves everyone: to the arena at nightfall (`gather(false)`), back to the farm at dawn (`gather(true)`). Players can walk between them all day.
-- Turrets can only stand in the arena (`C.canPlace`), decorations only on the farm (`C.canPlaceYard`).
+- Turrets can only stand in the arena (`C.canPlace`).
 - There is no altar. Crops and the Sunburst are given at the tree's planter (`Farm.Spots.Tree` to `Tree4`).
 
 ## Loadout, inventory and guns
@@ -359,7 +366,7 @@ Eight turrets, `Config.Wild`, ids `mix_wild_<name>_1`. Mixing two Essences can a
 
 ## The guide and the carpenter
 
-- Juniper stands on the spawn plaza, gives random tips (`Shared.Npcs`) and can't be befriended. Wren in Mossbrook sells the furniture and house work now, with everyone's old friendship carried over. Sorrel is in Mossbrook Hall.
+- Juniper stands on the spawn plaza, gives random tips (`Shared.Npcs`) and can't be befriended. Sorrel is in Mossbrook Hall.
 
 ## Mystery box
 
@@ -402,7 +409,7 @@ Put a Model in `ReplicatedStorage.Assets` with the right name and the game uses 
 | `W_` | Weapons, such as `W_POPPER` | none; barrel points to -Z |
 | `Z_`, `NPC_` | Zombies, townsfolk | child models `head`, `torso`, `left arm`, `right arm`, `left leg`, `right leg` |
 | `C_`, `F_` | Crops, wild plants | none |
-| `D_` | Decorations and furniture | none; wall pieces have their back to +Z |
+| `D_` | Furniture | none; wall pieces have their back to +Z |
 | `H_` | House pieces: door, window, chimney, dormer, porch post, ivy, lantern | none; `Builder` puts them on every building, so run `BuildMap` to see changes |
 | `AC_`, `LS_`, `WR_`, `RD_`, `PR_` | Ashfall towers, fuel stop, wrecks, road and paving tiles, wasteland props | one part named `Look`; run `Ruins.build()` to see changes |
 | `MT_` | Ashfall storefronts for the six Mossbrook buildings | one part named `Look`, with an open doorway; `Builder.front` fits it |
@@ -410,7 +417,7 @@ Put a Model in `ReplicatedStorage.Assets` with the right name and the game uses 
 | `CC_` | Chests in the ruins | `base`, and a model `lid` holding `lid` and `latch` |
 | `N_`, `P_`, `HT_` | Nature, props, Heart Tree pieces | none; run `BuildMap` to see changes |
 
-A brand new turret, weapon or decoration also needs an entry in `Config`.
+A brand new turret or weapon also needs an entry in `Config`.
 
 The turrets, weapons, trees and house pieces came from Blender GLB files. Studio's importer turns those to face +Z and drops their pivots, so each one was turned to face -Z and given its pivot back: turrets at the stem, weapons at the grip, house pieces where they touch the wall. The attribute `KeepPivot` tells the code to trust that pivot. A replacement needs the same.
 

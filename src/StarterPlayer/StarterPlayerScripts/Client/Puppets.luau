@@ -430,8 +430,8 @@ local function npcAngles(n, now, camPos)
 	local wt = now - n.wave
 	local idle = (1-walk) * (wt > 2 and 1 or 0)
 	local gesture = idle * math.max(0, math.sin(now * 0.93 + n.phase))^4
-	local nod = ({marla=5,bram=-3,juniper=8,wren=7,osric=12,pell=-6,sorrel=6})[n.npc] or 0
-	local tilt = ({marla=6,bram=-4,juniper=-8,wren=-6,osric=3,pell=9,sorrel=-5})[n.npc] or 0
+	local nod = ({marla=5,bram=-3,juniper=8,osric=12,pell=-6,sorrel=6})[n.npc] or 0
+	local tilt = ({marla=6,bram=-4,juniper=-8,osric=3,pell=9,sorrel=-5})[n.npc] or 0
 	local wave = wt < 1.8 and CFrame.Angles(0, 0, rad(-150 + math.sin(wt * 14) * 18) * math.min(1, wt * 5, (1.8 - wt) * 5)) or nil
 	return {
 		head = CFrame.Angles(rad(breathe * 2 + nod * gesture), n.look, rad(tilt * gesture)),

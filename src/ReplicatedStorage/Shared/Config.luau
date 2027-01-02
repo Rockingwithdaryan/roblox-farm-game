@@ -464,8 +464,8 @@ function C.firstKit(p)
 end
 -- RUNS: every bus ride is a new run. What a player keeps between runs is in profile.vault, and one of each can be brought along.
 C.RunNights = 25 -- after these the run goes on as endless
--- after nights 5, 10, 15 and 20 a group can pause its run and go on another day
-function C.canPause(day: number): boolean return day > 1 and (day - 1) % 5 == 0 and day <= C.RunNights end
+
+
 C.Rejoin = 600 -- seconds to get back into a run after leaving it
 function C.keptWeapon(id: string): boolean return C.Weapons[id] ~= nil and (C.Weapons[id].rarity or 1) >= 5 end
 function C.keptTurret(id: string): boolean return id:match("^mix_wild_") ~= nil or (tonumber(id:match("^mix_%a+_%a+_(%d)$")) or 0) >= 4 end
@@ -482,7 +482,7 @@ function C.unlockTurret(id: string, built: number?): (number, number, number)
 	local top = d.wild and d.tierIndex >= 8
 	return C.Unlock.crops[top and 2 or 1], C.Unlock.turret[top and 2 or 1] * (1 + (built or 0)), top and C.Unlock.mythicDay or 1
 end
-function C.keptItem(id: string): boolean return id:match("^crate_") ~= nil or id:match("^decor_") ~= nil end
+function C.keptItem(id: string): boolean return id:match("^crate_") ~= nil end
 C.WeaponUpgradeCost = { 460, 1380, 3450, 7500, 13800, 23000 }
 C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2, 4.4, 5.8, 7.5 }
 -- Ammo is scarce: guns are filled at nightfall, and after that zombies drop it. There is no box that sells it (the owner's wish).
@@ -501,33 +501,6 @@ C.Perks = {
 	quickpick = { name = "Quickpick Tonic", price = 700, desc = "Reload 40% faster." },
 	swiftsap = { name = "Swift Sap", price = 600, desc = "Run 20% faster." },
 	greenthumb = { name = "Greenthumb Brew", price = 900, desc = "+1 crop from every harvest." },
-}
-
--- DECORATIONS ------------------------------------------------------------
--- indoor pieces only go inside the house. wall pieces hang on its walls.
-C.DecorOrder = { "bed", "sofa", "armchair", "table", "chair", "rug", "bookshelf", "wardrobe", "stove", "fireplace", "floorlamp", "houseplant", "clock", "painting", "sconce", "flowerpot", "bench", "lantern", "scarecrow", "gnome", "fountain" }
-C.Decor = {
-	bed = { name = "Quilted Bed", price = 220, indoor = true },
-	sofa = { name = "Sofa", price = 180, indoor = true },
-	armchair = { name = "Armchair", price = 110, indoor = true },
-	table = { name = "Oak Table", price = 120, indoor = true },
-	chair = { name = "Oak Chair", price = 45, indoor = true },
-	rug = { name = "Woven Rug", price = 90, indoor = true, soft = true },
-	bookshelf = { name = "Bookshelf", price = 160, indoor = true },
-	wardrobe = { name = "Wardrobe", price = 170, indoor = true },
-	stove = { name = "Kitchen Stove", price = 240, indoor = true },
-	fireplace = { name = "Stone Fireplace", price = 400, indoor = true },
-	floorlamp = { name = "Floor Lamp", price = 75, indoor = true },
-	houseplant = { name = "House Plant", price = 55, indoor = true },
-	clock = { name = "Tall Clock", price = 260, indoor = true },
-	painting = { name = "Painting", price = 95, indoor = true, wall = true },
-	sconce = { name = "Wall Lamp", price = 65, indoor = true, wall = true },
-	flowerpot = { name = "Flower Pot", price = 40 },
-	bench = { name = "Garden Bench", price = 80 },
-	lantern = { name = "Lantern Post", price = 120 },
-	scarecrow = { name = "Scarecrow", price = 200 },
-	gnome = { name = "Lucky Gnome", price = 350 },
-	fountain = { name = "Stone Fountain", price = 1200 },
 }
 
 -- FORAGE -------------------------------------------------------------------
@@ -723,8 +696,6 @@ function C.itemName(id: string): string
 	if rare then return C.RareSeeds[rare].name end
 	if id == "scrap" then return "Scrap" end
 	if id:match("^mix_") then return C.turret(id).name end
-	local decor = id:match("^decor_(.+)")
-	if decor then return C.Decor[decor].name end
 	local d = C.Crops[id] or C.Forage[id]
 	return d and d.name or id
 end
@@ -786,15 +757,6 @@ C.Obstacles = {
 	{ -80, -80, 8 }, -- mystery box
 	{ 172, 172, 10 }, { -172, 172, 10 }, { 172, -172, 10 }, { -172, -172, 10 }, -- wrecks between the four roads
 }
--- Circles on the farm that decorations can't stand on
-C.YardObstacles = {
-	{ 425, -190, 24 }, { 345, -165, 9 }, -- the plaza, the mixing cauldron
-	{ 466, -290, 40 }, { 420, -290, 28 }, { 512, -290, 28 }, -- the house and room for its wings
-	{ 350, -275, 38 }, { 350, -309, 38 }, { 433, -200, 6 }, -- barn, Juniper
-	{ 403, -144, 9 }, { 466, -160, 13 }, -- bin, notice board
-	{ 552, -78, 11 }, { 552, -100, 11 }, { 552, -124, 11 }, -- camp
-	{ 397, -204, 5 }, { 405, -215, 5 }, { 417, -221, 5 }, { 442, -213, 3 }, -- prize stands, signpost
-}
 C.Gates = {
 	{ name = "East", dir = Vector3.new(1, 0, 0) },
 	{ name = "West", dir = Vector3.new(-1, 0, 0) },
@@ -813,77 +775,7 @@ function C.canPlace(pos: Vector3): (boolean, string?)
 	end
 	return true
 end
--- Outdoor decorations stand on the farm.
-function C.canPlaceYard(pos: Vector3): (boolean, string?)
-	if not C.inYard(pos, -4) then return false, "Decorations go on the farm" end
-	local flat = Vector3.new(pos.X, 0, pos.Z)
-	for _, o in C.YardObstacles do
-		if (flat - Vector3.new(o[1], 0, o[2])).Magnitude < o[3] + 1 then return false, "Something is in the way" end
-	end
-	if math.abs(pos.X - 425) < 9 and pos.Z > -170 then return false, "Keep the road clear" end
-	for _, f in C.Fields do
-		if pos.X > f.x - 2 and pos.X < f.x + f.cols * C.TileSize + 2 and pos.Z > f.z - 2 and pos.Z < f.z + C.fieldRows() * C.TileSize + 2 then
-			return false, "Keep the field clear"
-		end
-	end
-	return true
-end
-
--- THE PLAYER'S HOUSE ---------------------------------------------------------------
--- rooms are local to cf: x, z center, w, d size, y floor height. Local -Z is the front.
-C.House = {
-	cf = CFrame.new(466, C.Ground, -290) * CFrame.Angles(0, math.pi, 0),
-	ceiling = 22, maxDecor = 200, styleCost = 150,
-	costs = { 2500, 6000, 14000 }, -- to reach level 2, 3 and 4
-	names = { "Main hall", "Garden wing", "Kitchen wing", "Upper floor" },
-	rooms = {
-		{ level = 1, x = 0, z = 0, w = 64, d = 52, y = 1, h = 22 },
-		{ level = 2, x = -50.5, z = 0, w = 36, d = 44, y = 1, h = 16 },
-		{ level = 3, x = 50.5, z = 0, w = 36, d = 44, y = 1, h = 16 },
-		{ level = 4, x = 0, z = 0, w = 64, d = 52, y = 24, h = 18 },
-	},
-	-- the last wall and floor come with the Starlit Home pack
-	stairs = { x0 = -16, x1 = 18, z0 = 17, z1 = 26 }, -- kept clear on both floors from level 4
-	walls = {
-		{ name = "Cream", color = rgb(238, 224, 196) }, { name = "Sage", color = rgb(168, 190, 152) }, { name = "Blossom", color = rgb(240, 196, 206) },
-		{ name = "Sky", color = rgb(170, 200, 220) }, { name = "Plum", color = rgb(126, 92, 130) }, { name = "Pine", color = rgb(170, 122, 80), wood = true },
-		{ name = "Starlit", color = rgb(44, 52, 104), shop = "house" },
-	},
-	floors = {
-		{ name = "Oak", color = rgb(168, 118, 74), mat = Enum.Material.WoodPlanks }, { name = "Walnut", color = rgb(100, 66, 44), mat = Enum.Material.WoodPlanks }, { name = "Birch", color = rgb(216, 192, 152), mat = Enum.Material.WoodPlanks },
-		{ name = "Marble", color = rgb(226, 222, 220), mat = Enum.Material.Marble }, { name = "Brick", color = rgb(160, 92, 74), mat = Enum.Material.Brick }, { name = "Slate", color = rgb(92, 98, 110), mat = Enum.Material.Slate },
-		{ name = "Golden Glow", color = rgb(236, 178, 70), mat = Enum.Material.Marble, shop = "house" },
-	},
-}
-
--- Finds the room at a point. Returns the world height of its floor and the room.
-function C.houseRoom(pos: Vector3, level: number): (number?, any)
-	local p = C.House.cf:PointToObjectSpace(pos)
-	for _, r in C.House.rooms do
-		if level >= r.level and math.abs(p.X - r.x) <= r.w / 2 + 0.6 and math.abs(p.Z - r.z) <= r.d / 2 + 0.6 and p.Y > r.y - 1 and p.Y < r.y + r.h then
-			return C.House.cf.Y + r.y, r
-		end
-	end
-	return nil
-end
-
--- Decorations go on the farm, on the house floor, or on a house wall.
-function C.canDecorate(id: string, pos: Vector3, eastOpen: boolean, level: number): (boolean, string?)
-	local d = C.Decor[id]
-	local floor = C.houseRoom(pos, level)
-	if not floor then
-		if d.indoor then return false, "That belongs inside your house" end
-		return C.canPlaceYard(pos)
-	end
-	if d.wall then
-		if pos.Y < floor + 2 then return false, "Hang it on a wall" end
-		return true
-	end
-	if math.abs(pos.Y - floor) > 0.5 then return false, "Place it on the floor" end
-	local p, s = C.House.cf:PointToObjectSpace(pos), C.House.stairs
-	if level >= 4 and p.X > s.x0 and p.X < s.x1 and p.Z > s.z0 then return false, "Keep the stairs clear" end
-	if math.abs(p.X) < 6 and p.Z < -21 and p.Y < 10 then return false, "Keep the doorway clear" end
-	return true
-end
+-- The house on the farm. Local -Z is its front
+C.HouseAt = CFrame.new(466, C.Ground, -290) * CFrame.Angles(0, math.pi, 0)
 
 return C
