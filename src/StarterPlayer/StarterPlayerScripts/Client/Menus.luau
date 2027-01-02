@@ -29,7 +29,8 @@ Kit.picture("close", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new
 Kit.guide(close, "menu_close")
 local note = make("TextLabel", { Position = UDim2.fromOffset(16, 20), Size = UDim2.new(1, -150, 0, 42), TextSize = 16, TextWrapped = true, TextColor3 = col.inkDim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = page })
 local wallet = make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0, 34), Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = page }, { Kit.list(Enum.FillDirection.Horizontal, 6) })
-Kit.coin({ LayoutOrder = 1, Parent = wallet }, 24)
+local purseCoin = Kit.coin({ LayoutOrder = 1, Parent = wallet }, 24)
+local purseScrap = Kit.icon("F_SCRAP", { LayoutOrder = 1, Size = UDim2.fromOffset(32, 32), Visible = false, Parent = wallet }) -- the workshop is paid in scrap
 local purse = make("TextLabel", { LayoutOrder = 2, Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, Font = Kit.head, TextSize = 20, TextColor3 = col.gold, Outline = 1.5, Parent = wallet })
 local list = make("ScrollingFrame", { Position = UDim2.fromOffset(6, 66), Size = UDim2.new(1, -10, 1, -72), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = col.wood, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = page })
 local canvas = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = frame })
@@ -96,7 +97,8 @@ local function show(id: string, name: string, text: string, draw, size: Vector2?
 	note.Text = counted(note.Text)
 	list.Visible, note.Visible, wallet.Visible, canvas.Visible = not size, not size, not size, size ~= nil
 	redraw = function()
-		purse.Text = Kit.profile and (Kit.hub() and C.StartCoins + Kit.profile.pack.coins or Kit.profile.coins) or 0
+		purseCoin.Visible, purseScrap.Visible = id ~= "shed", id == "shed"
+		purse.Text = Kit.profile and (id == "shed" and Kit.count("scrap") or Kit.hub() and C.StartCoins + Kit.profile.pack.coins or Kit.profile.coins) or 0
 		local keep = list.CanvasPosition
 		clear()
 		draw(canvas)
@@ -270,16 +272,75 @@ Menus.goods = goods
 -- MIXING ----------------------------------------------------------------
 -- Two different crops: the body and the shot. An Essence can go in as well. What comes out is shown before anything is paid.
 local body, shot, extra
+local known = {} -- turrets made since joining: the first of a kind says NEW!
 local function made(id: string, bonus: string?)
 	local d = C.turret(id)
-	show("mixed", "You made a turret!", "It is in your inventory, under Turrets.", function()
-		tint(row(Look.key(id), d.name, C.bonuses(d, true), {}), d.tier.color)
-		if bonus then tint(row(Look.key(bonus), "Lucky! " .. C.turret(bonus).name, "The Essence gave you a bonus plant. " .. C.turret(bonus).desc .. ".", {}), C.turret(bonus).tier.color) end
+	local first = not known[id]
+	known[id] = true
+	local tint = d.tier.color:Lerp(Color3.new(1, 1, 1), 0.2)
+	local crop = (d.glow or C.Crops[d.crop].color):Lerp(d.tier.color, 0.35)
+	show("mixed", first and "New turret!" or "Turret built!", "", function(on)
+		local function center(y, w, h) return { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w, h) } end
+		local function pic(name, y, w, h, color, z, clear)
+			local p = center(y, w, h)
+			p.ImageColor3, p.ZIndex, p.ImageTransparency, p.Parent = color, z, clear or 0, on
+			return Kit.picture(name, p)
+		end
+		-- light behind it: two fans of rays that turn against each other, and a glow that breathes
+		local glow = pic("fx_glow", 158, 420, 420, crop, 1, 0.25)
+		local back, front = pic("fx_rays", 158, 400, 400, crop, 2, 0.35), pic("fx_rays", 158, 300, 300, Color3.fromRGB(255, 232, 160), 3, 0.3)
+		-- the turret itself, turning
+		local p = center(158, 300, 250)
+		p.BackgroundTransparency, p.ZIndex, p.Parent = 1, 4, on
+		local view = make("ViewportFrame", p)
+		view.Ambient, view.LightColor, view.LightDirection = Color3.fromRGB(190, 180, 175), Color3.fromRGB(255, 246, 228), Vector3.new(-0.8, -1, 1)
+		local model = Look.make(id)
+		local box, size = model:GetBoundingBox()
+		model.WorldPivot = box
+		model.Parent = view
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 30
+		cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.42, -1).Unit * size.Magnitude / 2 / math.tan(math.rad(15)) * 0.95, Vector3.zero)
+		cam.Parent = view
+		view.CurrentCamera = cam
+		local pop = make("UIScale", { Scale = 0.3, Parent = view })
+		Kit.tween(pop, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+		local badge
+		if first then
+			badge = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 150, 0, 76), Size = UDim2.fromOffset(150, 106), BackgroundTransparency = 1, Rotation = 12, ZIndex = 6, Parent = on }, { make("UIScale", { Scale = 1 }) })
+			Kit.picture("fx_pow", { Size = UDim2.fromScale(1, 1), ImageColor3 = Color3.fromRGB(255, 84, 64), ZIndex = 6, Parent = badge })
+			make("TextLabel", { Size = UDim2.fromScale(1, 1), Font = Kit.head, Text = "NEW!", TextSize = 34, TextColor3 = Color3.fromRGB(255, 240, 120), Outline = 3, ZIndex = 7, Parent = badge })
+		end
+		task.spawn(function()
+			while view.Parent and on.Parent do
+				local now = os.clock()
+				model:PivotTo(CFrame.Angles(0, now * 0.9, 0))
+				back.Rotation, front.Rotation = now * 14 % 360, -now * 22 % 360
+				glow.ImageTransparency = 0.3 + math.sin(now * 3) * 0.12
+				if badge then badge.UIScale.Scale = 1 + math.sin(now * 6) * 0.07 end
+				task.wait()
+			end
+		end)
+		local function line(y, h, size, text, color, head)
+			local q = center(y, 500, h)
+			q.Font, q.RichText, q.Text, q.TextColor3, q.TextSize, q.TextScaled, q.TextWrapped, q.Outline, q.ZIndex, q.Parent = head and Kit.head or nil, true, text, color, size, true, true, head and 2 or nil, 5, on
+			make("TextLabel", q, { make("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 10 }) })
+		end
+		line(302, 34, 28, d.name, tint, true)
+		line(354, 64, 16, C.bonuses(d, true), col.text)
+		if bonus then line(398, 24, 17, "Lucky! You also got a " .. C.turret(bonus).name, C.turret(bonus).tier.color:Lerp(Color3.new(1, 1, 1), 0.3), true) end
 		local r = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
-		if C.canBuild() and r and C.inArena(r.Position) then row("icon_turret", "Place it now", "Pick a spot in the arena", { { text = "Place it", w = 130, guide = "place_now", fn = function() Menus.close() Menus.build(id) end } })
-		else row("icon_turret", "Ready to place", Kit.say("Walk to the arena and press B to build. It is under Mixed."), {}) end
-		row("icon_mix", "Mix another", "Try a different pair, or turn this one around", { { text = "Mix", w = 130, color = col.plum, fn = function() Menus.mix() end } })
-	end)
+		local here = C.canBuild() and r and C.inArena(r.Position)
+		if not here then line(422, 22, 15, Kit.say("It waits in your inventory. Walk to the arena and press B to build it."), col.dim) end
+		local function push(x, text, color, fn)
+			local b = Kit.button({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, x, 1, -16), Size = UDim2.fromOffset(190, 50), ZIndex = 6, Parent = on }, color, text, 20)
+			b.Activated:Connect(function() Kit.sound("click") fn() end)
+			return b
+		end
+		if here then Kit.guide(push(-102, "Place it now", col.leaf, function() Menus.close() Menus.build(id) end), "place_now")
+		else push(-102, "Nice!", col.leaf, function() Menus.close() end) end
+		push(102, "Mix another", col.plum, function() Menus.mix() end)
+	end, Vector2.new(560, 500))
 end
 local essences = false -- which tab of the cauldron is open
 -- in the arena crops are mixed from the build panel, away from the cauldron
@@ -417,7 +478,7 @@ function Menus.mix(a: string?, b: string?)
 			if have > 0 or body == id or shot == id then
 				any = true
 				local need = math.ceil(C.Turrets[id].need * C.Mix.crops)
-				tint(row("C_" .. id:upper(), C.Crops[id].name .. "  x" .. have, "Body: " .. C.toned(C.Bodies[id].text) .. "\nGun: " .. C.toned(C.Shots[id]) .. "\nTakes " .. need, {
+				tint(row("C_" .. id:upper(), C.Crops[id].name .. "  x" .. have, "Body: " .. C.toned(C.Bodies[id].text) .. "\nGun: " .. C.toned(C.Shots[id]) .. '\n<font size="21" color="#' .. (have >= need and "ffc63d" or "ff7a5c") .. '"><b>\u{2605} Takes ' .. need .. " " .. C.Crops[id].name .. "</b></font>", {
 					{ text = body == id and "Body \u{2713}" or "Body", w = 104, color = body == id and col.honey or nil, off = shot == id or have < 1, guide = forBody == id and "mix_body" or nil, fn = function() body = body ~= id and id or nil Menus.redraw() end },
 					{ text = shot == id and "Gun \u{2713}" or "Gun", w = 104, color = shot == id and col.honey or col.sky, off = body == id or have < 1, guide = forShot == id and "mix_gun" or nil, fn = function() shot = shot ~= id and id or nil Menus.redraw() end },
 				}), C.Crops[id].color)
@@ -560,6 +621,15 @@ function Menus.sleep(hours: number, coins: number, percent: number, dry: number)
 		row("icon_bed", "Sleep until " .. dusk, string.format("Skips %d hours. Bonus: +%d coins and +%d%% weapon damage tonight", hours, coins, percent), { { text = "Sleep", w = 130, color = col.berry, fn = function() Menus.close() Kit.call("sleep") end } })
 		row("icon_run", "Stay up", "Use the daylight to farm, explore and visit the town", { { text = "Stay up", w = 130, fn = function() Menus.close() end } })
 		if dry > 0 then row("icon_water", dry .. (dry == 1 and " crop is" or " crops are") .. " still thirsty", "Crops only grow overnight if you water them first", {}) end
+	end)
+end
+
+-- At the start of a run, for anyone who has played before. Newcomers always get the lesson
+function Menus.lesson()
+	roaming.lesson = true
+	show("lesson", "Do you want the tutorial?", "You have played before, so it is up to you.", function()
+		row("icon_run", "Skip it", "Start farming right away", { { text = "Skip", w = 140, fn = function() Menus.close() end } })
+		row("icon_info", "Play the tutorial", "Juniper shows you farming, exploring, turrets and the first night again. You can skip the rest at any time", { { text = "Play it", w = 140, color = col.honey, fn = function() Menus.close() Menus.guide(true) end } })
 	end)
 end
 

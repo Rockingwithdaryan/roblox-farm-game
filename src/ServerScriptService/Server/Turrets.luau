@@ -346,7 +346,7 @@ function guns.gust(t, target, dmg)
 		end
 	end
 end
-function guns.cannon(t, target, dmg, dist) task.delay(dist / 150, strike, t, target, dmg) end
+function guns.cannon(t, target, dmg, dist) task.delay(C.lob(dist), strike, t, target, dmg) end
 function guns.acid(t, target, dmg)
 	local at = Vector3.new(target.pos.X, target.pos.Y, target.pos.Z)
 	task.delay(0.65, function()
@@ -483,7 +483,12 @@ local function fire(t, target, dist)
 	n = pass(t, "pumpkin")
 	if n then dmg *= 1 + math.min(P.crowd, #around(t.pos, def.range) * P.crowdEach) * n end
 	t.fired = now
-	if def.mode ~= "ray" and def.mode ~= "mine" then Net.Fx:FireAllClients("Turret", t.model, t.id, target.pos + Vector3.new(0, target.def.height * 0.55, 0)) end
+	if def.mode ~= "ray" and def.mode ~= "mine" then
+		local at = target.pos + Vector3.new(0, target.def.height * 0.55, 0)
+		-- a thrown cabbage comes down where the zombie will be
+		if def.mode == "cannon" and target.stage == "walk" and not target.def.boss then at += flat(target.face) * target.speed * target.slow * C.lob(dist) end
+		Net.Fx:FireAllClients("Turret", t.model, t.id, at)
+	end
 	guns[def.mode](t, target, dmg, dist)
 end
 -- how much faster a turret fires: a sunflower body close by (the best one counts) and Quicksilk's bursts

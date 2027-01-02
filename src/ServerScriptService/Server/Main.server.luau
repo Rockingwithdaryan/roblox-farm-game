@@ -408,6 +408,18 @@ function calls.hop(plr)
 	return true
 end
 
+-- Where everyone is, for the map: the world streams in, so a friend far away isn't loaded on the other screens
+task.spawn(function()
+	while task.wait(1) do
+		for _, plr in Players:GetPlayers() do
+			local r = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+			local look = r and r.CFrame.LookVector
+			local at = r and Vector3.new(math.round(r.Position.X), math.round(math.deg(math.atan2(look.X, -look.Z))), math.round(r.Position.Z)) or nil
+			if plr:GetAttribute("At") ~= at then plr:SetAttribute("At", at) end
+		end
+	end
+end)
+
 -- The cycle ----------------------------------------------------------------------
 local fought = false -- a night has just ended, so everyone is still in the arena
 local function runDay()

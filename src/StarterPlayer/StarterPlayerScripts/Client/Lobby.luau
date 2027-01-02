@@ -212,20 +212,23 @@ function B.travel(to: string)
 	Menus.close()
 	local g = Instance.new("ScreenGui")
 	g.Name, g.IgnoreGuiInset, g.ResetOnSpawn, g.DisplayOrder, g.ZIndexBehavior = "Travel", true, false, 60, Enum.ZIndexBehavior.Sibling
+	-- no UIScale in here: Roblox leaves it out while it shows this screen between two servers, and the picture covered only part of it.
+	-- Everything is sized for this screen at once instead
 	local size = workspace.CurrentCamera.ViewportSize
-	make("UIScale", { Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.5, 1.5), Parent = g })
-	local back = make("Frame", { Size = UDim2.fromScale(2, 2), BackgroundColor3 = rgb(16, 13, 18), BackgroundTransparency = 1, Parent = g })
-	local art = Kit.picture("travel", { Size = UDim2.fromScale(1 / g.UIScale.Scale, 1 / g.UIScale.Scale), ImageTransparency = 1, Parent = g })
+	local k = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.5, 1.5)
+	g.ScreenInsets = Enum.ScreenInsets.None
+	local back = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(16, 13, 18), BackgroundTransparency = 1, Parent = g })
+	local art = Kit.picture("travel", { Size = UDim2.fromScale(1, 1), ImageTransparency = 1, Parent = g })
 	art.ScaleType = Enum.ScaleType.Crop
 	local low = make("Frame", { AnchorPoint = V2(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = rgb(10, 8, 12), Parent = art }, { make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.1) }) })
 	low.BackgroundTransparency = 0
 	Kit.tween(art, 0.5, { ImageTransparency = 0 })
 	local all = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Parent = g })
-	make("TextLabel", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.78), Size = UDim2.fromOffset(900, 70), Font = Kit.head, TextSize = 52, Outline = 3, TextColor3 = col.gold, Text = to == "Farm" and "Riding to the farm" or "Back to the depot", Parent = all })
-	make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.78, 40), Size = UDim2.fromOffset(900, 30), TextSize = 22, Outline = 1.5, TextColor3 = col.dim, Text = to == "Farm" and "Farm and explore while it is light. At nightfall you fight in the arena." or "Your farm is saved.", Parent = all })
+	make("TextLabel", { AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.78), Size = UDim2.new(1, 0, 0, 70 * k), Font = Kit.head, TextSize = 52 * k, Outline = 3 * k, TextColor3 = col.gold, Text = to == "Farm" and "Riding to the farm" or "Back to the depot", Parent = all })
+	make("TextLabel", { AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.78, 40 * k), Size = UDim2.new(1, 0, 0, 30 * k), TextSize = 22 * k, Outline = 1.5, TextColor3 = col.dim, Text = to == "Farm" and "Farm and explore while it is light. At nightfall you fight in the arena." or "Your farm is saved.", Parent = all })
 	for i = 1, 3 do
-		local d = make("Frame", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, (i - 2) * 34, 0.78, 98), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = col.gold, Round = 8, Parent = all })
-		game:GetService("TweenService"):Create(d, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, i * 0.15), { Size = UDim2.fromOffset(7, 7), BackgroundTransparency = 0.6 }):Play()
+		local d = make("Frame", { AnchorPoint = V2(0.5, 0.5), Position = U(0.5, (i - 2) * 34 * k, 0.78, 98 * k), Size = UDim2.fromOffset(16 * k, 16 * k), BackgroundColor3 = col.gold, Round = 12, Parent = all })
+		game:GetService("TweenService"):Create(d, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, i * 0.15), { Size = UDim2.fromOffset(7 * k, 7 * k), BackgroundTransparency = 0.6 }):Play()
 	end
 	g.Parent = player.PlayerGui
 	Kit.tween(back, 0.4, { BackgroundTransparency = 0 })

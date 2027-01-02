@@ -130,7 +130,7 @@ local goalAt, asked = nil, 0
 RunService.PreRender:Connect(function()
 	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
 	local night = Kit.night()
-	box.Visible = root ~= nil and not Kit.hub() and not Hud.busy and not (Kit.gui:GetAttribute("Building") == true and UIS.PreferredInput == Enum.PreferredInput.Touch)
+	box.Visible = root ~= nil and not Kit.hub() and not Hud.busy
 	for _, m in gates do m.sign.Enabled = night and box.Visible end
 	if not box.Visible then return end
 	local cam = workspace.CurrentCamera.CFrame

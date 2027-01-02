@@ -71,7 +71,7 @@ art(dayGroup, "icon_coin", 71, 32, 18, 18)
 local coins = words(dayGroup, 92, 31, 80, 20, 16, col.gold)
 local dayFill = gauge(dayGroup, 162, 37, 50, 10, rgb(255, 211, 107))
 
--- under it: what to do next
+-- under it: the list of the lesson, or of the ruined place the player is in
 local goalBox = group({ Position = px(12, 134), Size = px(236, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false })
 Kit.picture("card", { Size = UDim2.fromScale(1, 1), Parent = goalBox }, 0.42)
 art(goalBox, "quest_marker", 7, 9, 34, 34)
@@ -109,7 +109,7 @@ local function squeeze(on: boolean)
 		if on then goalIn.Visible = false else goalBox.AutomaticSize, goalBox.Size = Enum.AutomaticSize.Y, px(236, 0) end
 	end)
 end
-local goalHead = make("TextLabel", { Size = U(1, -24, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Font = Kit.head, TextSize = 14, TextColor3 = col.gold, Text = "Next step", TextXAlignment = LEFT, Parent = goalIn })
+local goalHead = make("TextLabel", { Size = U(1, -24, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Font = Kit.head, TextSize = 14, TextColor3 = col.gold, Text = "", TextXAlignment = LEFT, Parent = goalIn })
 local goal = make("TextLabel", { Position = px(0, 23), Size = U(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 15, TextColor3 = col.text, TextWrapped = true, RichText = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, Parent = goalIn })
 
 -- the tutorial's checklist takes the note's place while there is one: { title, { text, done }, ... }
@@ -327,7 +327,13 @@ local function nextNews()
 		end
 		Kit.tween(scale, 0.35, { Scale = big }, Enum.EasingStyle.Back)
 		Kit.sound("coin", nil, 0.7)
-		task.wait(q.button and 6 or #news > 1 and 1.8 or q.hold or 3)
+		-- walk: a few steps put the card away, so it is never in the way
+		local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
+		local from, t, ends = root and root.Position, os.clock(), q.button and 6 or #news > 1 and 1.8 or q.hold or 3
+		while os.clock() - t < ends do
+			task.wait(0.1)
+			if q.walk and from and root.Parent and os.clock() - t > 0.7 and (root.Position - from).Magnitude > 5 then break end
+		end
 		Kit.tween(scale, 0.25, { Scale = 0.3 }, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Wait()
 		card:Destroy()
 		newsCard = nil
@@ -551,54 +557,45 @@ local function goals()
 	local p, s = Kit.profile, Hud.steps
 	if not p then return end
 	if Kit.hub() then goalBox.Visible = false return end
-	if State:GetAttribute("Phase") == "Night" and not (Hud.tutor and State:GetAttribute("Building")) then
-		goal.Text = State:GetAttribute("Building") and "Place, mix and upgrade turrets. They are locked once the wave starts. Press Ready when you are done" or State:GetAttribute("Day") <= 2 and Kit.say("Protect the Heart Tree. Hold E at a broken gate to repair it, and aim for the head.") or ""
-		goalBox.Visible = goal.Text ~= ""
-		goalHead.Text, goal.Visible, checks.Visible = State:GetAttribute("Building") and "Get ready" or "Survive", true, false
-		return
-	end
-	goal.Visible, checks.Visible = not Hud.tutor, Hud.tutor ~= nil
-	goalHead.Text = Hud.tutor and Hud.tutor[1] or "Next step"
-	if Hud.tutor then goal.Text = "" goalBox.Visible = true return end
-	local hour = State:GetAttribute("Hour") or 6
-	local text = ""
+	-- only Juniper's lesson and the list of a ruined place use the box now. There is no "Next step" note (the owner's wish)
+	local list = Hud.tutor ~= nil and not (State:GetAttribute("Phase") == "Night" and not State:GetAttribute("Building"))
+	goalHead.Text = list and Hud.tutor[1] or ""
+	goal.Visible, checks.Visible, goalBox.Visible = false, true, list
+end
+
+-- THE QUEST LINE: the one quest the player picked in the Quests menu, in one short line. Nothing picked, nothing shown
+local questLine = group({ Position = px(12, 134), Size = px(0, 30), AutomaticSize = Enum.AutomaticSize.X, Visible = false })
+Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), Parent = questLine }, 0.3)
+art(questLine, "icon_pin", 9, 7, 16, 16, nil, nil, 2)
+local questText = make("TextLabel", { Position = px(31, 0), Size = px(0, 29), AutomaticSize = Enum.AutomaticSize.X, Font = Kit.head, TextSize = 15, RichText = true, Outline = 1.5, ZIndex = 2, Parent = questLine })
+make("UIPadding", { PaddingRight = UDim.new(0, 14), Parent = questText })
+-- HOW MANY TURRETS STAND, while the player is in the arena
+local guards = group({ Position = px(12, 134), Size = px(92, 30), Visible = false })
+Kit.picture("hud_plate", { Size = UDim2.fromScale(1, 1), Parent = guards }, 0.3)
+art(guards, "icon_turret", 8, 4, 22, 22, nil, nil, 2)
+local guardText = words(guards, 36, 0, 54, 29, 16)
+local function lines()
 	local root = Kit.player.Character and Kit.player.Character:FindFirstChild("HumanoidRootPart")
-	if hour > C.WarnHour and root and not C.inArena(root.Position) then text = "Night is close. At " .. C.clock(C.DuskHour) .. " you are taken to the arena, wherever you are"
-	elseif State:GetAttribute("Day") <= 2 then
-		if not s.till then text = touch() and "Tap soil in the field to till it" or "Click the soil in the field to till it"
-		elseif not s.plant then text = touch() and "Pick a seed below, then tap tilled soil" or "Click tilled soil to plant a seed. Keys 1 to 8 pick the seed"
-		elseif not s.water then text = touch() and "Tap the blue drop over a crop to water it. Watered crops grow overnight" or "Click the blue drop over a crop to water it. Watered crops grow overnight"
-		elseif not s.harvest then text = "Harvest ripe crops. Keep some for tonight, turrets are built from them, and sell the rest at the bin by the field"
-		elseif hour < 18 then text = "There is daylight left. Explore the ruins for treasure and scrap, or visit the shops in Mossbrook"
-		elseif (s.shed or 0) == 0 and Kit.count("scrap") >= C.ShedCosts[1].scrap then text = "You have enough scrap for a project. Visit the workshop in the shed"
-		else text = "Night is close. Sleep in the bed in your house to skip to nightfall. The earlier you sleep, the bigger the bonus" end
-	elseif State:GetAttribute("Day") % C.BossEvery == 0 then
-		text = C.Zombies[C.boss(State:GetAttribute("Day"))].name .. " comes tonight. Save the Sunburst for him"
-	elseif C.Events[State:GetAttribute("Event") or ""] then
-		local e = C.Events[State:GetAttribute("Event")]
-		text = "Tonight: " .. e.name .. ". " .. e.desc
-	end
-	-- the nights keep growing, so the arena should too
-	local day, have, cap = State:GetAttribute("Day"), State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0
-	if day >= 3 and hour <= C.WarnHour and have < math.min(cap, 2 + day * 2) then
-		text = (text ~= "" and text .. "\n\n" or "") .. "You have " .. have .. (have == 1 and " turret" or " turrets") .. " and room for " .. cap - have .. " more. " .. (Hud.stored() > 0 and Hud.stored() .. " more in your inventory. " or "") .. "Mix crops at the cauldron, or keep some for tonight"
-		text = Kit.say(text)
-	end
-	-- after the first day the mystery takes over
-	if State:GetAttribute("Day") >= 2 then
-		local story = Hud.story()
-		if story ~= "" then text = text ~= "" and text .. "\n\n" .. story or story end
-	end
-	goal.Text = text
-	goalBox.Visible = text ~= ""
+	local clear = not covered and not Kit.hub()
+	local have, cap = State:GetAttribute("Turrets") or 0, State:GetAttribute("TurretCap") or 0
+	guards.Visible = clear and root ~= nil and C.inArena(root.Position) and not (touch() and Kit.gui:GetAttribute("Building") == true)
+	guardText.Text = have .. " / " .. cap
+	guardText.TextColor3 = have >= cap and col.gold or col.text
+	local text = clear and not Kit.night() and not Hud.tutor and not Kit.gui:GetAttribute("Building") and Hud.story() or ""
+	questLine.Visible, questText.Text = text ~= "", text
+	-- one under the other, whichever are there
+	local at, k = goalBox.Position, touch() and 1.25 * Kit.tall() or 1
+	guards.Position = at + px(0, goalBox.Visible and goalBox.AbsoluteSize.Y / gui:FindFirstChildOfClass("UIScale").Scale + 6 or 0)
+	questLine.Position = at + px(0, guards.Visible and 36 * k or 0)
 end
 
 function Hud.goals()
 	goals()
+	lines()
 	-- while building, the number keys pick turrets, so the seeds step aside
 	seeds.Visible = not covered and not Kit.armed() and not Kit.night() and not Kit.hub() and not Kit.gui:GetAttribute("Building")
 	-- a phone has no room to keep it up: it shows for a few seconds whenever it changes. Distances change all the time and don't count
-	local key = goalHead.Text .. checked .. goal.Text:gsub("%S+ %d+m", "")
+	local key = goalHead.Text .. checked
 	if key ~= wrote then
 		if folded and wrote ~= "" then newDot.Visible = true end
 		wrote, wroteAt = key, os.clock()

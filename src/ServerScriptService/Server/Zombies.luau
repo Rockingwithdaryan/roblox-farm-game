@@ -116,7 +116,7 @@ end
 -- PAY AND POWER-UPS -----------------------------------------------------------
 function Z.pay(plr, coins, source: string?)
 	if os.clock() < Z.double then coins *= 2 end
-	coins = math.floor(coins * Z.payRate + 0.5)
+	coins = math.floor(coins * Z.payRate + math.random()) -- a weak zombie is worth a few coins and a bit: the bit is paid now and then
 	Data.coins(plr, coins, source or "own kills")
 	local t = Z.tally[plr]
 	if t then t.coins += coins end
@@ -244,7 +244,7 @@ function Z.make(kind: string, day: number, pos: Vector3, face: Vector3, tough: n
 	local hard = not def.boss and not def.rare and not def.prop and math.random() < C.hardChance(day)
 	if hard then root:SetAttribute("Hard", true) end
 	local power = C.hurtScale(day) * (hard and C.Hardened.damage or 1)
-	local hp = def.hp * C.hpScale(day) * (hard and C.Hardened.hp or 1) * (tough or 1) * (def.boss and (1 + (#Players:GetPlayers() - 1) * 0.6) or 1)
+	local hp = def.hp * C.hpScale(day) * (hard and C.Hardened.hp or 1) * (tough or 1) * (def.boss and (1 + (#Players:GetPlayers() - 1) * 0.6) * (1 + (#Players:GetPlayers() - 1) * C.PartyMore) or 1)
 	local z = {
 		id = nextId, kind = kind, def = def, hard = hard, power = power, damage = def.damage * power, pay = C.payScale(day) * (hard and C.Hardened.pay or 1), hp = hp, max = hp, pos = pos, root = root, face = face, look = def.look or kind,
 		lane = math.random(-10, 10), stage = "walk", next = 0, slow = 1, slowUntil = 0, burnUntil = 0, burn = 0,
@@ -259,6 +259,11 @@ function Z.spawn(kind: string, day: number, gateIndex: number)
 	local side = Vector3.new(-dir.Z, 0, dir.X)
 	local z = Z.make(kind, day, dir * (C.WallRadius + math.random(70, 95)) + side * math.random(-26, 26) + Vector3.new(0, C.Ground, 0), -dir)
 	z.gate = gateIndex
+	if not z.def.boss then
+		local H = C.Horde
+		z.hp *= H.hp
+		z.max, z.power, z.damage, z.pay = z.hp, z.power * H.hurt, z.damage * H.hurt, z.pay * H.pay
+	end
 	local event = C.Events[State:GetAttribute("Event") or ""]
 	if event and event.speed then z.speed *= event.speed end
 	Z.count += 1
@@ -326,7 +331,7 @@ function Z.damage(z, amount: number, plr, opt)
 	else
 		for _, other in Players:GetPlayers() do
 			-- double coins and a special night's pay count for turrets too
-			local coins = math.ceil(z.def.coins * z.pay * (opt.turret and C.TurretPay or 0.5) * Z.payRate * (os.clock() < Z.double and 2 or 1))
+			local coins = math.floor(z.def.coins * z.pay * (opt.turret and C.TurretPay or 0.5) * Z.payRate * (os.clock() < Z.double and 2 or 1) + math.random())
 			Data.coins(other, coins, opt.turret and "turret kills" or "other kills")
 			if opt.turret then
 				local t = Z.tally[other]
@@ -354,7 +359,7 @@ function Z.damage(z, amount: number, plr, opt)
 		for _, other in Players:GetPlayers() do Data.give(other, "sunstone", 5) Data.note(other, "boss", z.kind) end
 		Data.toast(nil, z.def.name .. " falls! Everyone found 5 Sunstones", "good")
 		Z.drop(z.pos, "king")
-	elseif math.random() < 0.035 and flat(z.pos).Magnitude < C.WallRadius - 5 then
+	elseif math.random() < C.PowerDrop and flat(z.pos).Magnitude < C.WallRadius - 5 then
 		dropPower(z.pos)
 	end
 end
@@ -644,7 +649,7 @@ local function plan(day: number, wave: number, waves: number, event)
 	local function add(kind) if not count[kind] then count[kind] = 0 end count[kind] += 1 end
 	-- the very first wave is the same for everyone: a few slow ones, from one gate
 	local script = day == 1 and wave == 1
-	if script then total = 4 + #Players:GetPlayers() end
+	if script then total = (4 + #Players:GetPlayers()) * (State:GetAttribute("Practice") and 1 or C.Horde.count) end
 	local boss, mini = wave == waves and C.boss(day) or nil, C.mini(day, wave, waves)
 	if boss then add(boss) end
 	if mini then add(mini) end
@@ -715,7 +720,7 @@ function Z.runNight(day: number, zero: boolean?): boolean
 				Z.spawn(now.list[left], day, lanes[math.random(open)])
 				left -= 1
 			end
-			task.wait(math.max(0.25, 1.4 - day * 0.09))
+			task.wait(math.max(0.25, 1.4 - day * 0.09) / C.Horde.count)
 			lost = State:GetAttribute("TreeHP") <= 0
 		end
 		while Z.count > 0 and not lost do

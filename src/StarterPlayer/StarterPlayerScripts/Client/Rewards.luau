@@ -512,6 +512,11 @@ end
 -- Each tab is a list of entries: icon, name, about, n and of (progress), done, locked, and draw or text, checks, pays and button for the paper beside it
 local TABS = { { "Story", "icon_story" }, { "Daily", "icon_clock" }, { "Explore", "icon_map" }, { "More", "icon_gear" } }
 local tab, picked = 1, 1
+-- R.shown: the one quest on the screen, "story" or the number of a job. The player picks it here
+local function showing(id)
+	local on = R.shown == id
+	return { on and "Hide from screen" or "Show on screen", true, function() R.shown = not on and id or nil Hud.goals() Menus.refresh() end }
+end
 local entries = {
 	function(p)
 		local out = {}
@@ -522,7 +527,7 @@ local entries = {
 			for id, k in s.reward do table.insert(pays, { id, k }) end
 			table.sort(pays, function(a, b) return a[1] < b[1] end)
 			table.insert(out, { icon = d.asset, name = s.title, about = ready and "Go and talk to " .. d.name or s.goal, n = math.min(n, s.n), of = s.n, text = s.ask, pays = pays,
-				checks = { { s.goal, ready }, { "Talk to " .. d.name, false } } })
+				checks = { { s.goal, ready }, { "Talk to " .. d.name, false } }, button = showing("story") })
 			if Q.Story[p.story.at + 1] then table.insert(out, { icon = "icon_lock", name = "Chapter " .. p.story.at + 1, about = "Finish the chapter above first", locked = true, text = "The story goes on once this chapter is done." }) end
 		else table.insert(out, { icon = "icon_tree", name = "The story is finished, for now", about = "Two trees, one root", text = "Two trees, one root. Keep the light on." }) end
 		for i = math.min(p.story.at - 1, #Q.Story), 1, -1 do
@@ -545,7 +550,7 @@ local entries = {
 				if j[3] then paid += 1 end
 				table.insert(out, { icon = ({ kill = "icon_skull", head = "icon_target", harvest = "icon_basket", water = "icon_water", scrap = "icon_scrap", forage = "icon_seeds", clear = "icon_skull", plank = "icon_shield", gift = "icon_gift", order = "icon_bag", sell = "icon_sell" })[g.what] or "icon_star",
 					name = g.text, about = j[3] and "Paid" or full and "Done! Collect your coins" or "New jobs come each morning", n = math.min(j[2], g.n), of = g.n, done = j[3], pays = { { "coins", pay } },
-					text = "A job for today on the farm.", checks = { { g.text, full } }, button = { j[3] and "Paid" or full and "Collect" or "Not done yet", full and not j[3], function() Menus.ask("job", i) end } })
+					text = "A job for today on the farm.", checks = { { g.text, full } }, button = not j[3] and not full and showing(i) or { j[3] and "Paid" or "Collect", full and not j[3], function() Menus.ask("job", i) end } })
 			end
 		end
 		table.insert(out, { icon = "icon_crate_common", name = "Finish all the jobs", about = "Collect all three today", n = paid, of = 3, done = paid >= 3, pays = { { "crate_rusty", 1 } }, text = "Collect all three jobs in one day for a Salvage Crate. It goes straight into your crates." })
@@ -713,6 +718,14 @@ end
 local ARROWS = { "\u{2191}", "\u{2197}", "\u{2192}", "\u{2198}", "\u{2193}", "\u{2199}", "\u{2190}", "\u{2196}" }
 Hud.target = goal -- for the compass and the map
 function Hud.story(): string
+	local p, pick = Kit.profile, R.shown
+	if not p or not pick then return "" end
+	if type(pick) == "number" then
+		local j = p.jobs.list[pick]
+		local g = j and Q.Jobs[j[1]]
+		if not g or j[3] then return "" end
+		return g.text .. "  " .. C.tone(j[2] >= g.n and "Done!" or j[2] .. " / " .. g.n, col.gold)
+	end
 	local s = chapter()
 	if not s then return "" end
 	local at, text = goal()
@@ -722,7 +735,7 @@ function Hud.story(): string
 		local far = ((at - root.Position) * Vector3.new(1, 0, 1)).Magnitude
 		text ..= string.format("  %s %dm", ARROWS[math.floor(math.deg(math.atan2(to.X, -to.Z)) / 45 + 0.5) % 8 + 1], far / 3)
 	end
-	return '<font color="rgb(255,181,46)"><b>' .. s.title .. "</b></font>\n" .. text
+	return C.tone(s.title, col.gold) .. "  " .. text
 end
 
 function R.start()

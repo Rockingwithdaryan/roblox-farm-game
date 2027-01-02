@@ -50,22 +50,24 @@ C.Crops = {
 -- TURRETS: built from crops plus coins ---------------------------------
 -- mode: how its gun attacks (fire in Server.Turrets, shots in Client.Fx). The gun of a mix is that of its second crop.
 C.Turrets = {
-	carrot = { name = "Carrot Turret", need = 4, coins = 40, hp = 120, range = 72, rate = 1.15, damage = 30, mode = "pierce", pierce = 3, width = 2.6 },
-	lettuce = { name = "Lettuce Turret", need = 5, coins = 50, hp = 130, range = 36, rate = 1.4, damage = 8, mode = "gust", push = 9 },
-	cabbage = { name = "Cabbage Turret", need = 5, coins = 90, hp = 170, range = 84, rate = 3.3, damage = 150, mode = "cannon", big = 1.4 },
-	tomato = { name = "Tomato Turret", need = 6, coins = 140, hp = 140, range = 62, rate = 2.6, damage = 18, mode = "acid", splash = 8.5, slow = 0.7, linger = 4 },
-	corn = { name = "Corn Turret", need = 7, coins = 160, hp = 150, range = 78, rate = 0.19, damage = 6.5, mode = "stream" },
-	chili = { name = "Chili Turret", need = 7, coins = 200, hp = 170, range = 30, rate = 0.25, damage = 9, mode = "flame", dot = 10 },
-	sunflower = { name = "Sunflower Turret", need = 4, coins = 260, hp = 140, range = 80, rate = 4.4, damage = 190, mode = "ray", charge = 1.1, width = 3.4 },
-	pumpkin = { name = "Pumpkin Turret", need = 3, coins = 300, hp = 600, range = 48, rate = 4, damage = 240, mode = "mine", splash = 14, most = 3 },
+	carrot = { name = "Carrot Turret", need = 4, coins = 45, hp = 120, range = 72, rate = 1.15, damage = 30, mode = "pierce", pierce = 3, width = 2.6 },
+	lettuce = { name = "Lettuce Turret", need = 5, coins = 60, hp = 130, range = 36, rate = 1.4, damage = 8, mode = "gust", push = 9 },
+	cabbage = { name = "Cabbage Turret", need = 5, coins = 105, hp = 170, range = 84, rate = 3.3, damage = 150, mode = "cannon", big = 1.4 },
+	tomato = { name = "Tomato Turret", need = 6, coins = 160, hp = 140, range = 62, rate = 2.6, damage = 18, mode = "acid", splash = 8.5, slow = 0.7, linger = 4 },
+	corn = { name = "Corn Turret", need = 7, coins = 185, hp = 150, range = 78, rate = 0.19, damage = 6.5, mode = "stream" },
+	chili = { name = "Chili Turret", need = 7, coins = 230, hp = 170, range = 30, rate = 0.25, damage = 9, mode = "flame", dot = 10 },
+	sunflower = { name = "Sunflower Turret", need = 4, coins = 300, hp = 140, range = 80, rate = 4.4, damage = 190, mode = "ray", charge = 1.1, width = 3.4 },
+	pumpkin = { name = "Pumpkin Turret", need = 3, coins = 345, hp = 600, range = 48, rate = 4, damage = 240, mode = "mine", splash = 14, most = 3 },
 }
 for id, d in C.Turrets do d.crop = id end
+-- a lobbed cabbage: seconds in the air and how high it goes, from the distance. The server and the screen use the same
+function C.lob(dist: number): (number, number) return 0.45 + dist / 130, 6 + dist * 0.28 end
 C.TurretMaxLevel = 5
 C.TurretRank = { "", " Mk II", " Mk III", " Mk IV", " Mk V" }
 C.TurretLevelScale = { 1, 1.6, 2.5, 3.7, 5.2 }
 C.TurretReach = 400 -- how far from the player a turret can be put down, so the whole arena can be built from one place
 -- what the next level costs: crops, then coins. UpgradeBase keeps the cheapest turrets from being nearly free to upgrade
-C.UpgradeBase = 60
+C.UpgradeBase = 70
 function C.turretUpgrade(def, level: number): (number, number)
 	return def.need * (level >= 3 and 2 or 1), (def.coins + C.UpgradeBase) * level * (level >= 3 and 2 or 1)
 end
@@ -465,12 +467,12 @@ function C.unlockTurret(id: string, built: number?): (number, number, number)
 	return C.Unlock.crops[top and 2 or 1], C.Unlock.turret[top and 2 or 1] * (1 + (built or 0)), top and C.Unlock.mythicDay or 1
 end
 function C.keptItem(id: string): boolean return id:match("^crate_") ~= nil or id:match("^decor_") ~= nil end
-C.WeaponUpgradeCost = { 400, 1200, 3000, 6500, 12000, 20000 }
+C.WeaponUpgradeCost = { 460, 1380, 3450, 7500, 13800, 23000 }
 C.WeaponUpgradeScale = { [0] = 1, 1.5, 2.2, 3.2, 4.4, 5.8, 7.5 }
 -- Ammo is scarce: guns are filled at nightfall, and after that zombies drop it. There is no box that sells it (the owner's wish).
 -- drop: chance for each zombie that falls in a wave, whoever stops it. sure: after this many without a drop the next one has it.
 -- share: how much of a gun's spare rounds one pickup gives. last: seconds it stays. boss: how many a boss leaves
-C.Ammo = { drop = 0.12, sure = 14, share = 0.25, last = 60, boss = 3 }
+C.Ammo = { drop = 0.06, sure = 28, share = 0.25, last = 60, boss = 3 }
 function C.ammoPickup(id: string): number return math.ceil(C.Weapons[id].reserve * C.Ammo.share) end
 
 -- TONICS (perks for the rest of the run) ---------------------------------------------
@@ -581,7 +583,7 @@ C.Lairs = {
 C.LairHP = 1.6 -- they are tougher at home
 -- Below half health a boss is enraged. speed: how much faster it walks. rest: how much of the pause between attacks is left. swing: the same for its plain blows
 C.Rage = { speed = 1.5, rest = 0.4, swing = 0.55 }
-C.GildedChance = 0.012 -- of each zombie in a night. It drops a crate
+C.GildedChance = 0.006 -- of each zombie in a night. It drops a crate
 -- Bosses take turns, one every fifth night.
 function C.boss(day: number): string? return day % C.BossEvery == 0 and (day / C.BossEvery % 2 == 1 and "king" or "warden") or nil end
 -- SPECIAL NIGHTS: announced at dawn. speed and pay multiply, count multiplies the size of each wave.
@@ -620,10 +622,15 @@ C.Party = { 1, 1.6, 2.15, 2.65 } -- how much bigger a wave is for 1 to 4 players
 C.FirstNightsTree = { 0.4, 0.7, 0.85 } -- and how hard they hit the tree
 C.FirstDay = { hour = 12, quick = 0.3, waitHour = 16.5, waitMost = 900, buildMost = 180 } -- buildMost: how long the first night waits for a new player's first turret
 -- The tutorial, saved as profile.tutorial: 0 is new, Done is finished. Gifts are given once, when that step is reached.
-C.Tutorial = { Done = 99, Ready = 6, Built = 7, Shed = 8, gifts = { [5] = { carrot = 3, cabbage = 3, rare_lettuce = 1, coins = 100 }, [8] = { scrap = 8 }, [99] = { crate_rusty = 1, coins = 100 } } }
+C.Tutorial = { Done = 99, Ready = 6, Built = 7, Shed = 8, gifts = { [5] = { carrot = 3, cabbage = 3, rare_lettuce = 1, coins = 100 }, [8] = { scrap = 10 }, [99] = { crate_rusty = 1, coins = 100 } } }
 function C.learning(p): boolean return p ~= nil and p.nights <= 1 and (p.tutorial or 0) < C.Tutorial.Done end
 C.MarketBonus = 1.25 -- the town pays this much more than the shipping bin
-C.MaxAlive = 40
+C.MaxAlive = 56
+-- THE HORDE: twice as many zombies, each much weaker (the owner's wish, 2027-01-02). Only the ordinary ones of a wave: bosses and the zombies in the ruins are as they were.
+-- What falls from a zombie is set for this many: C.Ammo, C.Scrap.zombie, C.GildedChance and C.PowerDrop are half of what they were.
+C.Horde = { count = 2, hp = 0.5, hurt = 0.6, pay = 0.43 }
+C.PowerDrop = 0.018 -- the chance of a power-up
+C.PartyMore = 0.15 -- each player after the first: this much more zombies and boss health, on top of C.Party
 C.PlanksPerGate = 6
 C.PlankHP = 45
 C.PlankTime = 0.55 -- seconds of holding for each plank
@@ -646,7 +653,7 @@ end
 function C.waveSize(day: number, wave: number, players: number): number
 	local gentle, night = C.FirstNights[day] or 1, day
 	day = math.min(day, C.RunNights) + math.max(0, day - C.RunNights) * 0.4 -- endless nights grow slower
-	return math.floor((5 + day * 1.6 + wave * 2) * (C.Party[players] or 1 + (players - 1) * 0.55) * gentle * (C.WaveBoost[night] or 1.45))
+	return math.floor((5 + day * 1.6 + wave * 2) * (C.Party[players] or 1 + (players - 1) * 0.55) * gentle * (C.WaveBoost[night] or 1.45) * (1 + (players - 1) * C.PartyMore) * C.Horde.count)
 end
 -- HOW THE HORDE GROWS. Every night is harder than the one before it, slowly at first and faster after the first week.
 -- Weapons (+6), turrets (Mk V), tonics, the tree and the workshop are what keep up with it.
@@ -715,7 +722,7 @@ end
 C.Sleep = { coins = 5, perDay = 2, damage = 0.02, latest = 20 }
 function C.sleepCoins(hours: number, day: number): number return math.floor(hours * (C.Sleep.coins + C.Sleep.perDay * day)) end
 -- Scrap comes from wrecks (each can be stripped once a day) and now and then from zombies.
-C.Scrap = { least = 2, most = 4, zombie = 0.12, coins = 12 }
+C.Scrap = { least = 2, most = 4, zombie = 0.06, coins = 12 }
 -- Workshop projects are shared by the whole farm. step is the gain for each level.
 C.ShedOrder = { "gates", "plating", "pipes", "press" }
 C.Shed = {
@@ -724,7 +731,7 @@ C.Shed = {
 	pipes = { name = "Irrigation Pipes", icon = "C_LETTUCE", step = 0.25, max = 4, desc = "Each morning %d%% of your growing crops are already watered" },
 	press = { name = "Ammo Press", icon = "P_AMMO", step = 0.3, desc = "Carry %d%% more spare ammo" },
 }
-C.ShedCosts = { { scrap = 8 }, { scrap = 18 }, { scrap = 32 }, { scrap = 50 }, { scrap = 75 } } -- scrap only, never coins
+C.ShedCosts = { { scrap = 10 }, { scrap = 23 }, { scrap = 40 }, { scrap = 63 }, { scrap = 94 } } -- scrap only, never coins
 function C.shedCost(id: string, level: number): any
 	if level >= (C.Shed[id].max or #C.ShedCosts) then return nil end
 	return { scrap = math.ceil(C.ShedCosts[level + 1].scrap * C.deal("shed") - 0.001) }
@@ -746,9 +753,9 @@ function C.inArena(pos: Vector3): boolean return pos.X * pos.X + pos.Z * pos.Z <
 -- key and from give each plot the name it had when there were two big fields, so old saves still find their crops.
 C.Fields = {
 	{ key = "west", from = 6, x = 370, z = -132, cols = 6, rows = 6, cost = 0 },
-	{ key = "west", from = 0, x = 318, z = -132, cols = 6, rows = 6, cost = 900 },
-	{ key = "east", from = 0, x = 433, z = -132, cols = 6, rows = 6, cost = 2200 },
-	{ key = "east", from = 6, x = 487, z = -132, cols = 6, rows = 6, cost = 4500 },
+	{ key = "west", from = 0, x = 318, z = -132, cols = 6, rows = 6, cost = 1050 },
+	{ key = "east", from = 0, x = 433, z = -132, cols = 6, rows = 6, cost = 2500 },
+	{ key = "east", from = 6, x = 487, z = -132, cols = 6, rows = 6, cost = 5200 },
 }
 C.OldRows = 9 -- farms from before the four fields keep their longer rows
 function C.fieldRows(): number return game:GetService("ReplicatedStorage").State:GetAttribute("FieldRows") or C.Fields[1].rows end

@@ -203,13 +203,14 @@ function shots.gust(from, to, color, def)
 	for i = 1, 3 do task.delay(i * 0.05, G.shock, from + dir * (4 + i * 6), 2, 5 + i * 2.6, rgb(200, 240, 190), 0.3, dir) end
 	Kit.sound("swing", from, 0.6)
 end
--- one huge cabbage with a big muzzle blast
+-- one huge cabbage, lobbed like from a catapult
 function shots.cannon(from, to, color)
-	local dir = (to - from).Unit
+	local time, high = C.lob(((to - from) * Vector3.new(1, 0, 1)).Magnitude)
+	local dir = ((to - from).Unit + Vector3.yAxis * 0.9).Unit
 	blaze(from, dir, rgb(255, 200, 110), 1)
 	G.emit(from, 7, { tex = "smoke", color = rgb(96, 92, 88), solid = true, dir = dir, spread = 40, size = { 1.5, 5 }, speed = { 8, 20 }, life = { 0.4, 0.8 } })
 	Kit.sound("boom", from, 1.5)
-	fly(from, to, (to - from).Magnitude / 150, 0, 2.4, color, function()
+	fly(from, to, time, high, 2.4, color, function()
 		Fx.burst(to, rgb(150, 220, 110), 10, 34, 0.9)
 		Fx.burst(to, rgb(225, 245, 200), 5, 26, 0.6)
 		G.hit(to, WHITE, 0.9)

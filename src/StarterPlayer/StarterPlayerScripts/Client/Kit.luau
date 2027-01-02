@@ -31,6 +31,34 @@ end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 rescale()
 
+-- EVERY LIST THAT SCROLLS gets a thick golden bar on a dark track, and a bouncing arrow at the bottom while there is more below
+function Kit.scroll(s: ScrollingFrame)
+	if not s.Parent or s.ScrollingDirection == Enum.ScrollingDirection.X then return end
+	s.ScrollBarThickness, s.ScrollBarImageColor3, s.ScrollBarImageTransparency = 12, rgb(255, 190, 70), 0
+	s.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	if s.Parent:FindFirstChildOfClass("UIListLayout") then return end
+	local track = Instance.new("Frame")
+	track.Name, track.BackgroundColor3, track.BackgroundTransparency, track.BorderSizePixel, track.ZIndex = "ScrollTrack", rgb(18, 13, 11), 0.35, 0, s.ZIndex
+	Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+	local more = Instance.new("TextLabel")
+	more.Name, more.Font, more.Text, more.TextSize, more.TextColor3 = "ScrollMore", Kit.head, "\u{25BC}  More below", 15, rgb(38, 24, 14)
+	more.BackgroundColor3, more.BorderSizePixel, more.ZIndex, more.AnchorPoint, more.Size = rgb(255, 198, 80), 0, s.ZIndex + 20, Vector2.new(0.5, 1), UDim2.fromOffset(126, 24)
+	Instance.new("UICorner", more).CornerRadius = UDim.new(1, 0)
+	local function lay()
+		local p = s.Position - UDim2.new(s.Size.X.Scale * s.AnchorPoint.X, s.Size.X.Offset * s.AnchorPoint.X, s.Size.Y.Scale * s.AnchorPoint.Y, s.Size.Y.Offset * s.AnchorPoint.Y)
+		track.Size = UDim2.new(0, 12, s.Size.Y.Scale, s.Size.Y.Offset)
+		track.Position = UDim2.new(p.X.Scale + s.Size.X.Scale, p.X.Offset + s.Size.X.Offset - 12, p.Y.Scale, p.Y.Offset)
+		local long = s.AbsoluteCanvasSize.Y - s.AbsoluteWindowSize.Y
+		track.Visible = s.Visible and long > 2
+		more.Visible = s.Visible and long - s.CanvasPosition.Y > 12
+		more.Position = UDim2.new(p.X.Scale + s.Size.X.Scale / 2, p.X.Offset + s.Size.X.Offset / 2, p.Y.Scale + s.Size.Y.Scale, p.Y.Offset + s.Size.Y.Offset + 15 - math.abs(math.sin(os.clock() * 3)) * 4)
+	end
+	-- behind the bar, which a list draws itself
+	track.Parent, more.Parent = s.Parent, s.Parent
+	if track.ZIndex == s.ZIndex then s.ZIndex += 1 end
+	task.spawn(function() while s.Parent do lay() task.wait(s.Visible and 0.03 or 0.25) end track:Destroy() more:Destroy() end)
+end
+
 -- make("TextLabel", {props}, {children})
 function Kit.make(class: string, props, children)
 	local o = Instance.new(class)
@@ -43,6 +71,7 @@ function Kit.make(class: string, props, children)
 		end
 		if o:IsA("GuiButton") then o.AutoButtonColor = true end
 	end
+	if class == "ScrollingFrame" then task.defer(Kit.scroll, o) end
 	local parent = props.Parent
 	for k, v in props do
 		if k == "Round" then

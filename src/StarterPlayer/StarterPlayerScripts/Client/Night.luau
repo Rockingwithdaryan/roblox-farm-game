@@ -517,7 +517,8 @@ local function settle()
 	if not q or os.clock() < q.at then return end
 	refill = nil
 	local d, a = C.Weapons[q.id], Kit.ammo[q.id]
-	if Night.held ~= q.id or not a or a.mag ~= q.mag then return end -- the answer was here first
+	if Night.held ~= q.id or not a then return end
+	if a.mag ~= q.mag then return Hud.gun(q.id, false) end -- the answer was here first. The screen still said "Reloading" until the next shot
 	local n = math.min(d.mag - a.mag, a.reserve)
 	a.mag += n
 	a.reserve -= n
@@ -833,6 +834,9 @@ function Night.start()
 		Hud.spread = math.max(0, Hud.spread - dt * 50)
 		Night.free = Kit.armed() and not UIS:GetFocusedTextBox() and (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl))
 		if freeing.Visible ~= Night.free then freeing.Visible = Night.free end
+		-- no arrow over the crosshair while a weapon is out
+		local pointer = not Kit.armed() or Night.free or Hud.busy == true
+		if UIS.MouseIconEnabled ~= pointer then UIS.MouseIconEnabled = pointer end
 		if not view then
 			scope(false)
 			queued, Night.aiming, Night.aimTap = false, false, false

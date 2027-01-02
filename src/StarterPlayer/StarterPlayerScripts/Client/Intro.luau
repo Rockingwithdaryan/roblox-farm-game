@@ -260,6 +260,7 @@ local FIELD, BIN, MARKET, MIXER = CORNER - Vector3.new(C.TileSize / 2, 0, C.Tile
 local GATE, BOX, SHED = Vector3.new(105, 3, 8), Vector3.new(-80, 5, -80), Vector3.new(350, 6, -319)
 local ARENA, WRECK, FUEL, STASH, RADIO = Vector3.new(215, 3, 24), Vector3.new(406, 5, 19), Vector3.new(660, 6, 340), Vector3.new(679, 8, 354), Vector3.new(-445, 8, 690)
 local running, saves, finished = false, true, false
+local again = false -- someone who knows the game asked for the whole lesson, the first night too
 -- WHAT TO PRESS: aim says which button the arrow points at in this step, ground what is marked in the world.
 -- Juniper's own Next button has no arrow (the owner's wish).
 local aim, ground = nil, nil
@@ -536,12 +537,14 @@ end
 -- THE FIRST NIGHT: mixing, placing and pressing Ready, while there is time to build
 local function firstNight()
 	local p = Kit.profile
-	if not p or not C.learning(p) or p.tutorial >= C.Tutorial.Built then return end
+	if not p or not again and (not C.learning(p) or p.tutorial >= C.Tutorial.Built) then return end
+	local replay = again
+	again = false
 	while running do task.wait(0.1) end
 	task.wait(4.5) -- the screen fades and the banner is up
 	if not Kit.night() or Kit.fighting() then return end
-	running, skipped, saves, dusk = true, false, true, true
-	skipB.Visible = RunService:IsStudio()
+	running, skipped, saves, dusk = true, false, not replay, true
+	skipB.Visible = replay or RunService:IsStudio()
 	part(4)
 	local start = table.clone(Hud.steps)
 	local function mixed(): boolean
@@ -638,14 +641,16 @@ local function run(at: number)
 	lead(nil)
 	Hud.checklist(nil)
 	-- nightfall in the middle of it, or the wait for the first night: it goes on the next morning
+	if skipped then again = false end
 	if not finished and not skipped then return end
 	reach(C.Tutorial.Done)
 	if saves and not Kit.night() then Hud.banner(skipped and "Good luck" or "You're ready", "The day is yours. At " .. C.clock(C.DuskHour) .. " you are taken to the arena", col.gold, 3.4) end
 end
 -- From the Quests menu, for anyone who wants it again. Gives nothing and saves nothing.
-function Menus.guide()
+function Menus.guide(all: boolean?)
 	if running or Kit.night() then return end
 	saves = false
+	again = all == true
 	task.spawn(run, 0)
 end
 
@@ -719,6 +724,11 @@ function I.farm()
 		run(Kit.profile.tutorial or 0)
 	else
 		Hud.banner("Welcome back", "Day " .. Kit.State:GetAttribute("Day"), col.gold, 3)
+		-- a new run: the lesson is there for anyone who wants it again
+		if Kit.State:GetAttribute("Day") == 1 then
+			task.wait(3)
+			if not Kit.night() and not running and not Menus.open() then Menus.lesson() end
+		end
 	end
 end
 return I

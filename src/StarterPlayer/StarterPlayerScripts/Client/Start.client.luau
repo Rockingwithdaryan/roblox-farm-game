@@ -109,7 +109,7 @@ function push.Stash(n, items, rare, look)
 	local list = { { "coins", n } }
 	for _, q in items do table.insert(list, q) end
 	task.wait(1) -- the lid comes up first
-	Hud.got({ head = "Stash opened!", icon = "CC_" .. look, name = "You found", items = list, color = col.good, hold = 5 })
+	Hud.got({ head = "Stash opened!", icon = "CC_" .. look, name = "You found", items = list, color = col.good, hold = 5, walk = true })
 	if rare then Hud.toast("You found an Essence! Add it to a mix at the cauldron for a bonus ability", "gold") end
 end
 function push.Searched(...) Scavenge.found(...) end

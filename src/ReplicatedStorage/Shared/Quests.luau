@@ -41,15 +41,15 @@ Q.Story = {
 
 -- Three of these are picked for each day on the farm.
 Q.Jobs = {
-	{ what = "kill", n = 15, text = "Put down 15 zombies" }, { what = "kill", detail = "shadow", n = 6, from = 4, text = "Put down 6 Shadows" },
-	{ what = "head", n = 10, text = "Land 10 headshot kills" }, { what = "harvest", n = 12, from = 3, text = "Harvest 12 crops" },
+	{ what = "kill", n = 25, text = "Put down 25 zombies" }, { what = "kill", detail = "shadow", n = 10, from = 4, text = "Put down 10 Shadows" },
+	{ what = "head", n = 15, text = "Land 15 headshot kills" }, { what = "harvest", n = 12, from = 3, text = "Harvest 12 crops" },
 	{ what = "water", n = 15, text = "Water 15 crops" }, { what = "scrap", n = 3, text = "Strip 3 wrecks" },
 	{ what = "forage", n = 5, text = "Gather 5 wild plants" }, { what = "clear", n = 1, text = "Clear a ruin of zombies" },
 	{ what = "plank", n = 6, text = "Nail 6 planks on the gates" }, { what = "gift", n = 2, text = "Give 2 gifts in town" },
 	{ what = "order", n = 1, text = "Deliver Pell's order" }, { what = "sell", n = 200, text = "Earn 200 coins at the shipping bin" },
 	-- new jobs go at the end: saves remember a job by its place in this list
 	{ what = "turret", n = 2, text = "Plant 2 turrets" }, { what = "turretup", n = 1, text = "Upgrade a turret" },
-	{ what = "turretkill", n = 20, text = "Let your turrets stop 20 zombies" },
+	{ what = "turretkill", n = 35, text = "Let your turrets stop 35 zombies" },
 	{ what = "search", n = 8, text = "Search 8 things in the wild" },
 }
 Q.JobCoins = 90

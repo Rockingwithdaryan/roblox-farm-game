@@ -1,6 +1,6 @@
-## Checkpoint, 2026-12-30 (Claude)
+## Checkpoint, 2027-01-02 (Claude)
 
-**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 291 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182, 185, 283 or 285 to 287, 289 or 290 (test scripts in them).** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
+**Read `ROADMAP.md` first: it says where the work stopped and what comes next.** The place saved on Roblox is version 294 or later, and `src/` matches it. `ROADMAP.md` says what in it is tested. **Do not publish versions 167 to 171 (the depot does not start in them), 182, 185, 283 285 to 287, 289, 290, 292 or 293 (test scripts in them).** `farm to survive.rbxl` in this repo is older until the owner downloads a copy.
 
 # Working on this game together
 
@@ -83,6 +83,15 @@ A `.rbxl` file cannot be merged. If two copies are edited at once, one of them i
 - `Pointer.ground` marks places in the world, `Pointer.to` only buttons. The lesson's four squares are always the bottom right corner of the first field (`CORNER` in `Client.Intro`), each with an arrow that stands still until the square is done. A green circle shows where a turret goes. The fourth argument of `untilDone` says what to mark.
 - Juniper's own Next and "Got it" buttons have no arrow. The line "Press 1, 2, 3 or Q to switch" over the weapons is gone. Don't bring either back.
 - A learner's first crops ripen in about 10 seconds (`C.FirstDay.quick`).
+
+## Fourth playtest (2027-01-02, on the owner's wish)
+
+- `C.Horde` and `C.PartyMore` in `Config` set how many zombies come and how weak each one is. Drops (`C.Ammo`, `C.Scrap.zombie`, `C.GildedChance`, `C.PowerDrop`) are per zombie: halve them when the count doubles.
+- There is no "Next step" box. Don't bring it back. `goalBox` in `Client.Hud` is only for lists (Juniper's lesson, a ruined place). `Hud.story` gives the one quest line, `R.shown` in `Client.Rewards` is the picked quest.
+- `C.lob` is the flight of a thrown cabbage. The server and the screen both read it.
+- Players far away are streamed out. The attribute `At` (x, heading, z) on each player says where they are.
+- Every `ScrollingFrame` made with `Kit.make` gets its golden bar from `Kit.scroll`.
+- A screen shown during a teleport must not use a `UIScale` (`B.travel` in `Client.Lobby`).
 
 ## Trees and rocks (2026-12-30, on the owner's wish)
 

@@ -289,15 +289,18 @@ end
 RunService.RenderStepped:Connect(function()
 	if Menus.open() ~= "map" or not sheet or not sheet.Parent then return end
 	for _, plr in Players:GetPlayers() do
+		-- someone far away isn't loaded on this screen. The server says where they are (At: x, heading, z)
 		local r = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-		if r and not people[plr] then people[plr] = person(plr) end
+		local at = not r and plr:GetAttribute("At")
+		if (r or at) and not people[plr] then people[plr] = person(plr) end
 		local f = people[plr]
 		if f then
-			f.f.Visible = r ~= nil
-			if r then
-				f.f.Position = UDim2.fromScale(spot(math.clamp(r.Position.X, -HALF, HALF), math.clamp(r.Position.Z, -HALF, HALF)))
-				local look = r.CFrame.LookVector
-				f.turn.Rotation = math.deg(math.atan2(look.X, -look.Z))
+			f.f.Visible = r ~= nil or at ~= nil
+			if r or at then
+				local p = r and r.Position or at
+				f.f.Position = UDim2.fromScale(spot(math.clamp(p.X, -HALF, HALF), math.clamp(p.Z, -HALF, HALF)))
+				local look = r and r.CFrame.LookVector
+				f.turn.Rotation = look and math.deg(math.atan2(look.X, -look.Z)) or at.Y
 				local t = os.clock() % 1.4 / 1.4
 				f.ring.Size = px(16 + 34 * t, 16 + 34 * t)
 				f.ring.UIStroke.Transparency = t
